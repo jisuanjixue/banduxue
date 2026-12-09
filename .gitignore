@@ -1,0 +1,9 @@
+.DS_Store
+*.log
+server/log/*
+server/tmp/*
+server/storage/*
+!server/storage/.keep
+server/config/master.key
+miniprogram/node_modules/
+miniprogram/miniprogram_npm/

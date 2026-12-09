@@ -101,7 +101,7 @@ class AiGateway
 
     def build_homework_list_response(filename:, context:)
       lower = filename.to_s.downcase
-      if lower.include?("unsafe_text")
+      if lower.include?("risky_text")
         return {
           items: [
             { subject: "数学", title: "违规代写保过广告作业条目", estimated_minutes: 20 }

@@ -27,6 +27,7 @@ module Homework
             filename: asset.file.filename.to_s
           }
         ],
+        prompt: build_homework_vision_prompt(school_class: school_class),
         context: {
           school_class_name: school_class.full_name,
           grade: school_class.grade,
@@ -34,7 +35,8 @@ module Homework
         }
       )
 
-      draft_items = normalize_draft_items(ai_result[:items])
+      raw_items = ai_result[:items] || ai_result[:homework_items]
+      draft_items = normalize_draft_items(raw_items)
       if draft_items.empty?
         return fallback_payload(
           reason: "empty",
@@ -52,7 +54,7 @@ module Homework
         ai_status: "parsed",
         fallback_reason: nil,
         fallback_to_manual: false,
-        message: "已识别出 #{draft_items.size} 条分科作业草稿，请核对修改后确认保存并同步全班。",
+        message: "已识别出 #{draft_items.size} 条分科作业草稿，请核对修改后确认保存并同步同班在托学员。",
         source_media_asset_id: asset.id,
         school_class_id: school_class.id,
         homework_date: homework_date.iso8601,
@@ -75,6 +77,15 @@ module Homework
         homework_date: homework_date
       )
     end
+
+    def self.build_homework_vision_prompt(school_class:)
+      <<~PROMPT.strip
+        请识别图片中的学校作业通知或黑板板书（#{school_class.full_name}，#{school_class.grade}年级），拆解为分科作业条目数组。
+        严格返回 JSON 对象：{"summary":"简短概述","items":[{"subject":"语文|数学|英语|科学|习惯与阅读|其他","title":"具体作业内容","estimated_minutes":20}]}。
+        要求：estimated_minutes 为 5 到 180 的整数；若图片模糊无法识别请返回 {"summary":"","items":[]}。
+      PROMPT
+    end
+    private_class_method :build_homework_vision_prompt
 
     def self.normalize_draft_items(raw_items)
       Array(raw_items).filter_map do |entry|

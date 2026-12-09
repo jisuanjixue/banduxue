@@ -2,6 +2,8 @@ module Homework
   # Deep domain module owning SchoolClass daily shared SchoolHomeworkList queries,
   # content-moderated mutations, and real-time in_care student synchronization.
   class SchoolListManager
+    SAVE_MODES = %w[replace append].freeze
+
     class << self
       def fetch(access:, school_class_id: nil, homework_date: Date.current)
         available_classes = access.available_school_classes.to_a
@@ -47,6 +49,7 @@ module Homework
 
       def save_list!(access:, actor:, school_class_id:, homework_date:, items:, mode: "replace", source_media_asset_id: nil)
         school_class = access.authorize_school_class!(school_class_id)
+        normalized_mode = normalize_save_mode!(mode)
         normalized_items = normalize_submitted_items!(items)
         source_asset = resolve_source_media_asset!(
           access: access,
@@ -65,30 +68,23 @@ module Homework
             source_media_asset: source_asset
           )
 
-          if mode.to_s == "append"
-            base_pos = list.homework_items.maximum(:position) || 0
-            normalized_items.each_with_index do |entry, idx|
-              list.homework_items.create!(
-                subject: entry[:subject],
-                title: entry[:title],
-                estimated_minutes: entry[:estimated_minutes],
-                position: base_pos + idx + 1,
-                source: entry[:source],
-                created_by_user: actor
-              )
+          base_pos =
+            if normalized_mode == "append"
+              list.homework_items.maximum(:position) || 0
+            else
+              list.homework_items.destroy_all
+              0
             end
-          else
-            list.homework_items.destroy_all
-            normalized_items.each_with_index do |entry, idx|
-              list.homework_items.create!(
-                subject: entry[:subject],
-                title: entry[:title],
-                estimated_minutes: entry[:estimated_minutes],
-                position: idx + 1,
-                source: entry[:source],
-                created_by_user: actor
-              )
-            end
+
+          normalized_items.each_with_index do |entry, idx|
+            list.homework_items.create!(
+              subject: entry[:subject],
+              title: entry[:title],
+              estimated_minutes: entry[:estimated_minutes],
+              position: base_pos + idx + 1,
+              source: entry[:source],
+              created_by_user: actor
+            )
           end
 
           update_attrs = { updated_by_user: actor }
@@ -155,15 +151,28 @@ module Homework
       end
 
       def find_or_create_list!(school_class:, homework_date:, actor:, source_media_asset: nil)
-        SchoolHomeworkList.find_or_create_by!(
-          school_class: school_class,
-          homework_date: homework_date
-        ) do |record|
-          record.campus_id = school_class.campus_id
-          record.source_media_asset = source_media_asset
-          record.created_by_user = actor
-          record.updated_by_user = actor
+        ActiveRecord::Base.transaction(requires_new: true) do
+          SchoolHomeworkList.find_or_create_by!(
+            school_class: school_class,
+            homework_date: homework_date
+          ) do |record|
+            record.campus_id = school_class.campus_id
+            record.source_media_asset = source_media_asset
+            record.created_by_user = actor
+            record.updated_by_user = actor
+          end
         end
+      rescue ActiveRecord::RecordNotUnique
+        SchoolHomeworkList.find_by!(school_class: school_class, homework_date: homework_date)
+      end
+
+      def normalize_save_mode!(raw_mode)
+        mode = raw_mode.to_s.strip
+        unless SAVE_MODES.include?(mode)
+          raise DomainError.new(code: "invalid_save_mode", message: "保存模式无效，仅支持 append 或 replace")
+        end
+
+        mode
       end
 
       def resolve_source_media_asset!(access:, campus_id:, source_media_asset_id:)
@@ -171,10 +180,17 @@ module Homework
 
         asset = MediaAsset.includes(:student).find(source_media_asset_id)
         access.authorize_media!(asset)
-        if asset.campus_id.present? && asset.campus_id != campus_id
+        if asset.campus_id != campus_id
           raise Access::DeniedError.new(
             code: "campus_access_denied",
             message: "作业通知照片不属于当前日校班级所属校区"
+          )
+        end
+
+        if asset.category != "homework_notice" || asset.student_id.present?
+          raise DomainError.new(
+            code: "invalid_source_media",
+            message: "仅允许关联作业通知类照片，不能绑定学员个人隐私媒体文件"
           )
         end
 

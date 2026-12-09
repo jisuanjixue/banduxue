@@ -61,6 +61,7 @@ Component({
     manualError: "",
     draftItems: [] as HomeworkDraftItem[],
     draftSourceMediaAssetId: null as number | null,
+    draftError: "",
     aiFallbackMessage: "",
     noticeMessage: "",
     errorMessage: ""
@@ -129,6 +130,9 @@ Component({
     },
 
     onSchoolClassChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      if (this.data.parsingPhoto || this.data.submitting) {
+        return;
+      }
       const idx = Number(event.detail?.value || 0);
       const target = this.data.schoolClasses[idx];
       if (!target) {
@@ -137,6 +141,7 @@ Component({
       this.setData({
         draftItems: [],
         draftSourceMediaAssetId: null,
+        draftError: "",
         aiFallbackMessage: "",
         noticeMessage: "",
         manualError: ""
@@ -229,6 +234,7 @@ Component({
       this.setData({
         parsingPhoto: true,
         aiFallbackMessage: "",
+        draftError: "",
         errorMessage: "",
         noticeMessage: ""
       });
@@ -239,6 +245,11 @@ Component({
           homework_date: this.data.homeworkDate,
           filePath
         });
+
+        // Guard against stale async response if the tutor switched school classes mid-flight.
+        if (this.data.selectedClass?.id !== schoolClassId) {
+          return;
+        }
 
         if (result.fallback_to_manual || result.ai_status === "ai_fallback") {
           this.setData({
@@ -261,9 +272,13 @@ Component({
         this.setData({
           draftItems: drafts,
           draftSourceMediaAssetId: result.source_media_asset_id,
+          draftError: "",
           noticeMessage: result.message || `已识别 ${drafts.length} 条作业草稿，请核对后确认保存。`
         });
       } catch (error) {
+        if (this.data.selectedClass?.id !== schoolClassId) {
+          return;
+        }
         if (error instanceof ApiRequestError && error.code === "content_safety_rejected") {
           this.setData({ errorMessage: error.message });
         } else {
@@ -280,42 +295,36 @@ Component({
       }
     },
 
-    onDraftSubjectSelect(event: WechatMiniprogram.BaseEvent) {
-      const idx = Number(event.currentTarget.dataset.index);
-      const subject = String(event.currentTarget.dataset.subject || "其他");
+    patchDraftItem(idx: number, patch: Partial<HomeworkDraftItem>) {
       const next = this.data.draftItems.slice();
       if (!next[idx]) {
         return;
       }
-      next[idx] = { ...next[idx], subject };
-      this.setData({ draftItems: next });
+      next[idx] = { ...next[idx], ...patch };
+      this.setData({ draftItems: next, draftError: "" });
+    },
+
+    onDraftSubjectSelect(event: WechatMiniprogram.BaseEvent) {
+      const idx = Number(event.currentTarget.dataset.index);
+      const subject = String(event.currentTarget.dataset.subject || "其他");
+      this.patchDraftItem(idx, { subject });
     },
 
     onDraftTitleInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
       const idx = Number(event.currentTarget.dataset.index);
-      const next = this.data.draftItems.slice();
-      if (!next[idx]) {
-        return;
-      }
-      next[idx] = { ...next[idx], title: event.detail?.value || "" };
-      this.setData({ draftItems: next, errorMessage: "" });
+      this.patchDraftItem(idx, { title: event.detail?.value || "" });
     },
 
     onDraftMinutesSelect(event: WechatMiniprogram.BaseEvent) {
       const idx = Number(event.currentTarget.dataset.index);
       const minutes = Number(event.currentTarget.dataset.minutes || 20);
-      const next = this.data.draftItems.slice();
-      if (!next[idx]) {
-        return;
-      }
-      next[idx] = { ...next[idx], estimated_minutes: minutes };
-      this.setData({ draftItems: next });
+      this.patchDraftItem(idx, { estimated_minutes: minutes });
     },
 
     onRemoveDraftItem(event: WechatMiniprogram.BaseEvent) {
       const idx = Number(event.currentTarget.dataset.index);
       const next = this.data.draftItems.filter((_, i) => i !== idx);
-      this.setData({ draftItems: next });
+      this.setData({ draftItems: next, draftError: "" });
     },
 
     onAddEmptyDraftItem() {
@@ -326,13 +335,14 @@ Component({
         estimated_minutes: 20,
         source: "manual"
       });
-      this.setData({ draftItems: next });
+      this.setData({ draftItems: next, draftError: "" });
     },
 
     onDiscardDraft() {
       this.setData({
         draftItems: [],
         draftSourceMediaAssetId: null,
+        draftError: "",
         noticeMessage: ""
       });
     },
@@ -353,30 +363,31 @@ Component({
         .filter((d) => d.title.length > 0);
 
       if (cleaned.length === 0) {
-        this.setData({ errorMessage: "请至少保留一条非空作业内容后再确认保存" });
+        this.setData({ draftError: "请至少保留一条非空作业内容后再确认保存" });
         return;
       }
 
-      this.setData({ submitting: true, errorMessage: "", noticeMessage: "" });
+      this.setData({ submitting: true, draftError: "", errorMessage: "", noticeMessage: "" });
       try {
-        const mode = this.data.items.length > 0 ? "append" : "replace";
+        // Always append confirmed AI draft items so concurrently added entries by other tutors are preserved.
         const payload = await ApiClient.saveSchoolHomeworkList({
           school_class_id: selected.id,
           homework_date: this.data.homeworkDate,
           source_media_asset_id: this.data.draftSourceMediaAssetId,
-          mode,
+          mode: "append",
           items: cleaned
         });
         this.applyPayload(payload);
         this.setData({
           draftItems: [],
           draftSourceMediaAssetId: null,
+          draftError: "",
           aiFallbackMessage: "",
           noticeMessage: `已保存 ${cleaned.length} 条学校作业，同班 ${payload.synced_in_care_students_count} 位在托学员已自动同步。`
         });
       } catch (error) {
         this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "保存作业草稿失败，请重试"
+          draftError: error instanceof ApiRequestError ? error.message : "保存作业草稿失败，请重试"
         });
       } finally {
         this.setData({ submitting: false });
@@ -402,7 +413,7 @@ Component({
           try {
             const payload = await ApiClient.deleteSchoolHomeworkItem(id);
             this.applyPayload(payload);
-            this.setData({ noticeMessage: "已从当日班级作业清单移除该条目。" });
+            this.setData({ noticeMessage: "已从当日学校作业清单移除该条目。" });
           } catch (error) {
             this.setData({
               errorMessage: error instanceof ApiRequestError ? error.message : "移除失败，请重试"

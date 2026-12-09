@@ -114,17 +114,7 @@ class AiGateway
       raw_content = chat_completion(payload)
       parsed = extract_json_object!(raw_content)
 
-      if task.to_sym == :extract_homework_list
-        items = normalize_homework_items(parsed["items"] || parsed["homework_items"])
-        {
-          items: items,
-          raw_summary: parsed["summary"].to_s,
-          model: @vision_model,
-          adapter: adapter_name
-        }
-      else
-        parsed.deep_symbolize_keys.merge(model: @vision_model, adapter: adapter_name)
-      end
+      parsed.deep_symbolize_keys.merge(model: @vision_model, adapter: adapter_name)
     end
 
     def compose_educational_content(task:, prompt:, system_prompt: nil, context: {}, response_format: :json)
@@ -248,40 +238,7 @@ class AiGateway
     end
 
     def default_vision_prompt(task:, context:)
-      case task.to_sym
-      when :extract_homework_list
-        class_name = context[:school_class_name].presence || "小学班级"
-        grade = context[:grade].presence || "小学"
-        <<~PROMPT.strip
-          请识别图片中的学校作业通知或黑板板书（#{class_name}，#{grade}年级），拆解为分科作业条目数组。
-          严格返回 JSON 对象：{"summary":"简短概述","items":[{"subject":"语文|数学|英语|科学|习惯与阅读|其他","title":"具体作业内容","estimated_minutes":20}]}。
-          要求：estimated_minutes 为 5 到 120 的整数；若图片模糊无法识别请返回 {"summary":"","items":[]}。
-        PROMPT
-      else
-        "请分析上传的学习图片，并以严格 JSON 对象返回结构化结果。"
-      end
-    end
-
-    def normalize_homework_items(raw_items)
-      Array(raw_items).filter_map do |entry|
-        next unless entry.is_a?(Hash)
-
-        subject = entry["subject"].to_s.strip.presence || "其他"
-        title = entry["title"].to_s.strip
-        next if title.empty?
-
-        minutes = begin
-          Integer(entry["estimated_minutes"]).clamp(5, 180)
-        rescue ArgumentError, TypeError
-          20
-        end
-
-        {
-          subject: subject.slice(0, 30),
-          title: title.slice(0, 200),
-          estimated_minutes: minutes
-        }
-      end
+      "请分析上传的学习图片（任务：#{task}），并以严格 JSON 对象返回结构化结果。"
     end
   end
 end

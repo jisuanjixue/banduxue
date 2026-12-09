@@ -223,16 +223,18 @@ class AiGatewayAndSchoolHomeworkListTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_equal "content_safety_rejected", json_body["code"]
 
-    # 3) Safe notice image whose AI-extracted text hits blocked terms is rejected
+    # 3) Safe notice image whose AI-extracted text hits blocked terms is rejected AFTER image check + AI call
     post "/api/v1/tutor/school_homework_lists/parse_photo",
       params: {
         school_class_id: fixture[:class_a1].id,
         homework_date: today,
-        file: build_uploaded_png("unsafe_text_notice.png")
+        file: build_uploaded_png("risky_text_notice.png")
       },
       headers: auth_headers(fixture[:tutor_a1_token])
     assert_response :unprocessable_entity
     assert_equal "content_safety_rejected", json_body["code"]
+    assert_equal "risky_content", json_body.dig("details", "label")
+    assert AiGateway.adapter.calls.any? { |c| c[:method] == :analyze_study_images }
 
     # 4) Safe notice photo parses into structured draft_items (NOT persisted until tutor confirms)
     post "/api/v1/tutor/school_homework_lists/parse_photo",
@@ -309,6 +311,38 @@ class AiGatewayAndSchoolHomeworkListTest < ActionDispatch::IntegrationTest
       as: :json
     assert_response :ok
     assert_equal 3, json_body.dig("homework_list", "items").size
+
+    # 7) Invalid save mode and linking student-private media as class notice photo are rejected
+    put "/api/v1/tutor/school_homework_lists",
+      params: {
+        school_class_id: fixture[:class_a1].id,
+        homework_date: today,
+        mode: "typo_mode",
+        items: [ { subject: "数学", title: "测试条目", estimated_minutes: 15 } ]
+      },
+      headers: auth_headers(fixture[:tutor_a1_token]),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "invalid_save_mode", json_body["code"]
+
+    post "/api/v1/media_assets",
+      params: { file: build_uploaded_png("student_mistake.png"), category: "mistake", student_id: fixture[:stu_lele].id },
+      headers: auth_headers(fixture[:tutor_a1_token])
+    assert_response :created
+    student_media_id = json_body.dig("media_asset", "id")
+
+    put "/api/v1/tutor/school_homework_lists",
+      params: {
+        school_class_id: fixture[:class_a1].id,
+        homework_date: today,
+        source_media_asset_id: student_media_id,
+        mode: "append",
+        items: [ { subject: "数学", title: "附加作业", estimated_minutes: 10 } ]
+      },
+      headers: auth_headers(fixture[:tutor_a1_token]),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "invalid_source_media", json_body["code"]
   end
 
   test "AiGateway timeout or failure during photo parsing falls back smoothly without blocking manual entry" do

@@ -18,6 +18,7 @@
         mode="selector"
         range="{{schoolClassLabels}}"
         value="{{selectedClassIndex}}"
+        disabled="{{parsingPhoto || submitting}}"
         bindchange="onSchoolClassChange"
       >
         <view class="picker-box" hover-class="btn-hover">
@@ -96,7 +97,8 @@
         disabled="{{submitting}}"
         bindtap="onToggleManualForm"
       >
-        <text>+ 手动快捷加一条</text>
+        <svg-icon name="plus" color="#16231D" size="28" />
+        <text>手动快捷加一条</text>
       </button>
     </view>
 
@@ -145,6 +147,7 @@
           </view>
         </view>
 
+        <text class="field-label">学科</text>
         <view class="chip-row">
           <view
             wx:for="{{subjectPresets}}"
@@ -160,6 +163,7 @@
           </view>
         </view>
 
+        <text class="field-label">作业内容</text>
         <input
           class="input-box"
           value="{{item.title}}"
@@ -169,6 +173,7 @@
           bindinput="onDraftTitleInput"
         />
 
+        <text class="field-label">预计耗时</text>
         <view class="chip-row">
           <view
             wx:for="{{minutePresets}}"
@@ -195,6 +200,10 @@
       <text>在草稿中再加一条</text>
     </button>
 
+    <view wx:if="{{draftError}}" class="inline-error">
+      <text>{{draftError}}</text>
+    </view>
+
     <view class="draft-footer-row">
       <button
         class="btn btn-secondary draft-cancel-btn"
@@ -211,7 +220,7 @@
         bindtap="onConfirmDraftSave"
       >
         <svg-icon name="check" color="#FFFFFF" size="30" />
-        <text>{{submitting ? '保存同步中...' : '确认保存并同步全班'}}</text>
+        <text>{{submitting ? '保存同步中...' : '确认保存并同步同班学员'}}</text>
       </button>
     </view>
   </view>
@@ -292,19 +301,6 @@
         <svg-icon name="check" color="#FFFFFF" size="30" />
         <text>{{submitting ? '保存中...' : '保存并同步同班学员'}}</text>
       </button>
-    </view>
-  </view>
-
-  <!-- 下半区预留位（Ticket 07：学员个体辅导任务与分项耗时） -->
-  <view class="card lower-preview-card">
-    <view class="card-header">
-      <view class="hw-head-copy">
-        <text class="card-title">学员个体辅导任务与分项耗时</text>
-        <text class="card-sub">
-          上方 <text class="num">{{items.length}}</text> 条学校作业已自动同步至同班 <text class="num">{{syncedCount}}</text> 位在托学员名下；下一任务单将在此挂载个体加餐任务、免做与秒表计时。
-        </text>
-      </view>
-      <text class="tag tag-gray">已同步</text>
     </view>
   </view>
 </view>

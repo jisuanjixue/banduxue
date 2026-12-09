@@ -113,7 +113,7 @@
       </view>
       <view class="kpi-box">
         <text class="kpi-val kpi-val-forest num">{{summary.arrived_count}}</text>
-        <text class="kpi-lbl">今日实到</text>
+        <text class="kpi-lbl">{{isToday ? '今日实到' : '当日实到'}}</text>
       </view>
       <view class="kpi-box">
         <text class="kpi-val num">{{summary.leave_count}}</text>
@@ -299,7 +299,7 @@
             </text>
           </view>
           <text
-            class="tag {{item.is_lagging ? 'tag-red' : (item.expected_report_count > 0 ? 'tag-green' : 'tag-gray')}}"
+            class="tag num {{item.is_lagging ? 'tag-red' : (item.expected_report_count > 0 ? 'tag-green' : 'tag-gray')}}"
           >
             {{item.is_lagging ? '滞后 · 缺 ' + item.unsent_report_count + ' 份' : (item.expected_report_count > 0 ? '已发齐' : '暂未签到')}}
           </text>
@@ -323,7 +323,7 @@
     </view>
   </view>
 
-  <!-- 复用员工端 30 秒 AI 每日学情日报抽屉实现“店长代审发送”闭环 -->
+  <!-- 复用辅导老师/店长 30 秒 AI 每日学情日报抽屉实现“店长代审发送”闭环 -->
   <tutor-daily-report-drawer
     visible="{{drawerVisible}}"
     studentId="{{drawerStudentId}}"

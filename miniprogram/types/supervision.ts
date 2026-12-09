@@ -51,7 +51,7 @@ export interface SupervisionCareGroupProgress {
   is_lagging: boolean;
 }
 
-export interface SupervisionUnsentStudentItem {
+export interface SupervisionStudentBase {
   student_id: number;
   full_name: string;
   nickname: string;
@@ -61,6 +61,11 @@ export interface SupervisionUnsentStudentItem {
   care_group_id: number;
   care_group_name: string;
   school_class_name: string;
+  responsible_tutors: SupervisionTutorBrief[];
+  responsible_tutor_names_label: string;
+}
+
+export interface SupervisionUnsentStudentItem extends SupervisionStudentBase {
   attendance_status: AttendanceStatusKey;
   attendance_status_label: string;
   arrived_at_label: string | null;
@@ -70,29 +75,16 @@ export interface SupervisionUnsentStudentItem {
   daily_report_status_label: string;
   ai_fallback: boolean;
   operator_name: string | null;
-  responsible_tutors: SupervisionTutorBrief[];
-  responsible_tutor_names_label: string;
   can_proxy_send: boolean;
 }
 
-export interface SupervisionUnreadReportItem {
+export interface SupervisionUnreadReportItem extends SupervisionStudentBase {
   daily_report_id: number;
-  student_id: number;
-  full_name: string;
-  nickname: string;
-  grade: number;
-  campus_id: number;
-  campus_name: string;
-  care_group_id: number;
-  care_group_name: string;
-  school_class_name: string;
   sent_at: string | null;
   sent_at_label: string | null;
   sent_by_name: string;
   bound_parent_count: number;
   has_bound_parents: boolean;
-  responsible_tutors: SupervisionTutorBrief[];
-  responsible_tutor_names_label: string;
 }
 
 export interface ManagerSupervisionDashboardPayload {

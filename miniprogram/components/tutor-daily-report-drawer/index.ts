@@ -28,6 +28,8 @@ Component({
     recordSeconds: 0,
     workspace: null as StaffDailyReportPayload | null,
     report: null as DailyReportRecord | null,
+    isReadonly: false,
+    isNonInCareReadonly: false,
     tutorNotes: "",
     aiHighlight: "",
     aiDetail: "",
@@ -45,9 +47,15 @@ Component({
 
   observers: {
     "visible, studentId, reportDate"(visible: boolean, studentId: number) {
+      const self = this as unknown as { _loadedKey?: string };
       if (visible && studentId > 0) {
-        this.loadWorkspace();
+        const nextKey = `${studentId}:${this.effectiveDate()}`;
+        if (self._loadedKey !== nextKey) {
+          self._loadedKey = nextKey;
+          this.loadWorkspace();
+        }
       } else if (!visible) {
+        self._loadedKey = "";
         this.cleanupRecorder(true);
         this.clearPollingTimer();
       }
@@ -152,9 +160,13 @@ Component({
 
     applyWorkspace(payload: StaffDailyReportPayload, options: { preserveDraftText?: boolean } = {}) {
       const rep = payload.daily_report;
+      const nonInCare = payload.student.lifecycle_status !== "in_care";
+      const isReadonly = rep.status === "sent" || nonInCare;
       const baseUpdate: Record<string, unknown> = {
         workspace: payload,
-        report: rep
+        report: rep,
+        isReadonly,
+        isNonInCareReadonly: rep.status !== "sent" && nonInCare
       };
       if (!options.preserveDraftText) {
         baseUpdate.tutorNotes = rep.tutor_notes || "";
@@ -196,7 +208,7 @@ Component({
 
     onAddPhoto() {
       const studentId = this.properties.studentId;
-      if (!studentId || this.data.busy) {
+      if (!studentId || this.data.busy || this.data.isReadonly) {
         return;
       }
 
@@ -231,7 +243,7 @@ Component({
     },
 
     async onTogglePhotoFlag(event: WechatMiniprogram.BaseEvent) {
-      if (this.data.report?.status === "sent" || this.data.busy) {
+      if (this.data.isReadonly || this.data.busy) {
         return;
       }
       const photoId = Number(event.currentTarget.dataset.id || 0);
@@ -264,7 +276,7 @@ Component({
 
     async onRemovePhoto(event: WechatMiniprogram.BaseEvent) {
       const photoId = Number(event.currentTarget.dataset.id || 0);
-      if (!photoId || this.data.busy || this.data.report?.status === "sent") {
+      if (!photoId || this.data.busy || this.data.isReadonly) {
         return;
       }
       this.setData({ busy: true, errorMessage: "" });
@@ -281,7 +293,7 @@ Component({
     },
 
     onStartVoiceRecord() {
-      if (this.data.busy || this.data.recording) {
+      if (this.data.busy || this.data.recording || this.data.isReadonly) {
         return;
       }
       const self = this as unknown as {
@@ -348,7 +360,7 @@ Component({
     },
 
     async onGenerateDraft() {
-      if (this.data.busy || !this.properties.studentId) {
+      if (this.data.busy || this.data.isReadonly || !this.properties.studentId) {
         return;
       }
       this.setData({ busy: true, generating: true, errorMessage: "", noticeMessage: "" });
@@ -382,7 +394,7 @@ Component({
     },
 
     async onApplyTemplate() {
-      if (this.data.busy || !this.properties.studentId) {
+      if (this.data.busy || this.data.isReadonly || !this.properties.studentId) {
         return;
       }
       this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
@@ -404,7 +416,7 @@ Component({
     },
 
     async onConfirmSend() {
-      if (this.data.busy || !this.properties.studentId) {
+      if (this.data.busy || this.data.isReadonly || !this.properties.studentId) {
         return;
       }
       const highlight = this.data.aiHighlight.trim();

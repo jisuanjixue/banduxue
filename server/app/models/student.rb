@@ -55,6 +55,12 @@ class Student < ApplicationRecord
   scope :expiring_soon, ->(today: Date.current) {
     in_care(today: today).where(care_expires_on: today..(today + EXPIRING_SOON_WINDOW_DAYS.days))
   }
+  scope :active_on_historical_date, ->(date) {
+    end_of_target_day = date.in_time_zone(Attendance::DailyState::DISPLAY_TIME_ZONE).end_of_day
+    where.not(lifecycle_status: ARCHIVED)
+      .where("care_expires_on >= ?", date)
+      .where("created_at <= ?", end_of_target_day)
+  }
 
   # Idempotent batch sweep persisted by the scheduled daily Students::ExpirySweepJob.
   def self.refresh_expired_statuses!(today: Date.current)

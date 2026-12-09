@@ -357,6 +357,13 @@ class ManagerSupervisionDashboardTest < ActionDispatch::IntegrationTest
   test "supports historical date supervision lookup and validates invalid date or campus parameters" do
     yesterday = @today - 1.day
 
+    # Backdate s1 so it existed before yesterday (should count as pending yesterday),
+    # while s2..s5 were enrolled today (must NOT inflate yesterday's total_in_care).
+    @s1.update_column(:created_at, 3.days.ago)
+
+    # Override lead tutor whitelist tutor_name to verify label reflects TutorAssignment#tutor_name
+    @assignment_a_lead.update!(tutor_name: "林主教")
+
     # Create a student who was in-care yesterday (care_expires_on == yesterday) and expired today
     s_yesterday_exp = create_student(@campus_a, @class_a, @group_a1, "吴昨到", "昨昨", 2, yesterday)
     AttendanceRecord.create!(
@@ -379,13 +386,15 @@ class ManagerSupervisionDashboardTest < ActionDispatch::IntegrationTest
     hist = json_body
     assert_equal yesterday.iso8601, hist["report_date"]
     assert_equal false, hist["is_today"]
-    # Campus A had s1..s5 + s_yesterday_exp active yesterday (excludes s_expired 2 days ago and archived)
-    assert_equal 6, hist.dig("summary", "total_in_care")
+    # Campus A yesterday: s1 (created 3 days ago, pending) + s_yesterday_exp (departed & report sent) = 2
+    assert_equal 2, hist.dig("summary", "total_in_care")
+    assert_equal 1, hist.dig("summary", "pending_count")
     assert_equal 1, hist.dig("summary", "arrived_count")
     assert_equal 1, hist.dig("summary", "departed_count")
     assert_equal 1, hist.dig("summary", "sent_report_count")
     assert_equal 0, hist.dig("summary", "unsent_report_count")
     assert_equal [ s_yesterday_exp.id ], hist["unread_sent_reports"].map { |r| r["student_id"] }
+    assert_equal "林主教、陈老师", hist["unread_sent_reports"][0]["responsible_tutor_names_label"]
 
     # Invalid date returns 422
     get "/api/v1/manager/supervision_dashboard",

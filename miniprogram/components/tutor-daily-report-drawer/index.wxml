@@ -55,8 +55,15 @@
           </view>
         </view>
 
+        <!-- 非在托学员历史未发草稿只读提示 -->
+        <view wx:if="{{isNonInCareReadonly}}" class="inline-notice">
+          <text>
+            该学员当前处于{{workspace.student.lifecycle_label}}状态，历史未发草稿仅支持只读预览，不支持补发或修改。
+          </text>
+        </view>
+
         <!-- AI 超时 / 异常降级提示与一键兜底按钮 -->
-        <view wx:if="{{report.status === 'ai_fallback'}}" class="fallback-box">
+        <view wx:if="{{report.status === 'ai_fallback' && !isReadonly}}" class="fallback-box">
           <view class="fallback-head">
             <svg-icon name="alert" color="#C83E37" size="32" />
             <text class="fallback-text">{{report.ai_fallback_message}}</text>
@@ -122,7 +129,7 @@
                   </view>
                 </view>
                 <view
-                  wx:if="{{report.status !== 'sent'}}"
+                  wx:if="{{!isReadonly}}"
                   class="photo-remove-btn"
                   hover-class="btn-hover"
                   data-id="{{item.id}}"
@@ -135,7 +142,7 @@
           </view>
 
           <button
-            wx:if="{{report.status !== 'sent' && report.photos.length < report.max_photos}}"
+            wx:if="{{!isReadonly && report.photos.length < report.max_photos}}"
             class="btn btn-secondary btn-block"
             hover-class="btn-hover"
             disabled="{{busy}}"
@@ -147,7 +154,7 @@
         </view>
 
         <!-- 10 秒口语语音采集 + 简短文字要点 + AI 触发 -->
-        <view wx:if="{{report.status !== 'sent'}}" class="drawer-section">
+        <view wx:if="{{!isReadonly}}" class="drawer-section">
           <text class="field-label">辅导口语语音 / 文字要点（自动温和化润色）</text>
 
           <view class="voice-row">
@@ -210,7 +217,7 @@
             value="{{aiHighlight}}"
             maxlength="1000"
             auto-height="true"
-            disabled="{{report.status === 'sent'}}"
+            disabled="{{isReadonly}}"
             data-field="aiHighlight"
             placeholder="点击上方“AI 生成分学段草稿”或“套用标准模板”自动填入，也可直接手写"
             bindinput="onReportFieldInput"
@@ -222,7 +229,7 @@
             value="{{aiDetail}}"
             maxlength="1500"
             auto-height="true"
-            disabled="{{report.status === 'sent'}}"
+            disabled="{{isReadonly}}"
             data-field="aiDetail"
             placeholder="记录今日分科辅导、书写习惯或错题订正情况"
             bindinput="onReportFieldInput"
@@ -234,7 +241,7 @@
             value="{{aiAdvice}}"
             maxlength="1000"
             auto-height="true"
-            disabled="{{report.status === 'sent'}}"
+            disabled="{{isReadonly}}"
             data-field="aiAdvice"
             placeholder="给家长一条温暖具体的居家配合建议"
             bindinput="onReportFieldInput"
@@ -253,7 +260,7 @@
     <!-- 底部固定全宽人工确认发送主按钮 -->
     <view wx:if="{{workspace}}" class="drawer-footer">
       <button
-        wx:if="{{report.status !== 'sent'}}"
+        wx:if="{{!isReadonly}}"
         class="btn btn-primary btn-block"
         hover-class="btn-hover"
         disabled="{{busy || recording}}"
@@ -264,13 +271,22 @@
       </button>
 
       <button
-        wx:else
+        wx:elif="{{report.status === 'sent'}}"
         class="btn btn-secondary btn-block"
         hover-class="btn-hover"
         bindtap="onShareSentReport"
       >
         <svg-icon name="share" color="#146C54" size="30" />
         <text>已发送 · 转发日报微信卡片给家长</text>
+      </button>
+
+      <button
+        wx:else
+        class="btn btn-secondary btn-block"
+        hover-class="btn-hover"
+        bindtap="onClose"
+      >
+        <text>仅支持只读预览 · 关闭弹窗</text>
       </button>
     </view>
   </view>

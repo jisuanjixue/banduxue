@@ -5,6 +5,8 @@ module Manager
   # - Builds actionable "防漏发督办：已签到但未发日报" and "家长未读回执跟进" lists
   # - Supports both live today supervision and historical date lookups with zero N+1 queries
   class SupervisionDashboardQuery
+    Entry = Data.define(:student, :state, :report, :campus_id, :care_group_id)
+
     UNSENT_STATUS_PRIORITY = {
       DailyReport::STATUS_AI_FALLBACK => 0,
       DailyReport::STATUS_READY_FOR_REVIEW => 1,
@@ -36,20 +38,18 @@ module Manager
 
     def call
       campuses = Campus.ordered.to_a
-      selected_campus = resolve_campus!(campuses)
+      selected_campus = resolve_record!(campuses, @raw_campus_id, "所选校区不存在")
 
-      all_campus_groups = CareGroup
-        .includes(:campus, :lead_tutor_user)
-        .ordered
-      all_campus_groups = all_campus_groups.where(campus_id: selected_campus.id) if selected_campus
-      care_groups = all_campus_groups.to_a
+      care_groups_scope = CareGroup.includes(:campus, :lead_tutor_user).ordered
+      care_groups_scope = care_groups_scope.where(campus_id: selected_campus.id) if selected_campus
+      care_groups = care_groups_scope.to_a
+      care_groups_by_id = care_groups.index_by(&:id)
 
-      selected_group = resolve_care_group!(care_groups)
+      selected_group = resolve_record!(care_groups, @raw_care_group_id, "所选晚托组不存在或不属于当前校区")
       tutors_by_group = load_responsible_tutors(care_groups)
 
-      # Load all cohort students for the selected campus (for care_group progress bars)
-      campus_students = load_cohort_students(campus: selected_campus)
-      student_ids = campus_students.map(&:id)
+      cohort_students = load_cohort_students(campus: selected_campus)
+      student_ids = cohort_students.map(&:id)
 
       records_by_student = AttendanceRecord
         .includes(:arrived_by_user, :departed_by_user)
@@ -64,30 +64,37 @@ module Manager
         .where(student_id: student_ids, report_date: @target_date)
         .index_by(&:student_id)
 
-      all_entries = campus_students.map do |student|
+      all_entries = cohort_students.filter_map do |student|
+        record = records_by_student[student.id]
+        report = reports_by_student[student.id]
+        effective_campus_id = historical_date? ? (record&.campus_id || report&.campus_id || student.campus_id) : student.campus_id
+        next if selected_campus && effective_campus_id != selected_campus.id
+
+        effective_group_id = historical_date? ? (record&.care_group_id || report&.care_group_id || student.care_group_id) : student.care_group_id
         state = Attendance::DailyState.new(
           student: student,
           date: @target_date,
           today: @today,
-          attendance_record: records_by_student[student.id],
+          attendance_record: record,
           active_leave: leaves_by_student[student.id]
         )
-        {
+
+        Entry.new(
           student: student,
           state: state,
-          report: reports_by_student[student.id]
-        }
+          report: report,
+          campus_id: effective_campus_id,
+          care_group_id: effective_group_id
+        )
       end
 
-      # Care-group progress bars reflect the selected campus (so manager can tap between groups)
-      entries_by_group_id = all_entries.group_by { |e| e[:student].care_group_id }
+      entries_by_group_id = all_entries.group_by(&:care_group_id)
       care_group_rows = build_care_group_rows(
         care_groups: care_groups,
         entries_by_group_id: entries_by_group_id,
         tutors_by_group: tutors_by_group
       )
 
-      # KPIs and actionable supervision lists respect optional care_group_id drill-down
       scoped_entries =
         if selected_group
           entries_by_group_id.fetch(selected_group.id, [])
@@ -96,8 +103,16 @@ module Manager
         end
 
       summary = build_summary(scoped_entries)
-      unsent_list = build_unsent_list(scoped_entries, tutors_by_group: tutors_by_group)
-      unread_list = build_unread_list(scoped_entries, tutors_by_group: tutors_by_group)
+      unsent_list = build_unsent_list(
+        scoped_entries,
+        care_groups_by_id: care_groups_by_id,
+        tutors_by_group: tutors_by_group
+      )
+      unread_list = build_unread_list(
+        scoped_entries,
+        care_groups_by_id: care_groups_by_id,
+        tutors_by_group: tutors_by_group
+      )
 
       {
         report_date: @target_date.iso8601,
@@ -116,24 +131,18 @@ module Manager
 
     private
 
-    def resolve_campus!(campuses)
-      raw = @raw_campus_id.to_s.strip
-      return nil if raw.blank? || raw == "all"
-
-      campus = campuses.find { |c| c.id == raw.to_i }
-      return campus if campus
-
-      raise ActiveRecord::RecordNotFound, "所选校区不存在"
+    def historical_date?
+      @target_date < @today
     end
 
-    def resolve_care_group!(care_groups)
-      raw = @raw_care_group_id.to_s.strip
+    def resolve_record!(collection, raw_id, not_found_message)
+      raw = raw_id.to_s.strip
       return nil if raw.blank? || raw == "all"
 
-      group = care_groups.find { |g| g.id == raw.to_i }
-      return group if group
+      record = collection.find { |item| item.id == raw.to_i }
+      return record if record
 
-      raise ActiveRecord::RecordNotFound, "所选晚托组不存在或不属于当前校区"
+      raise ActiveRecord::RecordNotFound, not_found_message
     end
 
     def load_cohort_students(campus:)
@@ -141,18 +150,22 @@ module Manager
       base = base.where(campus_id: campus.id) if campus
 
       relation =
-        if @target_date >= @today
+        if !historical_date?
           base.in_care(today: @target_date)
         else
-          scoped_ids = base.select(:id)
-          active_ids = base
-            .where.not(lifecycle_status: Student::ARCHIVED)
-            .where("care_expires_on >= ?", @target_date)
-            .pluck(:id)
+          active_ids = base.active_on_historical_date(@target_date).pluck(:id)
+
+          attendance_scope = AttendanceRecord.where(attendance_date: @target_date)
+          attendance_scope = attendance_scope.where(campus_id: campus.id) if campus
+          report_scope = DailyReport.where(report_date: @target_date)
+          report_scope = report_scope.where(campus_id: campus.id) if campus
+          leave_scope = LeaveRequest.active.where(attendance_date: @target_date)
+          leave_scope = leave_scope.where(student_id: base.select(:id)) if campus
+
           activity_ids =
-            AttendanceRecord.where(student_id: scoped_ids, attendance_date: @target_date).pluck(:student_id) +
-            LeaveRequest.active.where(student_id: scoped_ids, attendance_date: @target_date).pluck(:student_id) +
-            DailyReport.where(student_id: scoped_ids, report_date: @target_date).pluck(:student_id)
+            attendance_scope.pluck(:student_id) +
+            leave_scope.pluck(:student_id) +
+            report_scope.pluck(:student_id)
 
           Student.where(id: (active_ids + activity_ids).uniq)
         end
@@ -164,13 +177,16 @@ module Manager
     end
 
     def load_responsible_tutors(care_groups)
-      group_ids = care_groups.map(&:id)
-      assignments_by_group = TutorAssignment
+      campus_ids = care_groups.map(&:campus_id).uniq
+      active_assignments = TutorAssignment
         .active
         .includes(:user)
-        .where(care_group_id: group_ids)
+        .where(campus_id: campus_ids)
         .ordered
-        .group_by(&:care_group_id)
+        .to_a
+
+      assignments_by_group = active_assignments.group_by(&:care_group_id)
+      assignments_by_campus_user = active_assignments.index_by { |a| [ a.campus_id, a.user_id ] }
 
       care_groups.each_with_object({}) do |group, map|
         tutors = []
@@ -178,9 +194,12 @@ module Manager
 
         if group.lead_tutor_user.present?
           seen_user_ids[group.lead_tutor_user_id] = true
+          lead_assignment = assignments_by_campus_user[[ group.campus_id, group.lead_tutor_user_id ]]
+          lead_name = lead_assignment&.tutor_name.presence ||
+            Attendance::DailyState.user_name(group.lead_tutor_user, fallback: "辅导老师")
           tutors << {
             id: group.lead_tutor_user_id,
-            display_name: Attendance::DailyState.user_name(group.lead_tutor_user, fallback: "辅导老师"),
+            display_name: lead_name,
             is_lead: true
           }
         end
@@ -204,17 +223,17 @@ module Manager
 
     def build_summary(entries)
       total_in_care = entries.size
-      pending_count = entries.count { |e| e[:state].status == Attendance::DailyState::STATUS_PENDING }
-      leave_count = entries.count { |e| e[:state].status == Attendance::DailyState::STATUS_LEAVE }
-      in_campus_count = entries.count { |e| e[:state].status == Attendance::DailyState::STATUS_ARRIVED }
-      departed_count = entries.count { |e| e[:state].status == Attendance::DailyState::STATUS_DEPARTED }
+      pending_count = entries.count { |e| e.state.status == Attendance::DailyState::STATUS_PENDING }
+      leave_count = entries.count { |e| e.state.status == Attendance::DailyState::STATUS_LEAVE }
+      in_campus_count = entries.count { |e| e.state.status == Attendance::DailyState::STATUS_ARRIVED }
+      departed_count = entries.count { |e| e.state.status == Attendance::DailyState::STATUS_DEPARTED }
       arrived_count = in_campus_count + departed_count
 
-      sent_entries = entries.select { |e| e[:report]&.sent? }
-      unsent_arrived_count = entries.count { |e| arrived_entry?(e) && !e[:report]&.sent? }
-      expected_report_count = entries.count { |e| arrived_entry?(e) || e[:report]&.sent? }
+      sent_entries = entries.select { |e| e.report&.sent? }
+      unsent_arrived_count = entries.count { |e| e.state.locked_by_arrival? && !e.report&.sent? }
+      expected_report_count = entries.count { |e| e.state.locked_by_arrival? || e.report&.sent? }
       sent_report_count = sent_entries.size
-      parent_read_count = sent_entries.count { |e| e[:report].parent_read? }
+      parent_read_count = sent_entries.count { |e| e.report.parent_read? }
       unread_report_count = sent_report_count - parent_read_count
 
       {
@@ -278,37 +297,24 @@ module Manager
       end
     end
 
-    def build_unsent_list(entries, tutors_by_group:)
-      unsent = entries.select { |e| arrived_entry?(e) && !e[:report]&.sent? }
+    def build_unsent_list(entries, care_groups_by_id:, tutors_by_group:)
+      unsent = entries.select { |e| e.state.locked_by_arrival? && !e.report&.sent? }
       unsent.sort_by! do |entry|
-        status = entry[:report]&.status
         [
-          UNSENT_STATUS_PRIORITY.fetch(status, 5),
-          entry[:student].campus_id,
-          entry[:student].care_group_id,
-          entry[:student].id
+          UNSENT_STATUS_PRIORITY.fetch(entry.report&.status, 5),
+          entry.campus_id,
+          entry.care_group_id,
+          entry.student.id
         ]
       end
 
       unsent.map do |entry|
-        student = entry[:student]
-        state = entry[:state]
-        report = entry[:report]
-        record = state.attendance_record
-        tutors = tutors_by_group.fetch(student.care_group_id, [])
+        record = entry.state.attendance_record
+        report = entry.report
 
-        {
-          student_id: student.id,
-          full_name: student.full_name,
-          nickname: student.nickname,
-          grade: student.grade,
-          campus_id: student.campus_id,
-          campus_name: student.campus.name,
-          care_group_id: student.care_group_id,
-          care_group_name: student.care_group.name,
-          school_class_name: student.school_class.full_name,
-          attendance_status: state.status,
-          attendance_status_label: state.status_label,
+        student_common_fields(entry, care_groups_by_id: care_groups_by_id, tutors_by_group: tutors_by_group).merge(
+          attendance_status: entry.state.status,
+          attendance_status_label: entry.state.status_label,
           arrived_at_label: Attendance::DailyState.format_time_label(record&.arrived_at),
           departed_at_label: Attendance::DailyState.format_time_label(record&.departed_at),
           daily_report_id: report&.id,
@@ -316,50 +322,50 @@ module Manager
           daily_report_status_label: DailyReport.status_label_for(report&.status),
           ai_fallback: report&.ai_fallback? || false,
           operator_name: report ? Attendance::DailyState.user_name(report.operator_user, fallback: "辅导老师") : nil,
-          responsible_tutors: tutors,
-          responsible_tutor_names_label: tutor_names_label(tutors),
-          can_proxy_send: student.in_care_on?(today: @today)
-        }
+          can_proxy_send: entry.student.in_care_on?(today: @today)
+        )
       end
     end
 
-    def build_unread_list(entries, tutors_by_group:)
-      unread = entries.select { |e| e[:report]&.sent? && !e[:report].parent_read? }
+    def build_unread_list(entries, care_groups_by_id:, tutors_by_group:)
+      unread = entries.select { |e| e.report&.sent? && !e.report.parent_read? }
       unread.sort_by! do |entry|
-        [ entry[:report].sent_at || Time.at(0), entry[:report].id ]
+        [ entry.report.sent_at || Time.at(0), entry.report.id ]
       end
 
       unread.map do |entry|
-        student = entry[:student]
-        report = entry[:report]
-        tutors = tutors_by_group.fetch(student.care_group_id, [])
-        bound_count = student.parent_student_bindings.size
+        report = entry.report
+        bound_count = entry.student.parent_student_bindings.size
 
-        {
+        student_common_fields(entry, care_groups_by_id: care_groups_by_id, tutors_by_group: tutors_by_group).merge(
           daily_report_id: report.id,
-          student_id: student.id,
-          full_name: student.full_name,
-          nickname: student.nickname,
-          grade: student.grade,
-          campus_id: student.campus_id,
-          campus_name: student.campus.name,
-          care_group_id: student.care_group_id,
-          care_group_name: student.care_group.name,
-          school_class_name: student.school_class.full_name,
           sent_at: report.sent_at&.iso8601,
           sent_at_label: Attendance::DailyState.format_time_label(report.sent_at),
           sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师"),
           bound_parent_count: bound_count,
-          has_bound_parents: bound_count > 0,
-          responsible_tutors: tutors,
-          responsible_tutor_names_label: tutor_names_label(tutors)
-        }
+          has_bound_parents: bound_count > 0
+        )
       end
     end
 
-    def arrived_entry?(entry)
-      entry[:state].status == Attendance::DailyState::STATUS_ARRIVED ||
-        entry[:state].status == Attendance::DailyState::STATUS_DEPARTED
+    def student_common_fields(entry, care_groups_by_id:, tutors_by_group:)
+      student = entry.student
+      group = care_groups_by_id[entry.care_group_id] || student.care_group
+      tutors = tutors_by_group.fetch(entry.care_group_id, [])
+
+      {
+        student_id: student.id,
+        full_name: student.full_name,
+        nickname: student.nickname,
+        grade: student.grade,
+        campus_id: group.campus_id,
+        campus_name: group.campus.name,
+        care_group_id: group.id,
+        care_group_name: group.name,
+        school_class_name: student.school_class.full_name,
+        responsible_tutors: tutors,
+        responsible_tutor_names_label: tutor_names_label(tutors)
+      }
     end
 
     def tutor_names_label(tutors)

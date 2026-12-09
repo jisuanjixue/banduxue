@@ -44,7 +44,7 @@ Component({
   },
 
   observers: {
-    "visible, studentId"(visible: boolean, studentId: number) {
+    "visible, studentId, reportDate"(visible: boolean, studentId: number) {
       if (visible && studentId > 0) {
         this.loadWorkspace();
       } else if (!visible) {

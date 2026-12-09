@@ -35,6 +35,7 @@ Page({
     deepLinkTab: "",
     deepLinkStudentId: 0,
     deepLinkDate: "",
+    managerRefreshNonce: 0,
     tutorRefreshNonce: 0,
     parentRefreshNonce: 0,
     headerTotalHeight: 68,
@@ -73,7 +74,13 @@ Page({
         return;
       }
 
-      if (fresh.user.active_role === "tutor") {
+      if (fresh.user.active_role === "manager") {
+        this.setData({
+          managerRefreshNonce: this.data.managerRefreshNonce + 1,
+          parentStudents: [],
+          selectedParentStudentId: 0
+        });
+      } else if (fresh.user.active_role === "tutor") {
         this.setData({
           tutorRefreshNonce: this.data.tutorRefreshNonce + 1,
           parentStudents: [],

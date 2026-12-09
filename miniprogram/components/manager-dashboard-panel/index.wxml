@@ -1,0 +1,335 @@
+<view class="dashboard-shell">
+  <!-- 顶栏：校区切换（全部校区 / 单校区）与日期回看 -->
+  <view class="card filter-card">
+    <view class="filter-head">
+      <view class="filter-title-row">
+        <svg-icon name="shield" color="#146C54" size="34" />
+        <text class="card-title">实时运营督办看板</text>
+      </view>
+      <view
+        class="refresh-icon-btn"
+        hover-class="btn-hover"
+        bindtap="onRefresh"
+        aria-label="刷新督办看板"
+      >
+        <svg-icon name="refresh" color="#146C54" size="32" />
+        <text class="refresh-label">刷新</text>
+      </view>
+    </view>
+
+    <!-- 校区筛选胶囊条 -->
+    <scroll-view class="campus-scroll" scroll-x="{{true}}" enable-flex="{{true}}">
+      <view class="campus-pill-row">
+        <view
+          class="campus-pill {{selectedCampusId === 0 ? 'campus-pill-active' : ''}}"
+          data-id="0"
+          hover-class="btn-hover"
+          bindtap="onSelectCampus"
+        >
+          <text>全部校区</text>
+        </view>
+        <view
+          wx:for="{{campuses}}"
+          wx:key="id"
+          class="campus-pill {{selectedCampusId === item.id ? 'campus-pill-active' : ''}}"
+          data-id="{{item.id}}"
+          hover-class="btn-hover"
+          bindtap="onSelectCampus"
+        >
+          <text>{{item.name}}</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- 日期选择器 -->
+    <view class="date-bar">
+      <view
+        class="date-step-btn"
+        hover-class="btn-hover"
+        bindtap="onPrevDate"
+        aria-label="查看前一天"
+      >
+        <svg-icon name="chevronLeft" color="#16231D" size="32" />
+      </view>
+
+      <picker
+        class="date-picker-wrap"
+        mode="date"
+        value="{{selectedDate}}"
+        end="{{todayDate}}"
+        bindchange="onPickDate"
+      >
+        <view class="date-center-pill" hover-class="btn-hover">
+          <svg-icon name="clock" color="#146C54" size="28" />
+          <text class="date-text num">{{selectedDate}}</text>
+          <text class="tag {{isToday ? 'tag-green' : 'tag-amber'}}">
+            {{isToday ? '今日实时' : '历史回看'}}
+          </text>
+        </view>
+      </picker>
+
+      <view
+        class="date-step-btn {{selectedDate >= todayDate ? 'date-step-disabled' : ''}}"
+        hover-class="{{selectedDate >= todayDate ? '' : 'btn-hover'}}"
+        bindtap="onNextDate"
+        aria-label="查看后一天"
+      >
+        <svg-icon
+          name="chevronRight"
+          color="{{selectedDate >= todayDate ? '#5F746A' : '#16231D'}}"
+          size="32"
+        />
+      </view>
+    </view>
+
+    <view wx:if="{{!isToday}}" class="date-reset-row">
+      <button
+        class="btn btn-secondary btn-block date-reset-btn"
+        hover-class="btn-hover"
+        bindtap="onResetToday"
+      >
+        <text>返回今日实时督办</text>
+      </button>
+    </view>
+
+    <view wx:if="{{selectedCareGroupId > 0}}" class="active-group-banner">
+      <text class="active-group-text">当前仅看晚托组：{{selectedCareGroupName}}</text>
+      <view class="active-group-clear" hover-class="btn-hover" bindtap="onClearCareGroupFilter">
+        <text>恢复全部组</text>
+      </view>
+    </view>
+
+    <view wx:if="{{errorMessage}}" class="inline-error">
+      <text>{{errorMessage}}</text>
+    </view>
+  </view>
+
+  <!-- 顶部四列等宽数字 KPI 指标卡（锁定 Variant A 原型规范） -->
+  <view class="kpi-section">
+    <view class="kpi-grid-4">
+      <view class="kpi-box">
+        <text class="kpi-val num">{{summary.total_in_care}}</text>
+        <text class="kpi-lbl">在托应到</text>
+      </view>
+      <view class="kpi-box">
+        <text class="kpi-val kpi-val-forest num">{{summary.arrived_count}}</text>
+        <text class="kpi-lbl">今日实到</text>
+      </view>
+      <view class="kpi-box">
+        <text class="kpi-val num">{{summary.leave_count}}</text>
+        <text class="kpi-lbl">在线请假</text>
+      </view>
+      <view class="kpi-box">
+        <text
+          class="kpi-val {{summary.unsent_report_count > 0 ? 'kpi-val-amber' : 'kpi-val-forest'}} num"
+        >
+          {{summary.sent_report_count}}/{{summary.expected_report_count}}
+        </text>
+        <text class="kpi-lbl">日报已发</text>
+      </view>
+    </view>
+
+    <!-- 二级运营率与离校/已读指标条 -->
+    <view class="secondary-metrics-strip">
+      <view class="metric-chip">
+        <text class="metric-chip-lbl">已离校</text>
+        <text class="metric-chip-val num">{{summary.departed_count}} 人</text>
+      </view>
+      <view class="metric-chip">
+        <text class="metric-chip-lbl">出勤率</text>
+        <text class="metric-chip-val num">{{summary.attendance_rate_percent}}%</text>
+      </view>
+      <view class="metric-chip">
+        <text class="metric-chip-lbl">发送率</text>
+        <text class="metric-chip-val num">{{summary.report_send_rate_percent}}%</text>
+      </view>
+      <view class="metric-chip">
+        <text class="metric-chip-lbl">家长已读</text>
+        <text class="metric-chip-val num">
+          {{summary.parent_read_count}}/{{summary.sent_report_count}}（{{summary.parent_read_rate_percent}}%）
+        </text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 行动卡 1：朱砂红高亮防漏发督办（已签到但未发日报） -->
+  <view class="card {{unsentStudents.length > 0 ? 'supervision-card-coral' : 'supervision-card-ok'}}">
+    <view class="card-header">
+      <view class="action-head-main">
+        <view class="action-title-row">
+          <svg-icon
+            name="{{unsentStudents.length > 0 ? 'alert' : 'check'}}"
+            color="{{unsentStudents.length > 0 ? '#C83E37' : '#146C54'}}"
+            size="34"
+          />
+          <text class="card-title">
+            防漏发督办：已签到但未发日报（<text class="num">{{unsentStudents.length}}</text> 人）
+          </text>
+        </view>
+        <text class="card-sub">每晚 20:00 前清零，店长可直接点进草稿代为核验发送</text>
+      </view>
+      <text class="tag {{unsentStudents.length > 0 ? 'tag-red' : 'tag-green'}}">
+        {{unsentStudents.length > 0 ? '待清零' : '零漏发'}}
+      </text>
+    </view>
+
+    <view wx:if="{{loading && unsentStudents.length === 0}}" class="empty-hint">
+      <text>正在同步实时督办名单...</text>
+    </view>
+
+    <view wx:elif="{{unsentStudents.length === 0}}" class="empty-ok-box">
+      <text class="empty-ok-text">
+        太棒了！当前筛选范围内所有已签到学员日报均已发送完毕，零漏发。
+      </text>
+    </view>
+
+    <view wx:else class="action-list">
+      <view wx:for="{{unsentStudents}}" wx:key="student_id" class="action-row">
+        <view class="action-row-info">
+          <view class="student-line">
+            <text class="student-name">{{item.full_name}}</text>
+            <text class="student-meta">
+              {{item.care_group_name}}{{selectedCampusId === 0 ? ' · ' + item.campus_name : ''}}
+            </text>
+          </view>
+
+          <view class="detail-line">
+            <text
+              class="tag {{item.ai_fallback ? 'tag-red' : (item.daily_report_status === 'ready_for_review' ? 'tag-amber' : 'tag-gray')}}"
+            >
+              {{item.daily_report_status_label}}
+            </text>
+            <text class="detail-sub num">
+              {{item.attendance_status_label}}{{item.arrived_at_label ? ' ' + item.arrived_at_label : ''}}
+            </text>
+          </view>
+
+          <text class="tutor-line">负责老师：{{item.responsible_tutor_names_label}}</text>
+        </view>
+
+        <button
+          class="btn {{item.can_proxy_send ? 'btn-primary' : 'btn-secondary'}} proxy-btn"
+          hover-class="btn-hover"
+          data-student-id="{{item.student_id}}"
+          bindtap="onOpenProxyReportDrawer"
+        >
+          <text>{{item.can_proxy_send ? '店长代审发送' : '查看草稿'}}</text>
+        </button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 行动卡 2：家长未读回执跟进 -->
+  <view class="card">
+    <view class="card-header">
+      <view class="action-head-main">
+        <view class="action-title-row">
+          <svg-icon
+            name="{{unreadReports.length > 0 ? 'clock' : 'check'}}"
+            color="{{unreadReports.length > 0 ? '#B45309' : '#146C54'}}"
+            size="34"
+          />
+          <text class="card-title">
+            家长未读回执跟进（<text class="num">{{unreadReports.length}}</text> 人）
+          </text>
+        </view>
+        <text class="card-sub">已发送但尚无任何绑定家长点开阅读的学员名单</text>
+      </view>
+      <text class="tag {{unreadReports.length > 0 ? 'tag-amber' : 'tag-green'}}">
+        {{unreadReports.length > 0 ? '待跟进' : '已全读'}}
+      </text>
+    </view>
+
+    <view wx:if="{{unreadReports.length === 0}}" class="empty-ok-box">
+      <text class="empty-ok-text">
+        所有已发送的每日学情日报均已有家长点开阅读。
+      </text>
+    </view>
+
+    <view wx:else class="action-list">
+      <view wx:for="{{unreadReports}}" wx:key="daily_report_id" class="action-row">
+        <view class="action-row-info">
+          <view class="student-line">
+            <text class="student-name">{{item.full_name}}</text>
+            <text class="student-meta">
+              {{item.care_group_name}}{{selectedCampusId === 0 ? ' · ' + item.campus_name : ''}}
+            </text>
+          </view>
+          <text class="detail-sub num">
+            发送于 {{item.sent_at_label || '--:--'}} · 发送人：{{item.sent_by_name}}
+          </text>
+          <text class="tutor-line">负责老师：{{item.responsible_tutor_names_label}}</text>
+        </view>
+
+        <text class="tag {{item.has_bound_parents ? 'tag-amber' : 'tag-red'}}">
+          {{item.has_bound_parents ? '待家长点开' : '未绑家长'}}
+        </text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 各晚托组今日日报完成进度条（滞后组置顶，可点击快捷筛选） -->
+  <view class="card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">各晚托组日报完成进度</text>
+        <text class="card-sub">滞后组自动置顶，点击任意晚托组可快速聚焦该组督办名单</text>
+      </view>
+      <text class="tag tag-gray num">{{careGroups.length}} 组</text>
+    </view>
+
+    <view wx:if="{{careGroups.length === 0}}" class="empty-hint">
+      <text>当前校区暂未配置晚托组，请前往“校区组织”新建。</text>
+    </view>
+
+    <view wx:else class="group-progress-list">
+      <view
+        wx:for="{{careGroups}}"
+        wx:key="care_group_id"
+        class="group-progress-item {{selectedCareGroupId === item.care_group_id ? 'group-progress-selected' : ''}}"
+        hover-class="btn-hover"
+        data-id="{{item.care_group_id}}"
+        bindtap="onToggleCareGroupFilter"
+      >
+        <view class="group-row-top">
+          <view class="group-name-wrap">
+            <text class="group-name">{{item.care_group_name}}</text>
+            <text wx:if="{{selectedCampusId === 0}}" class="group-campus-tag">
+              {{item.campus_name}}
+            </text>
+          </view>
+          <text
+            class="tag {{item.is_lagging ? 'tag-red' : (item.expected_report_count > 0 ? 'tag-green' : 'tag-gray')}}"
+          >
+            {{item.is_lagging ? '滞后 · 缺 ' + item.unsent_report_count + ' 份' : (item.expected_report_count > 0 ? '已发齐' : '暂未签到')}}
+          </text>
+        </view>
+
+        <text class="group-tutor-line">负责老师：{{item.responsible_tutor_names_label}}</text>
+
+        <view class="progress-track">
+          <view
+            class="progress-fill {{item.is_lagging ? 'progress-fill-lagging' : 'progress-fill-done'}}"
+            style="width: {{item.report_send_rate_percent}}%;"
+          />
+        </view>
+
+        <view class="group-metrics-row num">
+          <text>实到 {{item.arrived_count}}/{{item.total_in_care}}</text>
+          <text>日报 {{item.sent_report_count}}/{{item.expected_report_count}}（{{item.report_send_rate_percent}}%）</text>
+          <text>已读 {{item.parent_read_count}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 复用员工端 30 秒 AI 每日学情日报抽屉实现“店长代审发送”闭环 -->
+  <tutor-daily-report-drawer
+    visible="{{drawerVisible}}"
+    studentId="{{drawerStudentId}}"
+    reportDate="{{selectedDate}}"
+    bind:close="onCloseReportDrawer"
+    bind:updated="onReportUpdated"
+    bind:openshare="onRelayShareSheet"
+  />
+</view>

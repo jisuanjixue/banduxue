@@ -11,6 +11,7 @@ import {
   PinnedNextDayNote,
   StaffDailyReportPayload
 } from "../types/daily-report";
+import { ManagerSupervisionDashboardPayload } from "../types/supervision";
 import {
   AcceptInvitationPayload,
   FamilyMembersPayload,
@@ -849,6 +850,18 @@ export const ApiClient = {
     return requestJson<{ pinned_next_day_note: PinnedNextDayNote }>({
       method: "POST",
       path: `/staff/daily_reports/${reportId}/acknowledge_next_day_note`
+    });
+  },
+
+  fetchManagerSupervisionDashboard(params: {
+    campus_id?: number | null;
+    care_group_id?: number | null;
+    date?: string;
+  } = {}): Promise<ManagerSupervisionDashboardPayload> {
+    const query = buildQueryString(params as Record<string, unknown>);
+    return requestJson<ManagerSupervisionDashboardPayload>({
+      method: "GET",
+      path: `/manager/supervision_dashboard${query}`
     });
   }
 };

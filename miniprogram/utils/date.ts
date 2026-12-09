@@ -15,3 +15,13 @@ export function addDaysIsoDate(daysFromToday: number): string {
   date.setDate(date.getDate() + daysFromToday);
   return formatIsoDate(date);
 }
+
+export function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const parts = isoDate.split("-").map((p) => Number(p));
+  const base =
+    parts.length === 3 && parts.every((n) => Number.isFinite(n))
+      ? new Date(parts[0], parts[1] - 1, parts[2])
+      : new Date();
+  base.setDate(base.getDate() + deltaDays);
+  return formatIsoDate(base);
+}

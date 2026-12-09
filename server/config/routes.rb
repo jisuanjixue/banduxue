@@ -22,6 +22,7 @@ Rails.application.routes.draw do
       get "guest/workspace", to: "workspaces#guest"
 
       namespace :manager do
+        resource :supervision_dashboard, only: [ :show ]
         resources :campuses, only: [ :index, :create, :update ] do
           resources :school_classes, only: [ :index, :create ]
           resources :care_groups, only: [ :index, :create ]

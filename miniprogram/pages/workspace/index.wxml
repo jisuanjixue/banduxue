@@ -68,6 +68,12 @@
       </button>
     </view>
 
+    <manager-dashboard-panel
+      wx:elif="{{activeRole === 'manager' && activeTab === 'dashboard'}}"
+      refreshNonce="{{managerRefreshNonce}}"
+      bind:openshare="onOpenShareSheet"
+    />
+
     <manager-org-panel
       wx:elif="{{activeRole === 'manager' && activeTab === 'org'}}"
       bind:sessionchanged="bootstrapWorkspace"

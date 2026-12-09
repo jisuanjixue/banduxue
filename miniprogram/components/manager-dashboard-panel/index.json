@@ -1,0 +1,7 @@
+{
+  "component": true,
+  "usingComponents": {
+    "svg-icon": "../svg-icon/index",
+    "tutor-daily-report-drawer": "../tutor-daily-report-drawer/index"
+  }
+}

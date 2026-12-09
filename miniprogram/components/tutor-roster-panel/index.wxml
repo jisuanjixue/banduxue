@@ -150,26 +150,11 @@
       class="card roster-card {{item.status === 'leave' ? 'roster-card-leave' : ''}}"
     >
       <!-- 学员卡片最顶端高对比度琥珀色置顶明日叮嘱横幅（带提交家长称谓与右侧已知悉快捷消标） -->
-      <view
-        wx:if="{{item.pinned_next_day_note && !item.pinned_next_day_note.acknowledged}}"
-        class="pinned-note-banner"
-      >
-        <view class="pinned-note-main">
-          <svg-icon name="alert" color="#B45309" size="30" />
-          <text class="pinned-note-text">
-            置顶明日叮嘱（{{item.pinned_next_day_note.submitted_by_label}}）：{{item.pinned_next_day_note.content}}
-          </text>
-        </view>
-        <button
-          class="btn btn-secondary pinned-ack-btn"
-          hover-class="btn-hover"
-          disabled="{{submitting}}"
-          data-report-id="{{item.pinned_next_day_note.daily_report_id}}"
-          bindtap="onAcknowledgePinnedNote"
-        >
-          <text>已知悉</text>
-        </button>
-      </view>
+      <pinned-next-day-note-banner
+        note="{{item.pinned_next_day_note}}"
+        disabled="{{submitting}}"
+        bind:acknowledge="onAcknowledgePinnedNote"
+      />
 
       <!-- 多选模式勾选行（>= 88rpx 热区） -->
       <view

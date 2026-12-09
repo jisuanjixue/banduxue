@@ -233,7 +233,7 @@
             </text>
           </view>
 
-          <block wx:if="{{!readonlyExpiredNotice}}">
+          <block wx:if="{{summary.student.lifecycle_status === 'in_care'}}">
             <view class="reaction-row">
               <button
                 wx:for="{{reactionPresets}}"
@@ -253,7 +253,7 @@
               </button>
             </view>
 
-            <view class="next-day-note-box">
+            <view wx:if="{{dailyReport.can_edit_next_day_note}}" class="next-day-note-box">
               <text class="field-label">给辅导老师留一句“明日叮嘱”（次日自动置顶在老师卡片顶部）</text>
               <view class="note-input-row">
                 <input
@@ -273,20 +273,27 @@
                 </button>
               </view>
 
-              <view wx:if="{{dailyReport.next_day_note}}" class="note-saved-meta">
-                <text class="note-saved-text">
-                  当前叮嘱（{{dailyReport.next_day_note_by_label || '家长'}}）：{{dailyReport.next_day_note}}
-                </text>
-                <text class="tag {{dailyReport.next_day_note_acknowledged ? 'tag-green' : 'tag-amber'}}">
-                  {{dailyReport.next_day_note_acknowledged ? '老师已知悉' : '待次日老师查收'}}
-                </text>
-              </view>
-
               <view wx:if="{{noteError}}" class="inline-error">
                 <text>{{noteError}}</text>
               </view>
             </view>
+
+            <view wx:if="{{feedbackNotice}}" class="inline-notice">
+              <text>{{feedbackNotice}}</text>
+            </view>
+            <view wx:if="{{feedbackError}}" class="inline-error">
+              <text>{{feedbackError}}</text>
+            </view>
           </block>
+
+          <view wx:if="{{dailyReport.next_day_note}}" class="note-saved-meta">
+            <text class="note-saved-text">
+              明日叮嘱（{{dailyReport.next_day_note_by_label || '家长'}}）：{{dailyReport.next_day_note}}
+            </text>
+            <text class="tag {{dailyReport.next_day_note_acknowledged ? 'tag-green' : 'tag-amber'}}">
+              {{dailyReport.next_day_note_acknowledged ? '老师已知悉' : '待次日老师查收'}}
+            </text>
+          </view>
         </view>
       </block>
 

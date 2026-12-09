@@ -1,8 +1,8 @@
 module Api
   module V1
     module Parent
-      # Bound-parent read-only DailyReport endpoints.
-      # Strictly exposes ONLY `sent` reports (including historical reports for expired students).
+      # Bound-parent DailyReport viewing, read-receipt recording, quick reactions, and Next-Day Notes.
+      # Strictly exposes ONLY `sent` reports (and enforces read-only access for expired/archived students).
       class DailyReportsController < Api::V1::Parent::BaseController
         # GET /api/v1/parent/students/:student_id/daily_reports
         def index

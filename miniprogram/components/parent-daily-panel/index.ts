@@ -13,6 +13,8 @@ const QUICK_LEAVE_REASONS = [
   "今日家人提前接走"
 ];
 
+const DEFAULT_REACTION_PRESETS = ["老师辛苦了", "已阅，回家配合巩固"];
+
 function getTomorrowIsoDate(): string {
   return addDaysIsoDate(1);
 }
@@ -43,9 +45,11 @@ Component({
     dailyReport: null as DailyReportRecord | null,
     recentReports: [] as DailyReportSummaryItem[],
     readonlyExpiredNotice: null as ReadonlyExpiredNotice | null,
-    reactionPresets: ["老师辛苦了", "已阅，回家配合巩固"],
+    reactionPresets: DEFAULT_REACTION_PRESETS,
     nextDayNoteInput: "",
     noteError: "",
+    feedbackNotice: "",
+    feedbackError: "",
     submittingFeedback: false,
     showLeaveForm: false,
     leaveDate: getTodayIsoDate(),
@@ -138,9 +142,11 @@ Component({
           reactionPresets:
             activeReport?.reaction_presets && activeReport.reaction_presets.length > 0
               ? activeReport.reaction_presets
-              : ["老师辛苦了", "已阅，回家配合巩固"],
+              : DEFAULT_REACTION_PRESETS,
           nextDayNoteInput: activeReport?.next_day_note || "",
-          noteError: ""
+          noteError: "",
+          feedbackNotice: "",
+          feedbackError: ""
         });
       } catch (error) {
         const message =
@@ -183,7 +189,7 @@ Component({
         return;
       }
 
-      this.setData({ submittingFeedback: true, noteError: "", errorMessage: "", noticeMessage: "" });
+      this.setData({ submittingFeedback: true, noteError: "", feedbackError: "", feedbackNotice: "" });
       try {
         const res = await ApiClient.reactToDailyReport(
           this.properties.studentId,
@@ -192,11 +198,11 @@ Component({
         );
         this.setData({
           dailyReport: res.report,
-          noticeMessage: `已点亮“${reaction}”，辅导老师将实时收到您的暖心反馈。`
+          feedbackNotice: `已点亮“${reaction}”，辅导老师将实时收到您的暖心反馈。`
         });
       } catch (error) {
         this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "提交暖心反馈失败，请重试"
+          feedbackError: error instanceof ApiRequestError ? error.message : "提交暖心反馈失败，请重试"
         });
       } finally {
         this.setData({ submittingFeedback: false });
@@ -204,7 +210,7 @@ Component({
     },
 
     onNextDayNoteInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      this.setData({ nextDayNoteInput: event.detail?.value || "", noteError: "" });
+      this.setData({ nextDayNoteInput: event.detail?.value || "", noteError: "", feedbackError: "" });
     },
 
     async onSubmitNextDayNote() {
@@ -218,7 +224,7 @@ Component({
         return;
       }
 
-      this.setData({ submittingFeedback: true, noteError: "", errorMessage: "", noticeMessage: "" });
+      this.setData({ submittingFeedback: true, noteError: "", feedbackError: "", feedbackNotice: "" });
       try {
         const res = await ApiClient.saveDailyReportNextDayNote(
           this.properties.studentId,
@@ -228,7 +234,7 @@ Component({
         this.setData({
           dailyReport: res.report,
           nextDayNoteInput: res.report.next_day_note || trimmed,
-          noticeMessage: "明日叮嘱已提交，将在次日辅导老师点名与作业卡片最顶端高亮置顶。"
+          feedbackNotice: "明日叮嘱已提交，将在次日辅导老师点名与作业卡片最顶端高亮置顶。"
         });
       } catch (error) {
         this.setData({

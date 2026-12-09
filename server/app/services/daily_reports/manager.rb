@@ -267,7 +267,10 @@ module DailyReports
           student: DailyReports::Serializers.student_brief(student),
           requested_date: target_date&.iso8601,
           readonly_expired_notice: DailyReports::Serializers.expired_readonly_notice(student),
-          report: selected_report ? DailyReports::Serializers.parent_report(selected_report) : nil,
+          report: selected_report ? DailyReports::Serializers.parent_report(
+            selected_report,
+            can_edit_next_day_note: can_edit_next_day_note?(student: student, report: selected_report)
+          ) : nil,
           recent_reports: recent_reports.map { |r| DailyReports::Serializers.report_summary(r) }
         }
       end
@@ -286,13 +289,19 @@ module DailyReports
         {
           student: DailyReports::Serializers.student_brief(student),
           readonly_expired_notice: DailyReports::Serializers.expired_readonly_notice(student),
-          report: DailyReports::Serializers.parent_report(report)
+          report: DailyReports::Serializers.parent_report(
+            report,
+            can_edit_next_day_note: can_edit_next_day_note?(student: student, report: report)
+          )
         }
       end
 
       def react_as_parent!(access:, actor:, student_id:, report_id:, reaction:)
         student, binding_record = access.authorize_parent_student_binding!(student_id)
-        ensure_in_care!(student: student)
+        ensure_in_care!(
+          student: student,
+          message: "该学员当前未处于在托状态，历史每日学情日报仅支持只读浏览"
+        )
         report = find_parent_sent_report!(student: student, report_id: report_id)
 
         cleaned = reaction.to_s.strip
@@ -313,17 +322,31 @@ module DailyReports
           parent_reacted_by_label: label
         )
 
+        reloaded = report.reload
         {
           student: DailyReports::Serializers.student_brief(student),
           readonly_expired_notice: nil,
-          report: DailyReports::Serializers.parent_report(report.reload)
+          report: DailyReports::Serializers.parent_report(
+            reloaded,
+            can_edit_next_day_note: can_edit_next_day_note?(student: student, report: reloaded)
+          )
         }
       end
 
       def save_next_day_note!(access:, actor:, student_id:, report_id:, next_day_note:)
         student, binding_record = access.authorize_parent_student_binding!(student_id)
-        ensure_in_care!(student: student)
+        ensure_in_care!(
+          student: student,
+          message: "该学员当前未处于在托状态，历史每日学情日报仅支持只读浏览"
+        )
         report = find_parent_sent_report!(student: student, report_id: report_id)
+
+        unless latest_sent_report?(student: student, report: report)
+          raise DomainError.new(
+            code: "report_not_latest",
+            message: "仅可在最新一期已发送日报中提交或修改明日叮嘱，以确保次日准确置顶"
+          )
+        end
 
         cleaned = next_day_note.to_s.strip
         if cleaned.length < 2 || cleaned.length > DailyReport::MAX_NEXT_DAY_NOTE_LENGTH
@@ -351,10 +374,14 @@ module DailyReports
         end
         report.update!(attrs)
 
+        reloaded = report.reload
         {
           student: DailyReports::Serializers.student_brief(student),
           readonly_expired_notice: nil,
-          report: DailyReports::Serializers.parent_report(report.reload)
+          report: DailyReports::Serializers.parent_report(
+            reloaded,
+            can_edit_next_day_note: true
+          )
         }
       end
 
@@ -370,12 +397,15 @@ module DailyReports
           )
         end
 
-        unless report.next_day_note_acknowledged?
-          report.update!(
-            next_day_note_acknowledged_at: Time.current,
-            next_day_note_acknowledged_by_user: actor
+        now = Time.current
+        DailyReport
+          .where(id: report.id, status: DailyReport::STATUS_SENT, next_day_note_acknowledged_at: nil)
+          .where.not(next_day_note: [ nil, "" ])
+          .update_all(
+            next_day_note_acknowledged_at: now,
+            next_day_note_acknowledged_by_user_id: actor.id,
+            updated_at: now
           )
-        end
 
         {
           pinned_next_day_note: DailyReports::Serializers.pinned_next_day_note(report.reload)
@@ -390,13 +420,24 @@ module DailyReports
         student
       end
 
-      def ensure_in_care!(student:)
+      def ensure_in_care!(student:, message: "该学员当前未处于在托状态，暂不可采集或发送新的每日学情日报")
         return if student.in_care_on?(today: Date.current)
 
         raise DomainError.new(
           code: "student_not_in_care",
-          message: "该学员当前未处于在托状态，暂不可采集或发送新的每日学情日报"
+          message: message
         )
+      end
+
+      def latest_sent_report?(student:, report:)
+        !DailyReport.sent
+          .where(student_id: student.id)
+          .where("report_date > ?", report.report_date)
+          .exists?
+      end
+
+      def can_edit_next_day_note?(student:, report:)
+        student.in_care_on?(today: Date.current) && latest_sent_report?(student: student, report: report)
       end
 
       def ensure_not_sent!(report)
@@ -433,6 +474,7 @@ module DailyReports
 
       def record_first_read_if_needed!(report:, student:, binding:, actor:)
         return if report.nil? || !report.sent? || report.parent_read?
+        return unless student.in_care_on?(today: Date.current)
 
         now = Time.current
         label = format_parent_label(student: student, binding: binding, user: actor)
@@ -502,10 +544,6 @@ module DailyReports
             departed_time_label: Attendance::DailyState.format_time_label(attendance_record&.departed_at)
           },
           homework_summary: hw_summary,
-          pinned_next_day_note: DailyReports::NextDayNoteQuery.for_student(
-            student_id: student.id,
-            target_date: report_date
-          ),
           daily_report: DailyReports::Serializers.staff_report(
             report: report,
             student: student,

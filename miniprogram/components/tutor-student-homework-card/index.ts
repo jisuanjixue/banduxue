@@ -194,7 +194,7 @@ Component({
           await this.loadBoardForStudent(target.id);
         } else {
           this.clearStopwatchInterval();
-          this.setData({ items: [], summary: EMPTY_SUMMARY });
+          this.setData({ items: [], summary: EMPTY_SUMMARY, pinnedNextDayNote: null });
         }
       } catch (error) {
         this.setData({
@@ -262,6 +262,7 @@ Component({
         selectedStudentIndex: idx,
         selectedStudentLabel: this.data.studentLabels[idx] || target.full_name,
         selectedStudent: target,
+        pinnedNextDayNote: null,
         expandedDurationKey: "",
         showCustomForm: false,
         customError: "",

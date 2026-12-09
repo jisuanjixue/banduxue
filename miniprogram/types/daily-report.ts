@@ -41,6 +41,7 @@ export interface DailyReportRecord {
   status: DailyReportStatus;
   status_label: string;
   parent_visible: boolean;
+  can_edit_next_day_note?: boolean;
   voice_media_asset_id?: number | null;
   voice_signed_url?: string | null;
   voice_transcript?: string | null;
@@ -122,7 +123,6 @@ export interface StaffDailyReportPayload {
     departed_time_label: string | null;
   };
   homework_summary: StudentHomeworkSummary;
-  pinned_next_day_note?: PinnedNextDayNote | null;
   daily_report: DailyReportRecord;
   share_card: DailyReportShareCard | null;
 }

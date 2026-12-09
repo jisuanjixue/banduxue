@@ -41,7 +41,7 @@ module DailyReports
     end
 
     # Parent serializer: strictly excludes raw voice audio, raw voice_transcript, and raw tutor_notes.
-    def parent_report(report)
+    def parent_report(report, can_edit_next_day_note: false)
       {
         id: report.id,
         student_id: report.student_id,
@@ -51,6 +51,7 @@ module DailyReports
         status: report.status,
         status_label: report.status_label,
         parent_visible: true,
+        can_edit_next_day_note: can_edit_next_day_note,
         ai_highlight: report.ai_highlight.to_s,
         ai_detail: report.ai_detail.to_s,
         ai_advice: report.ai_advice.to_s,
@@ -109,8 +110,6 @@ module DailyReports
         grade_band_label: report.grade_band_label,
         ai_highlight: report.ai_highlight.to_s,
         photo_count: report.daily_report_photos.size,
-        parent_read: report.parent_read?,
-        parent_reaction: report.parent_reaction,
         sent_at: report.sent_at&.iso8601,
         sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师")
       }

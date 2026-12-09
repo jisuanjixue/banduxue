@@ -353,8 +353,8 @@ Component({
       this.triggerEvent("openshare", event.detail);
     },
 
-    async onAcknowledgePinnedNote(event: WechatMiniprogram.BaseEvent) {
-      const reportId = Number(event.currentTarget.dataset.reportId || 0);
+    async onAcknowledgePinnedNote(event: WechatMiniprogram.CustomEvent<{ reportId: number }>) {
+      const reportId = Number(event.detail?.reportId || 0);
       if (!reportId || this.data.submitting) {
         return;
       }

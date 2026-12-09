@@ -1,0 +1,16 @@
+<view wx:if="{{note && note.content && !note.acknowledged}}" class="pinned-note-banner">
+  <view class="pinned-note-main">
+    <svg-icon name="alert" color="#B45309" size="30" />
+    <text class="pinned-note-text">
+      置顶明日叮嘱（{{note.submitted_by_label}}）：{{note.content}}
+    </text>
+  </view>
+  <button
+    class="btn btn-secondary pinned-ack-btn"
+    hover-class="btn-hover"
+    disabled="{{disabled}}"
+    bindtap="onTapAcknowledge"
+  >
+    <text>已知悉</text>
+  </button>
+</view>

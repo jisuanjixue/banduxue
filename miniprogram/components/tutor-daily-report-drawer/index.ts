@@ -38,7 +38,8 @@ Component({
 
   lifetimes: {
     detached() {
-      this.cleanupRecorder();
+      this.cleanupRecorder(true);
+      this.clearPollingTimer();
     }
   },
 
@@ -47,7 +48,8 @@ Component({
       if (visible && studentId > 0) {
         this.loadWorkspace();
       } else if (!visible) {
-        this.cleanupRecorder();
+        this.cleanupRecorder(true);
+        this.clearPollingTimer();
       }
     }
   },
@@ -57,11 +59,62 @@ Component({
       return this.properties.reportDate || formatIsoDate(new Date());
     },
 
-    cleanupRecorder() {
+    clearPollingTimer() {
+      const self = this as unknown as { _pollTimer?: number };
+      if (self._pollTimer) {
+        clearTimeout(self._pollTimer);
+        self._pollTimer = undefined;
+      }
+    },
+
+    schedulePollIfGenerating(status: string, attempt = 0) {
+      this.clearPollingTimer();
+      if (status !== "ai_generating" || !this.properties.visible || attempt >= 12) {
+        this.setData({ generating: false });
+        return;
+      }
+      this.setData({ generating: true });
+      const self = this as unknown as { _pollTimer?: number };
+      self._pollTimer = setTimeout(async () => {
+        if (!this.properties.visible || !this.properties.studentId) {
+          return;
+        }
+        try {
+          const fresh = await ApiClient.fetchStaffDailyReport(
+            this.properties.studentId,
+            this.effectiveDate()
+          );
+          if (!this.properties.visible) {
+            return;
+          }
+          this.applyWorkspace(fresh);
+          if (fresh.daily_report.status === "ai_generating") {
+            this.schedulePollIfGenerating("ai_generating", attempt + 1);
+          } else {
+            this.setData({
+              generating: false,
+              noticeMessage:
+                fresh.daily_report.status === "ready_for_review"
+                  ? "AI 分学段日报草稿已生成，请人工核对并按需微调后点击确认发送。"
+                  : ""
+            });
+            this.triggerEvent("updated");
+          }
+        } catch (_err) {
+          this.setData({ generating: false });
+        }
+      }, 1500) as unknown as number;
+    },
+
+    cleanupRecorder(abortUpload = false) {
       const self = this as unknown as {
         _recTick?: number;
         _recorder?: WechatMiniprogram.RecorderManager;
+        _abortRecording?: boolean;
       };
+      if (abortUpload) {
+        self._abortRecording = true;
+      }
       if (self._recTick) {
         clearInterval(self._recTick);
         self._recTick = undefined;
@@ -85,6 +138,9 @@ Component({
       try {
         const payload = await ApiClient.fetchStaffDailyReport(studentId, this.effectiveDate());
         this.applyWorkspace(payload);
+        if (payload.daily_report.status === "ai_generating") {
+          this.schedulePollIfGenerating("ai_generating");
+        }
       } catch (error) {
         this.setData({
           errorMessage: error instanceof ApiRequestError ? error.message : "加载日报工作台失败"
@@ -94,16 +150,19 @@ Component({
       }
     },
 
-    applyWorkspace(payload: StaffDailyReportPayload) {
+    applyWorkspace(payload: StaffDailyReportPayload, options: { preserveDraftText?: boolean } = {}) {
       const rep = payload.daily_report;
-      this.setData({
+      const baseUpdate: Record<string, unknown> = {
         workspace: payload,
-        report: rep,
-        tutorNotes: rep.tutor_notes || "",
-        aiHighlight: rep.ai_highlight || "",
-        aiDetail: rep.ai_detail || "",
-        aiAdvice: rep.ai_advice || ""
-      });
+        report: rep
+      };
+      if (!options.preserveDraftText) {
+        baseUpdate.tutorNotes = rep.tutor_notes || "";
+        baseUpdate.aiHighlight = rep.ai_highlight || "";
+        baseUpdate.aiDetail = rep.ai_detail || "";
+        baseUpdate.aiAdvice = rep.ai_advice || "";
+      }
+      this.setData(baseUpdate);
     },
 
     onStopPropagation() {
@@ -111,24 +170,17 @@ Component({
     },
 
     onClose() {
-      this.cleanupRecorder();
+      this.cleanupRecorder(true);
+      this.clearPollingTimer();
       this.triggerEvent("close");
     },
 
-    onTutorNotesInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      this.setData({ tutorNotes: event.detail?.value || "", errorMessage: "" });
-    },
-
-    onHighlightInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      this.setData({ aiHighlight: event.detail?.value || "", errorMessage: "" });
-    },
-
-    onDetailInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      this.setData({ aiDetail: event.detail?.value || "", errorMessage: "" });
-    },
-
-    onAdviceInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      this.setData({ aiAdvice: event.detail?.value || "", errorMessage: "" });
+    onReportFieldInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      const field = String(event.currentTarget.dataset.field || "");
+      if (!field) {
+        return;
+      }
+      this.setData({ [field]: event.detail?.value || "", errorMessage: "" });
     },
 
     onPreviewPhoto(event: WechatMiniprogram.BaseEvent) {
@@ -164,7 +216,7 @@ Component({
               report_date: this.effectiveDate(),
               filePath: tempFilePath
             });
-            this.applyWorkspace(payload);
+            this.applyWorkspace(payload, { preserveDraftText: true });
             this.setData({ noticeMessage: "作业照片已加密保存，可按需点亮“设为书写样本”或“含错题”。" });
             this.triggerEvent("updated");
           } catch (error) {
@@ -200,7 +252,7 @@ Component({
           photoId,
           body
         );
-        this.applyWorkspace(payload);
+        this.applyWorkspace(payload, { preserveDraftText: true });
       } catch (error) {
         this.setData({
           errorMessage: error instanceof ApiRequestError ? error.message : "更新照片标记失败"
@@ -218,7 +270,7 @@ Component({
       this.setData({ busy: true, errorMessage: "" });
       try {
         const payload = await ApiClient.deleteDailyReportPhoto(this.properties.studentId, photoId);
-        this.applyWorkspace(payload);
+        this.applyWorkspace(payload, { preserveDraftText: true });
       } catch (error) {
         this.setData({
           errorMessage: error instanceof ApiRequestError ? error.message : "移除照片失败"
@@ -228,18 +280,16 @@ Component({
       }
     },
 
-    onToggleVoiceRecord() {
-      if (this.data.busy) {
+    onStartVoiceRecord() {
+      if (this.data.busy || this.data.recording) {
         return;
       }
       const self = this as unknown as {
         _recTick?: number;
         _recorder?: WechatMiniprogram.RecorderManager;
+        _abortRecording?: boolean;
       };
-      if (this.data.recording) {
-        self._recorder?.stop();
-        return;
-      }
+      self._abortRecording = false;
 
       const recorder = wx.getRecorderManager();
       self._recorder = recorder;
@@ -249,7 +299,7 @@ Component({
           self._recTick = undefined;
         }
         this.setData({ recording: false, recordSeconds: 0 });
-        if (!res.tempFilePath) {
+        if (self._abortRecording || !this.properties.visible || !res.tempFilePath) {
           return;
         }
         this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
@@ -258,7 +308,7 @@ Component({
             report_date: this.effectiveDate(),
             filePath: res.tempFilePath
           });
-          this.applyWorkspace(payload);
+          this.applyWorkspace(payload, { preserveDraftText: true });
           this.setData({ noticeMessage: "口语点评语音已私有保存，点击“AI 生成分学段草稿”自动转写润色。" });
         } catch (error) {
           this.setData({
@@ -270,7 +320,7 @@ Component({
       });
 
       recorder.onError(() => {
-        this.cleanupRecorder();
+        this.cleanupRecorder(true);
         this.setData({ errorMessage: "麦克风录音暂不可用，请检查权限或直接在下方输入简短要点。" });
       });
 
@@ -279,7 +329,22 @@ Component({
         this.setData({ recordSeconds: this.data.recordSeconds + 1 });
       }, 1000) as unknown as number;
 
-      recorder.start({ duration: 30000, format: "mp3" });
+      recorder.start({ duration: 15000, format: "mp3" });
+    },
+
+    onStopVoiceRecord() {
+      if (!this.data.recording) {
+        return;
+      }
+      const self = this as unknown as { _recorder?: WechatMiniprogram.RecorderManager };
+      self._recorder?.stop();
+    },
+
+    onCancelVoiceRecord() {
+      if (!this.data.recording) {
+        return;
+      }
+      this.cleanupRecorder(true);
     },
 
     async onGenerateDraft() {
@@ -293,18 +358,26 @@ Component({
           tutor_notes: this.data.tutorNotes
         });
         this.applyWorkspace(payload);
-        if (payload.daily_report.status === "ready_for_review") {
+        if (payload.daily_report.status === "ai_generating") {
+          this.setData({ noticeMessage: "后台正在转写语音并生成分学段日报草稿，请稍候..." });
+          this.schedulePollIfGenerating("ai_generating");
+        } else if (payload.daily_report.status === "ready_for_review") {
           this.setData({
+            generating: false,
             noticeMessage: "AI 分学段日报草稿已生成，请人工核对并按需微调后点击确认发送。"
           });
+          this.triggerEvent("updated");
+        } else {
+          this.setData({ generating: false });
+          this.triggerEvent("updated");
         }
-        this.triggerEvent("updated");
       } catch (error) {
         this.setData({
+          generating: false,
           errorMessage: error instanceof ApiRequestError ? error.message : "生成日报草稿失败，请套用标准模板"
         });
       } finally {
-        this.setData({ busy: false, generating: false });
+        this.setData({ busy: false });
       }
     },
 
@@ -369,6 +442,8 @@ Component({
       if (!shareCard) {
         return;
       }
+      // Close the high z-index drawer first so the workspace share sheet renders on top.
+      this.onClose();
       this.triggerEvent("openshare", { payload: buildDailyReportSharePayload(shareCard) });
     }
   }

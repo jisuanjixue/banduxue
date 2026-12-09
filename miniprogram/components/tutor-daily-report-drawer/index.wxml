@@ -30,6 +30,7 @@
         <view class="badge-strip">
           <text class="tag tag-green">已匹配 {{report.grade_band_label}}</text>
           <text wx:if="{{report.status === 'sent'}}" class="tag tag-green">已发送家长</text>
+          <text wx:elif="{{report.status === 'ai_generating'}}" class="tag tag-amber">AI 正在生成草稿...</text>
           <text wx:elif="{{report.status === 'ai_fallback'}}" class="tag tag-red">AI 超时·手动降级待发</text>
           <text wx:else class="tag tag-amber">未经人工确认家长不可见</text>
         </view>
@@ -154,11 +155,13 @@
               class="btn {{recording ? 'btn-amber' : 'btn-secondary'}} voice-btn"
               hover-class="btn-hover"
               disabled="{{busy}}"
-              bindtap="onToggleVoiceRecord"
+              bindlongpress="onStartVoiceRecord"
+              bindtouchend="onStopVoiceRecord"
+              bindtouchcancel="onCancelVoiceRecord"
             >
               <svg-icon name="mic" color="{{recording ? '#78350F' : '#146C54'}}" size="30" />
               <text class="num">
-                {{recording ? '录音中(' + recordSeconds + 's) · 点击完成上传' : (report.voice_media_asset_id ? '已录语音 · 点击重录' : '点击录制约 10 秒口语点评')}}
+                {{recording ? '正在录音(' + recordSeconds + 's) · 松开完成上传' : (report.voice_media_asset_id ? '已录语音 · 长按重录 10 秒点评' : '按住录制约 10 秒口语点评')}}
               </text>
             </button>
           </view>
@@ -173,8 +176,9 @@
             value="{{tutorNotes}}"
             maxlength="500"
             auto-height="true"
+            data-field="tutorNotes"
             placeholder="也可直接输入简短要点（例如：数学竖式计算很快，有一道进位粗心已当场订正）"
-            bindinput="onTutorNotesInput"
+            bindinput="onReportFieldInput"
           />
 
           <view class="gen-btn-row">
@@ -207,8 +211,9 @@
             maxlength="1000"
             auto-height="true"
             disabled="{{report.status === 'sent'}}"
+            data-field="aiHighlight"
             placeholder="点击上方“AI 生成分学段草稿”或“套用标准模板”自动填入，也可直接手写"
-            bindinput="onHighlightInput"
+            bindinput="onReportFieldInput"
           />
 
           <text class="field-label section-gap">分科辅导与习惯/错因详情</text>
@@ -218,8 +223,9 @@
             maxlength="1500"
             auto-height="true"
             disabled="{{report.status === 'sent'}}"
+            data-field="aiDetail"
             placeholder="记录今日分科辅导、书写习惯或错题订正情况"
-            bindinput="onDetailInput"
+            bindinput="onReportFieldInput"
           />
 
           <text class="field-label section-gap">高情商家庭配合小建议</text>
@@ -229,8 +235,9 @@
             maxlength="1000"
             auto-height="true"
             disabled="{{report.status === 'sent'}}"
+            data-field="aiAdvice"
             placeholder="给家长一条温暖具体的居家配合建议"
-            bindinput="onAdviceInput"
+            bindinput="onReportFieldInput"
           />
         </view>
 

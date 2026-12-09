@@ -145,8 +145,20 @@ module Access
           media_asset.uploaded_by_id == user.id || media_asset.owner_user_id == user.id
         end
       elsif parent?
+        return false if media_asset.category == "voice_comment"
+
         if media_asset.student_id.present?
-          bound_student_ids.include?(media_asset.student_id)
+          return false unless bound_student_ids.include?(media_asset.student_id)
+
+          # Block bound parents from signing unsent DailyReport draft photos directly.
+          attached_report_statuses = DailyReportPhoto.joins(:daily_report)
+            .where(media_asset_id: media_asset.id)
+            .pluck("daily_reports.status")
+          if attached_report_statuses.any? && attached_report_statuses.none? { |st| st == DailyReport::STATUS_SENT }
+            return false
+          end
+
+          true
         else
           media_asset.owner_user_id == user.id || media_asset.uploaded_by_id == user.id
         end

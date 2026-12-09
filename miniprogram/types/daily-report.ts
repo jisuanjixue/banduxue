@@ -30,19 +30,19 @@ export interface DailyReportRecord {
   status: DailyReportStatus;
   status_label: string;
   parent_visible: boolean;
-  voice_media_asset_id: number | null;
-  voice_signed_url: string | null;
-  voice_transcript: string | null;
-  tutor_notes: string;
+  voice_media_asset_id?: number | null;
+  voice_signed_url?: string | null;
+  voice_transcript?: string | null;
+  tutor_notes?: string;
   ai_highlight: string;
   ai_detail: string;
   ai_advice: string;
-  ai_fallback_reason: string | null;
-  ai_fallback_message: string | null;
-  used_standard_template: boolean;
+  ai_fallback_reason?: string | null;
+  ai_fallback_message?: string | null;
+  used_standard_template?: boolean;
   homework_summary_snapshot: Partial<StudentHomeworkSummary>;
   photos: DailyReportPhotoItem[];
-  max_photos: number;
+  max_photos?: number;
   sent_by_name: string | null;
   sent_at: string | null;
 }
@@ -98,11 +98,6 @@ export interface StaffDailyReportPayload {
   };
   homework_summary: StudentHomeworkSummary;
   daily_report: DailyReportRecord;
-  standard_template_preview: {
-    highlight: string;
-    detail: string;
-    advice: string;
-  };
   share_card: DailyReportShareCard | null;
 }
 

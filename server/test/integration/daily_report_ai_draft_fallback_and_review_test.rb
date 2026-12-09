@@ -65,7 +65,8 @@ class DailyReportAiDraftFallbackAndReviewTest < ActionDispatch::IntegrationTest
       params: { report_date: today, file: build_audio("comment_grade3.mp3") },
       headers: auth_headers(fixture[:tutor_a_token])
     assert_response :created
-    assert json_body.dig("daily_report", "voice_media_asset_id").present?
+    voice_asset_id = json_body.dig("daily_report", "voice_media_asset_id")
+    assert voice_asset_id.present?
 
     # 5) Trigger async AI draft generation (Solid Queue runs inline in test env)
     post "/api/v1/staff/students/#{fixture[:stu_grade3].id}/daily_report/generate",
@@ -90,7 +91,8 @@ class DailyReportAiDraftFallbackAndReviewTest < ActionDispatch::IntegrationTest
     assert_equal "ready_for_review", json_body.dig("daily_report", "status")
     assert_includes json_body.dig("daily_report", "ai_highlight"), "习惯"
 
-    # 6) HARD INVARIANT: unsent drafts NEVER notify parents and NEVER appear on parent endpoints
+    # 6) HARD INVARIANT: unsent drafts NEVER notify parents, NEVER appear on parent endpoints,
+    #    and bound parents CANNOT sign unsent draft photos or raw tutor voice assets directly!
     assert_equal 0, WechatGateway.adapter.sent_template_messages.size
 
     get "/api/v1/parent/students/#{fixture[:stu_grade3].id}/daily_reports",
@@ -104,13 +106,23 @@ class DailyReportAiDraftFallbackAndReviewTest < ActionDispatch::IntegrationTest
       headers: auth_headers(fixture[:mom_token])
     assert_response :not_found
 
+    get "/api/v1/media_assets/#{first_photo['media_asset_id']}/signed_url",
+      headers: auth_headers(fixture[:mom_token])
+    assert_response :forbidden
+    assert_equal "media_access_denied", json_body["code"]
+
+    get "/api/v1/media_assets/#{voice_asset_id}/signed_url",
+      headers: auth_headers(fixture[:mom_token])
+    assert_response :forbidden
+    assert_equal "media_access_denied", json_body["code"]
+
     # 7) Tutor edits & explicitly confirms sending -> status becomes sent + notifies BOTH bound parents (Mom & Dad)
     post "/api/v1/staff/students/#{fixture[:stu_grade3].id}/daily_report/confirm_send",
       params: {
         report_date: today,
         ai_highlight: "乐乐今天晚托专注度很高，30 分钟高质量完成数学作业！",
         ai_detail: "竖式进位易错点已当场剖析错因并独立订正过关。",
-        ai_advice: "回家后可表扬孩子主动验算的好习惯。"
+        ai_advice: "回家后可表扬乐乐主动验算的好习惯。"
       },
       headers: auth_headers(fixture[:tutor_a_token]),
       as: :json
@@ -120,13 +132,18 @@ class DailyReportAiDraftFallbackAndReviewTest < ActionDispatch::IntegrationTest
     assert json_body.dig("share_card", "path").present?
     assert_equal 2, WechatGateway.adapter.sent_template_messages.size
 
-    # 8) Bound parent now sees full sent report with 15-minute private signed URLs for all 3 photos
+    # 8) Bound parent now sees full sent report with 15-minute private signed URLs for all 3 photos,
+    #    and raw tutor voice/notes remain strictly excluded from parent payload and media signing!
     get "/api/v1/parent/students/#{fixture[:stu_grade3].id}/daily_reports",
       params: { date: today },
       headers: auth_headers(fixture[:mom_token])
     assert_response :ok
     assert_equal draft_id, json_body.dig("report", "id")
     assert_equal "sent", json_body.dig("report", "status")
+    assert_nil json_body.dig("report", "voice_signed_url")
+    assert_nil json_body.dig("report", "voice_transcript")
+    assert_nil json_body.dig("report", "tutor_notes")
+    assert_equal 30, json_body.dig("report", "homework_summary_snapshot", "total_duration_minutes")
     assert_equal 3, json_body.dig("report", "photos").size
     first_signed_url = json_body.dig("report", "photos", 0, "signed_url")
     assert_equal false, json_body.dig("report", "photos", 0, "storage_public")
@@ -136,6 +153,12 @@ class DailyReportAiDraftFallbackAndReviewTest < ActionDispatch::IntegrationTest
     get first_signed_url
     assert_response :ok
     assert_equal VALID_PNG, response.body.b
+
+    # Raw voice recording stays forbidden to parents even after report is sent
+    get "/api/v1/media_assets/#{voice_asset_id}/signed_url",
+      headers: auth_headers(fixture[:mom_token])
+    assert_response :forbidden
+    assert_equal "media_access_denied", json_body["code"]
 
     # 9) Tutor roster reflects the sent daily_report_status on the student card
     get "/api/v1/tutor/attendances",

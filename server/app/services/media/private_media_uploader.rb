@@ -48,10 +48,7 @@ module Media
     end
 
     def self.read_and_validate_audio!(uploaded_file)
-      io = uploaded_file.respond_to?(:tempfile) ? uploaded_file.tempfile : uploaded_file
-      io.rewind if io.respond_to?(:rewind)
-      bytes = io.read.to_s.b
-      io.rewind if io.respond_to?(:rewind)
+      bytes = Security::ContentModerationGuard.read_uploaded_bytes(uploaded_file)
 
       if bytes.empty?
         raise DomainError.new(code: "empty_audio_file", message: "录制的语音文件为空，请重新按住录音")

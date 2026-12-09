@@ -202,7 +202,9 @@
 }
 
 .photo-remove-btn {
-  min-height: 60rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
+  padding: 0 12rpx;
   font-size: 24rpx;
   color: var(--coral-ink);
   font-weight: 600;

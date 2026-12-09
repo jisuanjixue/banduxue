@@ -247,6 +247,12 @@
   gap: 18rpx;
 }
 
+.report-metrics-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
 .report-body-paper {
   padding: 20rpx 22rpx;
   border-radius: var(--radius-sm);

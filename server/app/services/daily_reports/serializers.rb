@@ -1,0 +1,131 @@
+module DailyReports
+  # Dedicated JSON serializer separating Staff workspace views (which include raw voice,
+  # tutor notes, and draft state) from Parent views (which strictly expose only sent,
+  # teacher-confirmed content and signed photo URLs).
+  module Serializers
+    module_function
+
+    def staff_report(report:, student:, report_date:)
+      band = report ? report.grade_band : DailyReport.grade_band_for(student.grade)
+      status = report ? report.status : DailyReport::STATUS_COLLECTING
+      voice_url =
+        if report&.voice_media_asset&.file&.attached?
+          report.voice_media_asset.issue_signed_url[:signed_url]
+        end
+
+      {
+        id: report&.id,
+        student_id: student.id,
+        report_date: report_date.iso8601,
+        grade_band: band,
+        grade_band_label: DailyReport.grade_band_label(band),
+        status: status,
+        status_label: DailyReport.status_label_for(status),
+        parent_visible: report&.sent? || false,
+        voice_media_asset_id: report&.voice_media_asset_id,
+        voice_signed_url: voice_url,
+        voice_transcript: report&.voice_transcript,
+        tutor_notes: report&.tutor_notes.to_s,
+        ai_highlight: report&.ai_highlight.to_s,
+        ai_detail: report&.ai_detail.to_s,
+        ai_advice: report&.ai_advice.to_s,
+        ai_fallback_reason: report&.ai_fallback_reason,
+        ai_fallback_message: report&.ai_fallback_message,
+        used_standard_template: report&.used_standard_template || false,
+        homework_summary_snapshot: report&.homework_summary_snapshot || {},
+        photos: report ? report.daily_report_photos.map { |p| photo(p) } : [],
+        max_photos: DailyReport::MAX_PHOTOS,
+        sent_by_name: Attendance::DailyState.user_name(report&.sent_by_user, fallback: "辅导老师"),
+        sent_at: report&.sent_at&.iso8601
+      }
+    end
+
+    # Parent serializer: strictly excludes raw voice audio, raw voice_transcript, and raw tutor_notes.
+    def parent_report(report)
+      {
+        id: report.id,
+        student_id: report.student_id,
+        report_date: report.report_date.iso8601,
+        grade_band: report.grade_band,
+        grade_band_label: report.grade_band_label,
+        status: report.status,
+        status_label: report.status_label,
+        parent_visible: true,
+        ai_highlight: report.ai_highlight.to_s,
+        ai_detail: report.ai_detail.to_s,
+        ai_advice: report.ai_advice.to_s,
+        homework_summary_snapshot: report.homework_summary_snapshot || {},
+        photos: report.daily_report_photos.map { |p| photo(p) },
+        sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师"),
+        sent_at: report.sent_at&.iso8601
+      }
+    end
+
+    def report_summary(report)
+      {
+        id: report.id,
+        report_date: report.report_date.iso8601,
+        grade_band: report.grade_band,
+        grade_band_label: report.grade_band_label,
+        ai_highlight: report.ai_highlight.to_s,
+        photo_count: report.daily_report_photos.size,
+        sent_at: report.sent_at&.iso8601,
+        sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师")
+      }
+    end
+
+    def photo(photo_record)
+      asset = photo_record.media_asset
+      signed = asset&.file&.attached? ? asset.issue_signed_url : nil
+      {
+        id: photo_record.id,
+        media_asset_id: photo_record.media_asset_id,
+        is_handwriting_sample: photo_record.is_handwriting_sample,
+        contains_mistake: photo_record.contains_mistake,
+        position: photo_record.position,
+        storage_public: ActiveStorage::Blob.service.public?,
+        signed_url: signed&.dig(:signed_url),
+        expires_in_seconds: signed&.dig(:expires_in_seconds),
+        expires_at: signed&.dig(:expires_at)
+      }
+    end
+
+    def student_brief(student)
+      today = Date.current
+      {
+        id: student.id,
+        full_name: student.full_name,
+        nickname: student.nickname,
+        grade: student.grade,
+        campus_id: student.campus_id,
+        campus_name: student.campus.name,
+        campus_contact_phone: student.campus.contact_phone,
+        school_class_name: student.school_class.full_name,
+        care_group_name: student.care_group.name,
+        lifecycle_status: student.effective_lifecycle_status(today: today),
+        lifecycle_label: student.lifecycle_label(today: today),
+        care_expires_on: student.care_expires_on.iso8601
+      }
+    end
+
+    def expired_readonly_notice(student)
+      return nil unless student.effective_lifecycle_status(today: Date.current) == Student::EXPIRED
+
+      {
+        title: "温情留存只读模式",
+        message: "#{student.nickname}的托管周期已于 #{student.care_expires_on.iso8601} 结束。您仍可随时回看全部历史每日学情日报与成长档案，如需续期恢复每日记录，请联系#{student.campus.name}（#{student.campus.contact_phone}）。",
+        campus_name: student.campus.name,
+        contact_phone: student.campus.contact_phone,
+        care_expires_on: student.care_expires_on.iso8601
+      }
+    end
+
+    def share_card(student:, report:)
+      {
+        title: "【每日学情日报】#{student.nickname} #{report.report_date.iso8601} 晚托学习与习惯反馈",
+        summary: report.ai_highlight.to_s.slice(0, 60),
+        path: "/pages/workspace/index?tab=daily&student_id=#{student.id}&date=#{report.report_date.iso8601}"
+      }
+    end
+  end
+end

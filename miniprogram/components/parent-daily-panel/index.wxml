@@ -178,6 +178,18 @@
       </view>
 
       <block wx:if="{{dailyReport}}">
+        <view class="report-metrics-strip num">
+          <text wx:if="{{summary.attendance.arrived_time_label}}" class="tag tag-gray">
+            到校 {{summary.attendance.arrived_time_label}}
+          </text>
+          <text wx:if="{{dailyReport.homework_summary_snapshot.total_count}}" class="tag tag-green">
+            作业完成 {{dailyReport.homework_summary_snapshot.completed_count || 0}}/{{dailyReport.homework_summary_snapshot.total_count}} 项
+          </text>
+          <text wx:if="{{dailyReport.homework_summary_snapshot.total_duration_minutes}}" class="tag tag-amber">
+            作业用时 {{dailyReport.homework_summary_snapshot.total_duration_minutes}} 分钟
+          </text>
+        </view>
+
         <view class="report-body-paper">
           <view class="report-block">
             <text class="report-block-label">今日亮点与效率点评</text>

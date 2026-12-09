@@ -105,8 +105,9 @@ Component({
           return;
         }
         let activeReport = reportPayload.report;
+        let resolvedSummary = summary;
         let resolvedDate = summary.attendance_date;
-        // For expired students landing on today (with no new today report), auto-display their latest historical report.
+        // For expired students landing on today (with no new today report), auto-load BOTH attendance & report for their latest historical date.
         if (
           !activeReport &&
           reportPayload.readonly_expired_notice &&
@@ -114,14 +115,18 @@ Component({
           (!dateStr || dateStr === this.data.todayDate)
         ) {
           const latestDate = reportPayload.recent_reports[0].report_date;
-          const latestPayload = await ApiClient.fetchParentDailyReports(studentId, latestDate);
+          const [latestSummary, latestPayload] = await Promise.all([
+            ApiClient.fetchParentAttendance(studentId, latestDate),
+            ApiClient.fetchParentDailyReports(studentId, latestDate)
+          ]);
           if (this.properties.studentId === studentId) {
+            resolvedSummary = latestSummary;
             activeReport = latestPayload.report;
             resolvedDate = latestDate;
           }
         }
         this.setData({
-          summary,
+          summary: resolvedSummary,
           selectedDate: resolvedDate,
           dailyReport: activeReport,
           recentReports: reportPayload.recent_reports || [],

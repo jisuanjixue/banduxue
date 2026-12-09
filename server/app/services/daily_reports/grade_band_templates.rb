@@ -2,6 +2,8 @@ module DailyReports
   # Owns grade-band (1-2 vs 3-6) standard fallback comment templates and AI prompt construction
   # so tutors are never blocked when AiGateway times out (>15s) or errors during evening rush hour.
   module GradeBandTemplates
+    DEFAULT_ADVICE = "回家后请多肯定学员的专注与进步，早点休息养足精神。"
+
     module_function
 
     def standard_template(student:, homework_summary: {}, attendance_record: nil)
@@ -29,14 +31,14 @@ module DailyReports
       if band == DailyReport::GRADE_BAND_LOWER
         {
           highlight: "#{nickname}#{arrived_text}整体习惯表现稳定，#{progress_text}坐姿与握笔姿势保持良好。",
-          detail: "今日重点跟进了书写工整度、口算准确度与自主检查习惯，孩子能够听从引导逐项落实并保持桌面整洁。",
+          detail: "今日重点跟进了书写工整度、口算准确度与自主检查习惯，#{nickname}能够听从引导逐项落实并保持桌面整洁。",
           advice: "回家后可多给予具体表扬（如字迹整洁、主动收拾文具），睡前轻松阅读 10–15 分钟，早点休息。"
         }
       else
         {
           highlight: "#{nickname}#{arrived_text}晚托学习节奏清晰，#{progress_text}各科任务推进井然有序。",
-          detail: "分科辅导与错因巩固：针对今日作业中的易错题与薄弱知识点，老师已引导孩子复盘错因并当场订正检查，审题规范度有所提升。",
-          advice: "回家后建议请孩子口头复述今天收获最大的一道题目思路，强化独立复查习惯，保证充足睡眠。"
+          detail: "分科辅导与错因巩固：针对今日作业中的易错题与薄弱知识点，老师已引导#{nickname}复盘错因并当场订正检查，审题规范度有所提升。",
+          advice: "回家后建议请#{nickname}口头复述今天收获最大的一道题目思路，强化独立复查习惯，保证充足睡眠。"
         }
       end
     end

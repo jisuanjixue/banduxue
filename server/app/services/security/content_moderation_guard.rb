@@ -48,8 +48,16 @@ module Security
       result
     end
 
+    def self.read_uploaded_bytes(uploaded_file)
+      io = uploaded_file.respond_to?(:tempfile) ? uploaded_file.tempfile : uploaded_file
+      io.rewind if io.respond_to?(:rewind)
+      bytes = io.read.to_s.b
+      io.rewind if io.respond_to?(:rewind)
+      bytes
+    end
+
     def self.verify_image!(uploaded_file:, user:)
-      bytes = read_file_bytes(uploaded_file)
+      bytes = read_uploaded_bytes(uploaded_file)
       result = WechatGateway.check_image_safety(
         bytes: bytes,
         content_type: uploaded_file.content_type.presence || "application/octet-stream",
@@ -66,14 +74,5 @@ module Security
 
       bytes
     end
-
-    def self.read_file_bytes(uploaded_file)
-      io = uploaded_file.respond_to?(:tempfile) ? uploaded_file.tempfile : uploaded_file
-      io.rewind if io.respond_to?(:rewind)
-      bytes = io.read.to_s.b
-      io.rewind if io.respond_to?(:rewind)
-      bytes
-    end
-    private_class_method :read_file_bytes
   end
 end

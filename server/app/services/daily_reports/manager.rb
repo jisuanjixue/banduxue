@@ -220,7 +220,7 @@ module DailyReports
             status: DailyReport::STATUS_SENT,
             ai_highlight: final_highlight,
             ai_detail: final_detail,
-            ai_advice: final_advice.presence || "回家后请多肯定孩子的认真与进步，早点休息。",
+            ai_advice: final_advice.presence || DailyReports::GradeBandTemplates::DEFAULT_ADVICE,
             ai_fallback_reason: nil,
             ai_fallback_message: nil,
             homework_summary_snapshot: hw_summary,
@@ -233,9 +233,7 @@ module DailyReports
         DailyReports::SendNotificationJob.perform_later(daily_report_id: report.id)
 
         reloaded = reload_report(report.id)
-        build_staff_payload(student: student, report_date: report_date, report: reloaded).merge(
-          share_card: build_share_card(student: student, report: reloaded)
-        )
+        build_staff_payload(student: student, report_date: report_date, report: reloaded)
       end
 
       def parent_index(access:, student_id:, date: nil)
@@ -257,11 +255,11 @@ module DailyReports
         recent_reports = sent_scope.limit(30).to_a
 
         {
-          student: serialize_student_brief(student),
+          student: DailyReports::Serializers.student_brief(student),
           requested_date: target_date&.iso8601,
-          readonly_expired_notice: build_expired_readonly_notice(student),
-          report: selected_report ? serialize_report(selected_report, include_signed_urls: true) : nil,
-          recent_reports: recent_reports.map { |r| serialize_report_summary(r) }
+          readonly_expired_notice: DailyReports::Serializers.expired_readonly_notice(student),
+          report: selected_report ? DailyReports::Serializers.parent_report(selected_report) : nil,
+          recent_reports: recent_reports.map { |r| DailyReports::Serializers.report_summary(r) }
         }
       end
 
@@ -280,9 +278,9 @@ module DailyReports
         end
 
         {
-          student: serialize_student_brief(student),
-          readonly_expired_notice: build_expired_readonly_notice(student),
-          report: serialize_report(report, include_signed_urls: true)
+          student: DailyReports::Serializers.student_brief(student),
+          readonly_expired_notice: DailyReports::Serializers.expired_readonly_notice(student),
+          report: DailyReports::Serializers.parent_report(report)
         }
       end
 
@@ -356,7 +354,7 @@ module DailyReports
 
         {
           report_date: report_date.iso8601,
-          student: serialize_student_brief(student),
+          student: DailyReports::Serializers.student_brief(student),
           attendance_summary: {
             status: daily_state.status,
             status_label: daily_state.status_label,
@@ -364,142 +362,12 @@ module DailyReports
             departed_time_label: Attendance::DailyState.format_time_label(attendance_record&.departed_at)
           },
           homework_summary: hw_summary,
-          daily_report: report ? serialize_report(report, include_signed_urls: true) : serialize_empty_shell(student: student, report_date: report_date),
-          standard_template_preview: DailyReports::GradeBandTemplates.standard_template(
+          daily_report: DailyReports::Serializers.staff_report(
+            report: report,
             student: student,
-            homework_summary: hw_summary,
-            attendance_record: attendance_record
+            report_date: report_date
           ),
-          share_card: report&.sent? ? build_share_card(student: student, report: report) : nil
-        }
-      end
-
-      def serialize_empty_shell(student:, report_date:)
-        band = DailyReport.grade_band_for(student.grade)
-        {
-          id: nil,
-          student_id: student.id,
-          report_date: report_date.iso8601,
-          grade_band: band,
-          grade_band_label: DailyReport.grade_band_label(band),
-          status: DailyReport::STATUS_COLLECTING,
-          status_label: DailyReport.status_label_for(DailyReport::STATUS_COLLECTING),
-          parent_visible: false,
-          voice_media_asset_id: nil,
-          voice_signed_url: nil,
-          voice_transcript: nil,
-          tutor_notes: "",
-          ai_highlight: "",
-          ai_detail: "",
-          ai_advice: "",
-          ai_fallback_reason: nil,
-          ai_fallback_message: nil,
-          used_standard_template: false,
-          homework_summary_snapshot: {},
-          photos: [],
-          max_photos: DailyReport::MAX_PHOTOS,
-          sent_by_name: nil,
-          sent_at: nil
-        }
-      end
-
-      def serialize_report(report, include_signed_urls:)
-        voice_url = nil
-        if include_signed_urls && report.voice_media_asset&.file&.attached?
-          voice_url = report.voice_media_asset.issue_signed_url[:signed_url]
-        end
-
-        {
-          id: report.id,
-          student_id: report.student_id,
-          report_date: report.report_date.iso8601,
-          grade_band: report.grade_band,
-          grade_band_label: report.grade_band_label,
-          status: report.status,
-          status_label: report.status_label,
-          parent_visible: report.sent?,
-          voice_media_asset_id: report.voice_media_asset_id,
-          voice_signed_url: voice_url,
-          voice_transcript: report.voice_transcript,
-          tutor_notes: report.tutor_notes.to_s,
-          ai_highlight: report.ai_highlight.to_s,
-          ai_detail: report.ai_detail.to_s,
-          ai_advice: report.ai_advice.to_s,
-          ai_fallback_reason: report.ai_fallback_reason,
-          ai_fallback_message: report.ai_fallback_message,
-          used_standard_template: report.used_standard_template,
-          homework_summary_snapshot: report.homework_summary_snapshot,
-          photos: report.daily_report_photos.map { |p| serialize_photo(p, include_signed_urls: include_signed_urls) },
-          max_photos: DailyReport::MAX_PHOTOS,
-          sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师"),
-          sent_at: report.sent_at&.iso8601
-        }
-      end
-
-      def serialize_report_summary(report)
-        {
-          id: report.id,
-          report_date: report.report_date.iso8601,
-          grade_band: report.grade_band,
-          grade_band_label: report.grade_band_label,
-          ai_highlight: report.ai_highlight.to_s,
-          photo_count: report.daily_report_photos.size,
-          sent_at: report.sent_at&.iso8601,
-          sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师")
-        }
-      end
-
-      def serialize_photo(photo, include_signed_urls:)
-        asset = photo.media_asset
-        signed = include_signed_urls && asset&.file&.attached? ? asset.issue_signed_url : nil
-        {
-          id: photo.id,
-          media_asset_id: photo.media_asset_id,
-          is_handwriting_sample: photo.is_handwriting_sample,
-          contains_mistake: photo.contains_mistake,
-          position: photo.position,
-          storage_public: ActiveStorage::Blob.service.public?,
-          signed_url: signed&.dig(:signed_url),
-          expires_in_seconds: signed&.dig(:expires_in_seconds),
-          expires_at: signed&.dig(:expires_at)
-        }
-      end
-
-      def serialize_student_brief(student)
-        today = Date.current
-        {
-          id: student.id,
-          full_name: student.full_name,
-          nickname: student.nickname,
-          grade: student.grade,
-          campus_id: student.campus_id,
-          campus_name: student.campus.name,
-          campus_contact_phone: student.campus.contact_phone,
-          school_class_name: student.school_class.full_name,
-          care_group_name: student.care_group.name,
-          lifecycle_status: student.effective_lifecycle_status(today: today),
-          lifecycle_label: student.lifecycle_label(today: today),
-          care_expires_on: student.care_expires_on.iso8601
-        }
-      end
-
-      def build_expired_readonly_notice(student)
-        return nil unless student.effective_lifecycle_status(today: Date.current) == Student::EXPIRED
-
-        {
-          title: "温情留存只读模式",
-          message: "#{student.nickname}的托管周期已于 #{student.care_expires_on.iso8601} 结束。您仍可随时回看全部历史每日学情日报与成长档案，如需续期恢复每日记录，请联系#{student.campus.name}（#{student.campus.contact_phone}）。",
-          campus_name: student.campus.name,
-          contact_phone: student.campus.contact_phone,
-          care_expires_on: student.care_expires_on.iso8601
-        }
-      end
-
-      def build_share_card(student:, report:)
-        {
-          title: "【每日学情日报】#{student.nickname} #{report.report_date.iso8601} 晚托学习与习惯反馈",
-          summary: report.ai_highlight.to_s.slice(0, 60),
-          path: "/pages/workspace/index?tab=daily&student_id=#{student.id}&date=#{report.report_date.iso8601}"
+          share_card: report&.sent? ? DailyReports::Serializers.share_card(student: student, report: report) : nil
         }
       end
 

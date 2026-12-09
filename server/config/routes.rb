@@ -40,6 +40,12 @@ Rails.application.routes.draw do
       namespace :tutor do
         resource :organization, only: [ :show ]
         resources :students, only: [ :index ]
+        resources :attendances, only: [ :index ] do
+          collection do
+            post :check_in
+            post :check_out
+          end
+        end
       end
 
       namespace :staff do
@@ -53,6 +59,8 @@ Rails.application.routes.draw do
         resources :students, only: [ :index, :show ] do
           resources :family_members, only: [ :index, :destroy ]
           post :family_invitations, to: "family_members#create_invitation"
+          resource :attendance, only: [ :show ], controller: "attendances"
+          resources :leave_requests, only: [ :create, :destroy ]
         end
       end
 

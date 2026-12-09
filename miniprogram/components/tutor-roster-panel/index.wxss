@@ -1,0 +1,273 @@
+.tutor-roster-root {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.toolbar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.toolbar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.toolbar-label {
+  margin-bottom: 0;
+}
+
+.toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.group-picker {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-box {
+  min-height: 88rpx;
+  padding: 0 20rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.picker-text {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-top-btn {
+  flex-shrink: 0;
+  padding: 0 24rpx;
+}
+
+.cover-audit-banner {
+  padding: 18rpx 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--amber-soft);
+  border: 2rpx solid var(--amber-warm);
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+}
+
+.cover-audit-text {
+  flex: 1;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--amber-ink);
+  line-height: 1.45;
+}
+
+.kpi-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 12rpx;
+}
+
+.kpi-cell {
+  flex: 1;
+  padding: 14rpx 8rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.kpi-val {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+  line-height: 1.2;
+}
+
+.kpi-val-green {
+  color: var(--forest-primary);
+}
+
+.kpi-lbl {
+  font-size: 22rpx;
+  color: var(--ink-secondary);
+}
+
+.toolbar-sub-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.sub-action-btn {
+  flex: 1;
+}
+
+.sub-action-refresh {
+  flex-shrink: 0;
+  padding: 0 24rpx;
+}
+
+.batch-select-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  background-color: var(--surface);
+  border-color: var(--forest-primary);
+}
+
+.batch-btn-row {
+  display: flex;
+  gap: 12rpx;
+}
+
+.batch-half-btn {
+  flex: 1;
+  padding: 0 16rpx;
+  font-size: 26rpx;
+}
+
+.section-empty-copy {
+  font-size: 26rpx;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.roster-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.roster-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.roster-card-leave {
+  background-color: var(--surface-subtle);
+  border-color: var(--border-subtle);
+}
+
+.leave-muted-title {
+  color: var(--ink-muted);
+}
+
+.select-row {
+  min-height: 88rpx;
+  padding: 0 16rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--paper-bg);
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.check-box {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 10rpx;
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.check-box-active {
+  background-color: var(--forest-primary);
+  border-color: var(--forest-primary);
+}
+
+.select-row-label {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+
+.roster-card-head {
+  margin-bottom: 0;
+}
+
+.student-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.student-name-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.leave-reason-box {
+  padding: 16rpx 18rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  border: 2rpx solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.leave-reason-label {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.leave-reason-text {
+  font-size: 26rpx;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.audit-meta {
+  padding: 12rpx 16rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--paper-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.audit-line {
+  font-size: 24rpx;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.action-btn-grow {
+  flex: 1;
+  min-width: 240rpx;
+}
+
+.action-btn-share {
+  flex: 1;
+  min-width: 220rpx;
+}

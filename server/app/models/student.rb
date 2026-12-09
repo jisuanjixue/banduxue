@@ -11,6 +11,8 @@ class Student < ApplicationRecord
   has_many :parent_student_bindings, dependent: :destroy
   has_many :bound_parents, through: :parent_student_bindings, source: :user
   has_many :parent_binding_invitations, dependent: :destroy
+  has_many :leave_requests, dependent: :destroy
+  has_many :attendance_records, dependent: :destroy
 
   before_validation :normalize_fields
   before_validation :sync_lifecycle_with_expiry_date

@@ -3,10 +3,11 @@
     "app-header": "../../components/app-header/index",
     "role-tabbar": "../../components/role-tabbar/index",
     "svg-icon": "../../components/svg-icon/index",
-    "expiring-alert-banner": "../../components/expiring-alert-banner/index",
     "manager-org-panel": "../../components/manager-org-panel/index",
     "manager-students-panel": "../../components/manager-students-panel/index",
     "parent-child-switcher": "../../components/parent-child-switcher/index",
-    "parent-family-panel": "../../components/parent-family-panel/index"
+    "parent-family-panel": "../../components/parent-family-panel/index",
+    "parent-daily-panel": "../../components/parent-daily-panel/index",
+    "tutor-roster-panel": "../../components/tutor-roster-panel/index"
   }
 }

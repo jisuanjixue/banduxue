@@ -1,0 +1,229 @@
+import { ApiClient, ApiRequestError } from "../../services/api";
+import { ParentAttendancePayload } from "../../types/attendance";
+
+const QUICK_LEAVE_REASONS = [
+  "今晚家庭聚餐请假一天",
+  "身体略有不适在家休息",
+  "今日家人提前接走"
+];
+
+function getTodayIsoDate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+Component({
+  properties: {
+    studentId: {
+      type: Number,
+      value: 0
+    },
+    initialDate: {
+      type: String,
+      value: ""
+    },
+    refreshNonce: {
+      type: Number,
+      value: 0
+    }
+  },
+
+  data: {
+    loading: false,
+    submitting: false,
+    todayDate: getTodayIsoDate(),
+    selectedDate: getTodayIsoDate(),
+    summary: null as ParentAttendancePayload | null,
+    showLeaveForm: false,
+    leaveDate: getTodayIsoDate(),
+    leaveReason: "",
+    leaveReasonError: "",
+    quickReasons: QUICK_LEAVE_REASONS,
+    noticeMessage: "",
+    errorMessage: ""
+  },
+
+  lifetimes: {
+    attached() {
+      const today = getTodayIsoDate();
+      const targetDate = this.properties.initialDate || today;
+      this.setData({
+        todayDate: today,
+        selectedDate: targetDate,
+        leaveDate: targetDate >= today ? targetDate : today
+      });
+      if (this.properties.studentId > 0) {
+        this.loadAttendance(this.properties.studentId, targetDate);
+      }
+    }
+  },
+
+  observers: {
+    "studentId, refreshNonce"(studentId: number) {
+      if (studentId > 0) {
+        this.setData({
+          showLeaveForm: false,
+          leaveReasonError: "",
+          noticeMessage: "",
+          errorMessage: ""
+        });
+        this.loadAttendance(studentId, this.data.selectedDate);
+      }
+    },
+    initialDate(dateStr: string) {
+      if (dateStr && dateStr !== this.data.selectedDate) {
+        this.setData({ selectedDate: dateStr });
+        if (this.properties.studentId > 0) {
+          this.loadAttendance(this.properties.studentId, dateStr);
+        }
+      }
+    }
+  },
+
+  methods: {
+    async loadAttendance(studentId: number, dateStr?: string) {
+      if (!studentId) {
+        return;
+      }
+      this.setData({ loading: true, errorMessage: "" });
+      try {
+        const summary = await ApiClient.fetchParentAttendance(studentId, dateStr || undefined);
+        this.setData({
+          summary,
+          selectedDate: summary.attendance_date
+        });
+      } catch (error) {
+        const message =
+          error instanceof ApiRequestError ? error.message : "加载学员到离校动态失败，请稍后重试";
+        this.setData({ errorMessage: message });
+      } finally {
+        this.setData({ loading: false });
+      }
+    },
+
+    onDateChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      const dateStr = event.detail?.value;
+      if (!dateStr) {
+        return;
+      }
+      this.setData({
+        selectedDate: dateStr,
+        leaveDate: dateStr >= this.data.todayDate ? dateStr : this.data.todayDate,
+        showLeaveForm: false,
+        noticeMessage: "",
+        errorMessage: ""
+      });
+      this.loadAttendance(this.properties.studentId, dateStr);
+    },
+
+    onRefreshAttendance() {
+      this.setData({ noticeMessage: "", errorMessage: "" });
+      this.loadAttendance(this.properties.studentId, this.data.selectedDate);
+    },
+
+    onOpenLeaveForm() {
+      const targetDate =
+        this.data.selectedDate >= this.data.todayDate ? this.data.selectedDate : this.data.todayDate;
+      this.setData({
+        showLeaveForm: true,
+        leaveDate: targetDate,
+        leaveReason: this.data.summary?.leave_request?.reason || "",
+        leaveReasonError: "",
+        noticeMessage: "",
+        errorMessage: ""
+      });
+    },
+
+    onCloseLeaveForm() {
+      this.setData({
+        showLeaveForm: false,
+        leaveReasonError: ""
+      });
+    },
+
+    onLeaveDateChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      const dateStr = event.detail?.value;
+      if (dateStr) {
+        this.setData({ leaveDate: dateStr });
+      }
+    },
+
+    onLeaveReasonInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      this.setData({
+        leaveReason: event.detail?.value || "",
+        leaveReasonError: ""
+      });
+    },
+
+    onPickQuickReason(event: WechatMiniprogram.TouchEvent) {
+      const text = String(event.currentTarget.dataset.reason || "");
+      if (!text) {
+        return;
+      }
+      this.setData({
+        leaveReason: text,
+        leaveReasonError: ""
+      });
+    },
+
+    async onSubmitLeave() {
+      if (this.data.submitting) {
+        return;
+      }
+      const trimmed = this.data.leaveReason.trim();
+      if (trimmed.length < 2) {
+        this.setData({ leaveReasonError: "请至少输入 2 个字的请假原因说明" });
+        return;
+      }
+      if (trimmed.length > 200) {
+        this.setData({ leaveReasonError: "请假原因说明最多填写 200 个字符" });
+        return;
+      }
+
+      this.setData({ submitting: true, leaveReasonError: "", errorMessage: "", noticeMessage: "" });
+      try {
+        const res = await ApiClient.submitLeaveRequest(this.properties.studentId, {
+          attendance_date: this.data.leaveDate,
+          reason: trimmed
+        });
+        this.setData({
+          summary: res.attendance_summary,
+          selectedDate: res.attendance_summary.attendance_date,
+          showLeaveForm: false,
+          leaveReason: "",
+          noticeMessage: "请假申请已提交，辅导老师今日点名名单将实时同步标灰。"
+        });
+      } catch (error) {
+        const message =
+          error instanceof ApiRequestError ? error.message : "提交请假申请失败，请稍后重试";
+        this.setData({ leaveReasonError: message });
+      } finally {
+        this.setData({ submitting: false });
+      }
+    },
+
+    async onCancelLeave() {
+      const leaveId = this.data.summary?.leave_request?.id;
+      if (!leaveId || this.data.submitting) {
+        return;
+      }
+      this.setData({ submitting: true, errorMessage: "", noticeMessage: "" });
+      try {
+        const res = await ApiClient.cancelLeaveRequest(this.properties.studentId, leaveId);
+        this.setData({
+          summary: res.attendance_summary,
+          noticeMessage: "已取消该日期的请假申请，学员已恢复正常晚托接校状态。"
+        });
+      } catch (error) {
+        const message =
+          error instanceof ApiRequestError ? error.message : "取消请假失败，请稍后重试";
+        this.setData({ errorMessage: message });
+      } finally {
+        this.setData({ submitting: false });
+      }
+    }
+  }
+});

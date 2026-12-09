@@ -1,0 +1,328 @@
+import { ApiClient, ApiRequestError } from "../../services/api";
+import {
+  AttendanceShareCard,
+  TutorAvailableCareGroup,
+  TutorRosterItem,
+  TutorRosterPayload,
+  TutorSelectedCareGroup
+} from "../../types/attendance";
+import { StudentItem } from "../../types/student";
+
+interface DecoratedRosterItem extends TutorRosterItem {
+  selected: boolean;
+  selectable_for_batch: boolean;
+}
+
+Component({
+  properties: {
+    refreshNonce: {
+      type: Number,
+      value: 0
+    }
+  },
+
+  data: {
+    loading: false,
+    submitting: false,
+    attendanceDate: "",
+    currentOperatorName: "",
+    selectedCareGroup: null as TutorSelectedCareGroup | null,
+    availableCareGroups: [] as TutorAvailableCareGroup[],
+    careGroupOptions: [] as string[],
+    selectedCareGroupIndex: 0,
+    summary: {
+      total_in_care: 0,
+      pending_count: 0,
+      leave_count: 0,
+      arrived_count: 0,
+      departed_count: 0
+    },
+    expiringSoonStudents: [] as StudentItem[],
+    items: [] as DecoratedRosterItem[],
+    multiSelectMode: false,
+    selectedStudentIds: [] as number[],
+    selectedPendingCount: 0,
+    selectedArrivedCount: 0,
+    noticeMessage: "",
+    errorMessage: ""
+  },
+
+  lifetimes: {
+    attached() {
+      this.loadRoster();
+    }
+  },
+
+  observers: {
+    refreshNonce(val: number) {
+      if (val > 0) {
+        const currentId = this.data.selectedCareGroup?.id;
+        this.loadRoster(currentId);
+      }
+    }
+  },
+
+  methods: {
+    async loadRoster(careGroupId?: number) {
+      this.setData({ loading: true, errorMessage: "" });
+      try {
+        const payload = await ApiClient.fetchTutorAttendances(
+          careGroupId ? { care_group_id: careGroupId } : {}
+        );
+        this.applyRosterPayload(payload);
+      } catch (error) {
+        const message =
+          error instanceof ApiRequestError ? error.message : "加载今日出勤名单失败，请稍后重试";
+        this.setData({ errorMessage: message });
+      } finally {
+        this.setData({ loading: false });
+      }
+    },
+
+    applyRosterPayload(payload: TutorRosterPayload) {
+      const groups = payload.available_care_groups || [];
+      const careGroupOptions = groups.map((g) => {
+        const tag = g.is_own_group ? "（本组）" : "（同校区临时顶班代管）";
+        return `${g.name}${tag}`;
+      });
+      const selectedId = payload.selected_care_group?.id || 0;
+      const idx = groups.findIndex((g) => g.id === selectedId);
+
+      // Retain only valid selections that are still pending or arrived
+      const validIds = new Set(
+        (payload.items || [])
+          .filter((item) => item.status === "pending" || item.status === "arrived")
+          .map((item) => item.student_id)
+      );
+      const nextSelectedIds = this.data.selectedStudentIds.filter((id) => validIds.has(id));
+      const decorated = this.decorateItems(payload.items || [], nextSelectedIds);
+      const counts = this.computeSelectedCounts(decorated);
+
+      this.setData({
+        attendanceDate: payload.attendance_date,
+        currentOperatorName: payload.current_operator?.display_name || "当前辅导老师",
+        selectedCareGroup: payload.selected_care_group,
+        availableCareGroups: groups,
+        careGroupOptions,
+        selectedCareGroupIndex: idx >= 0 ? idx : 0,
+        summary: payload.summary,
+        expiringSoonStudents: payload.expiring_soon_students || [],
+        items: decorated,
+        selectedStudentIds: nextSelectedIds,
+        selectedPendingCount: counts.pending,
+        selectedArrivedCount: counts.arrived
+      });
+    },
+
+    decorateItems(items: TutorRosterItem[], selectedIds: number[]): DecoratedRosterItem[] {
+      const selectedSet = new Set(selectedIds);
+      return items.map((item) => ({
+        ...item,
+        selected: selectedSet.has(item.student_id),
+        selectable_for_batch: item.status === "pending" || item.status === "arrived"
+      }));
+    },
+
+    computeSelectedCounts(items: DecoratedRosterItem[]): { pending: number; arrived: number } {
+      let pending = 0;
+      let arrived = 0;
+      items.forEach((item) => {
+        if (!item.selected) {
+          return;
+        }
+        if (item.status === "pending") {
+          pending += 1;
+        } else if (item.status === "arrived") {
+          arrived += 1;
+        }
+      });
+      return { pending, arrived };
+    },
+
+    onCareGroupChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      const idx = Number(event.detail?.value || 0);
+      const target = this.data.availableCareGroups[idx];
+      if (!target) {
+        return;
+      }
+      this.setData({
+        selectedCareGroupIndex: idx,
+        multiSelectMode: false,
+        selectedStudentIds: [],
+        selectedPendingCount: 0,
+        selectedArrivedCount: 0,
+        noticeMessage: "",
+        errorMessage: ""
+      });
+      this.loadRoster(target.id);
+    },
+
+    onToggleMultiSelectMode() {
+      const next = !this.data.multiSelectMode;
+      const cleared = next ? this.data.selectedStudentIds : [];
+      const decorated = this.decorateItems(this.data.items, cleared);
+      const counts = this.computeSelectedCounts(decorated);
+      this.setData({
+        multiSelectMode: next,
+        selectedStudentIds: cleared,
+        items: decorated,
+        selectedPendingCount: counts.pending,
+        selectedArrivedCount: counts.arrived,
+        noticeMessage: "",
+        errorMessage: ""
+      });
+    },
+
+    onToggleSelectStudent(event: WechatMiniprogram.TouchEvent) {
+      const studentId = Number(event.currentTarget.dataset.id || 0);
+      if (!studentId) {
+        return;
+      }
+      const exists = this.data.selectedStudentIds.includes(studentId);
+      const nextIds = exists
+        ? this.data.selectedStudentIds.filter((id) => id !== studentId)
+        : [...this.data.selectedStudentIds, studentId];
+      const decorated = this.decorateItems(this.data.items, nextIds);
+      const counts = this.computeSelectedCounts(decorated);
+      this.setData({
+        selectedStudentIds: nextIds,
+        items: decorated,
+        selectedPendingCount: counts.pending,
+        selectedArrivedCount: counts.arrived
+      });
+    },
+
+    async onSingleCheckIn(event: WechatMiniprogram.TouchEvent) {
+      const studentId = Number(event.currentTarget.dataset.id || 0);
+      if (!studentId || this.data.submitting) {
+        return;
+      }
+      await this.runAttendanceAction("check_in", { student_id: studentId });
+    },
+
+    async onSingleCheckOut(event: WechatMiniprogram.TouchEvent) {
+      const studentId = Number(event.currentTarget.dataset.id || 0);
+      if (!studentId || this.data.submitting) {
+        return;
+      }
+      await this.runAttendanceAction("check_out", { student_id: studentId });
+    },
+
+    async onBatchCheckInAllPending() {
+      if (this.data.submitting) {
+        return;
+      }
+      const pendingIds = this.data.items
+        .filter((item) => item.status === "pending")
+        .map((item) => item.student_id);
+
+      if (pendingIds.length === 0) {
+        this.setData({
+          noticeMessage: "当前晚托组没有待接校签到的学员（已请假学员已自动跳过）。",
+          errorMessage: ""
+        });
+        return;
+      }
+
+      await this.runAttendanceAction("check_in", { student_ids: pendingIds });
+    },
+
+    async onBatchSelectedCheckIn() {
+      if (this.data.submitting) {
+        return;
+      }
+      const targetIds = this.data.items
+        .filter((item) => item.selected && item.status === "pending")
+        .map((item) => item.student_id);
+      if (targetIds.length === 0) {
+        this.setData({ errorMessage: "请先勾选至少一位“待接校”学员" });
+        return;
+      }
+      await this.runAttendanceAction("check_in", { student_ids: targetIds }, true);
+    },
+
+    async onBatchSelectedCheckOut() {
+      if (this.data.submitting) {
+        return;
+      }
+      const targetIds = this.data.items
+        .filter((item) => item.selected && item.status === "arrived")
+        .map((item) => item.student_id);
+      if (targetIds.length === 0) {
+        this.setData({ errorMessage: "请先勾选至少一位“已安全到校”学员" });
+        return;
+      }
+      await this.runAttendanceAction("check_out", { student_ids: targetIds }, true);
+    },
+
+    async runAttendanceAction(
+      mode: "check_in" | "check_out",
+      payload: { student_id?: number; student_ids?: number[] },
+      exitMultiSelect = false
+    ) {
+      this.setData({ submitting: true, errorMessage: "", noticeMessage: "" });
+      try {
+        const res =
+          mode === "check_in"
+            ? await ApiClient.checkInStudents({
+                ...payload,
+                attendance_date: this.data.attendanceDate || undefined
+              })
+            : await ApiClient.checkOutStudents({
+                ...payload,
+                attendance_date: this.data.attendanceDate || undefined
+              });
+
+        const verb = mode === "check_in" ? "已安全到校签到" : "已离校签退";
+        const skipPart =
+          res.skipped_items.length > 0 ? `，自动跳过 ${res.skipped_items.length} 位` : "";
+        const notice = `已为 ${res.updated_count} 位学员完成${verb}${skipPart}，微信通知已发往对应全体已绑定家长。`;
+
+        if (exitMultiSelect) {
+          this.setData({
+            multiSelectMode: false,
+            selectedStudentIds: [],
+            selectedPendingCount: 0,
+            selectedArrivedCount: 0
+          });
+        }
+
+        await this.loadRoster(this.data.selectedCareGroup?.id);
+        this.setData({ noticeMessage: notice });
+      } catch (error) {
+        const message =
+          error instanceof ApiRequestError ? error.message : "更新出勤状态失败，请稍后重试";
+        this.setData({ errorMessage: message });
+      } finally {
+        this.setData({ submitting: false });
+      }
+    },
+
+    onShareAttendanceCard(event: WechatMiniprogram.TouchEvent) {
+      const studentId = Number(event.currentTarget.dataset.id || 0);
+      const item = this.data.items.find((row) => row.student_id === studentId);
+      if (!item) {
+        return;
+      }
+      const card: AttendanceShareCard = item.share_card;
+      this.triggerEvent("sharenotice", {
+        card,
+        studentNickname: item.nickname,
+        statusLabel: item.status_label
+      });
+    },
+
+    onInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {
+      const studentId = Number(event.currentTarget.dataset.id || 0);
+      if (!studentId) {
+        return;
+      }
+      this.triggerEvent("inviteprimary", { studentId });
+    },
+
+    onRefreshRoster() {
+      this.setData({ noticeMessage: "", errorMessage: "" });
+      this.loadRoster(this.data.selectedCareGroup?.id);
+    }
+  }
+});

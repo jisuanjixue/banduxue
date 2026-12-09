@@ -78,6 +78,13 @@
       bind:shareinvite="onOpenShareInviteSheet"
     />
 
+    <parent-daily-panel
+      wx:elif="{{activeRole === 'parent' && activeTab === 'daily' && selectedParentStudentId}}"
+      studentId="{{selectedParentStudentId}}"
+      initialDate="{{deepLinkDate}}"
+      refreshNonce="{{parentRefreshNonce}}"
+    />
+
     <parent-family-panel
       wx:elif="{{activeRole === 'parent' && activeTab === 'family' && selectedParentStudentId}}"
       studentId="{{selectedParentStudentId}}"
@@ -89,90 +96,12 @@
       <text class="card-sub">请联系校区店长或辅导老师转发首位家长绑定邀请卡片。</text>
     </view>
 
-    <view wx:elif="{{activeRole === 'tutor' && activeTab === 'roster'}}" class="tutor-roster-stack">
-      <!-- 老师端 5 天即将到期续期高亮提醒 -->
-      <expiring-alert-banner
-        title="负责晚托组到期提醒"
-        students="{{tutorExpiringStudents}}"
-      />
-
-      <view class="card">
-        <view class="card-header">
-          <view>
-            <text class="card-title">所属校区与晚托组</text>
-            <text class="card-sub">已通过辅导老师白名单鉴权</text>
-          </view>
-          <text class="tag tag-green">执勤就绪</text>
-        </view>
-
-        <view wx:if="{{tutorCampuses.length === 0}}" class="section-copy">
-          <text>当前账号暂未分配具体校区或晚托组，请联系店长在“校区组织”中配置。</text>
-        </view>
-
-        <view wx:else class="tutor-org-list">
-          <view wx:for="{{tutorCampuses}}" wx:key="id" class="tutor-campus-block">
-            <text class="tutor-campus-name">{{item.name}}</text>
-            <text class="card-sub">{{item.address || '本校区已开启晚托托管服务'}}</text>
-            <view class="tutor-group-tags">
-              <text
-                wx:for="{{item.care_groups}}"
-                wx:for-item="grp"
-                wx:key="id"
-                class="tag {{grp.is_primary ? 'tag-green' : 'tag-gray'}}"
-              >
-                {{grp.name}}{{grp.is_primary ? '（本组）' : ''}}
-              </text>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <view class="card">
-        <view class="card-header">
-          <view>
-            <text class="card-title">本校区学员档案（只读）</text>
-            <text class="card-sub num">共 {{tutorStudents.length}} 名学员 · 新建与续期请由店长操作</text>
-          </view>
-        </view>
-
-        <view wx:if="{{tutorStudents.length === 0}}" class="section-copy">
-          <text>所属校区暂无已建档学员。</text>
-        </view>
-
-        <view wx:else class="tutor-org-list">
-          <view wx:for="{{tutorStudents}}" wx:key="id" class="tutor-campus-block">
-            <view class="tutor-student-head">
-              <text class="tutor-campus-name">
-                {{item.full_name}}（{{item.nickname}} · {{item.grade}}年级）
-              </text>
-              <text wx:if="{{item.expiring_soon}}" class="tag tag-red num">
-                {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
-              </text>
-              <text wx:elif="{{item.lifecycle_status === 'in_care'}}" class="tag tag-green">
-                在托
-              </text>
-              <text wx:else class="tag tag-gray">{{item.lifecycle_label}}</text>
-            </view>
-            <text class="card-sub">
-              {{item.school_class_name}} · {{item.care_group_name}}
-            </text>
-            <text class="card-sub num">
-              托管到期日：{{item.care_expires_on}} · 已绑家长 {{item.bound_parent_count}}/{{item.max_parents}}
-            </text>
-            <button
-              wx:if="{{!item.has_primary_parent && item.lifecycle_status !== 'archived'}}"
-              class="btn btn-amber tutor-invite-btn"
-              hover-class="btn-hover"
-              data-id="{{item.id}}"
-              bindtap="onTutorInvitePrimaryParent"
-            >
-              <svg-icon name="share" color="#78350F" size="28" />
-              <text>邀请首位家长绑定</text>
-            </button>
-          </view>
-        </view>
-      </view>
-    </view>
+    <tutor-roster-panel
+      wx:elif="{{activeRole === 'tutor' && activeTab === 'roster'}}"
+      refreshNonce="{{tutorRefreshNonce}}"
+      bind:sharenotice="onOpenShareNoticeSheet"
+      bind:inviteprimary="onTutorInvitePrimaryParent"
+    />
 
     <view wx:else class="card">
       <view class="card-header">
@@ -230,6 +159,37 @@
         bindtap="onDevPreviewInvitePage"
       >
         <text>开发联调：直接打开该邀请绑定页</text>
+      </button>
+    </view>
+  </view>
+
+  <!-- 辅导老师一键转发今日安全到离校通知卡片底部抽屉 -->
+  <view wx:if="{{activeShareNotice}}" class="share-backdrop" bindtap="onCloseShareSheet">
+    <view class="share-sheet" catchtap="onStopPropagation">
+      <view class="share-sheet-header">
+        <text class="card-title">转发今日安全到离校卡片</text>
+        <view
+          class="share-close-btn"
+          hover-class="btn-hover"
+          bindtap="onCloseShareSheet"
+          aria-label="关闭转发通知卡片弹窗"
+        >
+          <svg-icon name="close" color="#43574E" size="38" />
+        </view>
+      </view>
+
+      <view class="share-preview-card">
+        <text class="share-preview-title">{{activeShareNotice.card.title}}</text>
+        <text class="card-sub">{{activeShareNotice.card.summary}}</text>
+      </view>
+
+      <button
+        class="btn btn-primary btn-block"
+        hover-class="btn-hover"
+        open-type="share"
+      >
+        <svg-icon name="share" color="#FFFFFF" size="32" />
+        <text>一键转发微信到离校卡片</text>
       </button>
     </view>
   </view>

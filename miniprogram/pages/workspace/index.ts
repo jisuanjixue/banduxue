@@ -2,10 +2,9 @@ import { BanduxueAppOption } from "../../app";
 import { ENV_CONFIG } from "../../config/env";
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { loadAuthenticatedSession } from "../../services/session-loader";
+import { AttendanceShareCard } from "../../types/attendance";
 import { ParentInvitationIssued, ParentStudentItem } from "../../types/family";
-import { TutorOrganizationCampus } from "../../types/organization";
 import { SessionPayload, SessionUser, TabItem, UserRoleKey } from "../../types/session";
-import { StudentItem } from "../../types/student";
 import { getRoleDisplayTitle } from "../../utils/navigation";
 
 const TAB_DESCRIPTIONS: Record<string, string> = {
@@ -32,15 +31,35 @@ Page({
     activeTab: "",
     activeTabLabel: "",
     activeTabDescription: "",
-    tutorCampuses: [] as TutorOrganizationCampus[],
-    tutorStudents: [] as StudentItem[],
-    tutorExpiringStudents: [] as StudentItem[],
     parentStudents: [] as ParentStudentItem[],
     selectedParentStudentId: 0,
+    deepLinkTab: "",
+    deepLinkStudentId: 0,
+    deepLinkDate: "",
+    tutorRefreshNonce: 0,
+    parentRefreshNonce: 0,
     headerTotalHeight: 68,
     activeShareInvitation: null as ParentInvitationIssued | null,
+    activeShareNotice: null as {
+      card: AttendanceShareCard;
+      studentNickname: string;
+      statusLabel: string;
+    } | null,
     enableDevMockLogin: ENV_CONFIG.enableDevMockLogin,
     workspaceError: ""
+  },
+
+  onLoad(options: Record<string, string | undefined>) {
+    const tab = (options?.tab || "").trim();
+    const studentId = Number(options?.student_id || 0);
+    const dateStr = (options?.date || "").trim();
+    if (tab || studentId || dateStr) {
+      this.setData({
+        deepLinkTab: tab,
+        deepLinkStudentId: studentId,
+        deepLinkDate: dateStr
+      });
+    }
   },
 
   onShow() {
@@ -62,33 +81,23 @@ Page({
 
       await ApiClient.fetchWorkspace(fresh.user.active_role);
       if (fresh.user.active_role === "tutor") {
-        const [tutorOrg, tutorStudentsRes] = await Promise.all([
-          ApiClient.fetchTutorOrganization(),
-          ApiClient.fetchTutorStudents()
-        ]);
         this.setData({
-          tutorCampuses: tutorOrg.campuses,
-          tutorStudents: tutorStudentsRes.students,
-          tutorExpiringStudents: tutorStudentsRes.expiring_soon_students,
+          tutorRefreshNonce: this.data.tutorRefreshNonce + 1,
           parentStudents: [],
           selectedParentStudentId: 0
         });
       } else if (fresh.user.active_role === "parent") {
         const { students } = await ApiClient.fetchParentStudents();
-        const selected =
-          students.find((s) => s.id === this.data.selectedParentStudentId) || students[0] || null;
+        const preferredId = this.data.deepLinkStudentId || this.data.selectedParentStudentId;
+        const selected = students.find((s) => s.id === preferredId) || students[0] || null;
         this.setData({
           parentStudents: students,
           selectedParentStudentId: selected ? selected.id : 0,
-          tutorCampuses: [],
-          tutorStudents: [],
-          tutorExpiringStudents: []
+          deepLinkStudentId: 0,
+          parentRefreshNonce: this.data.parentRefreshNonce + 1
         });
       } else {
         this.setData({
-          tutorCampuses: [],
-          tutorStudents: [],
-          tutorExpiringStudents: [],
           parentStudents: [],
           selectedParentStudentId: 0
         });
@@ -105,8 +114,14 @@ Page({
     const role = session.user.active_role;
     const nav = session.workspace_navigation;
     const tabs = nav.tabs || [];
+    const deepLinkValid =
+      this.data.deepLinkTab && tabs.some((t) => t.key === this.data.deepLinkTab);
     const currentTabValid = tabs.some((t) => t.key === this.data.activeTab);
-    const nextTab = currentTabValid ? this.data.activeTab : nav.default_tab;
+    const nextTab = deepLinkValid
+      ? this.data.deepLinkTab
+      : currentTabValid
+        ? this.data.activeTab
+        : nav.default_tab;
     const activeTabItem = tabs.find((t) => t.key === nextTab);
 
     this.setData({
@@ -117,6 +132,7 @@ Page({
       canSwitchRoles: session.user.can_switch_roles,
       tabs,
       activeTab: nextTab,
+      deepLinkTab: deepLinkValid ? "" : this.data.deepLinkTab,
       activeTabLabel: activeTabItem ? activeTabItem.label : getRoleDisplayTitle(role),
       activeTabDescription: TAB_DESCRIPTIONS[nextTab] || ""
     });
@@ -154,14 +170,20 @@ Page({
     this.setData({ selectedParentStudentId: id });
   },
 
-  async onTutorInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {
-    const studentId = Number(event.currentTarget.dataset.id || 0);
+  async onTutorInvitePrimaryParent(
+    event: WechatMiniprogram.CustomEvent<{ studentId?: number }>
+  ) {
+    const studentId = Number(event.detail?.studentId || 0);
     if (!studentId) {
       return;
     }
     try {
       const { invitation } = await ApiClient.issuePrimaryParentInvitation(studentId);
-      this.setData({ activeShareInvitation: invitation, workspaceError: "" });
+      this.setData({
+        activeShareInvitation: invitation,
+        activeShareNotice: null,
+        workspaceError: ""
+      });
     } catch (error) {
       const message =
         error instanceof ApiRequestError ? error.message : "生成邀请卡片失败，请稍后重试";
@@ -176,11 +198,34 @@ Page({
     if (!invitation) {
       return;
     }
-    this.setData({ activeShareInvitation: invitation });
+    this.setData({
+      activeShareInvitation: invitation,
+      activeShareNotice: null
+    });
+  },
+
+  onOpenShareNoticeSheet(
+    event: WechatMiniprogram.CustomEvent<{
+      card: AttendanceShareCard;
+      studentNickname: string;
+      statusLabel: string;
+    }>
+  ) {
+    const detail = event.detail;
+    if (!detail?.card) {
+      return;
+    }
+    this.setData({
+      activeShareNotice: detail,
+      activeShareInvitation: null
+    });
   },
 
   onCloseShareSheet() {
-    this.setData({ activeShareInvitation: null });
+    this.setData({
+      activeShareInvitation: null,
+      activeShareNotice: null
+    });
   },
 
   onStopPropagation() {
@@ -197,6 +242,13 @@ Page({
   },
 
   onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
+    const notice = this.data.activeShareNotice;
+    if (notice) {
+      return {
+        title: notice.card.title,
+        path: notice.card.path
+      };
+    }
     const invite = this.data.activeShareInvitation;
     if (invite) {
       return {

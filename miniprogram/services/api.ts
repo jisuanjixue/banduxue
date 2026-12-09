@@ -1,5 +1,11 @@
 import { ENV_CONFIG } from "../config/env";
 import {
+  ParentAttendancePayload,
+  ParentLeaveActionPayload,
+  TutorAttendanceActionResult,
+  TutorRosterPayload
+} from "../types/attendance";
+import {
   AcceptInvitationPayload,
   FamilyMembersPayload,
   ParentInvitationIssued,
@@ -402,6 +408,70 @@ export const ApiClient = {
     return requestJson<{ removed: boolean; bound_count: number; max_parents: number }>({
       method: "DELETE",
       path: `/parent/students/${studentId}/family_members/${bindingId}`
+    });
+  },
+
+  fetchParentAttendance(studentId: number, date?: string): Promise<ParentAttendancePayload> {
+    const query = buildQueryString({ date });
+    return requestJson<ParentAttendancePayload>({
+      method: "GET",
+      path: `/parent/students/${studentId}/attendance${query}`
+    });
+  },
+
+  submitLeaveRequest(
+    studentId: number,
+    payload: { reason: string; attendance_date?: string }
+  ): Promise<ParentLeaveActionPayload> {
+    return requestJson<ParentLeaveActionPayload>({
+      method: "POST",
+      path: `/parent/students/${studentId}/leave_requests`,
+      data: payload
+    });
+  },
+
+  cancelLeaveRequest(
+    studentId: number,
+    leaveRequestId: number
+  ): Promise<ParentLeaveActionPayload> {
+    return requestJson<ParentLeaveActionPayload>({
+      method: "DELETE",
+      path: `/parent/students/${studentId}/leave_requests/${leaveRequestId}`
+    });
+  },
+
+  fetchTutorAttendances(params: {
+    care_group_id?: number;
+    date?: string;
+  } = {}): Promise<TutorRosterPayload> {
+    const query = buildQueryString(params as Record<string, unknown>);
+    return requestJson<TutorRosterPayload>({
+      method: "GET",
+      path: `/tutor/attendances${query}`
+    });
+  },
+
+  checkInStudents(payload: {
+    student_id?: number;
+    student_ids?: number[];
+    attendance_date?: string;
+  }): Promise<TutorAttendanceActionResult> {
+    return requestJson<TutorAttendanceActionResult>({
+      method: "POST",
+      path: "/tutor/attendances/check_in",
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  checkOutStudents(payload: {
+    student_id?: number;
+    student_ids?: number[];
+    attendance_date?: string;
+  }): Promise<TutorAttendanceActionResult> {
+    return requestJson<TutorAttendanceActionResult>({
+      method: "POST",
+      path: "/tutor/attendances/check_out",
+      data: payload as Record<string, unknown>
     });
   }
 };

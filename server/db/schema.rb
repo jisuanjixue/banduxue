@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -42,6 +42,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "attendance_records", force: :cascade do |t|
+    t.bigint "student_id", null: false
+    t.bigint "campus_id", null: false
+    t.bigint "care_group_id", null: false
+    t.date "attendance_date", null: false
+    t.string "status", limit: 20, default: "pending", null: false
+    t.datetime "arrived_at"
+    t.bigint "arrived_by_user_id"
+    t.boolean "arrived_is_cross_group", default: false, null: false
+    t.datetime "departed_at"
+    t.bigint "departed_by_user_id"
+    t.boolean "departed_is_cross_group", default: false, null: false
+    t.bigint "operator_user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["arrived_by_user_id"], name: "index_attendance_records_on_arrived_by_user_id"
+    t.index ["campus_id", "care_group_id", "attendance_date"], name: "index_attendance_records_on_campus_group_date"
+    t.index ["campus_id"], name: "index_attendance_records_on_campus_id"
+    t.index ["care_group_id"], name: "index_attendance_records_on_care_group_id"
+    t.index ["departed_by_user_id"], name: "index_attendance_records_on_departed_by_user_id"
+    t.index ["operator_user_id"], name: "index_attendance_records_on_operator_user_id"
+    t.index ["student_id", "attendance_date"], name: "index_attendance_records_unique_student_date", unique: true
+    t.index ["student_id"], name: "index_attendance_records_on_student_id"
+  end
+
   create_table "campuses", force: :cascade do |t|
     t.string "name", null: false
     t.string "address", default: "", null: false
@@ -61,6 +86,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.index ["campus_id", "name"], name: "index_care_groups_on_campus_id_and_name", unique: true
     t.index ["campus_id"], name: "index_care_groups_on_campus_id"
     t.index ["lead_tutor_user_id"], name: "index_care_groups_on_lead_tutor_user_id"
+  end
+
+  create_table "leave_requests", force: :cascade do |t|
+    t.bigint "student_id", null: false
+    t.bigint "requested_by_user_id", null: false
+    t.bigint "cancelled_by_user_id"
+    t.date "attendance_date", null: false
+    t.string "reason", limit: 200, null: false
+    t.string "status", limit: 20, default: "active", null: false
+    t.datetime "cancelled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cancelled_by_user_id"], name: "index_leave_requests_on_cancelled_by_user_id"
+    t.index ["requested_by_user_id"], name: "index_leave_requests_on_requested_by_user_id"
+    t.index ["student_id", "attendance_date", "status"], name: "index_leave_requests_on_student_date_status"
+    t.index ["student_id", "attendance_date"], name: "index_leave_requests_unique_active_per_student_date", unique: true, where: "((status)::text = 'active'::text)"
+    t.index ["student_id"], name: "index_leave_requests_on_student_id"
   end
 
   create_table "media_assets", force: :cascade do |t|
@@ -190,8 +232,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "attendance_records", "campuses"
+  add_foreign_key "attendance_records", "care_groups"
+  add_foreign_key "attendance_records", "students"
+  add_foreign_key "attendance_records", "users", column: "arrived_by_user_id"
+  add_foreign_key "attendance_records", "users", column: "departed_by_user_id"
+  add_foreign_key "attendance_records", "users", column: "operator_user_id"
   add_foreign_key "care_groups", "campuses"
   add_foreign_key "care_groups", "users", column: "lead_tutor_user_id"
+  add_foreign_key "leave_requests", "students"
+  add_foreign_key "leave_requests", "users", column: "cancelled_by_user_id"
+  add_foreign_key "leave_requests", "users", column: "requested_by_user_id"
   add_foreign_key "media_assets", "users", column: "owner_user_id"
   add_foreign_key "media_assets", "users", column: "uploaded_by_id"
   add_foreign_key "parent_binding_invitations", "students"

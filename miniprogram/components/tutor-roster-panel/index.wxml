@@ -1,0 +1,260 @@
+<view class="tutor-roster-root">
+  <!-- 顶部执勤晚托组切换工具卡 + 批量到校 + 跨组协同代管审计横幅 -->
+  <view class="card toolbar-card">
+    <view class="toolbar-head">
+      <text class="field-label toolbar-label">当前执勤晚托组（支持同校区请假代管）</text>
+      <text class="card-sub num">{{attendanceDate}}</text>
+    </view>
+
+    <view wx:if="{{availableCareGroups.length > 0}}" class="toolbar-controls">
+      <picker
+        class="group-picker"
+        mode="selector"
+        range="{{careGroupOptions}}"
+        value="{{selectedCareGroupIndex}}"
+        bindchange="onCareGroupChange"
+      >
+        <view class="picker-box" hover-class="btn-hover">
+          <text class="picker-text">
+            {{careGroupOptions[selectedCareGroupIndex] || '请选择执勤晚托组'}}
+          </text>
+          <svg-icon name="chevronRight" color="#43574E" size="30" />
+        </view>
+      </picker>
+
+      <button
+        class="btn btn-primary batch-top-btn"
+        hover-class="btn-hover"
+        disabled="{{submitting || summary.pending_count === 0}}"
+        bindtap="onBatchCheckInAllPending"
+      >
+        <svg-icon name="check" color="#FFFFFF" size="30" />
+        <text>批量到校</text>
+      </button>
+    </view>
+
+    <view wx:else class="section-empty-copy">
+      <text>当前辅导老师账号尚未分配校区或晚托组，请联系店长在“校区组织”中配置。</text>
+    </view>
+
+    <!-- 切换同校区其他晚托组时自动弹出的琥珀色跨组代管审计横幅 -->
+    <view
+      wx:if="{{selectedCareGroup && selectedCareGroup.is_cross_group_cover}}"
+      class="cover-audit-banner"
+    >
+      <svg-icon name="alert" color="#B45309" size="34" />
+      <text class="cover-audit-text">
+        当前处于跨晚托组协同代管模式：签到与签退将自动记录实际操作人为【{{currentOperatorName}}】
+      </text>
+    </view>
+
+    <!-- 今日出勤实时统计 + 多选批量开关 -->
+    <view wx:if="{{selectedCareGroup}}" class="kpi-strip">
+      <view class="kpi-cell">
+        <text class="kpi-val num">{{summary.pending_count}}</text>
+        <text class="kpi-lbl">待接校</text>
+      </view>
+      <view class="kpi-cell">
+        <text class="kpi-val num">{{summary.leave_count}}</text>
+        <text class="kpi-lbl">已请假</text>
+      </view>
+      <view class="kpi-cell">
+        <text class="kpi-val kpi-val-green num">{{summary.arrived_count}}</text>
+        <text class="kpi-lbl">已到校</text>
+      </view>
+      <view class="kpi-cell">
+        <text class="kpi-val num">{{summary.departed_count}}</text>
+        <text class="kpi-lbl">已离校</text>
+      </view>
+    </view>
+
+    <view wx:if="{{selectedCareGroup}}" class="toolbar-sub-actions">
+      <button
+        class="btn {{multiSelectMode ? 'btn-amber' : 'btn-secondary'}} sub-action-btn"
+        hover-class="btn-hover"
+        bindtap="onToggleMultiSelectMode"
+      >
+        <svg-icon name="users" color="{{multiSelectMode ? '#78350F' : '#16231D'}}" size="28" />
+        <text>{{multiSelectMode ? '退出多选批量' : '多选批量签退/签到'}}</text>
+      </button>
+
+      <button
+        class="btn btn-secondary sub-action-refresh"
+        hover-class="btn-hover"
+        bindtap="onRefreshRoster"
+      >
+        <svg-icon name="refresh" color="#146C54" size="28" />
+        <text>刷新</text>
+      </button>
+    </view>
+  </view>
+
+  <!-- 多选批量操作条 -->
+  <view wx:if="{{multiSelectMode}}" class="card batch-select-bar">
+    <text class="card-sub num">
+      已勾选：待接校 {{selectedPendingCount}} 人 · 已到校 {{selectedArrivedCount}} 人
+    </text>
+    <view class="batch-btn-row">
+      <button
+        class="btn btn-primary batch-half-btn"
+        hover-class="btn-hover"
+        disabled="{{submitting || selectedPendingCount === 0}}"
+        bindtap="onBatchSelectedCheckIn"
+      >
+        <svg-icon name="check" color="#FFFFFF" size="28" />
+        <text class="num">批量已安全到校 ({{selectedPendingCount}})</text>
+      </button>
+      <button
+        class="btn btn-amber batch-half-btn"
+        hover-class="btn-hover"
+        disabled="{{submitting || selectedArrivedCount === 0}}"
+        bindtap="onBatchSelectedCheckOut"
+      >
+        <svg-icon name="clock" color="#78350F" size="28" />
+        <text class="num">批量已离校 ({{selectedArrivedCount}})</text>
+      </button>
+    </view>
+  </view>
+
+  <!-- 反馈与校验提示 -->
+  <view wx:if="{{noticeMessage}}" class="inline-notice">
+    <text>{{noticeMessage}}</text>
+  </view>
+  <view wx:if="{{errorMessage}}" class="inline-error">
+    <text>{{errorMessage}}</text>
+  </view>
+
+  <!-- 5 天即将到期续期高亮提醒（仅针对当前执勤组的在托学员） -->
+  <expiring-alert-banner
+    title="当前执勤组 5 天到期预警"
+    students="{{expiringSoonStudents}}"
+  />
+
+  <!-- 加载中或空名单 -->
+  <view wx:if="{{loading && items.length === 0}}" class="card">
+    <text class="card-sub">正在加载今日在托学员出勤名单...</text>
+  </view>
+
+  <view wx:elif="{{selectedCareGroup && items.length === 0}}" class="card">
+    <text class="card-title">当前晚托组暂无在托学员</text>
+    <text class="card-sub">
+      “已到期”与“已归档”学员不进入每日待签到名单，如需新建学员或办理续期请联系校区店长。
+    </text>
+  </view>
+
+  <!-- 单手大拇指友好的纵向学员行动卡片流 -->
+  <view wx:else class="roster-card-list">
+    <view
+      wx:for="{{items}}"
+      wx:key="student_id"
+      class="card roster-card {{item.status === 'leave' ? 'roster-card-leave' : ''}}"
+    >
+      <!-- 多选模式勾选行（>= 88rpx 热区） -->
+      <view
+        wx:if="{{multiSelectMode && item.selectable_for_batch}}"
+        class="select-row"
+        hover-class="btn-hover"
+        data-id="{{item.student_id}}"
+        bindtap="onToggleSelectStudent"
+      >
+        <view class="check-box {{item.selected ? 'check-box-active' : ''}}">
+          <svg-icon wx:if="{{item.selected}}" name="check" color="#FFFFFF" size="26" />
+        </view>
+        <text class="select-row-label">
+          {{item.selected ? '已勾选纳入本次批量操作' : '点击勾选该学员'}}
+        </text>
+      </view>
+
+      <!-- 学员基础信息 + 状态标签 -->
+      <view class="card-header roster-card-head">
+        <view class="student-meta">
+          <view class="student-name-line">
+            <text class="card-title {{item.status === 'leave' ? 'leave-muted-title' : ''}}">
+              {{item.full_name}}（{{item.nickname}}）
+            </text>
+            <text wx:if="{{item.expiring_soon}}" class="tag tag-red num">
+              {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
+            </text>
+          </view>
+          <text class="card-sub">
+            {{item.school_class_name}} · 已绑家长 <text class="num">{{item.bound_parent_count}}/{{item.max_parents}}</text>
+          </text>
+        </view>
+
+        <text wx:if="{{item.status === 'leave'}}" class="tag tag-gray">今日已请假</text>
+        <text wx:elif="{{item.status === 'arrived'}}" class="tag tag-green num">
+          已安全到校 {{item.arrived_time_label}}
+        </text>
+        <text wx:elif="{{item.status === 'departed'}}" class="tag tag-gray num">
+          已离校 {{item.departed_time_label}}
+        </text>
+        <text wx:else class="tag tag-amber">待接校</text>
+      </view>
+
+      <!-- 请假学员明确标灰并展示请假原因 -->
+      <view wx:if="{{item.status === 'leave'}}" class="leave-reason-box">
+        <text class="leave-reason-label">请假说明（{{item.leave_requested_by_name || '家长在线提交'}}）：</text>
+        <text class="leave-reason-text">{{item.leave_reason}}</text>
+      </view>
+
+      <!-- 到离校操作人与跨组代管审计记录 -->
+      <view wx:if="{{item.arrived_time_label || item.departed_time_label}}" class="audit-meta">
+        <text wx:if="{{item.arrived_time_label}}" class="audit-line num">
+          到校确认：{{item.arrived_time_label}} · {{item.arrived_by_name || '辅导老师'}}{{item.arrived_is_cross_group ? '（跨组代管）' : ''}}
+        </text>
+        <text wx:if="{{item.departed_time_label}}" class="audit-line num">
+          离校签退：{{item.departed_time_label}} · {{item.departed_by_name || '辅导老师'}}{{item.departed_is_cross_group ? '（跨组代管）' : ''}}
+        </text>
+      </view>
+
+      <!-- 单手大拇指操作区：按钮 >= 88rpx，清晰区分“已安全到校”与“已离校签退” -->
+      <view class="action-row">
+        <button
+          wx:if="{{item.status === 'pending'}}"
+          class="btn btn-primary action-btn-grow"
+          hover-class="btn-hover"
+          disabled="{{submitting}}"
+          data-id="{{item.student_id}}"
+          bindtap="onSingleCheckIn"
+        >
+          <svg-icon name="check" color="#FFFFFF" size="30" />
+          <text>已安全到校</text>
+        </button>
+
+        <button
+          wx:if="{{item.status === 'arrived'}}"
+          class="btn btn-amber action-btn-grow"
+          hover-class="btn-hover"
+          disabled="{{submitting}}"
+          data-id="{{item.student_id}}"
+          bindtap="onSingleCheckOut"
+        >
+          <svg-icon name="clock" color="#78350F" size="30" />
+          <text>已离校签退</text>
+        </button>
+
+        <button
+          wx:if="{{item.status === 'arrived' || item.status === 'departed'}}"
+          class="btn btn-secondary action-btn-share"
+          hover-class="btn-hover"
+          data-id="{{item.student_id}}"
+          bindtap="onShareAttendanceCard"
+        >
+          <svg-icon name="share" color="#146C54" size="28" />
+          <text>{{item.status === 'departed' ? '转发离校卡片' : '转发到校卡片'}}</text>
+        </button>
+
+        <button
+          wx:if="{{!item.has_primary_parent}}"
+          class="btn btn-secondary action-btn-share"
+          hover-class="btn-hover"
+          data-id="{{item.student_id}}"
+          bindtap="onInvitePrimaryParent"
+        >
+          <svg-icon name="users" color="#16231D" size="28" />
+          <text>邀请首位家长</text>
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

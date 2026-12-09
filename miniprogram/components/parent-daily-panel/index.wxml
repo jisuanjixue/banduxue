@@ -1,0 +1,187 @@
+<view class="parent-daily-root">
+  <view wx:if="{{loading && !summary}}" class="card">
+    <text class="card-sub">正在加载学员今日出勤与到离校动态...</text>
+  </view>
+
+  <block wx:if="{{summary}}">
+    <!-- 当日出勤状态卡 + 日期切换 + 在线请假/取消请假 -->
+    <view class="card status-card">
+      <view class="card-header">
+        <view class="status-title-col">
+          <text class="card-title">{{summary.student.nickname}} · 今日到离校动态</text>
+          <text class="card-sub">
+            {{summary.student.campus_name}} · {{summary.student.care_group_name}}
+          </text>
+        </view>
+        <text wx:if="{{summary.status === 'leave'}}" class="tag tag-gray">今日已请假</text>
+        <text wx:elif="{{summary.status === 'arrived'}}" class="tag tag-green num">
+          已安全到校 {{summary.attendance.arrived_time_label}}
+        </text>
+        <text wx:elif="{{summary.status === 'departed'}}" class="tag tag-gray num">
+          已离校 {{summary.attendance.departed_time_label}}
+        </text>
+        <text wx:else class="tag tag-amber">待接校</text>
+      </view>
+
+      <!-- 查看日期与刷新 -->
+      <view class="date-toolbar">
+        <picker
+          class="date-picker"
+          mode="date"
+          value="{{selectedDate}}"
+          bindchange="onDateChange"
+        >
+          <view class="date-picker-box" hover-class="btn-hover">
+            <svg-icon name="clock" color="#146C54" size="28" />
+            <text class="date-picker-text num">日期：{{selectedDate}}</text>
+            <svg-icon name="chevronRight" color="#43574E" size="28" />
+          </view>
+        </picker>
+
+        <button
+          class="btn btn-secondary refresh-btn"
+          hover-class="btn-hover"
+          bindtap="onRefreshAttendance"
+        >
+          <svg-icon name="refresh" color="#146C54" size="28" />
+          <text>刷新</text>
+        </button>
+      </view>
+
+      <!-- 请假中提示与取消请假 -->
+      <view wx:if="{{summary.leave_request}}" class="leave-active-box">
+        <text class="leave-active-title">
+          已提交请假（{{summary.leave_request.requested_by_name || '家庭成员'}}）
+        </text>
+        <text class="leave-active-reason">原因说明：{{summary.leave_request.reason}}</text>
+      </view>
+
+      <!-- 在托学员操作区：未到校前支持在线请假或取消请假 -->
+      <view wx:if="{{summary.student.lifecycle_status === 'in_care'}}" class="leave-action-row">
+        <button
+          wx:if="{{summary.can_cancel_leave}}"
+          class="btn btn-secondary btn-block"
+          hover-class="btn-hover"
+          disabled="{{submitting}}"
+          bindtap="onCancelLeave"
+        >
+          <svg-icon name="close" color="#16231D" size="28" />
+          <text>取消当日请假</text>
+        </button>
+
+        <button
+          wx:elif="{{summary.can_submit_leave && !showLeaveForm}}"
+          class="btn btn-secondary btn-block"
+          hover-class="btn-hover"
+          bindtap="onOpenLeaveForm"
+        >
+          <svg-icon name="fileText" color="#146C54" size="28" />
+          <text>为学员提交在线请假</text>
+        </button>
+      </view>
+
+      <!-- 在线请假内联表单 -->
+      <view wx:if="{{showLeaveForm}}" class="leave-form-panel">
+        <text class="field-label">请假日期</text>
+        <picker
+          mode="date"
+          value="{{leaveDate}}"
+          start="{{todayDate}}"
+          bindchange="onLeaveDateChange"
+        >
+          <view class="date-picker-box" hover-class="btn-hover">
+            <text class="date-picker-text num">{{leaveDate}}</text>
+            <svg-icon name="chevronRight" color="#43574E" size="28" />
+          </view>
+        </picker>
+
+        <text class="field-label form-gap">常用原因快捷填入</text>
+        <view class="quick-chips">
+          <button
+            wx:for="{{quickReasons}}"
+            wx:key="*this"
+            class="btn btn-secondary quick-chip-btn"
+            hover-class="btn-hover"
+            data-reason="{{item}}"
+            bindtap="onPickQuickReason"
+          >
+            <text>{{item}}</text>
+          </button>
+        </view>
+
+        <text class="field-label form-gap">请假原因说明（2-200 字）</text>
+        <input
+          class="input-box"
+          value="{{leaveReason}}"
+          maxlength="200"
+          placeholder="例如：今晚家庭聚餐请假一天"
+          bindinput="onLeaveReasonInput"
+        />
+
+        <view wx:if="{{leaveReasonError}}" class="inline-error">
+          <text>{{leaveReasonError}}</text>
+        </view>
+
+        <view class="form-btn-row">
+          <button
+            class="btn btn-secondary form-half-btn"
+            hover-class="btn-hover"
+            bindtap="onCloseLeaveForm"
+          >
+            <text>暂不请假</text>
+          </button>
+          <button
+            class="btn btn-primary form-half-btn"
+            hover-class="btn-hover"
+            disabled="{{submitting}}"
+            bindtap="onSubmitLeave"
+          >
+            <svg-icon name="check" color="#FFFFFF" size="28" />
+            <text>提交请假申请</text>
+          </button>
+        </view>
+      </view>
+
+      <view wx:if="{{noticeMessage}}" class="inline-notice">
+        <text>{{noticeMessage}}</text>
+      </view>
+      <view wx:if="{{errorMessage}}" class="inline-error">
+        <text>{{errorMessage}}</text>
+      </view>
+    </view>
+
+    <!-- 实时出勤与到离校时间轴 -->
+    <view class="card timeline-card">
+      <view class="card-header">
+        <view>
+          <text class="card-title">到离校时间轴</text>
+          <text class="card-sub num">{{summary.attendance_date}} 实时记录</text>
+        </view>
+        <text class="tag tag-green">实时同步</text>
+      </view>
+
+      <view wx:if="{{summary.timeline.length === 0}}" class="timeline-empty">
+        <svg-icon name="shield" color="#5F746A" size="36" />
+        <text class="timeline-empty-text">
+          当前日期暂无到离校或请假动态。辅导老师确认学员安全到校或离校签退后，系统将实时更新并通过微信通知全体已绑定家长。
+        </text>
+      </view>
+
+      <view wx:else class="timeline-list">
+        <view wx:for="{{summary.timeline}}" wx:key="occurred_at" class="timeline-row">
+          <view class="timeline-rail">
+            <view class="timeline-dot timeline-dot-{{item.tone}}"></view>
+            <view wx:if="{{index < summary.timeline.length - 1}}" class="timeline-line"></view>
+          </view>
+          <view class="timeline-content">
+            <view class="timeline-title-row">
+              <text class="timeline-title">{{item.title}}</text>
+              <text class="timeline-time num">{{item.time_label}}</text>
+            </view>
+            <text class="timeline-detail">{{item.detail}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

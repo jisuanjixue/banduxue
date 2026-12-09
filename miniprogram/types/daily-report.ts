@@ -21,6 +21,17 @@ export interface DailyReportPhotoItem {
   expires_at: string | null;
 }
 
+export interface PinnedNextDayNote {
+  daily_report_id: number;
+  source_report_date: string;
+  content: string;
+  submitted_by_label: string;
+  submitted_at: string | null;
+  acknowledged: boolean;
+  acknowledged_at: string | null;
+  acknowledged_by_name: string | null;
+}
+
 export interface DailyReportRecord {
   id: number | null;
   student_id: number;
@@ -45,6 +56,20 @@ export interface DailyReportRecord {
   max_photos?: number;
   sent_by_name: string | null;
   sent_at: string | null;
+  parent_read?: boolean;
+  first_read_at?: string | null;
+  first_read_time_label?: string | null;
+  first_read_by_label?: string | null;
+  parent_reaction?: string | null;
+  parent_reacted_at?: string | null;
+  parent_reacted_by_label?: string | null;
+  reaction_presets?: string[];
+  next_day_note?: string;
+  next_day_note_by_label?: string | null;
+  next_day_note_submitted_at?: string | null;
+  next_day_note_acknowledged?: boolean;
+  next_day_note_acknowledged_at?: string | null;
+  next_day_note_acknowledged_by_name?: string | null;
 }
 
 export interface DailyReportShareCard {
@@ -97,6 +122,7 @@ export interface StaffDailyReportPayload {
     departed_time_label: string | null;
   };
   homework_summary: StudentHomeworkSummary;
+  pinned_next_day_note?: PinnedNextDayNote | null;
   daily_report: DailyReportRecord;
   share_card: DailyReportShareCard | null;
 }

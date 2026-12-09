@@ -237,11 +237,11 @@ module DailyReports
       end
 
       def parent_index(access:, student_id:, date: nil)
-        student, _binding = access.authorize_parent_student_binding!(student_id)
+        student, binding_record = access.authorize_parent_student_binding!(student_id)
         target_date = date.present? ? Input::IsoDate.parse!(date, message: "日报日期格式无效，请使用 YYYY-MM-DD 格式") : nil
 
         sent_scope = DailyReport.sent
-          .includes(:sent_by_user, :campus, daily_report_photos: :media_asset)
+          .includes(:sent_by_user, :campus, :next_day_note_acknowledged_by_user, daily_report_photos: :media_asset)
           .where(student_id: student.id)
           .recent_first
 
@@ -251,6 +251,15 @@ module DailyReports
           else
             sent_scope.first
           end
+
+        if selected_report.present?
+          record_first_read_if_needed!(
+            report: selected_report,
+            student: student,
+            binding: binding_record,
+            actor: access.user
+          )
+        end
 
         recent_reports = sent_scope.limit(30).to_a
 
@@ -264,23 +273,112 @@ module DailyReports
       end
 
       def parent_show(access:, student_id:, report_id:)
-        student, _binding = access.authorize_parent_student_binding!(student_id)
-        report = DailyReport.sent
-          .includes(:sent_by_user, :campus, daily_report_photos: :media_asset)
-          .find_by(id: report_id, student_id: student.id)
+        student, binding_record = access.authorize_parent_student_binding!(student_id)
+        report = find_parent_sent_report!(student: student, report_id: report_id)
 
-        if report.nil?
-          raise DomainError.new(
-            code: "not_found",
-            message: "未找到已发布的每日学情日报",
-            http_status: :not_found
-          )
-        end
+        record_first_read_if_needed!(
+          report: report,
+          student: student,
+          binding: binding_record,
+          actor: access.user
+        )
 
         {
           student: DailyReports::Serializers.student_brief(student),
           readonly_expired_notice: DailyReports::Serializers.expired_readonly_notice(student),
           report: DailyReports::Serializers.parent_report(report)
+        }
+      end
+
+      def react_as_parent!(access:, actor:, student_id:, report_id:, reaction:)
+        student, binding_record = access.authorize_parent_student_binding!(student_id)
+        ensure_in_care!(student: student)
+        report = find_parent_sent_report!(student: student, report_id: report_id)
+
+        cleaned = reaction.to_s.strip
+        unless DailyReport::PARENT_REACTIONS.include?(cleaned)
+          raise DomainError.new(
+            code: "invalid_reaction",
+            message: "请选择有效的预设暖心反馈按钮"
+          )
+        end
+
+        label = format_parent_label(student: student, binding: binding_record, user: actor)
+        record_first_read_if_needed!(report: report, student: student, binding: binding_record, actor: actor)
+
+        report.update!(
+          parent_reaction: cleaned,
+          parent_reacted_at: Time.current,
+          parent_reacted_by_user: actor,
+          parent_reacted_by_label: label
+        )
+
+        {
+          student: DailyReports::Serializers.student_brief(student),
+          readonly_expired_notice: nil,
+          report: DailyReports::Serializers.parent_report(report.reload)
+        }
+      end
+
+      def save_next_day_note!(access:, actor:, student_id:, report_id:, next_day_note:)
+        student, binding_record = access.authorize_parent_student_binding!(student_id)
+        ensure_in_care!(student: student)
+        report = find_parent_sent_report!(student: student, report_id: report_id)
+
+        cleaned = next_day_note.to_s.strip
+        if cleaned.length < 2 || cleaned.length > DailyReport::MAX_NEXT_DAY_NOTE_LENGTH
+          raise DomainError.new(
+            code: "invalid_next_day_note",
+            message: "明日叮嘱需填写 2 至 #{DailyReport::MAX_NEXT_DAY_NOTE_LENGTH} 个字"
+          )
+        end
+
+        Security::ContentModerationGuard.verify_text!(content: cleaned, user: actor)
+
+        label = format_parent_label(student: student, binding: binding_record, user: actor)
+        record_first_read_if_needed!(report: report, student: student, binding: binding_record, actor: actor)
+
+        attrs = {
+          next_day_note: cleaned,
+          next_day_note_submitted_at: Time.current,
+          next_day_note_by_user: actor,
+          next_day_note_by_label: label
+        }
+        # If the parent updates an already-acknowledged note with new text, re-pin for tutor acknowledgement.
+        if cleaned != report.next_day_note.to_s
+          attrs[:next_day_note_acknowledged_at] = nil
+          attrs[:next_day_note_acknowledged_by_user] = nil
+        end
+        report.update!(attrs)
+
+        {
+          student: DailyReports::Serializers.student_brief(student),
+          readonly_expired_notice: nil,
+          report: DailyReports::Serializers.parent_report(report.reload)
+        }
+      end
+
+      def acknowledge_next_day_note!(access:, actor:, report_id:)
+        report = DailyReport.includes(:student, :next_day_note_acknowledged_by_user).find(report_id)
+        access.authorize_staff_student!(report.student)
+
+        unless report.sent? && report.next_day_note.present?
+          raise DomainError.new(
+            code: "next_day_note_not_found",
+            message: "该日报暂无可确认的明日叮嘱",
+            http_status: :not_found
+          )
+        end
+
+        unless report.next_day_note_acknowledged?
+          report.update!(
+            next_day_note_acknowledged_at: Time.current,
+            next_day_note_acknowledged_by_user: actor
+          )
+        end
+
+        {
+          pinned_next_day_note: DailyReports::Serializers.pinned_next_day_note(report.reload)
         }
       end
 
@@ -310,14 +408,56 @@ module DailyReports
         )
       end
 
+      def find_parent_sent_report!(student:, report_id:)
+        report = DailyReport.sent
+          .includes(:sent_by_user, :campus, :next_day_note_acknowledged_by_user, daily_report_photos: :media_asset)
+          .find_by(id: report_id, student_id: student.id)
+
+        if report.nil?
+          raise DomainError.new(
+            code: "not_found",
+            message: "未找到已发布的每日学情日报",
+            http_status: :not_found
+          )
+        end
+
+        report
+      end
+
+      def format_parent_label(student:, binding:, user:)
+        relation = binding&.relation_label.to_s.strip
+        return "#{student.nickname}#{relation}" if relation.present?
+
+        Attendance::DailyState.user_name(user, fallback: "家长") || "家长"
+      end
+
+      def record_first_read_if_needed!(report:, student:, binding:, actor:)
+        return if report.nil? || !report.sent? || report.parent_read?
+
+        now = Time.current
+        label = format_parent_label(student: student, binding: binding, user: actor)
+        DailyReport.where(id: report.id, status: DailyReport::STATUS_SENT, first_read_at: nil)
+          .update_all(
+            first_read_at: now,
+            first_read_by_user_id: actor.id,
+            first_read_by_label: label,
+            updated_at: now
+          )
+        report.reload
+      end
+
       def find_report(student:, report_date:)
-        DailyReport.includes(:operator_user, :sent_by_user, :voice_media_asset, daily_report_photos: :media_asset)
-          .find_by(student_id: student.id, report_date: report_date)
+        DailyReport.includes(
+          :operator_user, :sent_by_user, :voice_media_asset,
+          :next_day_note_acknowledged_by_user, daily_report_photos: :media_asset
+        ).find_by(student_id: student.id, report_date: report_date)
       end
 
       def reload_report(report_id)
-        DailyReport.includes(:operator_user, :sent_by_user, :voice_media_asset, daily_report_photos: :media_asset)
-          .find(report_id)
+        DailyReport.includes(
+          :operator_user, :sent_by_user, :voice_media_asset,
+          :next_day_note_acknowledged_by_user, daily_report_photos: :media_asset
+        ).find(report_id)
       end
 
       def find_or_create_editable_report!(student:, report_date:, actor:)
@@ -362,6 +502,10 @@ module DailyReports
             departed_time_label: Attendance::DailyState.format_time_label(attendance_record&.departed_at)
           },
           homework_summary: hw_summary,
+          pinned_next_day_note: DailyReports::NextDayNoteQuery.for_student(
+            student_id: student.id,
+            target_date: report_date
+          ),
           daily_report: DailyReports::Serializers.staff_report(
             report: report,
             student: student,

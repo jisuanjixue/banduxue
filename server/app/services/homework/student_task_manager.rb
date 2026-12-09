@@ -303,6 +303,10 @@ module Homework
           },
           synced_active: active_sync,
           school_homework_list_id: list&.id,
+          pinned_next_day_note: active_sync ? DailyReports::NextDayNoteQuery.for_student(
+            student_id: student.id,
+            target_date: homework_date
+          ) : nil,
           quick_duration_presets: StudentHomeworkTask::QUICK_DURATION_PRESETS,
           subject_presets: HomeworkItem::SUBJECT_PRESETS,
           status_options: StudentHomeworkTask::STATUS_OPTIONS,

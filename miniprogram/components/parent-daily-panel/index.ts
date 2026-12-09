@@ -43,6 +43,10 @@ Component({
     dailyReport: null as DailyReportRecord | null,
     recentReports: [] as DailyReportSummaryItem[],
     readonlyExpiredNotice: null as ReadonlyExpiredNotice | null,
+    reactionPresets: ["老师辛苦了", "已阅，回家配合巩固"],
+    nextDayNoteInput: "",
+    noteError: "",
+    submittingFeedback: false,
     showLeaveForm: false,
     leaveDate: getTodayIsoDate(),
     leaveMinDate: getTodayIsoDate(),
@@ -130,7 +134,13 @@ Component({
           selectedDate: resolvedDate,
           dailyReport: activeReport,
           recentReports: reportPayload.recent_reports || [],
-          readonlyExpiredNotice: reportPayload.readonly_expired_notice
+          readonlyExpiredNotice: reportPayload.readonly_expired_notice,
+          reactionPresets:
+            activeReport?.reaction_presets && activeReport.reaction_presets.length > 0
+              ? activeReport.reaction_presets
+              : ["老师辛苦了", "已阅，回家配合巩固"],
+          nextDayNoteInput: activeReport?.next_day_note || "",
+          noteError: ""
         });
       } catch (error) {
         const message =
@@ -164,6 +174,69 @@ Component({
         errorMessage: ""
       });
       this.loadAttendance(this.properties.studentId, dateStr);
+    },
+
+    async onTapReaction(event: WechatMiniprogram.BaseEvent) {
+      const reportId = this.data.dailyReport?.id;
+      const reaction = String(event.currentTarget.dataset.reaction || "");
+      if (!reportId || !reaction || this.data.submittingFeedback) {
+        return;
+      }
+
+      this.setData({ submittingFeedback: true, noteError: "", errorMessage: "", noticeMessage: "" });
+      try {
+        const res = await ApiClient.reactToDailyReport(
+          this.properties.studentId,
+          reportId,
+          reaction
+        );
+        this.setData({
+          dailyReport: res.report,
+          noticeMessage: `已点亮“${reaction}”，辅导老师将实时收到您的暖心反馈。`
+        });
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "提交暖心反馈失败，请重试"
+        });
+      } finally {
+        this.setData({ submittingFeedback: false });
+      }
+    },
+
+    onNextDayNoteInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      this.setData({ nextDayNoteInput: event.detail?.value || "", noteError: "" });
+    },
+
+    async onSubmitNextDayNote() {
+      const reportId = this.data.dailyReport?.id;
+      if (!reportId || this.data.submittingFeedback) {
+        return;
+      }
+      const trimmed = this.data.nextDayNoteInput.trim();
+      if (trimmed.length < 2) {
+        this.setData({ noteError: "明日叮嘱请至少填写 2 个字" });
+        return;
+      }
+
+      this.setData({ submittingFeedback: true, noteError: "", errorMessage: "", noticeMessage: "" });
+      try {
+        const res = await ApiClient.saveDailyReportNextDayNote(
+          this.properties.studentId,
+          reportId,
+          trimmed
+        );
+        this.setData({
+          dailyReport: res.report,
+          nextDayNoteInput: res.report.next_day_note || trimmed,
+          noticeMessage: "明日叮嘱已提交，将在次日辅导老师点名与作业卡片最顶端高亮置顶。"
+        });
+      } catch (error) {
+        this.setData({
+          noteError: error instanceof ApiRequestError ? error.message : "提交明日叮嘱失败，请重试"
+        });
+      } finally {
+        this.setData({ submittingFeedback: false });
+      }
     },
 
     onDateChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {

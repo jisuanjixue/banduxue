@@ -23,6 +23,30 @@ module Api
           )
           render json: payload, status: :ok
         end
+
+        # POST /api/v1/parent/students/:student_id/daily_reports/:id/reaction
+        def reaction
+          payload = DailyReports::Manager.react_as_parent!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            report_id: params[:id],
+            reaction: params[:reaction]
+          )
+          render json: payload, status: :ok
+        end
+
+        # PUT /api/v1/parent/students/:student_id/daily_reports/:id/next_day_note
+        def next_day_note
+          payload = DailyReports::Manager.save_next_day_note!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            report_id: params[:id],
+            next_day_note: params[:next_day_note]
+          )
+          render json: payload, status: :ok
+        end
       end
     end
   end

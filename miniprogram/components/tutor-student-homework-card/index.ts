@@ -1,4 +1,5 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
+import { PinnedNextDayNote } from "../../types/daily-report";
 import {
   StudentHomeworkBoardPayload,
   StudentHomeworkStatus,
@@ -93,6 +94,7 @@ Component({
     selectedStudentIndex: 0,
     selectedStudentLabel: "请选择在托学员",
     selectedStudent: null as StudentItem | null,
+    pinnedNextDayNote: null as PinnedNextDayNote | null,
     summary: EMPTY_SUMMARY as StudentHomeworkSummary,
     items: [] as StudentTaskRowView[],
     quickDurationPresets: DEFAULT_QUICK_DURATIONS,
@@ -228,6 +230,7 @@ Component({
       });
 
       this.setData({
+        pinnedNextDayNote: board.pinned_next_day_note || null,
         summary: board.summary || EMPTY_SUMMARY,
         items: decorated,
         quickDurationPresets:
@@ -491,6 +494,27 @@ Component({
         customError: "",
         noticeMessage: ""
       });
+    },
+
+    async onAcknowledgePinnedNote() {
+      const reportId = this.data.pinnedNextDayNote?.daily_report_id;
+      if (!reportId || this.data.mutating) {
+        return;
+      }
+      this.setData({ mutating: true, errorMessage: "", noticeMessage: "" });
+      try {
+        const res = await ApiClient.acknowledgeNextDayNote(reportId);
+        this.setData({
+          pinnedNextDayNote: res.pinned_next_day_note,
+          noticeMessage: "已标记该条家长“明日叮嘱”为已知悉。"
+        });
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "标记已知悉失败"
+        });
+      } finally {
+        this.setData({ mutating: false });
+      }
     },
 
     onCustomSubjectSelect(event: WechatMiniprogram.BaseEvent) {

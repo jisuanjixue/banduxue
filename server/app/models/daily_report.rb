@@ -19,6 +19,11 @@ class DailyReport < ApplicationRecord
   GRADE_BANDS = [ GRADE_BAND_LOWER, GRADE_BAND_UPPER ].freeze
 
   MAX_PHOTOS = 3
+  PARENT_REACTIONS = [
+    "老师辛苦了",
+    "已阅，回家配合巩固"
+  ].freeze
+  MAX_NEXT_DAY_NOTE_LENGTH = 200
 
   STATUS_LABELS = {
     STATUS_COLLECTING => "草稿采集中",
@@ -34,6 +39,10 @@ class DailyReport < ApplicationRecord
   belongs_to :voice_media_asset, class_name: "MediaAsset", optional: true
   belongs_to :operator_user, class_name: "User"
   belongs_to :sent_by_user, class_name: "User", optional: true
+  belongs_to :first_read_by_user, class_name: "User", optional: true
+  belongs_to :parent_reacted_by_user, class_name: "User", optional: true
+  belongs_to :next_day_note_by_user, class_name: "User", optional: true
+  belongs_to :next_day_note_acknowledged_by_user, class_name: "User", optional: true
   has_many :daily_report_photos, -> { order(position: :asc, id: :asc) }, dependent: :destroy
 
   validates :report_date, presence: true
@@ -47,6 +56,8 @@ class DailyReport < ApplicationRecord
   validates :ai_highlight, length: { maximum: 1000 }, allow_nil: true
   validates :ai_detail, length: { maximum: 1500 }, allow_nil: true
   validates :ai_advice, length: { maximum: 1000 }, allow_nil: true
+  validates :parent_reaction, inclusion: { in: PARENT_REACTIONS }, allow_nil: true
+  validates :next_day_note, length: { maximum: MAX_NEXT_DAY_NOTE_LENGTH }, allow_nil: true
 
   scope :sent, -> { where(status: STATUS_SENT) }
   scope :recent_first, -> { order(report_date: :desc, id: :desc) }
@@ -71,6 +82,14 @@ class DailyReport < ApplicationRecord
 
   def ai_fallback?
     status == STATUS_AI_FALLBACK
+  end
+
+  def parent_read?
+    first_read_at.present?
+  end
+
+  def next_day_note_acknowledged?
+    next_day_note_acknowledged_at.present?
   end
 
   def status_label

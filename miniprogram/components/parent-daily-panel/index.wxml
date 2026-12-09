@@ -223,6 +223,71 @@
             </view>
           </view>
         </view>
+
+        <!-- 家长端日报底部互动区：首次已读时间回执 + 快捷暖心反馈胶囊 + 明日叮嘱提交 -->
+        <view class="report-interaction-footer">
+          <view wx:if="{{dailyReport.parent_read}}" class="read-receipt-row num">
+            <svg-icon name="check" color="#146C54" size="26" />
+            <text class="read-receipt-text">
+              已读回执：{{dailyReport.first_read_time_label || '已阅'}}（{{dailyReport.first_read_by_label || '家长'}}首次阅读）
+            </text>
+          </view>
+
+          <block wx:if="{{!readonlyExpiredNotice}}">
+            <view class="reaction-row">
+              <button
+                wx:for="{{reactionPresets}}"
+                wx:key="*this"
+                class="btn reaction-pill {{dailyReport.parent_reaction === item ? 'btn-primary' : 'btn-secondary'}}"
+                hover-class="btn-hover"
+                disabled="{{submittingFeedback}}"
+                data-reaction="{{item}}"
+                bindtap="onTapReaction"
+              >
+                <svg-icon
+                  name="{{index === 0 ? 'heart' : 'check'}}"
+                  color="{{dailyReport.parent_reaction === item ? '#FFFFFF' : '#146C54'}}"
+                  size="28"
+                />
+                <text>{{item}}</text>
+              </button>
+            </view>
+
+            <view class="next-day-note-box">
+              <text class="field-label">给辅导老师留一句“明日叮嘱”（次日自动置顶在老师卡片顶部）</text>
+              <view class="note-input-row">
+                <input
+                  class="input-box note-input"
+                  value="{{nextDayNoteInput}}"
+                  maxlength="200"
+                  placeholder="例如：明天下午 5 点提前接走看牙"
+                  bindinput="onNextDayNoteInput"
+                />
+                <button
+                  class="btn btn-primary note-submit-btn"
+                  hover-class="btn-hover"
+                  disabled="{{submittingFeedback}}"
+                  bindtap="onSubmitNextDayNote"
+                >
+                  <text>提交叮嘱</text>
+                </button>
+              </view>
+
+              <view wx:if="{{dailyReport.next_day_note}}" class="note-saved-meta">
+                <text class="note-saved-text">
+                  当前叮嘱（{{dailyReport.next_day_note_by_label || '家长'}}）：{{dailyReport.next_day_note}}
+                </text>
+                <text class="tag {{dailyReport.next_day_note_acknowledged ? 'tag-green' : 'tag-amber'}}">
+                  {{dailyReport.next_day_note_acknowledged ? '老师已知悉' : '待次日老师查收'}}
+                </text>
+              </view>
+
+              <view wx:if="{{noteError}}" class="inline-error">
+                <text>{{noteError}}</text>
+              </view>
+            </view>
+          </block>
+        </view>
       </block>
 
       <view wx:else class="report-pending-box">

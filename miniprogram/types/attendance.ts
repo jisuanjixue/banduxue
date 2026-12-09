@@ -1,5 +1,7 @@
 import { StudentItem } from "./student";
 
+import { PinnedNextDayNote } from "./daily-report";
+
 export type AttendanceStatusKey = "pending" | "leave" | "arrived" | "departed";
 
 export interface AttendanceShareCard {
@@ -110,6 +112,12 @@ export interface TutorRosterItem {
   daily_report_id?: number | null;
   daily_report_status?: string | null;
   daily_report_status_label?: string;
+  daily_report_read?: boolean;
+  daily_report_first_read_by_label?: string | null;
+  daily_report_first_read_time_label?: string | null;
+  daily_report_reaction?: string | null;
+  daily_report_reacted_by_label?: string | null;
+  pinned_next_day_note?: PinnedNextDayNote | null;
   leave_request_id: number | null;
   leave_reason: string | null;
   leave_requested_by_name: string | null;

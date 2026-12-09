@@ -126,6 +126,16 @@ module Api
           render json: payload, status: :ok
         end
 
+        # POST /api/v1/staff/daily_reports/:id/acknowledge_next_day_note
+        def acknowledge_next_day_note
+          payload = DailyReports::Manager.acknowledge_next_day_note!(
+            access: current_access,
+            actor: current_user,
+            report_id: params[:id]
+          )
+          render json: payload, status: :ok
+        end
+
         private
 
         def require_staff_role!

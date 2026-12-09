@@ -31,6 +31,27 @@
     <text class="empty-copy">当前校区暂无在托学员，请先由店长在“学员续期”中建档或续期。</text>
   </view>
 
+  <!-- 上一篇日报留下的明日叮嘱置顶条（作业辅导页同步高亮呈现） -->
+  <view
+    wx:if="{{pinnedNextDayNote && !pinnedNextDayNote.acknowledged}}"
+    class="pinned-note-banner"
+  >
+    <view class="pinned-note-main">
+      <svg-icon name="alert" color="#B45309" size="30" />
+      <text class="pinned-note-text">
+        置顶明日叮嘱（{{pinnedNextDayNote.submitted_by_label}}）：{{pinnedNextDayNote.content}}
+      </text>
+    </view>
+    <button
+      class="btn btn-secondary pinned-ack-btn"
+      hover-class="btn-hover"
+      disabled="{{mutating}}"
+      bindtap="onAcknowledgePinnedNote"
+    >
+      <text>已知悉</text>
+    </button>
+  </view>
+
   <!-- 实时汇总条 -->
   <view wx:if="{{selectedStudent}}" class="summary-strip">
     <view class="summary-cell">

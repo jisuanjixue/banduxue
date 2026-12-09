@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_201500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_203800) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -124,11 +124,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_201500) do
     t.datetime "sent_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "first_read_at"
+    t.bigint "first_read_by_user_id"
+    t.string "first_read_by_label", limit: 40
+    t.string "parent_reaction", limit: 60
+    t.datetime "parent_reacted_at"
+    t.bigint "parent_reacted_by_user_id"
+    t.string "parent_reacted_by_label", limit: 40
+    t.string "next_day_note", limit: 200
+    t.datetime "next_day_note_submitted_at"
+    t.bigint "next_day_note_by_user_id"
+    t.string "next_day_note_by_label", limit: 40
+    t.datetime "next_day_note_acknowledged_at"
+    t.bigint "next_day_note_acknowledged_by_user_id"
     t.index ["campus_id", "report_date", "status"], name: "idx_daily_reports_campus_date_status"
     t.index ["campus_id"], name: "index_daily_reports_on_campus_id"
     t.index ["care_group_id"], name: "index_daily_reports_on_care_group_id"
+    t.index ["first_read_by_user_id"], name: "index_daily_reports_on_first_read_by_user_id"
+    t.index ["next_day_note_acknowledged_by_user_id"], name: "index_daily_reports_on_next_day_note_acknowledged_by_user_id"
+    t.index ["next_day_note_by_user_id"], name: "index_daily_reports_on_next_day_note_by_user_id"
     t.index ["operator_user_id"], name: "index_daily_reports_on_operator_user_id"
+    t.index ["parent_reacted_by_user_id"], name: "index_daily_reports_on_parent_reacted_by_user_id"
     t.index ["sent_by_user_id"], name: "index_daily_reports_on_sent_by_user_id"
+    t.index ["student_id", "report_date"], name: "idx_daily_reports_pinned_notes", where: "(((status)::text = 'sent'::text) AND (next_day_note IS NOT NULL) AND ((next_day_note)::text <> ''::text))"
     t.index ["student_id", "report_date"], name: "idx_daily_reports_student_date", unique: true
     t.index ["student_id"], name: "index_daily_reports_on_student_id"
     t.index ["voice_media_asset_id"], name: "index_daily_reports_on_voice_media_asset_id"
@@ -357,7 +375,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_201500) do
   add_foreign_key "daily_reports", "care_groups"
   add_foreign_key "daily_reports", "media_assets", column: "voice_media_asset_id"
   add_foreign_key "daily_reports", "students"
+  add_foreign_key "daily_reports", "users", column: "first_read_by_user_id"
+  add_foreign_key "daily_reports", "users", column: "next_day_note_acknowledged_by_user_id"
+  add_foreign_key "daily_reports", "users", column: "next_day_note_by_user_id"
   add_foreign_key "daily_reports", "users", column: "operator_user_id"
+  add_foreign_key "daily_reports", "users", column: "parent_reacted_by_user_id"
   add_foreign_key "daily_reports", "users", column: "sent_by_user_id"
   add_foreign_key "homework_items", "school_homework_lists"
   add_foreign_key "homework_items", "users", column: "created_by_user_id"

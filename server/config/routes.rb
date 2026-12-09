@@ -66,6 +66,7 @@ Rails.application.routes.draw do
 
       namespace :staff do
         post "students/:student_id/parent_invitations", to: "parent_invitations#create"
+        post "daily_reports/:id/acknowledge_next_day_note", to: "daily_reports#acknowledge_next_day_note"
         scope "students/:student_id" do
           resource :daily_report, only: [ :show, :update ], controller: "daily_reports" do
             post :photos, action: :add_photo
@@ -88,7 +89,12 @@ Rails.application.routes.draw do
           post :family_invitations, to: "family_members#create_invitation"
           resource :attendance, only: [ :show ], controller: "attendances"
           resources :leave_requests, only: [ :create, :destroy ]
-          resources :daily_reports, only: [ :index, :show ]
+          resources :daily_reports, only: [ :index, :show ] do
+            member do
+              post :reaction
+              put :next_day_note
+            end
+          end
         end
       end
 

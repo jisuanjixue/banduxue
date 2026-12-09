@@ -351,6 +351,25 @@ Component({
 
     onForwardShareSheet(event: WechatMiniprogram.CustomEvent) {
       this.triggerEvent("openshare", event.detail);
+    },
+
+    async onAcknowledgePinnedNote(event: WechatMiniprogram.BaseEvent) {
+      const reportId = Number(event.currentTarget.dataset.reportId || 0);
+      if (!reportId || this.data.submitting) {
+        return;
+      }
+      this.setData({ submitting: true, errorMessage: "", noticeMessage: "" });
+      try {
+        await ApiClient.acknowledgeNextDayNote(reportId);
+        await this.loadRoster(this.data.selectedCareGroup?.id);
+        this.setData({ noticeMessage: "已标记该条家长“明日叮嘱”为已知悉。" });
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "标记已知悉失败，请重试"
+        });
+      } finally {
+        this.setData({ submitting: false });
+      }
     }
   }
 });

@@ -248,3 +248,37 @@
   flex: 1.3;
   padding: 0 18rpx;
 }
+
+.pinned-note-banner {
+  padding: 16rpx 18rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--amber-soft);
+  border: 2rpx solid var(--amber-warm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.pinned-note-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+}
+
+.pinned-note-text {
+  flex: 1;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--amber-ink);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.pinned-ack-btn {
+  flex-shrink: 0;
+  padding: 0 22rpx;
+  font-size: 25rpx;
+}

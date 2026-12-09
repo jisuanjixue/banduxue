@@ -356,3 +356,80 @@
   background-color: var(--forest-soft);
   color: var(--forest-primary);
 }
+
+.report-interaction-footer {
+  padding-top: 16rpx;
+  border-top: 2rpx solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.read-receipt-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.read-receipt-text {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--forest-primary);
+}
+
+.reaction-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.reaction-pill {
+  flex: 1;
+  min-width: 240rpx;
+  min-height: 88rpx;
+  padding: 0 20rpx;
+  border-radius: var(--radius-pill);
+  font-size: 26rpx;
+}
+
+.next-day-note-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.note-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12rpx;
+}
+
+.note-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-submit-btn {
+  flex-shrink: 0;
+  padding: 0 24rpx;
+  font-size: 26rpx;
+}
+
+.note-saved-meta {
+  padding: 12rpx 16rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
+}
+
+.note-saved-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}

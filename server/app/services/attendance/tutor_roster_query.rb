@@ -44,6 +44,10 @@ module Attendance
       reports_by_student = DailyReport
         .where(student_id: student_ids, report_date: target_date)
         .index_by(&:student_id)
+      pinned_notes_by_student = DailyReports::NextDayNoteQuery.for_students(
+        student_ids: student_ids,
+        target_date: target_date
+      )
 
       daily_states = students.map do |student|
         Attendance::DailyState.new(
@@ -56,7 +60,11 @@ module Attendance
       end
 
       items = daily_states.map do |state|
-        Attendance::Serializers.tutor_roster_item(state, daily_report: reports_by_student[state.student.id])
+        Attendance::Serializers.tutor_roster_item(
+          state,
+          daily_report: reports_by_student[state.student.id],
+          pinned_next_day_note: pinned_notes_by_student[state.student.id]
+        )
       end
 
       expiring_students = students

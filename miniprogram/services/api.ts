@@ -6,7 +6,9 @@ import {
   TutorRosterPayload
 } from "../types/attendance";
 import {
+  DailyReportRecord,
   ParentDailyReportsPayload,
+  PinnedNextDayNote,
   StaffDailyReportPayload
 } from "../types/daily-report";
 import {
@@ -816,6 +818,37 @@ export const ApiClient = {
     return requestJson<ParentDailyReportsPayload>({
       method: "GET",
       path: `/parent/students/${studentId}/daily_reports${query}`
+    });
+  },
+
+  reactToDailyReport(
+    studentId: number,
+    reportId: number,
+    reaction: string
+  ): Promise<{ report: DailyReportRecord }> {
+    return requestJson<{ report: DailyReportRecord }>({
+      method: "POST",
+      path: `/parent/students/${studentId}/daily_reports/${reportId}/reaction`,
+      data: { reaction }
+    });
+  },
+
+  saveDailyReportNextDayNote(
+    studentId: number,
+    reportId: number,
+    nextDayNote: string
+  ): Promise<{ report: DailyReportRecord }> {
+    return requestJson<{ report: DailyReportRecord }>({
+      method: "PUT",
+      path: `/parent/students/${studentId}/daily_reports/${reportId}/next_day_note`,
+      data: { next_day_note: nextDayNote }
+    });
+  },
+
+  acknowledgeNextDayNote(reportId: number): Promise<{ pinned_next_day_note: PinnedNextDayNote }> {
+    return requestJson<{ pinned_next_day_note: PinnedNextDayNote }>({
+      method: "POST",
+      path: `/staff/daily_reports/${reportId}/acknowledge_next_day_note`
     });
   }
 };

@@ -1,3 +1,5 @@
+import { PinnedNextDayNote } from "./daily-report";
+
 export type HomeworkSource = "manual" | "ai_ocr";
 
 export interface HomeworkItemRecord {
@@ -130,6 +132,7 @@ export interface StudentHomeworkBoardPayload {
   };
   synced_active: boolean;
   school_homework_list_id: number | null;
+  pinned_next_day_note?: PinnedNextDayNote | null;
   quick_duration_presets: number[];
   subject_presets: string[];
   status_options: Array<{ key: StudentHomeworkStatus; label: string }>;

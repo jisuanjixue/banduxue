@@ -149,6 +149,28 @@
       wx:key="student_id"
       class="card roster-card {{item.status === 'leave' ? 'roster-card-leave' : ''}}"
     >
+      <!-- 学员卡片最顶端高对比度琥珀色置顶明日叮嘱横幅（带提交家长称谓与右侧已知悉快捷消标） -->
+      <view
+        wx:if="{{item.pinned_next_day_note && !item.pinned_next_day_note.acknowledged}}"
+        class="pinned-note-banner"
+      >
+        <view class="pinned-note-main">
+          <svg-icon name="alert" color="#B45309" size="30" />
+          <text class="pinned-note-text">
+            置顶明日叮嘱（{{item.pinned_next_day_note.submitted_by_label}}）：{{item.pinned_next_day_note.content}}
+          </text>
+        </view>
+        <button
+          class="btn btn-secondary pinned-ack-btn"
+          hover-class="btn-hover"
+          disabled="{{submitting}}"
+          data-report-id="{{item.pinned_next_day_note.daily_report_id}}"
+          bindtap="onAcknowledgePinnedNote"
+        >
+          <text>已知悉</text>
+        </button>
+      </view>
+
       <!-- 多选模式勾选行（>= 88rpx 热区） -->
       <view
         wx:if="{{multiSelectMode && item.selectable_for_batch}}"
@@ -179,11 +201,21 @@
           <text class="card-sub">
             {{item.school_class_name}} · 已绑家长 <text class="num">{{item.bound_parent_count}}/{{item.max_parents}}</text>
           </text>
-          <view wx:if="{{item.status !== 'leave' && item.daily_report_status_label}}" style="margin-top: 8rpx;">
+          <view wx:if="{{item.status !== 'leave' && item.daily_report_status_label}}" class="report-status-row">
             <text
-              class="tag {{item.daily_report_status === 'sent' ? 'tag-green' : item.daily_report_status === 'ai_fallback' ? 'tag-red' : item.daily_report_status === 'ready_for_review' ? 'tag-amber' : 'tag-gray'}}"
+              wx:if="{{item.daily_report_status === 'sent'}}"
+              class="tag {{item.daily_report_read ? 'tag-green' : 'tag-amber'}}"
+            >
+              日报已发 · {{item.daily_report_read ? '家长已读' : '家长未读'}}
+            </text>
+            <text
+              wx:else
+              class="tag {{item.daily_report_status === 'ai_fallback' ? 'tag-red' : item.daily_report_status === 'ready_for_review' ? 'tag-amber' : 'tag-gray'}}"
             >
               {{item.daily_report_status_label}}
+            </text>
+            <text wx:if="{{item.daily_report_reaction}}" class="tag tag-green">
+              {{item.daily_report_reacted_by_label || '家长'}}：{{item.daily_report_reaction}}
             </text>
           </view>
         </view>

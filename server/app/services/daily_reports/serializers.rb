@@ -37,7 +37,7 @@ module DailyReports
         max_photos: DailyReport::MAX_PHOTOS,
         sent_by_name: Attendance::DailyState.user_name(report&.sent_by_user, fallback: "辅导老师"),
         sent_at: report&.sent_at&.iso8601
-      }
+      }.merge(parent_feedback_fields(report))
     end
 
     # Parent serializer: strictly excludes raw voice audio, raw voice_transcript, and raw tutor_notes.
@@ -58,6 +58,46 @@ module DailyReports
         photos: report.daily_report_photos.map { |p| photo(p) },
         sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师"),
         sent_at: report.sent_at&.iso8601
+      }.merge(parent_feedback_fields(report))
+    end
+
+    def parent_feedback_fields(report)
+      {
+        parent_read: report&.parent_read? || false,
+        first_read_at: report&.first_read_at&.iso8601,
+        first_read_time_label: Attendance::DailyState.format_time_label(report&.first_read_at),
+        first_read_by_label: report&.first_read_by_label,
+        parent_reaction: report&.parent_reaction,
+        parent_reacted_at: report&.parent_reacted_at&.iso8601,
+        parent_reacted_by_label: report&.parent_reacted_by_label,
+        reaction_presets: DailyReport::PARENT_REACTIONS,
+        next_day_note: report&.next_day_note.to_s,
+        next_day_note_by_label: report&.next_day_note_by_label,
+        next_day_note_submitted_at: report&.next_day_note_submitted_at&.iso8601,
+        next_day_note_acknowledged: report&.next_day_note_acknowledged? || false,
+        next_day_note_acknowledged_at: report&.next_day_note_acknowledged_at&.iso8601,
+        next_day_note_acknowledged_by_name: Attendance::DailyState.user_name(
+          report&.next_day_note_acknowledged_by_user,
+          fallback: "辅导老师"
+        )
+      }
+    end
+
+    def pinned_next_day_note(report)
+      return nil if report.nil? || report.next_day_note.blank?
+
+      {
+        daily_report_id: report.id,
+        source_report_date: report.report_date.iso8601,
+        content: report.next_day_note,
+        submitted_by_label: report.next_day_note_by_label.presence || "家长",
+        submitted_at: report.next_day_note_submitted_at&.iso8601,
+        acknowledged: report.next_day_note_acknowledged?,
+        acknowledged_at: report.next_day_note_acknowledged_at&.iso8601,
+        acknowledged_by_name: Attendance::DailyState.user_name(
+          report.next_day_note_acknowledged_by_user,
+          fallback: "辅导老师"
+        )
       }
     end
 
@@ -69,6 +109,8 @@ module DailyReports
         grade_band_label: report.grade_band_label,
         ai_highlight: report.ai_highlight.to_s,
         photo_count: report.daily_report_photos.size,
+        parent_read: report.parent_read?,
+        parent_reaction: report.parent_reaction,
         sent_at: report.sent_at&.iso8601,
         sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师")
       }

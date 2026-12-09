@@ -38,6 +38,16 @@ export interface TutorStudentsPayload {
   expiring_soon_students: StudentItem[];
 }
 
+export interface StudentUpsertPayload {
+  campus_id: number;
+  school_class_id: number;
+  care_group_id: number;
+  full_name: string;
+  nickname: string;
+  grade: number;
+  care_expires_on: string;
+}
+
 export interface StudentFilterParams {
   campus_id?: number;
   care_group_id?: number;

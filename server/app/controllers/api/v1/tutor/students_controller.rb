@@ -2,7 +2,7 @@ module Api
   module V1
     module Tutor
       # Read-only student roster & 0..5 day expiring-soon alerts scoped strictly
-      # to campuses and care groups where the Tutor holds active assignments.
+      # to campuses and care groups where the Tutor holds active assignments or lead duties.
       class StudentsController < Api::V1::BaseController
         before_action :authenticate_user!
 
@@ -16,7 +16,6 @@ module Api
 
           assignments = current_user.tutor_assignments.active
           allowed_campus_ids = assignments.pluck(:campus_id).uniq
-          assigned_group_ids = assignments.filter_map(&:care_group_id).uniq
 
           if params[:campus_id].present? && !allowed_campus_ids.include?(params[:campus_id].to_i)
             return render_error(
@@ -26,24 +25,28 @@ module Api
             )
           end
 
-          scope = Student.includes(:campus, :school_class, :care_group)
-            .where(campus_id: allowed_campus_ids)
-          scope = scope.where(campus_id: params[:campus_id]) if params[:campus_id].present?
-          scope = scope.where(care_group_id: params[:care_group_id]) if params[:care_group_id].present?
-          scope = scope.where(lifecycle_status: params[:lifecycle_status]) if params[:lifecycle_status].present?
+          scoped_campus_ids = params[:campus_id].present? ? [ params[:campus_id].to_i ] : allowed_campus_ids
+          campus_students = Student.includes(:campus, :school_class, :care_group)
+            .where(campus_id: scoped_campus_ids)
 
-          alert_scope = Student.includes(:campus, :school_class, :care_group)
-            .where(campus_id: allowed_campus_ids)
-            .expiring_soon(today: today)
+          roster_scope = campus_students
+          roster_scope = roster_scope.where(care_group_id: params[:care_group_id]) if params[:care_group_id].present?
+          roster_scope = roster_scope.where(lifecycle_status: params[:lifecycle_status]) if params[:lifecycle_status].present?
 
-          if params[:care_group_id].present?
-            alert_scope = alert_scope.where(care_group_id: params[:care_group_id])
-          elsif assigned_group_ids.any?
-            alert_scope = alert_scope.where(care_group_id: assigned_group_ids)
-          end
+          assigned_group_ids = assignments.where(campus_id: scoped_campus_ids).filter_map(&:care_group_id)
+          lead_group_ids = CareGroup.where(campus_id: scoped_campus_ids, lead_tutor_user_id: current_user.id).pluck(:id)
+          responsible_group_ids = (assigned_group_ids + lead_group_ids).uniq
+
+          alert_scope = campus_students.expiring_soon(today: today)
+          alert_scope =
+            if params[:care_group_id].present?
+              alert_scope.where(care_group_id: params[:care_group_id])
+            else
+              alert_scope.where(care_group_id: responsible_group_ids)
+            end
 
           render json: {
-            students: scope.ordered.map { |s| Students::Serializer.call(s, today: today) },
+            students: roster_scope.ordered.map { |s| Students::Serializer.call(s, today: today) },
             expiring_soon_students: alert_scope.ordered.map { |s| Students::Serializer.call(s, today: today) }
           }, status: :ok
         end

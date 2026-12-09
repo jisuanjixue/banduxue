@@ -1,0 +1,27 @@
+.expiring-alert-card {
+  padding: 24rpx;
+  border-radius: var(--radius-md);
+  border: 2rpx solid var(--coral-mistake);
+  background-color: var(--coral-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.expiring-alert-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.expiring-alert-title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--coral-ink);
+}
+
+.expiring-alert-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}

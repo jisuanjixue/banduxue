@@ -74,23 +74,10 @@
   </view>
 
   <!-- 5 天即将到期续期高亮提醒卡片 -->
-  <view wx:if="{{expiringSoonStudents.length > 0}}" class="alert-card">
-    <view class="alert-card-head">
-      <svg-icon name="alert" color="#8C221C" size="34" />
-      <text class="alert-card-title num">
-        即将到期提醒（未来 5 天内共 {{expiringSoonStudents.length}} 名在托学员）
-      </text>
-    </view>
-    <view class="alert-chips">
-      <text
-        wx:for="{{expiringSoonStudents}}"
-        wx:key="id"
-        class="tag tag-red num"
-      >
-        {{item.nickname}} · {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
-      </text>
-    </view>
-  </view>
+  <expiring-alert-banner
+    title="即将到期提醒"
+    students="{{expiringSoonStudents}}"
+  />
 
   <view wx:if="{{panelError}}" class="inline-error">
     <text>{{panelError}}</text>

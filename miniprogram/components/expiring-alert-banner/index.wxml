@@ -1,0 +1,17 @@
+<view wx:if="{{students.length > 0}}" class="expiring-alert-card">
+  <view class="expiring-alert-head">
+    <svg-icon name="alert" color="#8C221C" size="34" />
+    <text class="expiring-alert-title num">
+      {{title}}（未来 5 天内共 {{students.length}} 名在托学员）
+    </text>
+  </view>
+  <view class="expiring-alert-chips">
+    <text
+      wx:for="{{students}}"
+      wx:key="id"
+      class="tag tag-red num"
+    >
+      {{item.nickname}} · {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
+    </text>
+  </view>
+</view>

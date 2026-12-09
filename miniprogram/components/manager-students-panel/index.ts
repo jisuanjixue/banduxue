@@ -110,6 +110,20 @@ Component({
       }
     },
 
+    async fetchCampusOptions(campusId: number): Promise<{
+      careGroups: CareGroupItem[];
+      schoolClasses: SchoolClassItem[];
+    }> {
+      const [groupsRes, classesRes] = await Promise.all([
+        ApiClient.fetchCareGroups(campusId),
+        ApiClient.fetchSchoolClasses(campusId)
+      ]);
+      return {
+        careGroups: groupsRes.care_groups,
+        schoolClasses: classesRes.school_classes
+      };
+    },
+
     async loadFilterOptionsForCampus(campusId: number | null) {
       if (!campusId) {
         this.setData({
@@ -123,15 +137,12 @@ Component({
         return;
       }
 
-      const [groupsRes, classesRes] = await Promise.all([
-        ApiClient.fetchCareGroups(campusId),
-        ApiClient.fetchSchoolClasses(campusId)
-      ]);
+      const { careGroups, schoolClasses } = await this.fetchCampusOptions(campusId);
       this.setData({
-        filterGroups: groupsRes.care_groups,
-        filterClasses: classesRes.school_classes,
-        groupFilterLabels: ["全部晚托组", ...groupsRes.care_groups.map((g) => g.name)],
-        classFilterLabels: ["全部日校班级", ...classesRes.school_classes.map((sc) => sc.full_name)],
+        filterGroups: careGroups,
+        filterClasses: schoolClasses,
+        groupFilterLabels: ["全部晚托组", ...careGroups.map((g) => g.name)],
+        classFilterLabels: ["全部日校班级", ...schoolClasses.map((sc) => sc.full_name)],
         filterGroupIndex: 0,
         filterClassIndex: 0
       });
@@ -208,22 +219,19 @@ Component({
       selectedClassId: number | null,
       selectedGroupId: number | null
     ) {
-      const [classesRes, groupsRes] = await Promise.all([
-        ApiClient.fetchSchoolClasses(campusId),
-        ApiClient.fetchCareGroups(campusId)
-      ]);
+      const { careGroups, schoolClasses } = await this.fetchCampusOptions(campusId);
       const classIdx = selectedClassId
-        ? Math.max(0, classesRes.school_classes.findIndex((c) => c.id === selectedClassId))
+        ? Math.max(0, schoolClasses.findIndex((c) => c.id === selectedClassId))
         : 0;
       const groupIdx = selectedGroupId
-        ? Math.max(0, groupsRes.care_groups.findIndex((g) => g.id === selectedGroupId))
+        ? Math.max(0, careGroups.findIndex((g) => g.id === selectedGroupId))
         : 0;
 
       this.setData({
-        formClasses: classesRes.school_classes,
-        formClassLabels: classesRes.school_classes.map((c) => c.full_name),
-        formGroups: groupsRes.care_groups,
-        formGroupLabels: groupsRes.care_groups.map((g) => g.name),
+        formClasses: schoolClasses,
+        formClassLabels: schoolClasses.map((c) => c.full_name),
+        formGroups: careGroups,
+        formGroupLabels: careGroups.map((g) => g.name),
         "studentForm.classIndex": classIdx,
         "studentForm.groupIndex": groupIdx
       });

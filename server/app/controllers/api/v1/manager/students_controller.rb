@@ -85,8 +85,7 @@ module Api
             :full_name,
             :nickname,
             :grade,
-            :care_expires_on,
-            :lifecycle_status
+            :care_expires_on
           )
         end
 

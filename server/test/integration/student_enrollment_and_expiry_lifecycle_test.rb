@@ -162,6 +162,14 @@ class StudentEnrollmentAndExpiryLifecycleTest < ActionDispatch::IntegrationTest
     assert_equal "in_care", json_body.dig("student", "lifecycle_status")
     assert_equal (today + 30.days).iso8601, json_body.dig("student", "care_expires_on")
 
+    # Renew rejects past target dates so an in_care student is never expired via /renew
+    post "/api/v1/manager/students/#{student.id}/renew",
+      params: { care_expires_on: (today - 1.day).iso8601 },
+      headers: auth_headers(@manager_token),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "in_care", student.reload.lifecycle_status
+
     # Archive student -> moves to archived and stays archived across sweep
     post "/api/v1/manager/students/#{student.id}/archive",
       headers: auth_headers(@manager_token),
@@ -230,6 +238,20 @@ class StudentEnrollmentAndExpiryLifecycleTest < ActionDispatch::IntegrationTest
 
     tutor_alert_ids = json_body["expiring_soon_students"].map { |s| s["id"] }.sort
     assert_equal [ due_today.id, due_in_5.id ].sort, tutor_alert_ids
+
+    # Lead tutor with care_group_id=nil on TutorAssignment still receives alerts for their lead CareGroup only
+    lead_assignment = Organization::TutorWhitelistManager.create!(
+      campus: @campus_a,
+      tutor_name: "陈主教",
+      phone_number: "13800003088",
+      care_group: nil
+    )
+    @group_a2.update!(lead_tutor_user: lead_assignment.user)
+    lead_token = login_as_phone("13800003088")
+
+    get "/api/v1/tutor/students", headers: auth_headers(lead_token)
+    assert_response :ok
+    assert_equal [ other_group_due.id ], json_body["expiring_soon_students"].map { |s| s["id"] }
   end
 
   test "only manager can create, edit, renew, or archive students while tutor can only read campus students" do

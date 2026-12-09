@@ -3,6 +3,7 @@
     "app-header": "../../components/app-header/index",
     "role-tabbar": "../../components/role-tabbar/index",
     "svg-icon": "../../components/svg-icon/index",
+    "expiring-alert-banner": "../../components/expiring-alert-banner/index",
     "manager-org-panel": "../../components/manager-org-panel/index",
     "manager-students-panel": "../../components/manager-students-panel/index"
   }

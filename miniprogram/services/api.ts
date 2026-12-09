@@ -12,7 +12,7 @@ import {
   ManagerStudentsPayload,
   StudentFilterParams,
   StudentItem,
-  StudentLifecycleStatus,
+  StudentUpsertPayload,
   TutorStudentsPayload
 } from "../types/student";
 import { AuthStore } from "./auth-store";
@@ -298,40 +298,23 @@ export const ApiClient = {
     });
   },
 
-  createStudent(payload: {
-    campus_id: number;
-    school_class_id: number;
-    care_group_id: number;
-    full_name: string;
-    nickname: string;
-    grade: number;
-    care_expires_on: string;
-  }): Promise<{ student: StudentItem }> {
+  createStudent(payload: StudentUpsertPayload): Promise<{ student: StudentItem }> {
     return requestJson<{ student: StudentItem }>({
       method: "POST",
       path: "/manager/students",
-      data: payload
+      data: payload as unknown as Record<string, unknown>
     });
   },
 
   updateStudent(
     id: number,
-    payload: Partial<{
-      campus_id: number;
-      school_class_id: number;
-      care_group_id: number;
-      full_name: string;
-      nickname: string;
-      grade: number;
-      care_expires_on: string;
-      lifecycle_status: StudentLifecycleStatus;
-    }>
+    payload: Partial<StudentUpsertPayload>
   ): Promise<{ student: StudentItem }> {
     return requestJson<{ student: StudentItem }>({
       method: "POST",
       overrideMethod: "PATCH",
       path: `/manager/students/${id}`,
-      data: payload
+      data: payload as unknown as Record<string, unknown>
     });
   },
 

@@ -64,6 +64,10 @@ class Student < ApplicationRecord
 
     new_date =
       if target_date.present?
+        if target_date < today
+          errors.add(:care_expires_on, "续期后的托管到期日不能早于今日")
+          raise ActiveRecord::RecordInvalid, self
+        end
         target_date
       else
         days = Integer(extend_days)
@@ -75,7 +79,7 @@ class Student < ApplicationRecord
         base_date + days.days
       end
 
-    update!(care_expires_on: new_date, lifecycle_status: new_date >= today ? IN_CARE : EXPIRED)
+    update!(care_expires_on: new_date, lifecycle_status: IN_CARE)
   end
 
   def archive!

@@ -66,23 +66,10 @@
 
     <view wx:elif="{{activeRole === 'tutor' && activeTab === 'roster'}}" class="tutor-roster-stack">
       <!-- 老师端 5 天即将到期续期高亮提醒 -->
-      <view wx:if="{{tutorExpiringStudents.length > 0}}" class="tutor-alert-card">
-        <view class="tutor-alert-head">
-          <svg-icon name="alert" color="#8C221C" size="34" />
-          <text class="tutor-alert-title num">
-            负责晚托组 5 天到期提醒（共 {{tutorExpiringStudents.length}} 名在托学员）
-          </text>
-        </view>
-        <view class="tutor-group-tags">
-          <text
-            wx:for="{{tutorExpiringStudents}}"
-            wx:key="id"
-            class="tag tag-red num"
-          >
-            {{item.nickname}} · {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
-          </text>
-        </view>
-      </view>
+      <expiring-alert-banner
+        title="负责晚托组到期提醒"
+        students="{{tutorExpiringStudents}}"
+      />
 
       <view class="card">
         <view class="card-header">

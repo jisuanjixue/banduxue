@@ -1,6 +1,7 @@
 class CareGroup < ApplicationRecord
   belongs_to :campus
   belongs_to :lead_tutor_user, class_name: "User", optional: true
+  has_many :students, dependent: :restrict_with_error
 
   before_validation :normalize_fields
 

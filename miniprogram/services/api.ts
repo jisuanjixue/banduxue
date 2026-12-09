@@ -8,6 +8,13 @@ import {
   TutorOrganizationPayload
 } from "../types/organization";
 import { ApiErrorPayload, SessionPayload, UserRoleKey, WorkspacePayload } from "../types/session";
+import {
+  ManagerStudentsPayload,
+  StudentFilterParams,
+  StudentItem,
+  StudentLifecycleStatus,
+  TutorStudentsPayload
+} from "../types/student";
 import { AuthStore } from "./auth-store";
 
 export class ApiRequestError extends Error {
@@ -281,5 +288,87 @@ export const ApiClient = {
       method: "GET",
       path: "/tutor/organization"
     });
+  },
+
+  fetchManagerStudents(filters: StudentFilterParams = {}): Promise<ManagerStudentsPayload> {
+    const query = buildQueryString(filters as Record<string, unknown>);
+    return requestJson<ManagerStudentsPayload>({
+      method: "GET",
+      path: `/manager/students${query}`
+    });
+  },
+
+  createStudent(payload: {
+    campus_id: number;
+    school_class_id: number;
+    care_group_id: number;
+    full_name: string;
+    nickname: string;
+    grade: number;
+    care_expires_on: string;
+  }): Promise<{ student: StudentItem }> {
+    return requestJson<{ student: StudentItem }>({
+      method: "POST",
+      path: "/manager/students",
+      data: payload
+    });
+  },
+
+  updateStudent(
+    id: number,
+    payload: Partial<{
+      campus_id: number;
+      school_class_id: number;
+      care_group_id: number;
+      full_name: string;
+      nickname: string;
+      grade: number;
+      care_expires_on: string;
+      lifecycle_status: StudentLifecycleStatus;
+    }>
+  ): Promise<{ student: StudentItem }> {
+    return requestJson<{ student: StudentItem }>({
+      method: "POST",
+      overrideMethod: "PATCH",
+      path: `/manager/students/${id}`,
+      data: payload
+    });
+  },
+
+  renewStudent(
+    id: number,
+    payload: { extend_days?: number; care_expires_on?: string } = { extend_days: 30 }
+  ): Promise<{ student: StudentItem }> {
+    return requestJson<{ student: StudentItem }>({
+      method: "POST",
+      path: `/manager/students/${id}/renew`,
+      data: payload
+    });
+  },
+
+  archiveStudent(id: number): Promise<{ student: StudentItem }> {
+    return requestJson<{ student: StudentItem }>({
+      method: "POST",
+      path: `/manager/students/${id}/archive`
+    });
+  },
+
+  fetchTutorStudents(filters: StudentFilterParams = {}): Promise<TutorStudentsPayload> {
+    const query = buildQueryString(filters as Record<string, unknown>);
+    return requestJson<TutorStudentsPayload>({
+      method: "GET",
+      path: `/tutor/students${query}`
+    });
   }
 };
+
+function buildQueryString(params: Record<string, unknown>): string {
+  const parts: string[] = [];
+  Object.keys(params).forEach((key) => {
+    const val = params[key];
+    if (val !== undefined && val !== null && val !== "") {
+      parts.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(val))}`);
+    }
+  });
+  return parts.length > 0 ? `?${parts.join("&")}` : "";
+}

@@ -29,10 +29,17 @@ Rails.application.routes.draw do
         resources :school_classes, only: [ :update ]
         resources :care_groups, only: [ :update ]
         resources :tutor_assignments, only: [ :index, :create, :update ]
+        resources :students, only: [ :index, :create, :update ] do
+          member do
+            post :renew
+            post :archive
+          end
+        end
       end
 
       namespace :tutor do
         resource :organization, only: [ :show ]
+        resources :students, only: [ :index ]
       end
 
       resources :media_assets, only: [ :create ] do

@@ -1,0 +1,131 @@
+class Student < ApplicationRecord
+  IN_CARE = "in_care"
+  EXPIRED = "expired"
+  ARCHIVED = "archived"
+  LIFECYCLE_STATUSES = [ IN_CARE, EXPIRED, ARCHIVED ].freeze
+  EXPIRING_SOON_WINDOW_DAYS = 5
+
+  belongs_to :campus
+  belongs_to :school_class
+  belongs_to :care_group
+
+  before_validation :normalize_fields
+  before_validation :sync_lifecycle_with_expiry_date
+
+  validates :full_name, presence: true, length: { maximum: 40 }
+  validates :nickname, presence: true, length: { maximum: 20 }
+  validates :grade, numericality: { only_integer: true, in: 1..6 }
+  validates :care_expires_on, presence: true
+  validates :lifecycle_status, inclusion: { in: LIFECYCLE_STATUSES }
+  validate :campus_must_exist
+  validate :school_class_belongs_to_campus
+  validate :care_group_belongs_to_campus
+
+  scope :ordered, -> { order(Arel.sql("CASE lifecycle_status WHEN 'in_care' THEN 0 WHEN 'expired' THEN 1 ELSE 2 END"), care_expires_on: :asc, id: :asc) }
+  scope :in_care, -> { where(lifecycle_status: IN_CARE) }
+  scope :expiring_soon, ->(today: Date.current) {
+    in_care.where(care_expires_on: today..(today + EXPIRING_SOON_WINDOW_DAYS.days))
+  }
+
+  # Idempotent sweep transitioning overdue in_care students to expired.
+  def self.refresh_expired_statuses!(today: Date.current)
+    where(lifecycle_status: IN_CARE)
+      .where("care_expires_on < ?", today)
+      .update_all(lifecycle_status: EXPIRED, updated_at: Time.current)
+  end
+
+  def days_until_expiry(today: Date.current)
+    return nil if care_expires_on.nil?
+
+    (care_expires_on - today).to_i
+  end
+
+  def expiring_soon?(today: Date.current)
+    return false unless lifecycle_status == IN_CARE
+
+    days = days_until_expiry(today: today)
+    days.present? && days >= 0 && days <= EXPIRING_SOON_WINDOW_DAYS
+  end
+
+  def lifecycle_label
+    case lifecycle_status
+    when IN_CARE then "在托"
+    when EXPIRED then "已到期"
+    when ARCHIVED then "已归档"
+    else lifecycle_status
+    end
+  end
+
+  def renew!(extend_days: 30, target_date: nil, today: Date.current)
+    if lifecycle_status == ARCHIVED
+      errors.add(:lifecycle_status, "已归档学员请先恢复后再续期")
+      raise ActiveRecord::RecordInvalid, self
+    end
+
+    new_date =
+      if target_date.present?
+        target_date
+      else
+        days = Integer(extend_days)
+        if days <= 0 || days > 3650
+          errors.add(:care_expires_on, "续期天数需在 1 至 3650 天之间")
+          raise ActiveRecord::RecordInvalid, self
+        end
+        base_date = lifecycle_status == IN_CARE && care_expires_on >= today ? care_expires_on : today
+        base_date + days.days
+      end
+
+    update!(care_expires_on: new_date, lifecycle_status: new_date >= today ? IN_CARE : EXPIRED)
+  end
+
+  def archive!
+    update!(lifecycle_status: ARCHIVED, archived_at: archived_at || Time.current)
+  end
+
+  private
+
+  def normalize_fields
+    self.full_name = full_name.to_s.strip
+    self.nickname = nickname.to_s.strip
+  end
+
+  def sync_lifecycle_with_expiry_date
+    return if care_expires_on.nil?
+
+    if lifecycle_status == ARCHIVED
+      self.archived_at ||= Time.current
+      return
+    end
+
+    self.archived_at = nil
+    if new_record? || will_save_change_to_care_expires_on? || will_save_change_to_lifecycle_status?
+      self.lifecycle_status = care_expires_on >= Date.current ? IN_CARE : EXPIRED
+    end
+  end
+
+  def campus_must_exist
+    return if campus_id.blank? || campus.present?
+
+    errors.add(:campus_id, "所选校区不存在")
+  end
+
+  def school_class_belongs_to_campus
+    return if school_class_id.blank?
+
+    if school_class.nil?
+      errors.add(:school_class_id, "所选日校班级不存在")
+    elsif school_class.campus_id != campus_id
+      errors.add(:school_class_id, "所选日校班级不属于当前校区")
+    end
+  end
+
+  def care_group_belongs_to_campus
+    return if care_group_id.blank?
+
+    if care_group.nil?
+      errors.add(:care_group_id, "所选晚托组不存在")
+    elsif care_group.campus_id != campus_id
+      errors.add(:care_group_id, "所选晚托组不属于当前校区")
+    end
+  end
+end

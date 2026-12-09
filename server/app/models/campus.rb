@@ -4,6 +4,7 @@ class Campus < ApplicationRecord
   has_many :school_classes, dependent: :destroy
   has_many :care_groups, dependent: :destroy
   has_many :tutor_assignments, dependent: :destroy
+  has_many :students, dependent: :destroy
 
   before_validation :normalize_fields
 

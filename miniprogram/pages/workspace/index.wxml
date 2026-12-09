@@ -60,32 +60,91 @@
       bind:sessionchanged="bootstrapWorkspace"
     />
 
-    <view wx:elif="{{activeRole === 'tutor' && activeTab === 'roster'}}" class="card">
-      <view class="card-header">
-        <view>
-          <text class="card-title">所属校区与晚托组</text>
-          <text class="card-sub">已通过辅导老师白名单鉴权</text>
+    <manager-students-panel
+      wx:elif="{{activeRole === 'manager' && activeTab === 'students'}}"
+    />
+
+    <view wx:elif="{{activeRole === 'tutor' && activeTab === 'roster'}}" class="tutor-roster-stack">
+      <!-- 老师端 5 天即将到期续期高亮提醒 -->
+      <view wx:if="{{tutorExpiringStudents.length > 0}}" class="tutor-alert-card">
+        <view class="tutor-alert-head">
+          <svg-icon name="alert" color="#8C221C" size="34" />
+          <text class="tutor-alert-title num">
+            负责晚托组 5 天到期提醒（共 {{tutorExpiringStudents.length}} 名在托学员）
+          </text>
         </view>
-        <text class="tag tag-green">执勤就绪</text>
+        <view class="tutor-group-tags">
+          <text
+            wx:for="{{tutorExpiringStudents}}"
+            wx:key="id"
+            class="tag tag-red num"
+          >
+            {{item.nickname}} · {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
+          </text>
+        </view>
       </view>
 
-      <view wx:if="{{tutorCampuses.length === 0}}" class="section-copy">
-        <text>当前账号暂未分配具体校区或晚托组，请联系店长在“校区组织”中配置。</text>
+      <view class="card">
+        <view class="card-header">
+          <view>
+            <text class="card-title">所属校区与晚托组</text>
+            <text class="card-sub">已通过辅导老师白名单鉴权</text>
+          </view>
+          <text class="tag tag-green">执勤就绪</text>
+        </view>
+
+        <view wx:if="{{tutorCampuses.length === 0}}" class="section-copy">
+          <text>当前账号暂未分配具体校区或晚托组，请联系店长在“校区组织”中配置。</text>
+        </view>
+
+        <view wx:else class="tutor-org-list">
+          <view wx:for="{{tutorCampuses}}" wx:key="id" class="tutor-campus-block">
+            <text class="tutor-campus-name">{{item.name}}</text>
+            <text class="card-sub">{{item.address || '本校区已开启晚托托管服务'}}</text>
+            <view class="tutor-group-tags">
+              <text
+                wx:for="{{item.care_groups}}"
+                wx:for-item="grp"
+                wx:key="id"
+                class="tag {{grp.is_primary ? 'tag-green' : 'tag-gray'}}"
+              >
+                {{grp.name}}{{grp.is_primary ? '（本组）' : ''}}
+              </text>
+            </view>
+          </view>
+        </view>
       </view>
 
-      <view wx:else class="tutor-org-list">
-        <view wx:for="{{tutorCampuses}}" wx:key="id" class="tutor-campus-block">
-          <text class="tutor-campus-name">{{item.name}}</text>
-          <text class="card-sub">{{item.address || '本校区已开启晚托托管服务'}}</text>
-          <view class="tutor-group-tags">
-            <text
-              wx:for="{{item.care_groups}}"
-              wx:for-item="grp"
-              wx:key="id"
-              class="tag {{grp.is_primary ? 'tag-green' : 'tag-gray'}}"
-            >
-              {{grp.name}}{{grp.is_primary ? '（本组）' : ''}}
+      <view class="card">
+        <view class="card-header">
+          <view>
+            <text class="card-title">本校区学员档案（只读）</text>
+            <text class="card-sub num">共 {{tutorStudents.length}} 名学员 · 新建与续期请由店长操作</text>
+          </view>
+        </view>
+
+        <view wx:if="{{tutorStudents.length === 0}}" class="section-copy">
+          <text>所属校区暂无已建档学员。</text>
+        </view>
+
+        <view wx:else class="tutor-org-list">
+          <view wx:for="{{tutorStudents}}" wx:key="id" class="tutor-campus-block">
+            <view class="tutor-student-head">
+              <text class="tutor-campus-name">
+                {{item.full_name}}（{{item.nickname}} · {{item.grade}}年级）
+              </text>
+              <text wx:if="{{item.expiring_soon}}" class="tag tag-red num">
+                {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
+              </text>
+              <text wx:elif="{{item.lifecycle_status === 'in_care'}}" class="tag tag-green">
+                在托
+              </text>
+              <text wx:else class="tag tag-gray">{{item.lifecycle_label}}</text>
+            </view>
+            <text class="card-sub">
+              {{item.school_class_name}} · {{item.care_group_name}}
             </text>
+            <text class="card-sub num">托管到期日：{{item.care_expires_on}}</text>
           </view>
         </view>
       </view>

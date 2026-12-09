@@ -56,4 +56,31 @@ if Rails.env.development?
       care_group: group_mid
     )
   end
+
+  class_low = campus.school_classes.find_by!(school_name: "实验小学", grade: 1, class_number: 3)
+  class_mid = campus.school_classes.find_by!(school_name: "实验小学", grade: 3, class_number: 2)
+
+  Student.find_or_create_by!(campus: campus, full_name: "陈乐乐") do |s|
+    s.nickname = "乐乐"
+    s.grade = 3
+    s.school_class = class_mid
+    s.care_group = group_mid
+    s.care_expires_on = Date.current + 20.days
+  end
+
+  Student.find_or_create_by!(campus: campus, full_name: "林浩宇") do |s|
+    s.nickname = "浩宇"
+    s.grade = 3
+    s.school_class = class_mid
+    s.care_group = group_mid
+    s.care_expires_on = Date.current + 3.days
+  end
+
+  Student.find_or_create_by!(campus: campus, full_name: "周依依") do |s|
+    s.nickname = "依依"
+    s.grade = 1
+    s.school_class = class_low
+    s.care_group = group_low
+    s.care_expires_on = Date.current - 4.days
+  end
 end

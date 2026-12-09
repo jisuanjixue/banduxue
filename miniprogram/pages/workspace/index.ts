@@ -2,6 +2,7 @@ import { ApiClient, ApiRequestError } from "../../services/api";
 import { loadAuthenticatedSession } from "../../services/session-loader";
 import { TutorOrganizationCampus } from "../../types/organization";
 import { SessionPayload, SessionUser, TabItem, UserRoleKey } from "../../types/session";
+import { StudentItem } from "../../types/student";
 import { getRoleDisplayTitle } from "../../utils/navigation";
 
 const TAB_DESCRIPTIONS: Record<string, string> = {
@@ -29,6 +30,8 @@ Page({
     activeTabLabel: "",
     activeTabDescription: "",
     tutorCampuses: [] as TutorOrganizationCampus[],
+    tutorStudents: [] as StudentItem[],
+    tutorExpiringStudents: [] as StudentItem[],
     workspaceError: ""
   },
 
@@ -48,10 +51,21 @@ Page({
 
       await ApiClient.fetchWorkspace(fresh.user.active_role);
       if (fresh.user.active_role === "tutor") {
-        const tutorOrg = await ApiClient.fetchTutorOrganization();
-        this.setData({ tutorCampuses: tutorOrg.campuses });
+        const [tutorOrg, tutorStudentsRes] = await Promise.all([
+          ApiClient.fetchTutorOrganization(),
+          ApiClient.fetchTutorStudents()
+        ]);
+        this.setData({
+          tutorCampuses: tutorOrg.campuses,
+          tutorStudents: tutorStudentsRes.students,
+          tutorExpiringStudents: tutorStudentsRes.expiring_soon_students
+        });
       } else {
-        this.setData({ tutorCampuses: [] });
+        this.setData({
+          tutorCampuses: [],
+          tutorStudents: [],
+          tutorExpiringStudents: []
+        });
       }
       this.setData({ workspaceError: "" });
     } catch (error) {

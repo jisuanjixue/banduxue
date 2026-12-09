@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_080500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -85,6 +85,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_080500) do
     t.index ["campus_id"], name: "index_school_classes_on_campus_id"
   end
 
+  create_table "students", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "school_class_id", null: false
+    t.bigint "care_group_id", null: false
+    t.string "full_name", null: false
+    t.string "nickname", null: false
+    t.integer "grade", null: false
+    t.date "care_expires_on", null: false
+    t.string "lifecycle_status", default: "in_care", null: false
+    t.datetime "archived_at"
+    t.integer "habit_points_balance", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "lifecycle_status"], name: "index_students_on_campus_id_and_lifecycle_status"
+    t.index ["campus_id"], name: "index_students_on_campus_id"
+    t.index ["care_expires_on"], name: "index_students_on_care_expires_on"
+    t.index ["care_group_id", "lifecycle_status"], name: "index_students_on_care_group_id_and_lifecycle_status"
+    t.index ["care_group_id"], name: "index_students_on_care_group_id"
+    t.index ["school_class_id"], name: "index_students_on_school_class_id"
+  end
+
   create_table "tutor_assignments", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.bigint "campus_id", null: false
@@ -142,6 +163,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_080500) do
   add_foreign_key "media_assets", "users", column: "owner_user_id"
   add_foreign_key "media_assets", "users", column: "uploaded_by_id"
   add_foreign_key "school_classes", "campuses"
+  add_foreign_key "students", "campuses"
+  add_foreign_key "students", "care_groups"
+  add_foreign_key "students", "school_classes"
   add_foreign_key "tutor_assignments", "campuses"
   add_foreign_key "tutor_assignments", "care_groups"
   add_foreign_key "tutor_assignments", "users"

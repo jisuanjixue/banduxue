@@ -2,6 +2,7 @@ class SchoolClass < ApplicationRecord
   GRADES = (1..6).freeze
 
   belongs_to :campus
+  has_many :students, dependent: :restrict_with_error
 
   before_validation :normalize_fields
 

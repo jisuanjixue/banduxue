@@ -44,7 +44,7 @@ module Attendance
       reports_by_student = DailyReport
         .where(student_id: student_ids, report_date: target_date)
         .index_by(&:student_id)
-      pinned_notes_by_student = DailyReports::NextDayNoteQuery.for_students(
+      pinned_notes_by_student = DailyReports::ParentEngagement.pinned_notes_for_students(
         student_ids: student_ids,
         target_date: target_date
       )

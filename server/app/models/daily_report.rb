@@ -61,6 +61,15 @@ class DailyReport < ApplicationRecord
 
   scope :sent, -> { where(status: STATUS_SENT) }
   scope :recent_first, -> { order(report_date: :desc, id: :desc) }
+  scope :with_publishing_associations, -> {
+    includes(
+      :operator_user, :sent_by_user, :voice_media_asset,
+      :next_day_note_acknowledged_by_user, daily_report_photos: :media_asset
+    )
+  }
+  scope :with_engagement_associations, -> {
+    includes(:sent_by_user, :campus, :next_day_note_acknowledged_by_user, daily_report_photos: :media_asset)
+  }
 
   def self.grade_band_for(grade)
     grade.to_i <= 2 ? GRADE_BAND_LOWER : GRADE_BAND_UPPER

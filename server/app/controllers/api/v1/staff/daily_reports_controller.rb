@@ -10,7 +10,7 @@ module Api
         # GET /api/v1/staff/students/:student_id/daily_report
         def show
           report_date = parse_date_param(params[:date] || params[:report_date])
-          payload = DailyReports::Manager.staff_workspace(
+          payload = DailyReports::Publishing.staff_workspace(
             access: current_access,
             student_id: params[:student_id],
             report_date: report_date
@@ -21,7 +21,7 @@ module Api
         # PATCH /api/v1/staff/students/:student_id/daily_report
         def update
           report_date = parse_date_param(params[:report_date] || params[:date])
-          payload = DailyReports::Manager.update_draft!(
+          payload = DailyReports::Publishing.update_draft!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],
@@ -37,7 +37,7 @@ module Api
         # POST /api/v1/staff/students/:student_id/daily_report/photos
         def add_photo
           report_date = parse_date_param(params[:report_date] || params[:date])
-          payload = DailyReports::Manager.add_photo!(
+          payload = DailyReports::Publishing.add_photo!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],
@@ -51,7 +51,7 @@ module Api
 
         # PATCH /api/v1/staff/students/:student_id/daily_report/photos/:photo_id
         def update_photo
-          payload = DailyReports::Manager.update_photo!(
+          payload = DailyReports::Publishing.update_photo!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],
@@ -64,7 +64,7 @@ module Api
 
         # DELETE /api/v1/staff/students/:student_id/daily_report/photos/:photo_id
         def remove_photo
-          payload = DailyReports::Manager.remove_photo!(
+          payload = DailyReports::Publishing.remove_photo!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],
@@ -76,7 +76,7 @@ module Api
         # POST /api/v1/staff/students/:student_id/daily_report/voice
         def attach_voice
           report_date = parse_date_param(params[:report_date] || params[:date])
-          payload = DailyReports::Manager.attach_voice!(
+          payload = DailyReports::Publishing.attach_voice!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],
@@ -89,7 +89,7 @@ module Api
         # POST /api/v1/staff/students/:student_id/daily_report/generate
         def generate
           report_date = parse_date_param(params[:report_date] || params[:date])
-          payload = DailyReports::Manager.enqueue_generate!(
+          payload = DailyReports::Publishing.enqueue_generate!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],
@@ -102,7 +102,7 @@ module Api
         # POST /api/v1/staff/students/:student_id/daily_report/apply_template
         def apply_template
           report_date = parse_date_param(params[:report_date] || params[:date])
-          payload = DailyReports::Manager.apply_standard_template!(
+          payload = DailyReports::Publishing.apply_standard_template!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],
@@ -114,7 +114,7 @@ module Api
         # POST /api/v1/staff/students/:student_id/daily_report/confirm_send
         def confirm_send
           report_date = parse_date_param(params[:report_date] || params[:date])
-          payload = DailyReports::Manager.confirm_send!(
+          payload = DailyReports::Publishing.confirm_send!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],
@@ -128,7 +128,7 @@ module Api
 
         # POST /api/v1/staff/daily_reports/:id/acknowledge_next_day_note
         def acknowledge_next_day_note
-          payload = DailyReports::Manager.acknowledge_next_day_note!(
+          payload = DailyReports::ParentEngagement.acknowledge_next_day_note!(
             access: current_access,
             actor: current_user,
             report_id: params[:id]

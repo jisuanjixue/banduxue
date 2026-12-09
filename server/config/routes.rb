@@ -42,6 +42,20 @@ Rails.application.routes.draw do
         resources :students, only: [ :index ]
       end
 
+      namespace :staff do
+        post "students/:student_id/parent_invitations", to: "parent_invitations#create"
+      end
+
+      get "parent_invitations/:token", to: "parent_invitations#show"
+      post "parent_invitations/:token/accept", to: "parent_invitations#accept"
+
+      namespace :parent do
+        resources :students, only: [ :index, :show ] do
+          resources :family_members, only: [ :index, :destroy ]
+          post :family_invitations, to: "family_members#create_invitation"
+        end
+      end
+
       resources :media_assets, only: [ :create ] do
         member do
           get :signed_url

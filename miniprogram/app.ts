@@ -15,7 +15,7 @@ App<BanduxueAppOption>({
     capsuleRightOffset: 96
   },
 
-  onLaunch(): void {
+  onLaunch(options: WechatMiniprogram.App.LaunchShowOption): void {
     try {
       const windowInfo = wx.getWindowInfo();
       const menuRect = wx.getMenuButtonBoundingClientRect();
@@ -34,7 +34,8 @@ App<BanduxueAppOption>({
       this.globalData.capsuleRightOffset = 96;
     }
 
-    if (!AuthStore.isAuthenticated()) {
+    const launchingInvitePage = options?.path === "pages/invite-bind/index";
+    if (!launchingInvitePage && !AuthStore.isAuthenticated()) {
       wx.reLaunch({ url: "/pages/login/index" });
     }
   }

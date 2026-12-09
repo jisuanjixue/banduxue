@@ -1,0 +1,68 @@
+.invite-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.invite-highlight {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--forest-primary);
+  margin: 8rpx 0;
+}
+
+.relation-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+}
+
+.relation-chip {
+  min-height: 88rpx;
+  min-width: 120rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-pill);
+  border: 2rpx solid var(--border-subtle);
+  background-color: var(--paper-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+
+.relation-chip.is-active {
+  border-color: var(--forest-primary);
+  background-color: var(--forest-soft);
+  color: var(--forest-primary);
+}
+
+.custom-label {
+  margin-top: 8rpx;
+}
+
+.field-error {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: var(--coral-ink);
+}
+
+.auth-block {
+  margin-top: 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.dev-mock-box {
+  margin-top: 12rpx;
+  padding-top: 16rpx;
+  border-top: 2rpx solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}

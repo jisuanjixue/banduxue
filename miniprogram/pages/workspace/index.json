@@ -5,6 +5,8 @@
     "svg-icon": "../../components/svg-icon/index",
     "expiring-alert-banner": "../../components/expiring-alert-banner/index",
     "manager-org-panel": "../../components/manager-org-panel/index",
-    "manager-students-panel": "../../components/manager-students-panel/index"
+    "manager-students-panel": "../../components/manager-students-panel/index",
+    "parent-child-switcher": "../../components/parent-child-switcher/index",
+    "parent-family-panel": "../../components/parent-family-panel/index"
   }
 }

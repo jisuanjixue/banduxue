@@ -7,7 +7,7 @@ module Api
           Student.refresh_expired_statuses!
           today = Date.current
 
-          base_scope = Student.includes(:campus, :school_class, :care_group)
+          base_scope = Student.includes(:campus, :school_class, :care_group, :parent_student_bindings)
           base_scope = base_scope.where(campus_id: params[:campus_id]) if params[:campus_id].present?
           base_scope = base_scope.where(care_group_id: params[:care_group_id]) if params[:care_group_id].present?
           base_scope = base_scope.where(school_class_id: params[:school_class_id]) if params[:school_class_id].present?

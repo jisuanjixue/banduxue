@@ -34,6 +34,15 @@
       </view>
     </view>
 
+    <!-- 家长端各 Tab 顶部固定紧凑多学员横向切换胶囊栏 -->
+    <parent-child-switcher
+      wx:if="{{activeRole === 'parent'}}"
+      students="{{parentStudents}}"
+      selectedStudentId="{{selectedParentStudentId}}"
+      selectedStudent="{{selectedParentStudent}}"
+      bind:select="onSelectParentStudent"
+    />
+
     <view wx:if="{{activeRole === 'guest'}}" class="card guest-hero">
       <view class="card-header">
         <view>
@@ -62,7 +71,19 @@
 
     <manager-students-panel
       wx:elif="{{activeRole === 'manager' && activeTab === 'students'}}"
+      bind:shareinvite="onOpenShareInviteSheet"
     />
+
+    <parent-family-panel
+      wx:elif="{{activeRole === 'parent' && activeTab === 'family' && selectedParentStudentId}}"
+      studentId="{{selectedParentStudentId}}"
+      bind:shareinvite="onOpenShareInviteSheet"
+    />
+
+    <view wx:elif="{{activeRole === 'parent' && !selectedParentStudentId}}" class="card">
+      <text class="card-title">暂未绑定学员档案</text>
+      <text class="card-sub">请联系校区店长或辅导老师转发首位家长绑定邀请卡片。</text>
+    </view>
 
     <view wx:elif="{{activeRole === 'tutor' && activeTab === 'roster'}}" class="tutor-roster-stack">
       <!-- 老师端 5 天即将到期续期高亮提醒 -->
@@ -131,7 +152,19 @@
             <text class="card-sub">
               {{item.school_class_name}} · {{item.care_group_name}}
             </text>
-            <text class="card-sub num">托管到期日：{{item.care_expires_on}}</text>
+            <text class="card-sub num">
+              托管到期日：{{item.care_expires_on}} · 已绑家长 {{item.bound_parent_count}}/6
+            </text>
+            <button
+              wx:if="{{!item.has_primary_parent && item.lifecycle_status !== 'archived'}}"
+              class="btn btn-amber tutor-invite-btn"
+              hover-class="btn-hover"
+              data-id="{{item.id}}"
+              bindtap="onTutorInvitePrimaryParent"
+            >
+              <svg-icon name="share" color="#78350F" size="28" />
+              <text>邀请首位家长绑定</text>
+            </button>
           </view>
         </view>
       </view>
@@ -150,6 +183,50 @@
 
     <view wx:if="{{workspaceError}}" class="inline-error">
       <text>{{workspaceError}}</text>
+    </view>
+  </view>
+
+  <!-- 邀请家长绑定 / 家庭共享卡片转发底部抽屉 -->
+  <view wx:if="{{activeShareInvitation}}" class="share-backdrop" bindtap="onCloseShareSheet">
+    <view class="share-sheet" catchtap="onStopPropagation">
+      <view class="share-sheet-header">
+        <text class="card-title">
+          {{activeShareInvitation.invitation_type === 'primary_parent' ? '转发首位家长绑定卡片' : '转发家庭共享邀请卡片'}}
+        </text>
+        <view
+          class="share-close-btn"
+          hover-class="btn-hover"
+          bindtap="onCloseShareSheet"
+          aria-label="关闭转发卡片弹窗"
+        >
+          <svg-icon name="close" color="#43574E" size="38" />
+        </view>
+      </view>
+
+      <view class="share-preview-card">
+        <text class="share-preview-title">{{activeShareInvitation.share_title}}</text>
+        <text class="card-sub num">
+          学员：{{activeShareInvitation.student_nickname}}（{{activeShareInvitation.student_grade}}年级）· 剩余可绑名额 {{activeShareInvitation.remaining_quota}} 位
+        </text>
+      </view>
+
+      <button
+        class="btn btn-primary btn-block"
+        hover-class="btn-hover"
+        open-type="share"
+      >
+        <svg-icon name="share" color="#FFFFFF" size="32" />
+        <text>立即转发微信邀请卡片</text>
+      </button>
+
+      <button
+        wx:if="{{enableDevMockLogin}}"
+        class="btn btn-secondary btn-block"
+        hover-class="btn-hover"
+        bindtap="onDevPreviewInvitePage"
+      >
+        <text>开发联调：直接打开该邀请绑定页</text>
+      </button>
     </view>
   </view>
 

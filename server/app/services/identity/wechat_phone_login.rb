@@ -34,6 +34,9 @@ module Identity
         if user.tutor_assignments.exists?
           Organization::TutorWhitelistManager.sync_tutor_role_for!(user)
         end
+        if user.parent_student_bindings.exists?
+          Family::BindingManager.sync_parent_role_for!(user)
+        end
         resolved_role = user.resolved_active_role
         user.update!(active_role: resolved_role) if user.active_role != resolved_role
 

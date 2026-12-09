@@ -1,0 +1,73 @@
+<view class="family-stack">
+  <view class="card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">家庭共享成员（{{studentNickname}}）</text>
+        <text class="card-sub">一人绑定，全家同步查收安全接送动态与每日学情日报</text>
+      </view>
+      <text class="tag {{boundCount >= maxParents ? 'tag-amber' : 'tag-green'}} num">
+        {{boundCount}}/{{maxParents}} 人
+      </text>
+    </view>
+
+    <view wx:if="{{loading}}" class="empty-hint">
+      <text>正在加载已绑定家庭成员...</text>
+    </view>
+
+    <view wx:elif="{{members.length === 0}}" class="empty-hint">
+      <text>暂无家庭成员记录。</text>
+    </view>
+
+    <view wx:else class="member-list">
+      <view wx:for="{{members}}" wx:key="id" class="member-row">
+        <view class="member-info">
+          <view class="member-title-row">
+            <text class="member-relation">{{item.relation_label}}</text>
+            <text wx:if="{{item.is_primary}}" class="tag tag-green">主家长</text>
+            <text wx:elif="{{item.is_self}}" class="tag tag-gray">当前账号</text>
+          </view>
+          <text class="member-phone num">{{item.masked_phone}}</text>
+        </view>
+
+        <button
+          wx:if="{{isPrimaryParent && !item.is_primary}}"
+          class="btn btn-secondary remove-btn"
+          hover-class="btn-hover"
+          data-id="{{item.id}}"
+          data-relation="{{item.relation_label}}"
+          bindtap="onRemoveMember"
+        >
+          <text>移除</text>
+        </button>
+      </view>
+    </view>
+
+    <view wx:if="{{panelError}}" class="inline-error">
+      <text>{{panelError}}</text>
+    </view>
+
+    <view wx:if="{{isPrimaryParent}}" class="invite-action-area">
+      <button
+        wx:if="{{boundCount >= maxParents}}"
+        class="btn btn-secondary btn-block"
+        disabled="{{true}}"
+      >
+        <text>已达 {{maxParents}}/{{maxParents}} 人上限（可先移除协管家人后再邀请）</text>
+      </button>
+      <button
+        wx:else
+        class="btn btn-primary btn-block"
+        hover-class="btn-hover"
+        disabled="{{issuing}}"
+        bindtap="onGenerateFamilyInvite"
+      >
+        <svg-icon name="share" color="#FFFFFF" size="32" />
+        <text>{{issuing ? '正在生成家庭邀请卡片...' : '邀请家人共同关注（微信转发卡片）'}}</text>
+      </button>
+    </view>
+
+    <view wx:else class="co-parent-note">
+      <text>您当前为协管家人视角，如需邀请或移除其他家庭成员请联系首位主家长操作。</text>
+    </view>
+  </view>
+</view>

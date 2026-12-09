@@ -2,7 +2,8 @@
   "pages": [
     "pages/workspace/index",
     "pages/login/index",
-    "pages/role-switch/index"
+    "pages/role-switch/index",
+    "pages/invite-bind/index"
   ],
   "window": {
     "navigationStyle": "custom",

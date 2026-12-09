@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -72,6 +72,38 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_090000) do
     t.datetime "updated_at", null: false
     t.index ["owner_user_id"], name: "index_media_assets_on_owner_user_id"
     t.index ["uploaded_by_id"], name: "index_media_assets_on_uploaded_by_id"
+  end
+
+  create_table "parent_binding_invitations", force: :cascade do |t|
+    t.bigint "student_id", null: false
+    t.bigint "issued_by_user_id", null: false
+    t.string "invitation_type", null: false
+    t.string "token", null: false
+    t.datetime "expires_at", null: false
+    t.integer "max_uses", default: 1, null: false
+    t.integer "used_count", default: 0, null: false
+    t.datetime "used_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["issued_by_user_id"], name: "index_parent_binding_invitations_on_issued_by_user_id"
+    t.index ["student_id"], name: "index_parent_binding_invitations_on_student_id"
+    t.index ["token"], name: "index_parent_binding_invitations_on_token", unique: true
+  end
+
+  create_table "parent_student_bindings", force: :cascade do |t|
+    t.bigint "student_id", null: false
+    t.bigint "user_id", null: false
+    t.string "relation_label", null: false
+    t.boolean "is_primary", default: false, null: false
+    t.bigint "invited_by_user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["invited_by_user_id"], name: "index_parent_student_bindings_on_invited_by_user_id"
+    t.index ["student_id", "user_id"], name: "index_parent_student_bindings_on_student_id_and_user_id", unique: true
+    t.index ["student_id"], name: "index_parent_bindings_single_primary_per_student", unique: true, where: "(is_primary = true)"
+    t.index ["student_id"], name: "index_parent_student_bindings_on_student_id"
+    t.index ["user_id"], name: "index_parent_student_bindings_on_user_id"
   end
 
   create_table "school_classes", force: :cascade do |t|
@@ -162,6 +194,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_090000) do
   add_foreign_key "care_groups", "users", column: "lead_tutor_user_id"
   add_foreign_key "media_assets", "users", column: "owner_user_id"
   add_foreign_key "media_assets", "users", column: "uploaded_by_id"
+  add_foreign_key "parent_binding_invitations", "students"
+  add_foreign_key "parent_binding_invitations", "users", column: "issued_by_user_id"
+  add_foreign_key "parent_student_bindings", "students"
+  add_foreign_key "parent_student_bindings", "users"
+  add_foreign_key "parent_student_bindings", "users", column: "invited_by_user_id"
   add_foreign_key "school_classes", "campuses"
   add_foreign_key "students", "campuses"
   add_foreign_key "students", "care_groups"

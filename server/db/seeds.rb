@@ -76,11 +76,20 @@ if Rails.env.development?
     s.care_expires_on = Date.current + 3.days
   end
 
-  Student.find_or_create_by!(campus: campus, full_name: "周依依") do |s|
+  stu_yiyi = Student.find_or_create_by!(campus: campus, full_name: "周依依") do |s|
     s.nickname = "依依"
     s.grade = 1
     s.school_class = class_low
     s.care_group = group_low
     s.care_expires_on = Date.current - 4.days
+  end
+
+  stu_lele = Student.find_by!(campus: campus, full_name: "陈乐乐")
+  [ stu_lele, stu_yiyi ].each do |student|
+    ParentStudentBinding.find_or_create_by!(student: student, user: parent_user) do |b|
+      b.relation_label = "妈妈"
+      b.is_primary = true
+      b.invited_by_user = manager_tutor_parent
+    end
   end
 end

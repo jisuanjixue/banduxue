@@ -17,6 +17,8 @@ export interface StudentItem {
   days_until_expiry: number;
   expiring_soon: boolean;
   archived_at: string | null;
+  bound_parent_count: number;
+  has_primary_parent: boolean;
 }
 
 export interface ManagerStudentsSummary {

@@ -1,0 +1,63 @@
+.switcher-card {
+  padding: 20rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.pill-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.pill-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.child-pill {
+  min-height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-pill);
+  border: 2rpx solid var(--border-subtle);
+  background-color: var(--paper-bg);
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.child-pill.is-active {
+  border-color: var(--forest-primary);
+  background-color: var(--forest-primary);
+}
+
+.child-pill-name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.child-pill-meta {
+  font-size: 23rpx;
+  color: var(--ink-secondary);
+}
+
+.child-pill.is-active .child-pill-name,
+.child-pill.is-active .child-pill-meta {
+  color: #FFFFFF;
+}
+
+.expired-banner {
+  padding: 18rpx 20rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--amber-warm);
+  background-color: var(--amber-soft);
+}
+
+.expired-banner-text {
+  font-size: 24rpx;
+  color: var(--amber-ink);
+  line-height: 1.5;
+}

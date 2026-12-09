@@ -423,6 +423,22 @@ Component({
       }
     },
 
+    async onInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {
+      const id = Number(event.currentTarget.dataset.id || 0);
+      if (!id) {
+        return;
+      }
+      this.setData({ panelError: "" });
+      try {
+        const { invitation } = await ApiClient.issuePrimaryParentInvitation(id);
+        this.triggerEvent("shareinvite", { invitation });
+      } catch (error) {
+        const message =
+          error instanceof ApiRequestError ? error.message : "生成邀请卡片失败，请稍后重试";
+        this.setData({ panelError: message });
+      }
+    },
+
     onArchiveStudent(event: WechatMiniprogram.TouchEvent) {
       const id = Number(event.currentTarget.dataset.id || 0);
       const student = this.data.students.find((s) => s.id === id);

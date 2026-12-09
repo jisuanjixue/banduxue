@@ -26,7 +26,7 @@ module Api
           end
 
           scoped_campus_ids = params[:campus_id].present? ? [ params[:campus_id].to_i ] : allowed_campus_ids
-          campus_students = Student.includes(:campus, :school_class, :care_group)
+          campus_students = Student.includes(:campus, :school_class, :care_group, :parent_student_bindings)
             .where(campus_id: scoped_campus_ids)
 
           roster_scope = campus_students

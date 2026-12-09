@@ -1,5 +1,12 @@
 import { ENV_CONFIG } from "../config/env";
 import {
+  AcceptInvitationPayload,
+  FamilyMembersPayload,
+  ParentInvitationIssued,
+  ParentInvitationPreview,
+  ParentStudentItem
+} from "../types/family";
+import {
   CampusItem,
   CampusStatus,
   CareGroupItem,
@@ -341,6 +348,60 @@ export const ApiClient = {
     return requestJson<TutorStudentsPayload>({
       method: "GET",
       path: `/tutor/students${query}`
+    });
+  },
+
+  issuePrimaryParentInvitation(studentId: number): Promise<{ invitation: ParentInvitationIssued }> {
+    return requestJson<{ invitation: ParentInvitationIssued }>({
+      method: "POST",
+      path: `/staff/students/${studentId}/parent_invitations`
+    });
+  },
+
+  previewParentInvitation(token: string): Promise<{ invitation: ParentInvitationPreview }> {
+    return requestJson<{ invitation: ParentInvitationPreview }>({
+      method: "GET",
+      path: `/parent_invitations/${encodeURIComponent(token)}`,
+      requiresAuth: false
+    });
+  },
+
+  acceptParentInvitation(token: string, relationLabel: string): Promise<AcceptInvitationPayload> {
+    return requestJson<AcceptInvitationPayload>({
+      method: "POST",
+      path: `/parent_invitations/${encodeURIComponent(token)}/accept`,
+      data: { relation_label: relationLabel }
+    });
+  },
+
+  fetchParentStudents(): Promise<{ students: ParentStudentItem[] }> {
+    return requestJson<{ students: ParentStudentItem[] }>({
+      method: "GET",
+      path: "/parent/students"
+    });
+  },
+
+  fetchFamilyMembers(studentId: number): Promise<FamilyMembersPayload> {
+    return requestJson<FamilyMembersPayload>({
+      method: "GET",
+      path: `/parent/students/${studentId}/family_members`
+    });
+  },
+
+  issueFamilyInvitation(studentId: number): Promise<{ invitation: ParentInvitationIssued }> {
+    return requestJson<{ invitation: ParentInvitationIssued }>({
+      method: "POST",
+      path: `/parent/students/${studentId}/family_invitations`
+    });
+  },
+
+  removeFamilyMember(
+    studentId: number,
+    bindingId: number
+  ): Promise<{ removed: boolean; bound_count: number; max_parents: number }> {
+    return requestJson<{ removed: boolean; bound_count: number; max_parents: number }>({
+      method: "DELETE",
+      path: `/parent/students/${studentId}/family_members/${bindingId}`
     });
   }
 };

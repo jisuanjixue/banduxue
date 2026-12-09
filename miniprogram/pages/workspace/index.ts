@@ -1,5 +1,7 @@
+import { ENV_CONFIG } from "../../config/env";
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { loadAuthenticatedSession } from "../../services/session-loader";
+import { ParentInvitationIssued, ParentStudentItem } from "../../types/family";
 import { TutorOrganizationCampus } from "../../types/organization";
 import { SessionPayload, SessionUser, TabItem, UserRoleKey } from "../../types/session";
 import { StudentItem } from "../../types/student";
@@ -32,6 +34,11 @@ Page({
     tutorCampuses: [] as TutorOrganizationCampus[],
     tutorStudents: [] as StudentItem[],
     tutorExpiringStudents: [] as StudentItem[],
+    parentStudents: [] as ParentStudentItem[],
+    selectedParentStudentId: 0,
+    selectedParentStudent: null as ParentStudentItem | null,
+    activeShareInvitation: null as ParentInvitationIssued | null,
+    enableDevMockLogin: ENV_CONFIG.enableDevMockLogin,
     workspaceError: ""
   },
 
@@ -58,13 +65,31 @@ Page({
         this.setData({
           tutorCampuses: tutorOrg.campuses,
           tutorStudents: tutorStudentsRes.students,
-          tutorExpiringStudents: tutorStudentsRes.expiring_soon_students
+          tutorExpiringStudents: tutorStudentsRes.expiring_soon_students,
+          parentStudents: [],
+          selectedParentStudentId: 0,
+          selectedParentStudent: null
+        });
+      } else if (fresh.user.active_role === "parent") {
+        const { students } = await ApiClient.fetchParentStudents();
+        const selected =
+          students.find((s) => s.id === this.data.selectedParentStudentId) || students[0] || null;
+        this.setData({
+          parentStudents: students,
+          selectedParentStudentId: selected ? selected.id : 0,
+          selectedParentStudent: selected,
+          tutorCampuses: [],
+          tutorStudents: [],
+          tutorExpiringStudents: []
         });
       } else {
         this.setData({
           tutorCampuses: [],
           tutorStudents: [],
-          tutorExpiringStudents: []
+          tutorExpiringStudents: [],
+          parentStudents: [],
+          selectedParentStudentId: 0,
+          selectedParentStudent: null
         });
       }
       this.setData({ workspaceError: "" });
@@ -118,5 +143,73 @@ Page({
 
   onOpenRoleSwitch() {
     wx.navigateTo({ url: "/pages/role-switch/index" });
+  },
+
+  onSelectParentStudent(event: WechatMiniprogram.CustomEvent<{ studentId: number }>) {
+    const id = Number(event.detail?.studentId || 0);
+    const found = this.data.parentStudents.find((s) => s.id === id) || null;
+    if (!found) {
+      return;
+    }
+    this.setData({
+      selectedParentStudentId: found.id,
+      selectedParentStudent: found
+    });
+  },
+
+  async onTutorInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {
+    const studentId = Number(event.currentTarget.dataset.id || 0);
+    if (!studentId) {
+      return;
+    }
+    try {
+      const { invitation } = await ApiClient.issuePrimaryParentInvitation(studentId);
+      this.setData({ activeShareInvitation: invitation, workspaceError: "" });
+    } catch (error) {
+      const message =
+        error instanceof ApiRequestError ? error.message : "生成邀请卡片失败，请稍后重试";
+      this.setData({ workspaceError: message });
+    }
+  },
+
+  onOpenShareInviteSheet(
+    event: WechatMiniprogram.CustomEvent<{ invitation: ParentInvitationIssued }>
+  ) {
+    const invitation = event.detail?.invitation;
+    if (!invitation) {
+      return;
+    }
+    this.setData({ activeShareInvitation: invitation });
+  },
+
+  onCloseShareSheet() {
+    this.setData({ activeShareInvitation: null });
+  },
+
+  onStopPropagation() {
+    // Prevent modal content taps from closing the backdrop
+  },
+
+  onDevPreviewInvitePage() {
+    const invite = this.data.activeShareInvitation;
+    if (!invite) {
+      return;
+    }
+    this.setData({ activeShareInvitation: null });
+    wx.navigateTo({ url: invite.share_path });
+  },
+
+  onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
+    const invite = this.data.activeShareInvitation;
+    if (invite) {
+      return {
+        title: invite.share_title,
+        path: invite.share_path
+      };
+    }
+    return {
+      title: "伴读学 · 小学生晚托家校与成长档案",
+      path: "/pages/workspace/index"
+    };
   }
 });

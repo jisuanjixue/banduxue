@@ -4,6 +4,7 @@ module Students
     module_function
 
     def call(student, today: Date.current)
+      bindings = student.parent_student_bindings
       {
         id: student.id,
         campus_id: student.campus_id,
@@ -20,7 +21,9 @@ module Students
         lifecycle_label: student.lifecycle_label,
         days_until_expiry: student.days_until_expiry(today: today),
         expiring_soon: student.expiring_soon?(today: today),
-        archived_at: student.archived_at&.iso8601
+        archived_at: student.archived_at&.iso8601,
+        bound_parent_count: bindings.size,
+        has_primary_parent: bindings.any?(&:is_primary)
       }
     end
   end

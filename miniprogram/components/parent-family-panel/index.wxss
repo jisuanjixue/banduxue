@@ -1,0 +1,75 @@
+.family-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.empty-hint {
+  padding: 20rpx 0;
+  font-size: 26rpx;
+  color: var(--ink-muted);
+}
+
+.member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 18rpx 20rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-subtle);
+  background-color: var(--paper-bg);
+}
+
+.member-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.member-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.member-relation {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.member-phone {
+  font-size: 24rpx;
+  color: var(--ink-secondary);
+}
+
+.remove-btn {
+  min-width: 112rpx;
+  min-height: 88rpx;
+  padding: 0 20rpx;
+  font-size: 26rpx;
+  flex-shrink: 0;
+}
+
+.invite-action-area {
+  margin-top: 24rpx;
+}
+
+.co-parent-note {
+  margin-top: 20rpx;
+  padding: 18rpx 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+  font-size: 25rpx;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}

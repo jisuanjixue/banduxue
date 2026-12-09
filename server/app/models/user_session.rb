@@ -4,7 +4,11 @@ require "securerandom"
 class UserSession < ApplicationRecord
   SESSION_TTL = 14.days
 
-  class RoleNotPermittedError < StandardError; end
+  class RoleNotPermittedError < ::DomainError
+    def initialize(message = "当前账号未开通该角色权限，无法切换视角")
+      super(code: "role_not_permitted", message: message, http_status: :forbidden)
+    end
+  end
 
   belongs_to :user
 

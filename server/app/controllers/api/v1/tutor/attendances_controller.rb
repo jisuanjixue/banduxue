@@ -4,10 +4,6 @@ module Api
       # Daily attendance roster ("接校日报") and single/batch check-in & check-out
       # actions with same-campus cross-group collaborative coverage and audit trail.
       class AttendancesController < Api::V1::Tutor::BaseController
-        rescue_from Attendance::DomainError do |error|
-          render_error(code: error.code, message: error.message, status: error.http_status)
-        end
-
         # GET /api/v1/tutor/attendances
         def index
           payload = Attendance::TutorRosterQuery.call(

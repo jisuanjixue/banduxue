@@ -4,10 +4,6 @@ module Api
       # Allows bound parents to submit moderated leave requests for in_care
       # students and cancel them before arrival confirmation.
       class LeaveRequestsController < Api::V1::Parent::BaseController
-        rescue_from Attendance::DomainError do |error|
-          render_error(code: error.code, message: error.message, status: error.http_status)
-        end
-
         # POST /api/v1/parent/students/:student_id/leave_requests
         def create
           student, _binding = find_bound_student_and_binding!(params[:student_id])
@@ -27,10 +23,6 @@ module Api
             leave_request: Attendance::Serializers.leave_request(result[:leave_request]),
             attendance_summary: summary
           }, status: status_code
-        rescue Security::ContentModerationGuard::RejectedError => e
-          render_error(code: "content_moderation_rejected", message: e.message, status: :unprocessable_entity)
-        rescue ActiveRecord::RecordInvalid => e
-          render_error(code: "validation_failed", message: e.record.errors.full_messages.first, status: :unprocessable_entity)
         end
 
         # DELETE /api/v1/parent/students/:student_id/leave_requests/:id

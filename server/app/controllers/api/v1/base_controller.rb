@@ -5,8 +5,29 @@ module Api
 
       attr_reader :current_session, :current_user
 
-      rescue_from Access::DeniedError do |error|
-        render_error(code: error.code, message: error.message, status: error.http_status)
+      rescue_from DomainError do |error|
+        render_error(
+          code: error.code,
+          message: error.message,
+          status: error.http_status,
+          details: error.details
+        )
+      end
+
+      rescue_from ActiveRecord::RecordInvalid do |error|
+        render_error(
+          code: "validation_failed",
+          message: error.record.errors.full_messages.join("；"),
+          status: :unprocessable_entity
+        )
+      end
+
+      rescue_from ActiveRecord::RecordNotFound do
+        render_error(
+          code: "not_found",
+          message: "未找到对应的记录",
+          status: :not_found
+        )
       end
 
       private
@@ -36,6 +57,14 @@ module Api
 
       def current_access
         @current_access ||= Access::Scope.new(user: current_user, active_role: current_active_role)
+      end
+
+      def moderate_texts!(*values, scene: Security::ContentModerationGuard::SCENE_COMMENT)
+        Security::ContentModerationGuard.verify_texts!(
+          values: values,
+          user: current_user,
+          scene: scene
+        )
       end
 
       def require_active_role!(*allowed_roles)

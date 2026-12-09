@@ -57,14 +57,16 @@ module Api
         # POST /api/v1/manager/students/:id/renew
         def renew
           student = Student.find(params[:id])
-          target_date = parse_date_param(params[:care_expires_on])
+          target_date = Input::IsoDate.parse!(
+            params[:care_expires_on],
+            code: "validation_failed",
+            message: "请提供有效的续期天数或托管到期日期"
+          )
           extend_days = params[:extend_days].presence || 30
 
           student.renew!(extend_days: extend_days, target_date: target_date)
 
           render json: { student: Students::Serializer.call(student) }, status: :ok
-        rescue ArgumentError, Date::Error
-          render_error(code: "validation_failed", message: "请提供有效的续期天数或托管到期日期", status: :unprocessable_entity)
         end
 
         # POST /api/v1/manager/students/:id/archive
@@ -87,12 +89,6 @@ module Api
             :grade,
             :care_expires_on
           )
-        end
-
-        def parse_date_param(raw)
-          return nil if raw.blank?
-
-          Date.iso8601(raw.to_s)
         end
       end
     end

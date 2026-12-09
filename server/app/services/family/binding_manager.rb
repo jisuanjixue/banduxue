@@ -5,16 +5,18 @@ module Family
     MAX_PARENTS_PER_STUDENT = ParentStudentBinding::MAX_PARENTS_PER_STUDENT
     INVITATION_TTL = 72.hours
 
-    class Error < StandardError
-      attr_reader :code
-
-      def initialize(message, code: "family_binding_error")
-        @code = code
-        super(message)
+    class Error < ::DomainError
+      def initialize(message, code: "family_binding_error", http_status: :unprocessable_entity)
+        super(code: code, message: message, http_status: http_status)
       end
     end
 
-    class ForbiddenError < Error; end
+    class ForbiddenError < Error
+      def initialize(message, code: "forbidden")
+        super(message, code: code, http_status: :forbidden)
+      end
+    end
+
     class QuotaExceededError < Error; end
     class InvitationUnavailableError < Error; end
 

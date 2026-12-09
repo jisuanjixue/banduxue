@@ -17,8 +17,6 @@ module Api
         render_error(code: "wechat_auth_failed", message: e.message, status: :unauthorized)
       rescue WechatGateway::Error => e
         render_error(code: "wechat_gateway_error", message: e.message, status: :bad_gateway)
-      rescue ActiveRecord::RecordInvalid => e
-        render_error(code: "invalid_account", message: e.record.errors.full_messages.join("；"), status: :unprocessable_entity)
       end
     end
   end

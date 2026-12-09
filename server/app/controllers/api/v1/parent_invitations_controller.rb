@@ -32,12 +32,6 @@ module Api
           student: Family::Serializers.parent_student(student, binding_record),
           session: serialize_session_payload(user: current_user, session: current_session)
         }, status: :ok
-      rescue Security::ContentModerationGuard::RejectedError => e
-        render_error(code: "content_safety_rejected", message: e.message, status: :unprocessable_entity, details: { label: e.label })
-      rescue Family::BindingManager::ForbiddenError => e
-        render_error(code: e.code, message: e.message, status: :forbidden)
-      rescue Family::BindingManager::Error => e
-        render_error(code: e.code, message: e.message, status: :unprocessable_entity)
       end
     end
   end

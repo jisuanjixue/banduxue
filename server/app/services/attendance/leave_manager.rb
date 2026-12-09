@@ -7,15 +7,19 @@ module Attendance
       student.reload
 
       unless student.lifecycle_status == Student::IN_CARE
-        raise Attendance::DomainError.new(
+        raise ::DomainError.new(
           code: "student_not_in_care",
           message: "仅“在托”学员可提交在线请假申请"
         )
       end
 
-      target_date = Attendance::DateParser.parse!(attendance_date, default: today)
+      target_date = Input::IsoDate.parse!(
+        attendance_date,
+        default: today,
+        code: "invalid_attendance_date"
+      )
       if target_date < today
-        raise Attendance::DomainError.new(
+        raise ::DomainError.new(
           code: "invalid_attendance_date",
           message: "请假日期不能早于今日"
         )
@@ -23,7 +27,7 @@ module Attendance
 
       cleaned_reason = reason.to_s.strip
       if cleaned_reason.length < 2 || cleaned_reason.length > 200
-        raise Attendance::DomainError.new(
+        raise ::DomainError.new(
           code: "invalid_leave_reason",
           message: "请假原因需填写 2 至 200 个字符"
         )
@@ -41,7 +45,7 @@ module Attendance
       student.with_lock do
         record = student.attendance_records.find_by(attendance_date: target_date)
         if record&.arrived_or_departed?
-          raise Attendance::DomainError.new(
+          raise ::DomainError.new(
             code: "already_arrived",
             message: "老师已确认学员安全到校，无法再提交当日请假"
           )
@@ -70,7 +74,7 @@ module Attendance
       student.reload
 
       unless student.lifecycle_status == Student::IN_CARE
-        raise Attendance::DomainError.new(
+        raise ::DomainError.new(
           code: "student_not_in_care",
           message: "仅“在托”学员可取消在线请假申请"
         )
@@ -78,7 +82,7 @@ module Attendance
 
       leave = student.leave_requests.find_by(id: leave_request_id)
       if leave.nil?
-        raise Attendance::DomainError.new(
+        raise ::DomainError.new(
           code: "leave_request_not_found",
           message: "未找到对应的请假申请记录",
           http_status: :not_found
@@ -86,7 +90,7 @@ module Attendance
       end
 
       if leave.attendance_date < today
-        raise Attendance::DomainError.new(
+        raise ::DomainError.new(
           code: "invalid_attendance_date",
           message: "历史日期的请假记录不可取消"
         )
@@ -95,7 +99,7 @@ module Attendance
       student.with_lock do
         leave.reload
         if leave.cancelled?
-          raise Attendance::DomainError.new(
+          raise ::DomainError.new(
             code: "leave_already_cancelled",
             message: "该请假申请已取消，无需重复操作"
           )
@@ -103,7 +107,7 @@ module Attendance
 
         record = student.attendance_records.find_by(attendance_date: leave.attendance_date)
         if record&.arrived_or_departed?
-          raise Attendance::DomainError.new(
+          raise ::DomainError.new(
             code: "already_arrived",
             message: "老师已确认学员到校，无法取消请假"
           )

@@ -7,13 +7,25 @@ module Security
     SCENE_FORUM = 3
     SCENE_SOCIAL_LOG = 4
 
-    class RejectedError < StandardError
+    class RejectedError < ::DomainError
       attr_reader :label
 
       def initialize(message, label: "risky_content")
         @label = label
-        super(message)
+        super(
+          code: "content_safety_rejected",
+          message: message,
+          http_status: :unprocessable_entity,
+          details: { label: label }
+        )
       end
+    end
+
+    def self.verify_texts!(values:, user:, scene: SCENE_COMMENT)
+      combined = Array(values).compact.map { |v| v.to_s.strip }.reject(&:empty?).join(" ")
+      return { safe: true } if combined.empty?
+
+      verify_text!(content: combined, user: user, scene: scene)
     end
 
     def self.verify_text!(content:, user:, scene: SCENE_COMMENT)

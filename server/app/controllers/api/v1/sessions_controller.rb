@@ -19,8 +19,6 @@ module Api
           user: current_user,
           session: current_session
         ), status: :ok
-      rescue UserSession::RoleNotPermittedError => e
-        render_error(code: "role_not_permitted", message: e.message, status: :forbidden)
       end
 
       # PATCH /api/v1/session/profile
@@ -30,11 +28,7 @@ module Api
           return render_error(code: "invalid_profile", message: "请填写有效的展示称呼", status: :unprocessable_entity)
         end
 
-        Security::ContentModerationGuard.verify_text!(
-          content: display_name,
-          user: current_user,
-          scene: Security::ContentModerationGuard::SCENE_PROFILE
-        )
+        moderate_texts!(display_name, scene: Security::ContentModerationGuard::SCENE_PROFILE)
 
         current_user.update!(display_name: display_name)
 
@@ -42,8 +36,6 @@ module Api
           user: current_user,
           session: current_session
         ), status: :ok
-      rescue Security::ContentModerationGuard::RejectedError => e
-        render_error(code: "content_safety_rejected", message: e.message, status: :unprocessable_entity, details: { label: e.label })
       end
 
       # DELETE /api/v1/session

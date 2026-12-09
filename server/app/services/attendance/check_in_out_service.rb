@@ -29,11 +29,15 @@ module Attendance
 
     def self.execute!(action:, user:, access:, student_ids:, batch:, attendance_date:, today:)
       Student.refresh_expired_statuses!(today: today)
-      target_date = Attendance::DateParser.parse!(attendance_date, default: today)
+      target_date = Input::IsoDate.parse!(
+        attendance_date,
+        default: today,
+        code: "invalid_attendance_date"
+      )
 
       ids = Array(student_ids).map(&:to_i).select(&:positive?).uniq.sort
       if ids.empty?
-        raise Attendance::DomainError.new(
+        raise ::DomainError.new(
           code: "students_required",
           message: "请至少选择一名在托学员"
         )
@@ -46,7 +50,7 @@ module Attendance
         .to_a
 
       if students.size != ids.size
-        raise Attendance::DomainError.new(
+        raise ::DomainError.new(
           code: "student_not_found",
           message: "部分学员档案不存在",
           http_status: :not_found
@@ -60,7 +64,7 @@ module Attendance
 
       # Hard lifecycle guard: expired or archived students cannot receive attendance writes.
       if students.any? { |s| s.lifecycle_status != Student::IN_CARE }
-        raise Attendance::DomainError.new(
+        raise ::DomainError.new(
           code: "student_not_in_care",
           message: "已到期或已归档学员不可新建或变更每日签到记录"
         )
@@ -221,7 +225,7 @@ module Attendance
 
     def self.skip_or_raise!(student:, code:, message:, batch:)
       unless batch
-        raise Attendance::DomainError.new(code: code, message: message)
+        raise ::DomainError.new(code: code, message: message)
       end
 
       {

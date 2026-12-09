@@ -34,12 +34,6 @@ module Api
             content_type: asset.file.content_type
           }
         }, status: :created
-      rescue ActiveRecord::RecordNotFound
-        render_error(code: "not_found", message: "未找到指定的学员或校区档案", status: :not_found)
-      rescue Security::ContentModerationGuard::RejectedError => e
-        render_error(code: "content_safety_rejected", message: e.message, status: :unprocessable_entity, details: { label: e.label })
-      rescue ActiveRecord::RecordInvalid => e
-        render_error(code: "invalid_media_asset", message: e.record.errors.full_messages.join("；"), status: :unprocessable_entity)
       end
 
       # GET /api/v1/media_assets/:id/signed_url

@@ -139,13 +139,14 @@ class AttendanceAndLeaveRequestsTest < ActionDispatch::IntegrationTest
       as: :json
     assert_response :forbidden
 
-    # Unsafe leave reason rejected by WechatGateway content moderation
+    # Unsafe leave reason rejected by WechatGateway content moderation (canonical code + details)
     post "/api/v1/parent/students/#{@student_lele.id}/leave_requests",
       params: { reason: "包含违规关键词的请假说明" },
       headers: auth_headers(@mom_token),
       as: :json
     assert_response :unprocessable_entity
-    assert_equal "content_moderation_rejected", json_body.fetch("code")
+    assert_equal "content_safety_rejected", json_body.fetch("code")
+    assert_equal "risky_content", json_body.dig("details", "label")
 
     # Expired and archived students cannot submit leave requests
     post "/api/v1/parent/students/#{@student_expired.id}/leave_requests",

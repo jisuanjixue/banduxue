@@ -7,7 +7,11 @@ module Attendance
   class TutorRosterQuery
     def self.call(user:, access: nil, care_group_id: nil, date: nil, today: Date.current)
       Student.refresh_expired_statuses!(today: today)
-      target_date = Attendance::DateParser.parse!(date, default: today)
+      target_date = Input::IsoDate.parse!(
+        date,
+        default: today,
+        code: "invalid_attendance_date"
+      )
       scope = access || Access::Scope.new(user: user, active_role: User::TUTOR)
       available_groups = scope.available_care_groups.to_a
 

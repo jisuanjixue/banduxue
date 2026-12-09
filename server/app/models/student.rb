@@ -75,7 +75,7 @@ class Student < ApplicationRecord
         end
         target_date
       else
-        days = Integer(extend_days)
+        days = parse_extend_days!(extend_days)
         if days <= 0 || days > 3650
           errors.add(:care_expires_on, "续期天数需在 1 至 3650 天之间")
           raise ActiveRecord::RecordInvalid, self
@@ -96,6 +96,13 @@ class Student < ApplicationRecord
   def normalize_fields
     self.full_name = full_name.to_s.strip
     self.nickname = nickname.to_s.strip
+  end
+
+  def parse_extend_days!(raw_days)
+    Integer(raw_days)
+  rescue ArgumentError, TypeError
+    errors.add(:care_expires_on, "请提供有效的续期天数或托管到期日期")
+    raise ActiveRecord::RecordInvalid, self
   end
 
   def sync_lifecycle_with_expiry_date

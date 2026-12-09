@@ -5,27 +5,24 @@ module Api
       # actions with same-campus cross-group collaborative coverage and audit trail.
       class AttendancesController < Api::V1::BaseController
         before_action :authenticate_user!
+        before_action :require_tutor_role!
+
+        rescue_from Attendance::DomainError do |error|
+          render_error(code: error.code, message: error.message, status: error.http_status)
+        end
 
         # GET /api/v1/tutor/attendances
         def index
-          require_active_role!(User::TUTOR)
-          return if performed?
-
           payload = Attendance::TutorRosterQuery.call(
             user: current_user,
             care_group_id: params[:care_group_id],
             date: params[:date]
           )
           render json: payload, status: :ok
-        rescue Attendance::LeaveManager::DomainError => e
-          render_error(code: e.code, message: e.message, status: e.http_status)
         end
 
         # POST /api/v1/tutor/attendances/check_in
         def check_in
-          require_active_role!(User::TUTOR)
-          return if performed?
-
           ids, is_batch = extract_target_students
           result = Attendance::CheckInOutService.check_in!(
             user: current_user,
@@ -34,15 +31,10 @@ module Api
             attendance_date: params[:attendance_date]
           )
           render json: result, status: :ok
-        rescue Attendance::LeaveManager::DomainError => e
-          render_error(code: e.code, message: e.message, status: e.http_status)
         end
 
         # POST /api/v1/tutor/attendances/check_out
         def check_out
-          require_active_role!(User::TUTOR)
-          return if performed?
-
           ids, is_batch = extract_target_students
           result = Attendance::CheckInOutService.check_out!(
             user: current_user,
@@ -51,11 +43,13 @@ module Api
             attendance_date: params[:attendance_date]
           )
           render json: result, status: :ok
-        rescue Attendance::LeaveManager::DomainError => e
-          render_error(code: e.code, message: e.message, status: e.http_status)
         end
 
         private
+
+        def require_tutor_role!
+          require_active_role!(User::TUTOR)
+        end
 
         def extract_target_students
           if params[:student_ids].is_a?(Array)

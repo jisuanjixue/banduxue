@@ -7,7 +7,7 @@ module Attendance
   class TutorRosterQuery
     def self.call(user:, care_group_id: nil, date: nil, today: Date.current)
       Student.refresh_expired_statuses!(today: today)
-      target_date = Attendance::LeaveManager.parse_date!(date, default: today)
+      target_date = Attendance::DateParser.parse!(date, default: today)
       scope = Attendance::TutorScope.new(user)
       available_groups = scope.available_care_groups.to_a
 
@@ -58,7 +58,7 @@ module Attendance
         attendance_date: target_date.iso8601,
         current_operator: {
           id: user.id,
-          display_name: user.display_name
+          display_name: Attendance::Serializers.user_name(user, fallback: "辅导老师")
         },
         selected_care_group: {
           id: selected_group.id,
@@ -80,10 +80,10 @@ module Attendance
         end,
         summary: {
           total_in_care: items.size,
-          pending_count: items.count { |i| i[:status] == "pending" },
-          leave_count: items.count { |i| i[:status] == "leave" },
-          arrived_count: items.count { |i| i[:status] == "arrived" },
-          departed_count: items.count { |i| i[:status] == "departed" }
+          pending_count: items.count { |i| i[:status] == Attendance::Serializers::STATUS_PENDING },
+          leave_count: items.count { |i| i[:status] == Attendance::Serializers::STATUS_LEAVE },
+          arrived_count: items.count { |i| i[:status] == Attendance::Serializers::STATUS_ARRIVED },
+          departed_count: items.count { |i| i[:status] == Attendance::Serializers::STATUS_DEPARTED }
         },
         expiring_soon_students: expiring_students,
         items: items
@@ -94,7 +94,7 @@ module Attendance
       if requested_group_id.present?
         group = CareGroup.includes(:campus).find_by(id: requested_group_id)
         if group.nil? || !scope.campus_allowed?(group.campus_id)
-          raise Attendance::LeaveManager::DomainError.new(
+          raise Attendance::DomainError.new(
             code: "campus_access_denied",
             message: "当前辅导老师无权查看或代管其他校区的晚托组",
             http_status: :forbidden
@@ -113,7 +113,7 @@ module Attendance
         attendance_date: date.iso8601,
         current_operator: {
           id: user.id,
-          display_name: user.display_name
+          display_name: Attendance::Serializers.user_name(user, fallback: "辅导老师")
         },
         selected_care_group: nil,
         available_care_groups: [],

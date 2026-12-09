@@ -424,6 +424,65 @@ class AttendanceAndLeaveRequestsTest < ActionDispatch::IntegrationTest
     assert_equal 6, WechatGateway.adapter.sent_template_messages.size
   end
 
+  test "past leave cannot be cancelled, blank display names fall back safely, and single parent push error does not block other parents" do
+    # Historical leave record cannot be cancelled retroactively
+    past_date = Date.current - 1.day
+    past_leave = @student_lele.leave_requests.create!(
+      requested_by_user: @mom_user,
+      attendance_date: past_date,
+      reason: "昨日历史请假",
+      status: LeaveRequest::ACTIVE
+    )
+
+    get "/api/v1/parent/students/#{@student_lele.id}/attendance",
+      params: { date: past_date.iso8601 },
+      headers: auth_headers(@mom_token)
+    assert_response :ok
+    assert_equal false, json_body.fetch("can_cancel_leave")
+
+    delete "/api/v1/parent/students/#{@student_lele.id}/leave_requests/#{past_leave.id}",
+      headers: auth_headers(@mom_token)
+    assert_response :unprocessable_entity
+    assert_equal "invalid_attendance_date", json_body.fetch("code")
+
+    # Blank display_name falls back to role default instead of empty string
+    @tutor_mid_user.update!(display_name: "")
+
+    # Simulate one bound parent failing at WechatGateway while the other succeeds
+    failing_openid = @mom_user.wechat_openid
+    base_adapter = WechatGateway.adapter
+    flaky_adapter = Class.new(WechatGateway::FakeAdapter) do
+      define_method(:send_template_message) do |openid:, template_id:, data:, page: nil|
+        if openid == failing_openid
+          raise WechatGateway::Error, "user not subscribed to service account"
+        end
+        base_adapter.send_template_message(
+          openid: openid,
+          template_id: template_id,
+          data: data,
+          page: page
+        )
+      end
+    end.new
+
+    WechatGateway.adapter = flaky_adapter
+
+    post "/api/v1/tutor/attendances/check_in",
+      params: { student_id: @student_lele.id },
+      headers: auth_headers(@tutor_mid_token),
+      as: :json
+    assert_response :ok
+
+    item = json_body.fetch("updated_items").first
+    assert_equal "辅导老师", item["arrived_by_name"]
+    assert_includes item.dig("share_card", "summary"), "辅导老师"
+
+    # Dad still received the arrival notice even though Mom's push raised WechatGateway::Error
+    assert_equal 1, base_adapter.sent_template_messages.size
+    assert_equal @dad_user.wechat_openid, base_adapter.sent_template_messages.first[:openid]
+    assert_equal "辅导老师", base_adapter.sent_template_messages.first.dig(:data, :operator)
+  end
+
   private
 
   def bind_parent!(student, user, relation_label:, primary:)

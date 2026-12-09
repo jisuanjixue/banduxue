@@ -27,11 +27,11 @@ module Attendance
 
     def self.execute!(action:, user:, student_ids:, batch:, attendance_date:, today:)
       Student.refresh_expired_statuses!(today: today)
-      target_date = Attendance::LeaveManager.parse_date!(attendance_date, default: today)
+      target_date = Attendance::DateParser.parse!(attendance_date, default: today)
 
       ids = Array(student_ids).map(&:to_i).select(&:positive?).uniq.sort
       if ids.empty?
-        raise Attendance::LeaveManager::DomainError.new(
+        raise Attendance::DomainError.new(
           code: "students_required",
           message: "请至少选择一名在托学员"
         )
@@ -44,7 +44,7 @@ module Attendance
         .to_a
 
       if students.size != ids.size
-        raise Attendance::LeaveManager::DomainError.new(
+        raise Attendance::DomainError.new(
           code: "student_not_found",
           message: "部分学员档案不存在",
           http_status: :not_found
@@ -53,7 +53,7 @@ module Attendance
 
       # Hard security guard: strictly forbid cross-campus attendance operations.
       if students.any? { |s| !scope.campus_allowed?(s.campus_id) }
-        raise Attendance::LeaveManager::DomainError.new(
+        raise Attendance::DomainError.new(
           code: "campus_access_denied",
           message: "严禁跨校区操作其他校区学员的出勤记录",
           http_status: :forbidden
@@ -62,7 +62,7 @@ module Attendance
 
       # Hard lifecycle guard: expired or archived students cannot receive attendance writes.
       if students.any? { |s| s.lifecycle_status != Student::IN_CARE }
-        raise Attendance::LeaveManager::DomainError.new(
+        raise Attendance::DomainError.new(
           code: "student_not_in_care",
           message: "已到期或已归档学员不可新建或变更每日签到记录"
         )
@@ -223,7 +223,7 @@ module Attendance
 
     def self.skip_or_raise!(student:, code:, message:, batch:)
       unless batch
-        raise Attendance::LeaveManager::DomainError.new(code: code, message: message)
+        raise Attendance::DomainError.new(code: code, message: message)
       end
 
       {

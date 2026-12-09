@@ -23,6 +23,7 @@ export interface LeaveRequestItem {
 }
 
 export interface AttendanceTimelineEvent {
+  id: string;
   key: "leave_submitted" | "leave_cancelled" | "arrived" | "departed";
   title: string;
   occurred_at: string;

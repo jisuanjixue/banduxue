@@ -4,6 +4,11 @@ module Attendance
   module Serializers
     DISPLAY_TIME_ZONE = "Asia/Shanghai"
 
+    STATUS_PENDING = AttendanceRecord::PENDING
+    STATUS_LEAVE = "leave"
+    STATUS_ARRIVED = AttendanceRecord::ARRIVED
+    STATUS_DEPARTED = AttendanceRecord::DEPARTED
+
     module_function
 
     def format_time_label(time)
@@ -12,23 +17,29 @@ module Attendance
       time.in_time_zone(DISPLAY_TIME_ZONE).strftime("%H:%M")
     end
 
+    def user_name(user, fallback:)
+      return nil if user.nil?
+
+      user.display_name.presence || fallback
+    end
+
     def effective_status(attendance_record:, active_leave:)
       if attendance_record&.departed?
-        "departed"
+        STATUS_DEPARTED
       elsif attendance_record&.arrived?
-        "arrived"
+        STATUS_ARRIVED
       elsif active_leave.present?
-        "leave"
+        STATUS_LEAVE
       else
-        "pending"
+        STATUS_PENDING
       end
     end
 
     def status_label(status)
       case status
-      when "departed" then "已离校"
-      when "arrived" then "已安全到校"
-      when "leave" then "今日已请假"
+      when STATUS_DEPARTED then "已离校"
+      when STATUS_ARRIVED then "已安全到校"
+      when STATUS_LEAVE then "今日已请假"
       else "待接校"
       end
     end
@@ -43,9 +54,9 @@ module Attendance
         reason: leave.reason,
         status: leave.status,
         requested_by_user_id: leave.requested_by_user_id,
-        requested_by_name: leave.requested_by_user&.display_name,
+        requested_by_name: user_name(leave.requested_by_user, fallback: "家长"),
         cancelled_by_user_id: leave.cancelled_by_user_id,
-        cancelled_by_name: leave.cancelled_by_user&.display_name,
+        cancelled_by_name: user_name(leave.cancelled_by_user, fallback: "家长"),
         cancelled_at: leave.cancelled_at&.iso8601,
         created_at: leave.created_at.iso8601
       }
@@ -76,18 +87,18 @@ module Attendance
         status: status,
         status_label: status_label(status),
         can_submit_leave: in_care && date >= today && !locked_by_arrival,
-        can_cancel_leave: in_care && active_leave.present? && !locked_by_arrival,
+        can_cancel_leave: in_care && date >= today && active_leave.present? && !locked_by_arrival,
         leave_request: leave_request(active_leave),
         attendance: {
           arrived_at: attendance_record&.arrived_at&.iso8601,
           arrived_time_label: format_time_label(attendance_record&.arrived_at),
           arrived_by_user_id: attendance_record&.arrived_by_user_id,
-          arrived_by_name: attendance_record&.arrived_by_user&.display_name,
+          arrived_by_name: user_name(attendance_record&.arrived_by_user, fallback: "辅导老师"),
           arrived_is_cross_group: attendance_record&.arrived_is_cross_group || false,
           departed_at: attendance_record&.departed_at&.iso8601,
           departed_time_label: format_time_label(attendance_record&.departed_at),
           departed_by_user_id: attendance_record&.departed_by_user_id,
-          departed_by_name: attendance_record&.departed_by_user&.display_name,
+          departed_by_name: user_name(attendance_record&.departed_by_user, fallback: "辅导老师"),
           departed_is_cross_group: attendance_record&.departed_is_cross_group || false
         },
         timeline: build_timeline(
@@ -103,59 +114,74 @@ module Attendance
 
       leave_requests.each do |leave|
         events << {
+          id: "leave_submitted_#{leave.id}",
           key: "leave_submitted",
           title: "家长已提交在线请假",
           occurred_at: leave.created_at,
           time_label: format_time_label(leave.created_at),
           detail: "请假说明：#{leave.reason}",
-          actor_name: leave.requested_by_user&.display_name,
+          actor_name: user_name(leave.requested_by_user, fallback: "家长"),
           tone: "gray"
         }
 
         if leave.cancelled? && leave.cancelled_at.present?
           events << {
+            id: "leave_cancelled_#{leave.id}",
             key: "leave_cancelled",
             title: "家长已取消请假",
             occurred_at: leave.cancelled_at,
             time_label: format_time_label(leave.cancelled_at),
             detail: "恢复当日晚托接校安排",
-            actor_name: leave.cancelled_by_user&.display_name,
+            actor_name: user_name(leave.cancelled_by_user, fallback: "家长"),
             tone: "amber"
           }
         end
       end
 
       if attendance_record&.arrived_at.present?
-        operator_name = attendance_record.arrived_by_user&.display_name || "辅导老师"
-        cover_note = attendance_record.arrived_is_cross_group ? "（同校区跨组协同代管）" : ""
-        events << {
-          key: "arrived",
+        events << build_attendance_event(
+          id: "arrived_#{attendance_record.id}",
+          key: STATUS_ARRIVED,
           title: "已安全到校",
+          action_verb: "已确认安全到校",
           occurred_at: attendance_record.arrived_at,
-          time_label: format_time_label(attendance_record.arrived_at),
-          detail: "#{student.campus.name} · #{operator_name}已确认安全到校#{cover_note}",
-          actor_name: operator_name,
-          tone: "green"
-        }
+          operator_user: attendance_record.arrived_by_user,
+          is_cross_group: attendance_record.arrived_is_cross_group,
+          campus_name: student.campus.name
+        )
       end
 
       if attendance_record&.departed_at.present?
-        operator_name = attendance_record.departed_by_user&.display_name || "辅导老师"
-        cover_note = attendance_record.departed_is_cross_group ? "（同校区跨组协同代管）" : ""
-        events << {
-          key: "departed",
+        events << build_attendance_event(
+          id: "departed_#{attendance_record.id}",
+          key: STATUS_DEPARTED,
           title: "已离校签退",
+          action_verb: "已确认离校签退",
           occurred_at: attendance_record.departed_at,
-          time_label: format_time_label(attendance_record.departed_at),
-          detail: "#{student.campus.name} · #{operator_name}已确认离校签退#{cover_note}",
-          actor_name: operator_name,
-          tone: "green"
-        }
+          operator_user: attendance_record.departed_by_user,
+          is_cross_group: attendance_record.departed_is_cross_group,
+          campus_name: student.campus.name
+        )
       end
 
-      events.sort_by { |e| e[:occurred_at] }.map do |event|
+      events.sort_by { |e| [ e[:occurred_at], e[:id] ] }.map do |event|
         event.merge(occurred_at: event[:occurred_at].iso8601)
       end
+    end
+
+    def build_attendance_event(id:, key:, title:, action_verb:, occurred_at:, operator_user:, is_cross_group:, campus_name:)
+      operator_name = user_name(operator_user, fallback: "辅导老师") || "辅导老师"
+      cover_note = is_cross_group ? "（同校区跨组协同代管）" : ""
+      {
+        id: id,
+        key: key,
+        title: title,
+        occurred_at: occurred_at,
+        time_label: format_time_label(occurred_at),
+        detail: "#{campus_name} · #{operator_name}#{action_verb}#{cover_note}",
+        actor_name: operator_name,
+        tone: "green"
+      }
     end
 
     def tutor_roster_item(student:, date:, attendance_record:, active_leave:, today: Date.current)
@@ -184,19 +210,19 @@ module Attendance
         status_label: status_label(status),
         leave_request_id: active_leave&.id,
         leave_reason: active_leave&.reason,
-        leave_requested_by_name: active_leave&.requested_by_user&.display_name,
+        leave_requested_by_name: user_name(active_leave&.requested_by_user, fallback: "家长"),
         arrived_at: attendance_record&.arrived_at&.iso8601,
         arrived_time_label: format_time_label(attendance_record&.arrived_at),
         arrived_by_user_id: attendance_record&.arrived_by_user_id,
-        arrived_by_name: attendance_record&.arrived_by_user&.display_name,
+        arrived_by_name: user_name(attendance_record&.arrived_by_user, fallback: "辅导老师"),
         arrived_is_cross_group: attendance_record&.arrived_is_cross_group || false,
         departed_at: attendance_record&.departed_at&.iso8601,
         departed_time_label: format_time_label(attendance_record&.departed_at),
         departed_by_user_id: attendance_record&.departed_by_user_id,
-        departed_by_name: attendance_record&.departed_by_user&.display_name,
+        departed_by_name: user_name(attendance_record&.departed_by_user, fallback: "辅导老师"),
         departed_is_cross_group: attendance_record&.departed_is_cross_group || false,
         operator_user_id: attendance_record&.operator_user_id,
-        operator_name: attendance_record&.operator_user&.display_name,
+        operator_name: user_name(attendance_record&.operator_user, fallback: "辅导老师"),
         share_card: build_share_card(
           student: student,
           date: date,
@@ -209,18 +235,20 @@ module Attendance
     def build_share_card(student:, date:, status:, attendance_record:)
       path = "/pages/workspace/index?tab=daily&student_id=#{student.id}&date=#{date.iso8601}"
       case status
-      when "departed"
+      when STATUS_DEPARTED
         time_str = format_time_label(attendance_record&.departed_at)
+        operator = user_name(attendance_record&.departed_by_user, fallback: "辅导老师") || "辅导老师"
         {
           title: "【安全离校通知】#{student.nickname}已于 #{time_str} 安全离校签退",
-          summary: "#{student.campus.name} · 签退确认人：#{attendance_record&.departed_by_user&.display_name || '辅导老师'}",
+          summary: "#{student.campus.name} · 签退确认人：#{operator}",
           path: path
         }
-      when "arrived"
+      when STATUS_ARRIVED
         time_str = format_time_label(attendance_record&.arrived_at)
+        operator = user_name(attendance_record&.arrived_by_user, fallback: "辅导老师") || "辅导老师"
         {
           title: "【安全到校通知】#{student.nickname}已于 #{time_str} 安全到达#{student.campus.name}",
-          summary: "#{student.care_group.name} · 签到确认人：#{attendance_record&.arrived_by_user&.display_name || '辅导老师'}",
+          summary: "#{student.care_group.name} · 签到确认人：#{operator}",
           path: path
         }
       else

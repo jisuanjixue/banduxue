@@ -7,12 +7,21 @@ const QUICK_LEAVE_REASONS = [
   "今日家人提前接走"
 ];
 
-function getTodayIsoDate(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
+function formatIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function getTodayIsoDate(): string {
+  return formatIsoDate(new Date());
+}
+
+function getTomorrowIsoDate(): string {
+  const next = new Date();
+  next.setDate(next.getDate() + 1);
+  return formatIsoDate(next);
 }
 
 Component({
@@ -35,10 +44,12 @@ Component({
     loading: false,
     submitting: false,
     todayDate: getTodayIsoDate(),
+    tomorrowDate: getTomorrowIsoDate(),
     selectedDate: getTodayIsoDate(),
     summary: null as ParentAttendancePayload | null,
     showLeaveForm: false,
     leaveDate: getTodayIsoDate(),
+    leaveMinDate: getTodayIsoDate(),
     leaveReason: "",
     leaveReasonError: "",
     quickReasons: QUICK_LEAVE_REASONS,
@@ -125,11 +136,19 @@ Component({
     },
 
     onOpenLeaveForm() {
+      const canSubmitSelected = Boolean(this.data.summary?.can_submit_leave);
+      const minDate =
+        this.data.selectedDate === this.data.todayDate && !canSubmitSelected
+          ? this.data.tomorrowDate
+          : this.data.todayDate;
       const targetDate =
-        this.data.selectedDate >= this.data.todayDate ? this.data.selectedDate : this.data.todayDate;
+        canSubmitSelected && this.data.selectedDate >= this.data.todayDate
+          ? this.data.selectedDate
+          : minDate;
       this.setData({
         showLeaveForm: true,
         leaveDate: targetDate,
+        leaveMinDate: minDate,
         leaveReason: this.data.summary?.leave_request?.reason || "",
         leaveReasonError: "",
         noticeMessage: "",

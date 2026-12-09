@@ -8,12 +8,16 @@
     <view class="card status-card">
       <view class="card-header">
         <view class="status-title-col">
-          <text class="card-title">{{summary.student.nickname}} · 今日到离校动态</text>
+          <text class="card-title">
+            {{summary.student.nickname}} · {{selectedDate === todayDate ? '今日到离校动态' : '当日到离校动态'}}
+          </text>
           <text class="card-sub">
             {{summary.student.campus_name}} · {{summary.student.care_group_name}}
           </text>
         </view>
-        <text wx:if="{{summary.status === 'leave'}}" class="tag tag-gray">今日已请假</text>
+        <text wx:if="{{summary.status === 'leave'}}" class="tag tag-gray">
+          {{selectedDate === todayDate ? '今日已请假' : '当日已请假'}}
+        </text>
         <text wx:elif="{{summary.status === 'arrived'}}" class="tag tag-green num">
           已安全到校 {{summary.attendance.arrived_time_label}}
         </text>
@@ -70,13 +74,13 @@
         </button>
 
         <button
-          wx:elif="{{summary.can_submit_leave && !showLeaveForm}}"
+          wx:elif="{{!showLeaveForm}}"
           class="btn btn-secondary btn-block"
           hover-class="btn-hover"
           bindtap="onOpenLeaveForm"
         >
           <svg-icon name="fileText" color="#146C54" size="28" />
-          <text>为学员提交在线请假</text>
+          <text>{{summary.can_submit_leave ? '为学员提交在线请假' : '预约后续日期请假'}}</text>
         </button>
       </view>
 
@@ -86,7 +90,7 @@
         <picker
           mode="date"
           value="{{leaveDate}}"
-          start="{{todayDate}}"
+          start="{{leaveMinDate}}"
           bindchange="onLeaveDateChange"
         >
           <view class="date-picker-box" hover-class="btn-hover">
@@ -168,7 +172,7 @@
       </view>
 
       <view wx:else class="timeline-list">
-        <view wx:for="{{summary.timeline}}" wx:key="occurred_at" class="timeline-row">
+        <view wx:for="{{summary.timeline}}" wx:key="id" class="timeline-row">
           <view class="timeline-rail">
             <view class="timeline-dot timeline-dot-{{item.tone}}"></view>
             <view wx:if="{{index < summary.timeline.length - 1}}" class="timeline-line"></view>

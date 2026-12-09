@@ -13,6 +13,12 @@ import {
   ParentStudentItem
 } from "../types/family";
 import {
+  AddHomeworkItemPayload,
+  HomeworkSource,
+  ParseHomeworkPhotoPayload,
+  TutorSchoolHomeworkPayload
+} from "../types/homework";
+import {
   CampusItem,
   CampusStatus,
   CareGroupItem,
@@ -110,6 +116,66 @@ function requestJson<T>(options: RequestOptions): Promise<T> {
       fail: (err) => {
         reject(
           new ApiRequestError(0, "network_error", err.errMsg || "网络连接失败，请检查服务端是否已启动")
+        );
+      }
+    });
+  });
+}
+
+interface UploadOptions {
+  path: string;
+  filePath: string;
+  name?: string;
+  formData?: Record<string, string>;
+  timeoutMs?: number;
+}
+
+function uploadFileJson<T>(options: UploadOptions): Promise<T> {
+  const { path, filePath, name = "file", formData = {}, timeoutMs = 25000 } = options;
+  const headers: Record<string, string> = {
+    Accept: "application/json"
+  };
+  const token = authHandlers.getToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  return new Promise<T>((resolve, reject) => {
+    wx.uploadFile({
+      url: `${ENV_CONFIG.apiBaseUrl}${path}`,
+      filePath,
+      name,
+      header: headers,
+      formData,
+      timeout: timeoutMs,
+      success: (res) => {
+        let parsed: unknown = {};
+        try {
+          parsed = res.data ? JSON.parse(res.data) : {};
+        } catch (_err) {
+          parsed = {};
+        }
+
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          resolve(parsed as T);
+          return;
+        }
+
+        const errBody = (parsed || {}) as Partial<ApiErrorPayload>;
+        if (res.statusCode === 401) {
+          authHandlers.onUnauthorized();
+        }
+        reject(
+          new ApiRequestError(
+            res.statusCode,
+            errBody.code || "upload_failed",
+            errBody.message || "图片上传或识别失败，请稍后重试"
+          )
+        );
+      },
+      fail: (err) => {
+        reject(
+          new ApiRequestError(0, "network_error", err.errMsg || "图片上传网络异常，请改用手动快捷录入")
         );
       }
     });
@@ -486,6 +552,74 @@ export const ApiClient = {
       method: "POST",
       path: "/tutor/attendances/check_out",
       data: payload as Record<string, unknown>
+    });
+  },
+
+  fetchTutorSchoolHomeworkLists(params: {
+    school_class_id?: number;
+    date?: string;
+  } = {}): Promise<TutorSchoolHomeworkPayload> {
+    const query = buildQueryString(params as Record<string, unknown>);
+    return requestJson<TutorSchoolHomeworkPayload>({
+      method: "GET",
+      path: `/tutor/school_homework_lists${query}`
+    });
+  },
+
+  addSchoolHomeworkItem(payload: {
+    school_class_id: number;
+    homework_date?: string;
+    subject: string;
+    title: string;
+    estimated_minutes: number;
+  }): Promise<AddHomeworkItemPayload> {
+    return requestJson<AddHomeworkItemPayload>({
+      method: "POST",
+      path: "/tutor/school_homework_lists/items",
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  saveSchoolHomeworkList(payload: {
+    school_class_id: number;
+    homework_date?: string;
+    source_media_asset_id?: number | null;
+    mode?: "replace" | "append";
+    items: Array<{
+      subject: string;
+      title: string;
+      estimated_minutes: number;
+      source?: HomeworkSource;
+    }>;
+  }): Promise<TutorSchoolHomeworkPayload> {
+    return requestJson<TutorSchoolHomeworkPayload>({
+      method: "PUT",
+      path: "/tutor/school_homework_lists",
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  deleteSchoolHomeworkItem(itemId: number): Promise<TutorSchoolHomeworkPayload> {
+    return requestJson<TutorSchoolHomeworkPayload>({
+      method: "DELETE",
+      path: `/tutor/school_homework_lists/items/${itemId}`
+    });
+  },
+
+  parseHomeworkNoticePhoto(params: {
+    school_class_id: number;
+    homework_date: string;
+    filePath: string;
+  }): Promise<ParseHomeworkPhotoPayload> {
+    return uploadFileJson<ParseHomeworkPhotoPayload>({
+      path: "/tutor/school_homework_lists/parse_photo",
+      filePath: params.filePath,
+      name: "file",
+      formData: {
+        school_class_id: String(params.school_class_id),
+        homework_date: params.homework_date
+      },
+      timeoutMs: 25000
     });
   }
 };

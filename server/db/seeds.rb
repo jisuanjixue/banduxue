@@ -92,4 +92,30 @@ if Rails.env.development?
       b.invited_by_user = manager_tutor_parent
     end
   end
+
+  today_list = SchoolHomeworkList.find_or_create_by!(school_class: class_mid, homework_date: Date.current) do |list|
+    list.campus = campus
+    list.created_by_user = tutor_user
+    list.updated_by_user = tutor_user
+  end
+  if today_list.homework_items.empty?
+    today_list.homework_items.create!([
+      {
+        subject: "数学",
+        title: "课本 P42 两位数乘两位数竖式计算第 1-8 题",
+        estimated_minutes: 20,
+        position: 1,
+        source: HomeworkItem::SOURCE_MANUAL,
+        created_by_user: tutor_user
+      },
+      {
+        subject: "语文",
+        title: "第六单元生字词抄写 2 遍并默写古诗《望天门山》",
+        estimated_minutes: 20,
+        position: 2,
+        source: HomeworkItem::SOURCE_MANUAL,
+        created_by_user: tutor_user
+      }
+    ])
+  end
 end

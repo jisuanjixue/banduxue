@@ -11,7 +11,9 @@ module Api
           service: "banduxue-api",
           database: "ok",
           storage_public: ActiveStorage::Blob.service.public?,
-          wechat_adapter: WechatGateway.adapter_name
+          wechat_adapter: WechatGateway.adapter_name,
+          ai_adapter: AiGateway.adapter_name,
+          ai_timeout_seconds: AiGateway.timeout_seconds
         }, status: :ok
       end
     end

@@ -3,6 +3,7 @@ class SchoolClass < ApplicationRecord
 
   belongs_to :campus
   has_many :students, dependent: :restrict_with_error
+  has_many :school_homework_lists, dependent: :destroy
 
   before_validation :normalize_fields
 

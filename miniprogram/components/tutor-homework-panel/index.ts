@@ -1,0 +1,415 @@
+import { ApiClient, ApiRequestError } from "../../services/api";
+import {
+  HomeworkDraftItem,
+  HomeworkItemRecord,
+  HomeworkSchoolClassSummary,
+  SyncedStudentBrief,
+  TutorSchoolHomeworkPayload
+} from "../../types/homework";
+import { formatIsoDate } from "../../utils/date";
+
+interface HomeworkRowView extends HomeworkItemRecord {
+  subjectTagClass: string;
+}
+
+const DEFAULT_SUBJECT_PRESETS = ["语文", "数学", "英语", "科学", "习惯与阅读", "其他"];
+const MINUTE_PRESETS = [10, 15, 20, 30, 45];
+
+function subjectBadgeClass(subject: string): string {
+  if (subject === "数学") {
+    return "tag-green";
+  }
+  if (subject === "语文" || subject === "英语") {
+    return "tag-amber";
+  }
+  return "tag-gray";
+}
+
+let draftCounter = 0;
+function nextDraftId(): string {
+  draftCounter += 1;
+  return `draft_${Date.now()}_${draftCounter}`;
+}
+
+Component({
+  properties: {
+    refreshNonce: {
+      type: Number,
+      value: 0
+    }
+  },
+
+  data: {
+    homeworkDate: formatIsoDate(new Date()),
+    schoolClasses: [] as HomeworkSchoolClassSummary[],
+    schoolClassLabels: [] as string[],
+    selectedClassIndex: 0,
+    selectedClassLabel: "请选择日校班级",
+    selectedClass: null as HomeworkSchoolClassSummary | null,
+    syncedCount: 0,
+    syncedStudents: [] as SyncedStudentBrief[],
+    items: [] as HomeworkRowView[],
+    subjectPresets: DEFAULT_SUBJECT_PRESETS,
+    minutePresets: MINUTE_PRESETS,
+    loading: false,
+    parsingPhoto: false,
+    submitting: false,
+    showManualForm: false,
+    manualSubject: "数学",
+    manualTitle: "",
+    manualMinutes: 20,
+    manualError: "",
+    draftItems: [] as HomeworkDraftItem[],
+    draftSourceMediaAssetId: null as number | null,
+    aiFallbackMessage: "",
+    noticeMessage: "",
+    errorMessage: ""
+  },
+
+  lifetimes: {
+    attached() {
+      this.loadHomeworkList();
+    }
+  },
+
+  observers: {
+    refreshNonce(val: number) {
+      if (val > 0) {
+        this.loadHomeworkList(this.data.selectedClass?.id);
+      }
+    }
+  },
+
+  methods: {
+    async loadHomeworkList(schoolClassId?: number) {
+      this.setData({ loading: true, errorMessage: "" });
+      try {
+        const payload = await ApiClient.fetchTutorSchoolHomeworkLists({
+          school_class_id: schoolClassId,
+          date: this.data.homeworkDate
+        });
+        this.applyPayload(payload);
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "加载学校作业清单失败"
+        });
+      } finally {
+        this.setData({ loading: false });
+      }
+    },
+
+    applyPayload(payload: TutorSchoolHomeworkPayload) {
+      const classes = payload.school_classes || [];
+      const selected = payload.selected_school_class || null;
+      const selectedIdx = selected ? Math.max(0, classes.findIndex((c) => c.id === selected.id)) : 0;
+      const labels = classes.map(
+        (c) => `${c.full_name}（${c.synced_in_care_students_count}位在托）`
+      );
+      const rawItems = payload.homework_list?.items || [];
+      const decorated: HomeworkRowView[] = rawItems.map((item) => ({
+        ...item,
+        subjectTagClass: subjectBadgeClass(item.subject)
+      }));
+
+      this.setData({
+        homeworkDate: payload.homework_date,
+        schoolClasses: classes,
+        schoolClassLabels: labels,
+        selectedClassIndex: selectedIdx,
+        selectedClassLabel: selected ? labels[selectedIdx] || selected.full_name : "暂无可用日校班级",
+        selectedClass: selected,
+        syncedCount: payload.synced_in_care_students_count || 0,
+        syncedStudents: payload.synced_students || [],
+        items: decorated,
+        subjectPresets:
+          payload.subject_presets && payload.subject_presets.length > 0
+            ? payload.subject_presets
+            : DEFAULT_SUBJECT_PRESETS
+      });
+    },
+
+    onSchoolClassChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      const idx = Number(event.detail?.value || 0);
+      const target = this.data.schoolClasses[idx];
+      if (!target) {
+        return;
+      }
+      this.setData({
+        draftItems: [],
+        draftSourceMediaAssetId: null,
+        aiFallbackMessage: "",
+        noticeMessage: "",
+        manualError: ""
+      });
+      this.loadHomeworkList(target.id);
+    },
+
+    onToggleManualForm() {
+      const next = !this.data.showManualForm;
+      this.setData({
+        showManualForm: next,
+        manualError: "",
+        noticeMessage: ""
+      });
+    },
+
+    onManualSubjectSelect(event: WechatMiniprogram.BaseEvent) {
+      const subject = String(event.currentTarget.dataset.subject || "数学");
+      this.setData({ manualSubject: subject, manualError: "" });
+    },
+
+    onManualTitleInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      this.setData({ manualTitle: event.detail?.value || "", manualError: "" });
+    },
+
+    onManualMinutesSelect(event: WechatMiniprogram.BaseEvent) {
+      const minutes = Number(event.currentTarget.dataset.minutes || 20);
+      this.setData({ manualMinutes: minutes });
+    },
+
+    async onSubmitManualItem() {
+      const selected = this.data.selectedClass;
+      if (!selected) {
+        return;
+      }
+
+      const title = this.data.manualTitle.trim();
+      if (!title) {
+        this.setData({ manualError: "请先输入具体作业内容" });
+        return;
+      }
+
+      this.setData({ submitting: true, manualError: "", errorMessage: "", noticeMessage: "" });
+      try {
+        const payload = await ApiClient.addSchoolHomeworkItem({
+          school_class_id: selected.id,
+          homework_date: this.data.homeworkDate,
+          subject: this.data.manualSubject,
+          title,
+          estimated_minutes: this.data.manualMinutes
+        });
+        this.applyPayload(payload);
+        this.setData({
+          manualTitle: "",
+          showManualForm: false,
+          aiFallbackMessage: "",
+          noticeMessage: `已添加【${this.data.manualSubject}】作业，并自动同步给同班 ${payload.synced_in_care_students_count} 位在托学员。`
+        });
+      } catch (error) {
+        this.setData({
+          manualError: error instanceof ApiRequestError ? error.message : "保存作业条目失败，请重试"
+        });
+      } finally {
+        this.setData({ submitting: false });
+      }
+    },
+
+    onPickAndParsePhoto() {
+      const selected = this.data.selectedClass;
+      if (!selected || this.data.parsingPhoto) {
+        return;
+      }
+
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ["image"],
+        sourceType: ["camera", "album"],
+        sizeType: ["compressed"],
+        success: (res) => {
+          const tempFilePath = res.tempFiles?.[0]?.tempFilePath;
+          if (!tempFilePath) {
+            return;
+          }
+          this.parseNoticePhoto(selected.id, tempFilePath);
+        }
+      });
+    },
+
+    async parseNoticePhoto(schoolClassId: number, filePath: string) {
+      this.setData({
+        parsingPhoto: true,
+        aiFallbackMessage: "",
+        errorMessage: "",
+        noticeMessage: ""
+      });
+
+      try {
+        const result = await ApiClient.parseHomeworkNoticePhoto({
+          school_class_id: schoolClassId,
+          homework_date: this.data.homeworkDate,
+          filePath
+        });
+
+        if (result.fallback_to_manual || result.ai_status === "ai_fallback") {
+          this.setData({
+            aiFallbackMessage: result.message || "AI 识图超时或失败，已无缝切换为手动快捷添加。",
+            showManualForm: true,
+            draftItems: [],
+            draftSourceMediaAssetId: result.source_media_asset_id
+          });
+          return;
+        }
+
+        const drafts: HomeworkDraftItem[] = (result.draft_items || []).map((entry) => ({
+          localId: nextDraftId(),
+          subject: entry.subject,
+          title: entry.title,
+          estimated_minutes: entry.estimated_minutes || 20,
+          source: "ai_ocr"
+        }));
+
+        this.setData({
+          draftItems: drafts,
+          draftSourceMediaAssetId: result.source_media_asset_id,
+          noticeMessage: result.message || `已识别 ${drafts.length} 条作业草稿，请核对后确认保存。`
+        });
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.code === "content_safety_rejected") {
+          this.setData({ errorMessage: error.message });
+        } else {
+          this.setData({
+            aiFallbackMessage:
+              error instanceof ApiRequestError
+                ? `${error.message}，已为您切换为手动快捷添加。`
+                : "AI 识图连接异常，已为您切换为手动快捷添加。",
+            showManualForm: true
+          });
+        }
+      } finally {
+        this.setData({ parsingPhoto: false });
+      }
+    },
+
+    onDraftSubjectSelect(event: WechatMiniprogram.BaseEvent) {
+      const idx = Number(event.currentTarget.dataset.index);
+      const subject = String(event.currentTarget.dataset.subject || "其他");
+      const next = this.data.draftItems.slice();
+      if (!next[idx]) {
+        return;
+      }
+      next[idx] = { ...next[idx], subject };
+      this.setData({ draftItems: next });
+    },
+
+    onDraftTitleInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      const idx = Number(event.currentTarget.dataset.index);
+      const next = this.data.draftItems.slice();
+      if (!next[idx]) {
+        return;
+      }
+      next[idx] = { ...next[idx], title: event.detail?.value || "" };
+      this.setData({ draftItems: next, errorMessage: "" });
+    },
+
+    onDraftMinutesSelect(event: WechatMiniprogram.BaseEvent) {
+      const idx = Number(event.currentTarget.dataset.index);
+      const minutes = Number(event.currentTarget.dataset.minutes || 20);
+      const next = this.data.draftItems.slice();
+      if (!next[idx]) {
+        return;
+      }
+      next[idx] = { ...next[idx], estimated_minutes: minutes };
+      this.setData({ draftItems: next });
+    },
+
+    onRemoveDraftItem(event: WechatMiniprogram.BaseEvent) {
+      const idx = Number(event.currentTarget.dataset.index);
+      const next = this.data.draftItems.filter((_, i) => i !== idx);
+      this.setData({ draftItems: next });
+    },
+
+    onAddEmptyDraftItem() {
+      const next = this.data.draftItems.concat({
+        localId: nextDraftId(),
+        subject: "数学",
+        title: "",
+        estimated_minutes: 20,
+        source: "manual"
+      });
+      this.setData({ draftItems: next });
+    },
+
+    onDiscardDraft() {
+      this.setData({
+        draftItems: [],
+        draftSourceMediaAssetId: null,
+        noticeMessage: ""
+      });
+    },
+
+    async onConfirmDraftSave() {
+      const selected = this.data.selectedClass;
+      if (!selected) {
+        return;
+      }
+
+      const cleaned = this.data.draftItems
+        .map((d) => ({
+          subject: d.subject.trim() || "其他",
+          title: d.title.trim(),
+          estimated_minutes: d.estimated_minutes || 20,
+          source: d.source
+        }))
+        .filter((d) => d.title.length > 0);
+
+      if (cleaned.length === 0) {
+        this.setData({ errorMessage: "请至少保留一条非空作业内容后再确认保存" });
+        return;
+      }
+
+      this.setData({ submitting: true, errorMessage: "", noticeMessage: "" });
+      try {
+        const mode = this.data.items.length > 0 ? "append" : "replace";
+        const payload = await ApiClient.saveSchoolHomeworkList({
+          school_class_id: selected.id,
+          homework_date: this.data.homeworkDate,
+          source_media_asset_id: this.data.draftSourceMediaAssetId,
+          mode,
+          items: cleaned
+        });
+        this.applyPayload(payload);
+        this.setData({
+          draftItems: [],
+          draftSourceMediaAssetId: null,
+          aiFallbackMessage: "",
+          noticeMessage: `已保存 ${cleaned.length} 条学校作业，同班 ${payload.synced_in_care_students_count} 位在托学员已自动同步。`
+        });
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "保存作业草稿失败，请重试"
+        });
+      } finally {
+        this.setData({ submitting: false });
+      }
+    },
+
+    onDeleteItem(event: WechatMiniprogram.BaseEvent) {
+      const id = Number(event.currentTarget.dataset.id || 0);
+      const title = String(event.currentTarget.dataset.title || "");
+      if (!id) {
+        return;
+      }
+
+      wx.showModal({
+        title: "确认移除该条作业？",
+        content: `移除“${title}”后，同日校班级所有在托学员的今日清单将同步移除该条。`,
+        confirmText: "确认移除",
+        confirmColor: "#C83E37",
+        success: async (res) => {
+          if (!res.confirm) {
+            return;
+          }
+          try {
+            const payload = await ApiClient.deleteSchoolHomeworkItem(id);
+            this.applyPayload(payload);
+            this.setData({ noticeMessage: "已从当日班级作业清单移除该条目。" });
+          } catch (error) {
+            this.setData({
+              errorMessage: error instanceof ApiRequestError ? error.message : "移除失败，请重试"
+            });
+          }
+        }
+      });
+    }
+  }
+});

@@ -102,6 +102,11 @@
       bind:openshare="onOpenShareSheet"
     />
 
+    <tutor-homework-panel
+      wx:elif="{{activeRole === 'tutor' && activeTab === 'homework'}}"
+      refreshNonce="{{tutorRefreshNonce}}"
+    />
+
     <view wx:else class="card">
       <view class="card-header">
         <view>

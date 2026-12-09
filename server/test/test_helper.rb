@@ -30,6 +30,7 @@ module ActiveSupport
 
     setup do
       WechatGateway.reset_adapter! if defined?(WechatGateway)
+      AiGateway.reset_adapter! if defined?(AiGateway)
     end
   end
 end

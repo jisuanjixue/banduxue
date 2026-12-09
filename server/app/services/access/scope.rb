@@ -89,6 +89,13 @@ module Access
       CareGroup.includes(:campus).where(campus_id: allowed_campus_ids).ordered
     end
 
+    def available_school_classes
+      return SchoolClass.includes(:campus).ordered if manager?
+      return SchoolClass.none if allowed_campus_ids.empty?
+
+      SchoolClass.includes(:campus).where(campus_id: allowed_campus_ids).ordered
+    end
+
     def students
       return Student.all if manager?
       return Student.where(campus_id: allowed_campus_ids) if tutor?
@@ -164,6 +171,18 @@ module Access
       end
 
       group
+    end
+
+    def authorize_school_class!(school_class_id)
+      school_class = SchoolClass.includes(:campus).find_by(id: school_class_id)
+      if school_class.nil? || !campus_allowed?(school_class.campus_id)
+        raise Access::DeniedError.new(
+          code: "campus_access_denied",
+          message: "当前辅导老师无权查看或操作其他校区的日校班级"
+        )
+      end
+
+      school_class
     end
 
     def authorize_student!(student, message: nil)

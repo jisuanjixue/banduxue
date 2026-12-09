@@ -1,0 +1,254 @@
+.tutor-hw-root {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.hw-main-card,
+.draft-card,
+.manual-card,
+.lower-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.hw-head-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.sync-highlight {
+  font-weight: 700;
+  color: var(--forest-primary);
+}
+
+.class-selector-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.picker-box {
+  min-height: 88rpx;
+  padding: 0 22rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.picker-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-strip {
+  padding: 16rpx 18rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--forest-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.sync-strip-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.sync-strip-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--forest-primary);
+}
+
+.sync-student-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.sync-empty-note {
+  font-size: 24rpx;
+  color: var(--ink-secondary);
+}
+
+.hw-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.hw-row {
+  padding: 18rpx 0;
+  border-bottom: 2rpx solid var(--border-subtle);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.hw-row:last-child {
+  border-bottom: none;
+  padding-bottom: 4rpx;
+}
+
+.hw-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.hw-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.hw-row-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.hw-delete-btn {
+  min-width: 88rpx;
+  min-height: 88rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+
+.empty-box {
+  padding: 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+}
+
+.empty-copy {
+  font-size: 26rpx;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.cta-row {
+  display: flex;
+  align-items: stretch;
+  gap: 14rpx;
+}
+
+.cta-primary {
+  flex: 1.25;
+  padding: 0 18rpx;
+  font-size: 26rpx;
+}
+
+.cta-secondary {
+  flex: 1;
+  padding: 0 16rpx;
+  font-size: 26rpx;
+}
+
+.fallback-banner {
+  padding: 18rpx 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--coral-soft);
+  border: 2rpx solid var(--coral-mistake);
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+}
+
+.fallback-text {
+  flex: 1;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--coral-ink);
+  line-height: 1.45;
+}
+
+.draft-card {
+  border-color: var(--forest-primary);
+}
+
+.draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.draft-row {
+  padding: 18rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--paper-bg);
+  border: 2rpx solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.draft-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.tap-chip {
+  min-height: 88rpx;
+  min-width: 88rpx;
+  padding: 0 20rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 26rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tap-chip-active {
+  border-color: var(--forest-primary);
+  background-color: var(--forest-soft);
+  color: var(--forest-primary);
+}
+
+.draft-footer-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.draft-cancel-btn {
+  flex: 0.7;
+  padding: 0 16rpx;
+}
+
+.draft-confirm-btn {
+  flex: 1.3;
+  padding: 0 18rpx;
+}

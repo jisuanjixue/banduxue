@@ -48,6 +48,7 @@ module Server
       .map(&:strip)
       .reject(&:empty?)
     config.x.banduxue.wechat_adapter = ENV.fetch("WECHAT_ADAPTER", Rails.env.production? ? "live" : "fake").to_sym
+    config.x.banduxue.ai_adapter = ENV.fetch("AI_ADAPTER", Rails.env.production? ? "openai_compatible" : "fake").to_sym
 
     # Support X-Http-Method-Override for WeChat wx.request PATCH compatibility
     config.middleware.use Rack::MethodOverride

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_193500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -88,6 +88,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
     t.index ["lead_tutor_user_id"], name: "index_care_groups_on_lead_tutor_user_id"
   end
 
+  create_table "homework_items", force: :cascade do |t|
+    t.bigint "school_homework_list_id", null: false
+    t.string "subject", limit: 30, null: false
+    t.string "title", limit: 200, null: false
+    t.integer "estimated_minutes", default: 20, null: false
+    t.integer "position", default: 0, null: false
+    t.string "source", default: "manual", null: false
+    t.bigint "created_by_user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_user_id"], name: "index_homework_items_on_created_by_user_id"
+    t.index ["school_homework_list_id", "position", "id"], name: "idx_homework_items_list_order"
+    t.index ["school_homework_list_id"], name: "index_homework_items_on_school_homework_list_id"
+  end
+
   create_table "leave_requests", force: :cascade do |t|
     t.bigint "student_id", null: false
     t.bigint "requested_by_user_id", null: false
@@ -161,6 +176,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
     t.datetime "updated_at", null: false
     t.index ["campus_id", "school_name", "grade", "class_number"], name: "index_school_classes_uniqueness", unique: true
     t.index ["campus_id"], name: "index_school_classes_on_campus_id"
+  end
+
+  create_table "school_homework_lists", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "school_class_id", null: false
+    t.date "homework_date", null: false
+    t.bigint "source_media_asset_id"
+    t.bigint "created_by_user_id", null: false
+    t.bigint "updated_by_user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "homework_date"], name: "idx_school_homework_lists_campus_date"
+    t.index ["campus_id"], name: "index_school_homework_lists_on_campus_id"
+    t.index ["created_by_user_id"], name: "index_school_homework_lists_on_created_by_user_id"
+    t.index ["school_class_id", "homework_date"], name: "idx_school_homework_lists_class_date", unique: true
+    t.index ["school_class_id"], name: "index_school_homework_lists_on_school_class_id"
+    t.index ["source_media_asset_id"], name: "index_school_homework_lists_on_source_media_asset_id"
+    t.index ["updated_by_user_id"], name: "index_school_homework_lists_on_updated_by_user_id"
   end
 
   create_table "students", force: :cascade do |t|
@@ -244,6 +277,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
   add_foreign_key "attendance_records", "users", column: "operator_user_id"
   add_foreign_key "care_groups", "campuses"
   add_foreign_key "care_groups", "users", column: "lead_tutor_user_id"
+  add_foreign_key "homework_items", "school_homework_lists"
+  add_foreign_key "homework_items", "users", column: "created_by_user_id"
   add_foreign_key "leave_requests", "students"
   add_foreign_key "leave_requests", "users", column: "cancelled_by_user_id"
   add_foreign_key "leave_requests", "users", column: "requested_by_user_id"
@@ -257,6 +292,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
   add_foreign_key "parent_student_bindings", "users"
   add_foreign_key "parent_student_bindings", "users", column: "invited_by_user_id"
   add_foreign_key "school_classes", "campuses"
+  add_foreign_key "school_homework_lists", "campuses"
+  add_foreign_key "school_homework_lists", "media_assets", column: "source_media_asset_id"
+  add_foreign_key "school_homework_lists", "school_classes"
+  add_foreign_key "school_homework_lists", "users", column: "created_by_user_id"
+  add_foreign_key "school_homework_lists", "users", column: "updated_by_user_id"
   add_foreign_key "students", "campuses"
   add_foreign_key "students", "care_groups"
   add_foreign_key "students", "school_classes"

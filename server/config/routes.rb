@@ -39,11 +39,21 @@ Rails.application.routes.draw do
 
       namespace :tutor do
         resource :organization, only: [ :show ]
-        resources :students, only: [ :index ]
+        resources :students, only: [ :index ] do
+          resource :homework, only: [ :show ], controller: "student_homeworks"
+        end
         resources :attendances, only: [ :index ] do
           collection do
             post :check_in
             post :check_out
+          end
+        end
+        resources :school_homework_lists, only: [ :index ] do
+          collection do
+            put "", action: :upsert
+            post :parse_photo
+            post :items, action: :add_item
+            delete "items/:id", action: :destroy_item
           end
         end
       end

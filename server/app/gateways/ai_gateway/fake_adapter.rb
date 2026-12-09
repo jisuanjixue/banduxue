@@ -1,0 +1,148 @@
+# Deterministic in-memory AiGateway adapter for automated tests and offline local development.
+# Supports explicit timeout/error injection as well as filename trigger conventions so UI
+# fallback flows can be exercised end-to-end without external API calls.
+class AiGateway
+  class FakeAdapter
+    attr_reader :calls, :timeout_seconds
+
+    def initialize(timeout_seconds: AiGateway::HARD_TIMEOUT_SECONDS)
+      @timeout_seconds = timeout_seconds
+      @calls = []
+      @simulated_failures = {}
+      @stubbed_responses = {}
+    end
+
+    def adapter_name
+      "fake"
+    end
+
+    def simulate_timeout!(method = :all, message: "AI 接口响应超时（已达 #{@timeout_seconds} 秒上限）")
+      @simulated_failures[method.to_sym] = AiGateway::TimeoutError.new(message)
+    end
+
+    def simulate_error!(method = :all, message: "模拟 AI 服务暂不可用")
+      @simulated_failures[method.to_sym] = AiGateway::Error.new(message)
+    end
+
+    def stub_response(method, payload)
+      @stubbed_responses[method.to_sym] = payload
+    end
+
+    def reset_simulations!
+      @simulated_failures.clear
+      @stubbed_responses.clear
+    end
+
+    def transcribe_voice(audio_bytes:, filename:, content_type:, language: "zh", prompt: nil, context: {})
+      record_call(:transcribe_voice, filename: filename, content_type: content_type, language: language, context: context)
+      raise_if_simulated!(:transcribe_voice, filename: filename)
+      return @stubbed_responses[:transcribe_voice].deep_dup if @stubbed_responses.key?(:transcribe_voice)
+
+      nickname = context[:student_nickname].presence || "学员"
+      {
+        text: "#{nickname}今天作业专注度不错，数学计算一步步核对得很仔细，字迹也比昨天工整。",
+        model: "fake/SenseVoiceSmall",
+        adapter: adapter_name
+      }
+    end
+
+    def analyze_study_images(task:, images:, prompt: nil, context: {})
+      image_list = Array(images)
+      first_filename = image_list.first&.dig(:filename).to_s
+      record_call(:analyze_study_images, task: task.to_sym, image_count: image_list.size, filename: first_filename, context: context)
+      raise_if_simulated!(:analyze_study_images, filename: first_filename)
+      return @stubbed_responses[:analyze_study_images].deep_dup if @stubbed_responses.key?(:analyze_study_images)
+
+      case task.to_sym
+      when :extract_homework_list
+        build_homework_list_response(filename: first_filename, context: context)
+      else
+        {
+          items: [],
+          summary: "已完成模拟学习图片解析",
+          model: "fake/Qwen2.5-VL",
+          adapter: adapter_name
+        }
+      end
+    end
+
+    def compose_educational_content(task:, prompt:, system_prompt: nil, context: {}, response_format: :json)
+      record_call(:compose_educational_content, task: task.to_sym, context: context, response_format: response_format)
+      raise_if_simulated!(:compose_educational_content)
+      return @stubbed_responses[:compose_educational_content].deep_dup if @stubbed_responses.key?(:compose_educational_content)
+
+      nickname = context[:student_nickname].presence || "学员"
+      summary = "#{nickname}今日晚托整体表现稳健，已按计划推进各项作业与习惯巩固。"
+      {
+        content: summary,
+        data: { summary: summary, home_tip: "回家后可请学员复述一道今日收获最大的题目，鼓励自主整理书包。" },
+        model: "fake/Qwen2.5-72B",
+        adapter: adapter_name
+      }
+    end
+
+    private
+
+    def record_call(method_name, payload)
+      @calls << { method: method_name, payload: payload, called_at: Time.current }
+    end
+
+    def raise_if_simulated!(method_name, filename: "")
+      failure = @simulated_failures[method_name] || @simulated_failures[:all]
+      raise failure if failure
+
+      lower = filename.to_s.downcase
+      if lower.include?("timeout")
+        raise AiGateway::TimeoutError, "AI 识图响应超时（已达 #{@timeout_seconds} 秒上限）"
+      elsif lower.include?("ai_error") || lower.include?("fail")
+        raise AiGateway::Error, "AI 识图服务暂时繁忙，请改用手动快捷添加"
+      end
+    end
+
+    def build_homework_list_response(filename:, context:)
+      lower = filename.to_s.downcase
+      if lower.include?("unsafe_text")
+        return {
+          items: [
+            { subject: "数学", title: "违规代写保过广告作业条目", estimated_minutes: 20 }
+          ],
+          raw_summary: "模拟识别到不合规文案",
+          model: "fake/Qwen2.5-VL",
+          adapter: adapter_name
+        }
+      end
+
+      if lower.include?("empty")
+        return {
+          items: [],
+          raw_summary: "照片字迹较模糊，未识别到明确作业条目",
+          model: "fake/Qwen2.5-VL",
+          adapter: adapter_name
+        }
+      end
+
+      grade = context[:grade].to_i
+      items =
+        if grade.between?(1, 2)
+          [
+            { subject: "习惯与阅读", title: "亲子或自主绘本共读 20 分钟并完成口算打卡", estimated_minutes: 20 },
+            { subject: "语文", title: "本课生字田字格规范描红与听写巩固", estimated_minutes: 15 },
+            { subject: "数学", title: "20 以内进位加减法口算练习 1 页", estimated_minutes: 15 }
+          ]
+        else
+          [
+            { subject: "数学", title: "课本竖式计算与同步练习第 1-8 题（先审题后验算）", estimated_minutes: 25 },
+            { subject: "语文", title: "本单元生字词抄写 2 遍并背诵古诗", estimated_minutes: 20 },
+            { subject: "英语", title: "本单元课文跟读 2 遍并巩固核心单词", estimated_minutes: 15 }
+          ]
+        end
+
+      {
+        items: items,
+        raw_summary: "已从作业通知图中识别出 #{items.size} 条分科作业",
+        model: "fake/Qwen2.5-VL",
+        adapter: adapter_name
+      }
+    end
+  end
+end

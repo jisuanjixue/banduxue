@@ -16,6 +16,10 @@ import {
   AddHomeworkItemPayload,
   HomeworkSource,
   ParseHomeworkPhotoPayload,
+  StudentHomeworkActionPayload,
+  StudentHomeworkBoardPayload,
+  StudentHomeworkStatus,
+  StudentHomeworkStopTimerPayload,
   TutorSchoolHomeworkPayload
 } from "../types/homework";
 import {
@@ -620,6 +624,87 @@ export const ApiClient = {
         homework_date: params.homework_date
       },
       timeoutMs: 25000
+    });
+  },
+
+  fetchStudentHomework(studentId: number, date?: string): Promise<StudentHomeworkBoardPayload> {
+    const query = buildQueryString({ date });
+    return requestJson<StudentHomeworkBoardPayload>({
+      method: "GET",
+      path: `/tutor/students/${studentId}/homework${query}`
+    });
+  },
+
+  createStudentCustomTask(
+    studentId: number,
+    payload: {
+      homework_date?: string;
+      subject: string;
+      title: string;
+      estimated_minutes: number;
+    }
+  ): Promise<StudentHomeworkActionPayload> {
+    return requestJson<StudentHomeworkActionPayload>({
+      method: "POST",
+      path: `/tutor/students/${studentId}/homework/custom_tasks`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  deleteStudentCustomTask(studentId: number, taskId: number): Promise<StudentHomeworkBoardPayload> {
+    return requestJson<StudentHomeworkBoardPayload>({
+      method: "DELETE",
+      path: `/tutor/students/${studentId}/homework/custom_tasks/${taskId}`
+    });
+  },
+
+  updateStudentHomeworkProgress(
+    studentId: number,
+    payload: {
+      homework_date?: string;
+      task_id?: number | null;
+      homework_item_id?: number | null;
+      status?: StudentHomeworkStatus;
+      duration_minutes?: number;
+      exempt?: boolean;
+    }
+  ): Promise<StudentHomeworkActionPayload> {
+    return requestJson<StudentHomeworkActionPayload>({
+      method: "POST",
+      overrideMethod: "PATCH",
+      path: `/tutor/students/${studentId}/homework/progress`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  startStudentHomeworkTimer(
+    studentId: number,
+    payload: {
+      homework_date?: string;
+      task_id?: number | null;
+      homework_item_id?: number | null;
+    }
+  ): Promise<StudentHomeworkActionPayload> {
+    return requestJson<StudentHomeworkActionPayload>({
+      method: "POST",
+      path: `/tutor/students/${studentId}/homework/timer/start`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  stopStudentHomeworkTimer(
+    studentId: number,
+    payload: {
+      homework_date?: string;
+      task_id?: number | null;
+      homework_item_id?: number | null;
+      mark_completed?: boolean;
+    }
+  ): Promise<StudentHomeworkStopTimerPayload> {
+    return requestJson<StudentHomeworkStopTimerPayload>({
+      method: "POST",
+      path: `/tutor/students/${studentId}/homework/timer/stop`,
+      data: payload as Record<string, unknown>
     });
   }
 };

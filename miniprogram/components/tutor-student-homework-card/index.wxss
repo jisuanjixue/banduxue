@@ -1,0 +1,240 @@
+.student-hw-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.student-hw-head-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.student-picker-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.picker-box {
+  min-height: 88rpx;
+  padding: 0 22rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.picker-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 12rpx;
+}
+
+.summary-cell {
+  flex: 1;
+  padding: 14rpx 8rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.summary-val {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+  line-height: 1.25;
+}
+
+.summary-val-green {
+  color: var(--forest-primary);
+}
+
+.summary-lbl {
+  font-size: 22rpx;
+  color: var(--ink-secondary);
+}
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.task-row {
+  padding: 20rpx 0;
+  border-bottom: 2rpx solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.task-row:last-child {
+  border-bottom: none;
+  padding-bottom: 4rpx;
+}
+
+.task-row-exempt {
+  opacity: 0.78;
+}
+
+.task-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.task-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.task-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.task-title-exempt {
+  text-decoration: line-through;
+  color: var(--ink-muted);
+}
+
+.task-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
+}
+
+.task-meta-text {
+  font-size: 24rpx;
+  color: var(--ink-secondary);
+}
+
+.quick-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.quick-btn {
+  min-height: 88rpx;
+  padding: 0 22rpx;
+  font-size: 26rpx;
+}
+
+.btn-active-tint {
+  background-color: var(--forest-soft);
+  color: var(--forest-primary);
+  border-color: var(--forest-primary);
+}
+
+.more-duration-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  padding-top: 4rpx;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.tap-chip {
+  min-height: 88rpx;
+  min-width: 88rpx;
+  padding: 0 20rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 26rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tap-chip-active {
+  border-color: var(--forest-primary);
+  background-color: var(--forest-soft);
+  color: var(--forest-primary);
+}
+
+.empty-box {
+  padding: 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+}
+
+.empty-copy {
+  font-size: 26rpx;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.custom-form-box {
+  padding: 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--paper-bg);
+  border: 2rpx solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.custom-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.icon-close-btn {
+  min-width: 88rpx;
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+
+.custom-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.custom-cancel-btn {
+  flex: 0.7;
+  padding: 0 16rpx;
+}
+
+.custom-save-btn {
+  flex: 1.3;
+  padding: 0 18rpx;
+}

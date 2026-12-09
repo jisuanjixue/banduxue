@@ -40,7 +40,13 @@ Rails.application.routes.draw do
       namespace :tutor do
         resource :organization, only: [ :show ]
         resources :students, only: [ :index ] do
-          resource :homework, only: [ :show ], controller: "student_homeworks"
+          resource :homework, only: [ :show ], controller: "student_homeworks" do
+            post :custom_tasks, action: :create_custom_task
+            delete "custom_tasks/:id", action: :destroy_custom_task
+            patch :progress, action: :update_progress
+            post "timer/start", action: :start_timer
+            post "timer/stop", action: :stop_timer
+          end
         end
         resources :attendances, only: [ :index ] do
           collection do

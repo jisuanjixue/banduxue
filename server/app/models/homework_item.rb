@@ -7,6 +7,7 @@ class HomeworkItem < ApplicationRecord
 
   belongs_to :school_homework_list
   belongs_to :created_by_user, class_name: "User"
+  has_many :student_homework_tasks, dependent: :destroy
 
   before_validation :normalize_fields
 

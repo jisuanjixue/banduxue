@@ -116,32 +116,6 @@ module Homework
         )
       end
 
-      def student_homework(access:, student_id:, homework_date: Date.current)
-        student = Student.includes(:campus, :school_class, :care_group).find(student_id)
-        access.authorize_student!(student)
-
-        active_sync = student.in_care_on?(today: homework_date)
-        list = active_sync ? SchoolHomeworkList.for_student_on(student: student, date: homework_date) : nil
-
-        {
-          homework_date: homework_date.iso8601,
-          student: {
-            id: student.id,
-            full_name: student.full_name,
-            nickname: student.nickname,
-            grade: student.grade,
-            lifecycle_status: student.effective_lifecycle_status(today: homework_date),
-            school_class_id: student.school_class_id,
-            school_class_name: student.school_class.full_name,
-            care_group_id: student.care_group_id,
-            care_group_name: student.care_group.name
-          },
-          synced_active: active_sync,
-          school_homework_list_id: list&.id,
-          items: list ? list.homework_items.map { |i| serialize_item(i) } : []
-        }
-      end
-
       private
 
       def resolve_school_class(access:, available_classes:, school_class_id:)

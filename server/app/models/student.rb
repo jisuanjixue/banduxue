@@ -13,6 +13,7 @@ class Student < ApplicationRecord
   has_many :parent_binding_invitations, dependent: :destroy
   has_many :leave_requests, dependent: :destroy
   has_many :attendance_records, dependent: :destroy
+  has_many :student_homework_tasks, dependent: :destroy
 
   before_validation :normalize_fields
   before_validation :sync_lifecycle_with_expiry_date

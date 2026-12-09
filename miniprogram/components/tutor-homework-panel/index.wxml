@@ -303,4 +303,10 @@
       </button>
     </view>
   </view>
+
+  <!-- Variant A 辅导老师端 · 班级作业 Tab 下半区（学员个体辅导任务与分项耗时） -->
+  <tutor-student-homework-card
+    homeworkDate="{{homeworkDate}}"
+    syncNonce="{{studentBoardSyncNonce}}"
+  />
 </view>

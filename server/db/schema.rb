@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_193500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -196,6 +196,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_193500) do
     t.index ["updated_by_user_id"], name: "index_school_homework_lists_on_updated_by_user_id"
   end
 
+  create_table "student_homework_tasks", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.date "homework_date", null: false
+    t.bigint "homework_item_id"
+    t.string "task_kind", limit: 20, default: "shared", null: false
+    t.string "subject", limit: 30, null: false
+    t.string "title", limit: 200, null: false
+    t.integer "estimated_minutes", default: 20, null: false
+    t.string "status", limit: 20, default: "not_started", null: false
+    t.boolean "exempt", default: false, null: false
+    t.integer "duration_minutes", default: 0, null: false
+    t.datetime "timer_started_at"
+    t.integer "position", default: 0, null: false
+    t.bigint "created_by_user_id", null: false
+    t.bigint "updated_by_user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "homework_date"], name: "idx_student_hw_tasks_campus_date"
+    t.index ["campus_id"], name: "index_student_homework_tasks_on_campus_id"
+    t.index ["created_by_user_id"], name: "index_student_homework_tasks_on_created_by_user_id"
+    t.index ["homework_item_id"], name: "index_student_homework_tasks_on_homework_item_id"
+    t.index ["student_id", "homework_date", "homework_item_id"], name: "idx_student_hw_tasks_unique_shared", unique: true, where: "(homework_item_id IS NOT NULL)"
+    t.index ["student_id", "homework_date"], name: "idx_student_hw_tasks_student_date"
+    t.index ["student_id"], name: "index_student_homework_tasks_on_student_id"
+    t.index ["updated_by_user_id"], name: "index_student_homework_tasks_on_updated_by_user_id"
+  end
+
   create_table "students", force: :cascade do |t|
     t.bigint "campus_id", null: false
     t.bigint "school_class_id", null: false
@@ -297,6 +325,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_193500) do
   add_foreign_key "school_homework_lists", "school_classes"
   add_foreign_key "school_homework_lists", "users", column: "created_by_user_id"
   add_foreign_key "school_homework_lists", "users", column: "updated_by_user_id"
+  add_foreign_key "student_homework_tasks", "campuses"
+  add_foreign_key "student_homework_tasks", "homework_items"
+  add_foreign_key "student_homework_tasks", "students"
+  add_foreign_key "student_homework_tasks", "users", column: "created_by_user_id"
+  add_foreign_key "student_homework_tasks", "users", column: "updated_by_user_id"
   add_foreign_key "students", "campuses"
   add_foreign_key "students", "care_groups"
   add_foreign_key "students", "school_classes"

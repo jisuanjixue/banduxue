@@ -1,0 +1,273 @@
+<!-- Variant A 辅导老师端 · 班级作业 Tab 下半区：学员个体辅导任务与分项耗时 -->
+<view class="card student-hw-card">
+  <view class="card-header">
+    <view class="student-hw-head-copy">
+      <text class="card-title">学员个体辅导任务与分项耗时</text>
+      <text class="card-sub">自动同步日校班级作业，支持独立加餐、免做与秒表计时</text>
+    </view>
+    <text wx:if="{{selectedStudent}}" class="tag tag-green num">
+      {{summary.completed_count}}/{{summary.total_count}}项 · {{summary.total_duration_minutes}}分
+    </text>
+  </view>
+
+  <!-- 学员下拉切换 -->
+  <view wx:if="{{students.length > 0}}" class="student-picker-wrap">
+    <text class="field-label">选择在托学员</text>
+    <picker
+      mode="selector"
+      range="{{studentLabels}}"
+      value="{{selectedStudentIndex}}"
+      disabled="{{mutating}}"
+      bindchange="onStudentChange"
+    >
+      <view class="picker-box" hover-class="btn-hover">
+        <text class="picker-text">{{selectedStudentLabel}}</text>
+        <svg-icon name="chevronRight" color="#43574E" size="30" />
+      </view>
+    </picker>
+  </view>
+
+  <view wx:else class="empty-box">
+    <text class="empty-copy">当前校区暂无在托学员，请先由店长在“学员续期”中建档或续期。</text>
+  </view>
+
+  <!-- 实时汇总条 -->
+  <view wx:if="{{selectedStudent}}" class="summary-strip">
+    <view class="summary-cell">
+      <text class="summary-val summary-val-green num">{{summary.completed_count}}/{{summary.total_count}}</text>
+      <text class="summary-lbl">已完成项</text>
+    </view>
+    <view class="summary-cell">
+      <text class="summary-val num">{{summary.total_duration_minutes}}分</text>
+      <text class="summary-lbl">今日总耗时</text>
+    </view>
+    <view class="summary-cell">
+      <text class="summary-val num">{{summary.exempt_count}}项</text>
+      <text class="summary-lbl">今日免做</text>
+    </view>
+  </view>
+
+  <!-- 作业任务行列表 -->
+  <view wx:if="{{loading}}" class="empty-box">
+    <text class="empty-copy">正在加载该学员今日作业辅导清单...</text>
+  </view>
+
+  <view wx:elif="{{items.length > 0}}" class="task-list">
+    <view wx:for="{{items}}" wx:key="task_key" class="task-row {{item.exempt ? 'task-row-exempt' : ''}}">
+      <view class="task-row-top">
+        <view class="task-badges">
+          <text class="tag {{item.subjectTagClass}}">{{item.subject}}</text>
+          <text wx:if="{{item.task_kind === 'custom'}}" class="tag tag-amber">个体加餐</text>
+          <text wx:else class="tag tag-gray">日校同步</text>
+        </view>
+        <text class="tag {{item.statusTagClass}}">{{item.status_label}}</text>
+      </view>
+
+      <text class="task-title {{item.exempt ? 'task-title-exempt' : ''}}">{{item.title}}</text>
+
+      <view class="task-meta-line">
+        <text class="task-meta-text num">预计 {{item.estimated_minutes}} 分 · 已记 {{item.duration_minutes}} 分</text>
+        <text wx:if="{{item.timer_running}}" class="tag tag-amber num">计时中 {{item.liveTimerText}}</text>
+      </view>
+
+      <!-- 横向快捷按钮组：标记完成 / 15分 / 30分 / 秒表计时 / 今日免做 -->
+      <view class="quick-btn-row">
+        <button
+          wx:if="{{!item.exempt}}"
+          class="btn btn-secondary quick-btn"
+          hover-class="btn-hover"
+          disabled="{{mutating}}"
+          data-key="{{item.task_key}}"
+          bindtap="onCycleTaskStatus"
+        >
+          <text>{{item.nextStatusActionLabel}}</text>
+        </button>
+
+        <button
+          wx:if="{{!item.exempt}}"
+          class="btn quick-btn num {{item.duration_minutes === 15 ? 'btn-active-tint' : 'btn-secondary'}}"
+          hover-class="btn-hover"
+          disabled="{{mutating}}"
+          data-key="{{item.task_key}}"
+          data-minutes="15"
+          bindtap="onQuickDurationTap"
+        >
+          <text>15分</text>
+        </button>
+
+        <button
+          wx:if="{{!item.exempt}}"
+          class="btn quick-btn num {{item.duration_minutes === 30 ? 'btn-active-tint' : 'btn-secondary'}}"
+          hover-class="btn-hover"
+          disabled="{{mutating}}"
+          data-key="{{item.task_key}}"
+          data-minutes="30"
+          bindtap="onQuickDurationTap"
+        >
+          <text>30分</text>
+        </button>
+
+        <button
+          wx:if="{{!item.exempt}}"
+          class="btn quick-btn {{item.timer_running ? 'btn-amber' : 'btn-secondary'}}"
+          hover-class="btn-hover"
+          disabled="{{mutating}}"
+          data-key="{{item.task_key}}"
+          bindtap="onToggleStopwatch"
+        >
+          <svg-icon name="clock" color="{{item.timer_running ? '#78350F' : '#16231D'}}" size="28" />
+          <text class="num">{{item.timer_running ? '停止(' + item.liveTimerText + ')' : '秒表(' + item.duration_minutes + '分)'}}</text>
+        </button>
+
+        <button
+          wx:if="{{!item.exempt}}"
+          class="btn btn-secondary quick-btn"
+          hover-class="btn-hover"
+          disabled="{{mutating}}"
+          data-key="{{item.task_key}}"
+          bindtap="onToggleMoreDurations"
+        >
+          <text>{{expandedDurationKey === item.task_key ? '收起档位' : '更多耗时'}}</text>
+        </button>
+
+        <button
+          wx:if="{{item.task_kind === 'shared'}}"
+          class="btn btn-secondary quick-btn"
+          hover-class="btn-hover"
+          disabled="{{mutating}}"
+          data-key="{{item.task_key}}"
+          bindtap="onToggleExempt"
+        >
+          <text>{{item.exempt ? '恢复辅导' : '今日免做'}}</text>
+        </button>
+
+        <button
+          wx:else
+          class="btn btn-danger quick-btn"
+          hover-class="btn-hover"
+          disabled="{{mutating}}"
+          data-key="{{item.task_key}}"
+          bindtap="onDeleteCustomTask"
+        >
+          <text>移除加餐</text>
+        </button>
+      </view>
+
+      <!-- 展开全部快捷耗时档位（10 / 15 / 20 / 30 / 45 / 60 分） -->
+      <view wx:if="{{!item.exempt && expandedDurationKey === item.task_key}}" class="more-duration-row">
+        <view
+          wx:for="{{quickDurationPresets}}"
+          wx:for-item="mins"
+          wx:key="*this"
+          class="tap-chip num {{item.duration_minutes === mins ? 'tap-chip-active' : ''}}"
+          hover-class="btn-hover"
+          data-key="{{item.task_key}}"
+          data-minutes="{{mins}}"
+          bindtap="onQuickDurationTap"
+        >
+          <text>{{mins}}分</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:elif="{{selectedStudent}}" class="empty-box">
+    <text class="empty-copy">该学员所属日校班级今日暂无同步作业，可点击下方按钮直接为其添加个性化加餐任务。</text>
+  </view>
+
+  <!-- 底部全宽 + 新增个性化加餐任务按钮 -->
+  <button
+    wx:if="{{selectedStudent}}"
+    class="btn btn-secondary btn-block"
+    hover-class="btn-hover"
+    disabled="{{mutating}}"
+    bindtap="onToggleCustomForm"
+  >
+    <svg-icon name="plus" color="#16231D" size="30" />
+    <text>新增个性化加餐任务</text>
+  </button>
+
+  <!-- 内联个性化加餐任务表单 -->
+  <view wx:if="{{showCustomForm && selectedStudent}}" class="custom-form-box">
+    <view class="custom-form-head">
+      <text class="card-title">为 {{selectedStudent.full_name}} 新增个性化加餐任务</text>
+      <view
+        class="icon-close-btn"
+        hover-class="btn-hover"
+        bindtap="onToggleCustomForm"
+        aria-label="收起加餐表单"
+      >
+        <svg-icon name="close" color="#43574E" size="30" />
+      </view>
+    </view>
+
+    <text class="field-label">学科</text>
+    <view class="chip-row">
+      <view
+        wx:for="{{subjectPresets}}"
+        wx:key="*this"
+        class="tap-chip {{customSubject === item ? 'tap-chip-active' : ''}}"
+        hover-class="btn-hover"
+        data-subject="{{item}}"
+        bindtap="onCustomSubjectSelect"
+      >
+        <text>{{item}}</text>
+      </view>
+    </view>
+
+    <text class="field-label">加餐任务内容</text>
+    <input
+      class="input-box"
+      value="{{customTitle}}"
+      placeholder="例如：专项口算强化 20 题 / 昨日错题重做"
+      maxlength="200"
+      bindinput="onCustomTitleInput"
+    />
+
+    <text class="field-label">预计耗时</text>
+    <view class="chip-row">
+      <view
+        wx:for="{{customMinutePresets}}"
+        wx:key="*this"
+        class="tap-chip num {{customEstimatedMinutes === item ? 'tap-chip-active' : ''}}"
+        hover-class="btn-hover"
+        data-minutes="{{item}}"
+        bindtap="onCustomMinutesSelect"
+      >
+        <text>{{item}}分</text>
+      </view>
+    </view>
+
+    <view wx:if="{{customError}}" class="inline-error">
+      <text>{{customError}}</text>
+    </view>
+
+    <view class="custom-form-actions">
+      <button
+        class="btn btn-secondary custom-cancel-btn"
+        hover-class="btn-hover"
+        disabled="{{mutating}}"
+        bindtap="onToggleCustomForm"
+      >
+        <text>取消</text>
+      </button>
+      <button
+        class="btn btn-primary custom-save-btn"
+        hover-class="btn-hover"
+        disabled="{{mutating}}"
+        bindtap="onSubmitCustomTask"
+      >
+        <svg-icon name="check" color="#FFFFFF" size="30" />
+        <text>{{mutating ? '保存中...' : '保存加餐任务'}}</text>
+      </button>
+    </view>
+  </view>
+
+  <view wx:if="{{noticeMessage}}" class="inline-notice">
+    <text>{{noticeMessage}}</text>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="inline-error">
+    <text>{{errorMessage}}</text>
+  </view>
+</view>

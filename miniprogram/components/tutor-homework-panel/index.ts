@@ -64,7 +64,8 @@ Component({
     draftError: "",
     aiFallbackMessage: "",
     noticeMessage: "",
-    errorMessage: ""
+    errorMessage: "",
+    studentBoardSyncNonce: 0
   },
 
   lifetimes: {
@@ -77,6 +78,7 @@ Component({
     refreshNonce(val: number) {
       if (val > 0) {
         this.loadHomeworkList(this.data.selectedClass?.id);
+        this.setData({ studentBoardSyncNonce: this.data.studentBoardSyncNonce + 1 });
       }
     }
   },
@@ -198,6 +200,7 @@ Component({
           manualTitle: "",
           showManualForm: false,
           aiFallbackMessage: "",
+          studentBoardSyncNonce: this.data.studentBoardSyncNonce + 1,
           noticeMessage: `已添加【${this.data.manualSubject}】作业，并自动同步给同班 ${payload.synced_in_care_students_count} 位在托学员。`
         });
       } catch (error) {
@@ -383,6 +386,7 @@ Component({
           draftSourceMediaAssetId: null,
           draftError: "",
           aiFallbackMessage: "",
+          studentBoardSyncNonce: this.data.studentBoardSyncNonce + 1,
           noticeMessage: `已保存 ${cleaned.length} 条学校作业，同班 ${payload.synced_in_care_students_count} 位在托学员已自动同步。`
         });
       } catch (error) {
@@ -413,7 +417,10 @@ Component({
           try {
             const payload = await ApiClient.deleteSchoolHomeworkItem(id);
             this.applyPayload(payload);
-            this.setData({ noticeMessage: "已从当日学校作业清单移除该条目。" });
+            this.setData({
+              studentBoardSyncNonce: this.data.studentBoardSyncNonce + 1,
+              noticeMessage: "已从当日学校作业清单移除该条目。"
+            });
           } catch (error) {
             this.setData({
               errorMessage: error instanceof ApiRequestError ? error.message : "移除失败，请重试"

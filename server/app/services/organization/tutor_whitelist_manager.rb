@@ -15,7 +15,7 @@ module Organization
           phone_number: normalized_phone,
           active: active
         )
-        sync_tutor_role_for!(user)
+        Identity::RoleReconciler.sync_tutor_role!(user)
         assignment
       end
     end
@@ -36,29 +36,15 @@ module Organization
         end
 
         assignment.update!(attrs)
-        sync_tutor_role_for!(assignment.user)
+        Identity::RoleReconciler.sync_tutor_role!(assignment.user)
         clear_stale_lead_tutor!(user_id: assignment.user_id, campus_id: assignment.campus_id)
         if previous_user.id != assignment.user_id
-          sync_tutor_role_for!(previous_user)
+          Identity::RoleReconciler.sync_tutor_role!(previous_user)
           clear_stale_lead_tutor!(user_id: previous_user.id, campus_id: previous_campus_id)
         elsif previous_campus_id != assignment.campus_id
           clear_stale_lead_tutor!(user_id: previous_user.id, campus_id: previous_campus_id)
         end
         assignment
-      end
-    end
-
-    def self.sync_tutor_role_for!(user)
-      has_active_assignment = TutorAssignment.where(user_id: user.id, active: true).exists?
-      role_record = user.user_roles.find_or_initialize_by(role: User::TUTOR)
-
-      if has_active_assignment
-        role_record.active = true
-        role_record.save!
-      elsif role_record.persisted?
-        role_record.update!(active: false)
-        resolved = user.resolved_active_role
-        user.update!(active_role: resolved) if user.active_role != resolved
       end
     end
 

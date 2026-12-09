@@ -77,7 +77,7 @@ class TutorWhitelistAndAccessTest < ActionDispatch::IntegrationTest
       as: :json
     assert_response :ok
 
-    # Manager deactivates tutor -> existing session is IMMEDIATELY blocked from tutor endpoints
+    # Manager deactivates tutor -> existing session is IMMEDIATELY reconciled to guest in DB and blocked
     patch "/api/v1/manager/tutor_assignments/#{assignment_id}",
       params: { active: false },
       headers: auth_headers(@manager_token),
@@ -85,6 +85,10 @@ class TutorWhitelistAndAccessTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal false, json_body.dig("tutor_assignment", "active")
     assert_nil @group_a2.reload.lead_tutor_user_id
+
+    deactivated_user = User.find_by!(phone_number: "13800002001")
+    assert_equal User::GUEST, deactivated_user.active_role
+    assert_equal [ User::GUEST ], deactivated_user.user_sessions.active.pluck(:active_role)
 
     get "/api/v1/tutor/workspace", headers: auth_headers(tutor_token)
     assert_response :forbidden
@@ -186,6 +190,35 @@ class TutorWhitelistAndAccessTest < ActionDispatch::IntegrationTest
     other_group = groups.find { |g| g["id"] == @group_a1.id }
     assert_equal true, lead_group["is_primary"]
     assert_equal false, other_group["is_primary"]
+  end
+
+  test "manager tutor_assignments index preloads user_roles without N+1 queries" do
+    4.times do |idx|
+      Organization::TutorWhitelistManager.create!(
+        campus: @campus_a,
+        tutor_name: "白名单老师#{idx}",
+        phone_number: "1380000210#{idx}",
+        care_group: @group_a1
+      )
+    end
+
+    user_roles_queries = []
+    callback = lambda do |_name, _start, _finish, _id, payload|
+      sql = payload[:sql].to_s
+      next if payload[:name] == "SCHEMA"
+
+      user_roles_queries << sql if sql.include?('"user_roles"')
+    end
+
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+      get "/api/v1/manager/tutor_assignments", headers: auth_headers(@manager_token)
+    end
+
+    assert_response :ok
+    assert_equal 4, json_body.fetch("tutor_assignments").size
+    # 1 eager load for authenticated manager's session + 1 eager load for all 4 listed tutors (no N+1)
+    assert_operator user_roles_queries.size, :<=, 2,
+      "Expected preloaded user_roles without N+1, got #{user_roles_queries.size}: #{user_roles_queries.inspect}"
   end
 
   test "non-manager roles cannot list, create, or modify tutor whitelist" do

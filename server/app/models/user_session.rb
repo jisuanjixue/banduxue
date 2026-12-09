@@ -34,7 +34,7 @@ class UserSession < ApplicationRecord
   def self.authenticate(raw_token)
     return nil if raw_token.blank?
 
-    active.includes(:user).find_by(token_digest: digest(raw_token.to_s))
+    active.includes(user: :user_roles).find_by(token_digest: digest(raw_token.to_s))
   end
 
   def self.digest(raw_token)

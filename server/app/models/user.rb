@@ -26,9 +26,15 @@ class User < ApplicationRecord
   end
 
   # Returns the ordered list of perspectives this user can switch into.
+  # Respects preloaded user_roles to prevent N+1 SQL queries on list endpoints.
   # Unmatched users with no active internal/family roles default to ["guest"].
   def available_roles
-    active_roles = user_roles.where(active: true).pluck(:role)
+    active_roles =
+      if user_roles.loaded?
+        user_roles.select(&:active?).map(&:role)
+      else
+        user_roles.where(active: true).pluck(:role)
+      end
     ordered = ASSIGNABLE_ROLES & active_roles
     ordered.empty? ? [ GUEST ] : ordered
   end
@@ -40,16 +46,6 @@ class User < ApplicationRecord
   def resolved_active_role
     roles = available_roles
     roles.include?(active_role) ? active_role : roles.first
-  end
-
-  # Grants the manager role automatically if this phone is configured in INITIAL_MANAGER_PHONES.
-  def sync_initial_manager_role!
-    preset_phones = Array(Rails.configuration.x.banduxue.initial_manager_phones).map(&:to_s)
-    return unless preset_phones.include?(phone_number)
-
-    role_record = user_roles.find_or_initialize_by(role: MANAGER)
-    role_record.active = true
-    role_record.save!
   end
 
   def masked_phone

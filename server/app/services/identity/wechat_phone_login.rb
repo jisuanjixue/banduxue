@@ -30,16 +30,7 @@ module Identity
         user.wechat_unionid = identity[:unionid] if identity[:unionid].present?
         user.save!
 
-        user.sync_initial_manager_role!
-        if user.tutor_assignments.exists?
-          Organization::TutorWhitelistManager.sync_tutor_role_for!(user)
-        end
-        if user.parent_student_bindings.exists?
-          Family::BindingManager.sync_parent_role_for!(user)
-        end
-        resolved_role = user.resolved_active_role
-        user.update!(active_role: resolved_role) if user.active_role != resolved_role
-
+        resolved_role = Identity::RoleReconciler.reconcile_on_login!(user)
         session, raw_token = UserSession.issue_for!(user: user, active_role: resolved_role)
       end
 

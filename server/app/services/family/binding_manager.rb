@@ -102,7 +102,7 @@ module Family
 
         existing_binding = student.parent_student_bindings.find_by(user_id: user.id)
         if existing_binding.present?
-          sync_parent_role_for!(user, promote_session: session, switch_to_parent: true)
+          Identity::RoleReconciler.sync_parent_role!(user, promote_session: session, switch_to_parent: true)
           result = { binding: existing_binding, already_bound: true, student: student }
           next
         end
@@ -126,7 +126,7 @@ module Family
           used_at: Time.current
         )
 
-        sync_parent_role_for!(user, promote_session: session, switch_to_parent: true)
+        Identity::RoleReconciler.sync_parent_role!(user, promote_session: session, switch_to_parent: true)
         result = { binding: binding_record, already_bound: false, student: student }
       end
 
@@ -146,31 +146,10 @@ module Family
       removed_user = target.user
       ActiveRecord::Base.transaction do
         target.destroy!
-        sync_parent_role_for!(removed_user)
+        Identity::RoleReconciler.sync_parent_role!(removed_user)
       end
 
       student.parent_student_bindings.count
-    end
-
-    def self.sync_parent_role_for!(user, promote_session: nil, switch_to_parent: false)
-      has_bindings = ParentStudentBinding.where(user_id: user.id).exists?
-      role_record = user.user_roles.find_or_initialize_by(role: User::PARENT)
-
-      if has_bindings
-        role_record.active = true
-        role_record.save!
-
-        if switch_to_parent || user.active_role == User::GUEST
-          user.update!(active_role: User::PARENT) if user.active_role != User::PARENT
-        end
-        if promote_session.present? && (switch_to_parent || promote_session.active_role == User::GUEST)
-          promote_session.update!(active_role: User::PARENT) if promote_session.active_role != User::PARENT
-        end
-      elsif role_record.persisted?
-        role_record.update!(active: false)
-        resolved = user.resolved_active_role
-        user.update!(active_role: resolved) if user.active_role != resolved
-      end
     end
 
     # Single source of truth for invitation eligibility shared by preview and accept.

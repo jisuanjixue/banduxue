@@ -1,5 +1,6 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { loadAuthenticatedSession } from "../../services/session-loader";
+import { TutorOrganizationCampus } from "../../types/organization";
 import { SessionPayload, SessionUser, TabItem, UserRoleKey } from "../../types/session";
 import { getRoleDisplayTitle } from "../../utils/navigation";
 
@@ -27,6 +28,7 @@ Page({
     activeTab: "",
     activeTabLabel: "",
     activeTabDescription: "",
+    tutorCampuses: [] as TutorOrganizationCampus[],
     workspaceError: ""
   },
 
@@ -45,6 +47,12 @@ Page({
       }
 
       await ApiClient.fetchWorkspace(fresh.user.active_role);
+      if (fresh.user.active_role === "tutor") {
+        const tutorOrg = await ApiClient.fetchTutorOrganization();
+        this.setData({ tutorCampuses: tutorOrg.campuses });
+      } else {
+        this.setData({ tutorCampuses: [] });
+      }
       this.setData({ workspaceError: "" });
     } catch (error) {
       if (error instanceof ApiRequestError) {

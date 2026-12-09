@@ -1,0 +1,428 @@
+<view class="org-stack">
+  <!-- 上分区卡片：自家校区列表 + 日校班级字典 + 晚托组管理 -->
+  <view class="card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">自家校区与日校班级字典</text>
+        <text class="card-sub">支持单校区起步及多校区切换管理</text>
+      </view>
+      <button
+        class="btn btn-primary compact-btn"
+        hover-class="btn-hover"
+        bindtap="onOpenCreateCampus"
+      >
+        <svg-icon name="plus" color="#FFFFFF" size="30" />
+        <text>新增校区</text>
+      </button>
+    </view>
+
+    <view wx:if="{{loading}}" class="empty-hint">
+      <text>正在加载校区组织数据...</text>
+    </view>
+
+    <view wx:elif="{{campuses.length === 0}}" class="empty-hint">
+      <text>尚未创建校区，请先点击右上角“新增校区”。</text>
+    </view>
+
+    <view wx:else class="campus-list">
+      <view
+        wx:for="{{campuses}}"
+        wx:key="id"
+        class="campus-row {{item.id === selectedCampusId ? 'is-selected' : ''}}"
+      >
+        <view
+          class="campus-row-main"
+          hover-class="btn-hover"
+          data-id="{{item.id}}"
+          bindtap="onSelectCampus"
+        >
+          <view class="row-title-line">
+            <text class="row-title">{{item.name}}</text>
+            <text class="tag {{item.status === 'open' ? 'tag-green' : 'tag-gray'}}">
+              {{item.status_label}}
+            </text>
+          </view>
+          <text class="row-meta">{{item.address || '未填写校区地址'}}</text>
+          <text wx:if="{{item.contact_phone}}" class="row-meta num">
+            联系电话：{{item.contact_phone}}
+          </text>
+        </view>
+        <button
+          class="btn btn-secondary row-action-btn"
+          hover-class="btn-hover"
+          data-id="{{item.id}}"
+          bindtap="onOpenEditCampus"
+        >
+          <text>编辑</text>
+        </button>
+      </view>
+    </view>
+
+    <!-- 选中校区下的日校班级字典 -->
+    <view wx:if="{{selectedCampusId}}" class="subsection">
+      <view class="subsection-header">
+        <text class="subsection-title">日校班级字典（{{schoolClasses.length}}）</text>
+        <button
+          class="btn btn-secondary compact-btn"
+          hover-class="btn-hover"
+          bindtap="onOpenCreateSchoolClass"
+        >
+          <svg-icon name="plus" color="#146C54" size="28" />
+          <text>新增日校班级</text>
+        </button>
+      </view>
+
+      <view wx:if="{{schoolClasses.length === 0}}" class="empty-hint">
+        <text>当前校区尚未维护日校班级字典。</text>
+      </view>
+
+      <view wx:else class="dict-list">
+        <view wx:for="{{schoolClasses}}" wx:key="id" class="dict-row">
+          <view class="dict-row-info">
+            <text class="row-title">{{item.full_name}}</text>
+            <text class="row-meta num">{{item.grade}} 年级 · {{item.class_number}} 班</text>
+          </view>
+          <button
+            class="btn btn-secondary row-action-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onOpenEditSchoolClass"
+          >
+            <text>编辑</text>
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 选中校区下的晚托组 -->
+    <view wx:if="{{selectedCampusId}}" class="subsection">
+      <view class="subsection-header">
+        <text class="subsection-title">晚托组（{{careGroups.length}}）</text>
+        <button
+          class="btn btn-secondary compact-btn"
+          hover-class="btn-hover"
+          bindtap="onOpenCreateCareGroup"
+        >
+          <svg-icon name="plus" color="#146C54" size="28" />
+          <text>新增晚托组</text>
+        </button>
+      </view>
+
+      <view wx:if="{{careGroups.length === 0}}" class="empty-hint">
+        <text>当前校区尚未创建晚托组。</text>
+      </view>
+
+      <view wx:else class="dict-list">
+        <view wx:for="{{careGroups}}" wx:key="id" class="dict-row">
+          <view class="dict-row-info">
+            <text class="row-title">{{item.name}}</text>
+            <text class="row-meta">
+              {{item.grade_band_description || '未填写适用学段说明'}} · 主教：{{item.lead_tutor_name || '待指派'}}
+            </text>
+          </view>
+          <button
+            class="btn btn-secondary row-action-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onOpenEditCareGroup"
+          >
+            <text>编辑</text>
+          </button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 下分区卡片：辅导老师手机号白名单启停列表 -->
+  <view class="card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">辅导老师手机号白名单</text>
+        <text class="card-sub">授权后老师扫码登录即进入辅导老师工作台；可录入店长手机号兼任带班</text>
+      </view>
+      <button
+        class="btn btn-primary compact-btn"
+        hover-class="btn-hover"
+        disabled="{{!selectedCampusId}}"
+        bindtap="onOpenCreateTutor"
+      >
+        <svg-icon name="plus" color="#FFFFFF" size="30" />
+        <text>新增老师</text>
+      </button>
+    </view>
+
+    <view wx:if="{{tutorAssignments.length === 0}}" class="empty-hint">
+      <text>当前校区尚未添加辅导老师手机号白名单。</text>
+    </view>
+
+    <view wx:else class="tutor-list">
+      <view wx:for="{{tutorAssignments}}" wx:key="id" class="tutor-row">
+        <view class="tutor-row-top">
+          <view class="tutor-row-info">
+            <view class="row-title-line">
+              <text class="row-title">{{item.tutor_name}}</text>
+              <text class="tag {{item.active ? 'tag-green' : 'tag-gray'}}">
+                {{item.status_label}}
+              </text>
+              <text wx:if="{{item.isManagerDualRole}}" class="tag tag-amber">店长兼任</text>
+            </view>
+            <text class="row-meta num">手机号：{{item.phone_number}}</text>
+            <text class="row-meta">
+              负责晚托组：{{item.care_group_name || '暂未指定晚托组'}}
+            </text>
+          </view>
+        </view>
+
+        <view class="tutor-row-actions">
+          <button
+            class="btn btn-secondary tutor-action-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onOpenEditTutor"
+          >
+            <text>修改分配</text>
+          </button>
+          <button
+            class="btn {{item.active ? 'btn-amber' : 'btn-primary'}} tutor-action-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onToggleTutorActive"
+          >
+            <text>{{item.active ? '停用授权' : '重新启用'}}</text>
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{panelError}}" class="inline-error">
+      <text>{{panelError}}</text>
+    </view>
+  </view>
+
+  <!-- 轻量底部抽屉弹窗表单 -->
+  <view wx:if="{{drawerType}}" class="drawer-backdrop" bindtap="onCloseDrawer">
+    <view class="drawer-sheet" catchtap="onStopPropagation">
+      <view class="drawer-header">
+        <text class="drawer-title">{{drawerTitle}}</text>
+        <view
+          class="drawer-close-btn"
+          hover-class="btn-hover"
+          bindtap="onCloseDrawer"
+          aria-label="关闭表单弹窗"
+        >
+          <svg-icon name="close" color="#43574E" size="38" />
+        </view>
+      </view>
+
+      <!-- 表单 A：新增/编辑校区 -->
+      <view wx:if="{{drawerType === 'campus'}}" class="drawer-form">
+        <view class="form-field">
+          <text class="field-label">校区名称（必填）</text>
+          <input
+            class="input-box"
+            value="{{campusForm.name}}"
+            placeholder="例如：实验小学南门总校"
+            data-form="campusForm"
+            data-field="name"
+            bindinput="onFormInput"
+          />
+        </view>
+        <view class="form-field">
+          <text class="field-label">校区地址</text>
+          <input
+            class="input-box"
+            value="{{campusForm.address}}"
+            placeholder="例如：文教路 88 号二楼"
+            data-form="campusForm"
+            data-field="address"
+            bindinput="onFormInput"
+          />
+        </view>
+        <view class="form-field">
+          <text class="field-label">联系电话</text>
+          <input
+            class="input-box num"
+            value="{{campusForm.contact_phone}}"
+            placeholder="例如：13800000001"
+            data-form="campusForm"
+            data-field="contact_phone"
+            bindinput="onFormInput"
+          />
+        </view>
+        <view class="form-field">
+          <text class="field-label">营业状态</text>
+          <picker
+            mode="selector"
+            range="{{campusStatusLabels}}"
+            value="{{campusForm.statusIndex}}"
+            bindchange="onCampusStatusChange"
+          >
+            <view class="picker-box">
+              <text>{{campusStatusLabels[campusForm.statusIndex]}}</text>
+              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+            </view>
+          </picker>
+        </view>
+      </view>
+
+      <!-- 表单 B：新增/编辑日校班级 -->
+      <view wx:elif="{{drawerType === 'school_class'}}" class="drawer-form">
+        <view class="form-field">
+          <text class="field-label">小学名称（必填）</text>
+          <input
+            class="input-box"
+            value="{{schoolClassForm.school_name}}"
+            placeholder="例如：实验小学"
+            data-form="schoolClassForm"
+            data-field="school_name"
+            bindinput="onFormInput"
+          />
+        </view>
+        <view class="form-field">
+          <text class="field-label">年级（1–6 年级）</text>
+          <picker
+            mode="selector"
+            range="{{gradeLabels}}"
+            value="{{schoolClassForm.gradeIndex}}"
+            bindchange="onGradeChange"
+          >
+            <view class="picker-box">
+              <text>{{gradeLabels[schoolClassForm.gradeIndex]}}</text>
+              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+            </view>
+          </picker>
+        </view>
+        <view class="form-field">
+          <text class="field-label">行政班号（数字）</text>
+          <input
+            class="input-box num"
+            type="number"
+            value="{{schoolClassForm.class_number}}"
+            placeholder="例如：2"
+            data-form="schoolClassForm"
+            data-field="class_number"
+            bindinput="onFormInput"
+          />
+        </view>
+      </view>
+
+      <!-- 表单 C：新增/编辑晚托组 -->
+      <view wx:elif="{{drawerType === 'care_group'}}" class="drawer-form">
+        <view class="form-field">
+          <text class="field-label">晚托组名称（必填）</text>
+          <input
+            class="input-box"
+            value="{{careGroupForm.name}}"
+            placeholder="例如：低年级习惯组"
+            data-form="careGroupForm"
+            data-field="name"
+            bindinput="onFormInput"
+          />
+        </view>
+        <view class="form-field">
+          <text class="field-label">适用学段说明</text>
+          <input
+            class="input-box"
+            value="{{careGroupForm.grade_band_description}}"
+            placeholder="例如：1-2年级（重书写与习惯）"
+            data-form="careGroupForm"
+            data-field="grade_band_description"
+            bindinput="onFormInput"
+          />
+        </view>
+        <view class="form-field">
+          <text class="field-label">主教辅导老师</text>
+          <picker
+            mode="selector"
+            range="{{leadTutorLabels}}"
+            value="{{careGroupForm.leadTutorIndex}}"
+            bindchange="onLeadTutorChange"
+          >
+            <view class="picker-box">
+              <text>{{leadTutorLabels[careGroupForm.leadTutorIndex]}}</text>
+              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+            </view>
+          </picker>
+        </view>
+      </view>
+
+      <!-- 表单 D：新增/编辑辅导老师白名单 -->
+      <view wx:elif="{{drawerType === 'tutor'}}" class="drawer-form">
+        <view class="form-field">
+          <text class="field-label">辅导老师姓名（必填）</text>
+          <input
+            class="input-box"
+            value="{{tutorForm.tutor_name}}"
+            placeholder="例如：李辅导老师"
+            data-form="tutorForm"
+            data-field="tutor_name"
+            bindinput="onFormInput"
+          />
+        </view>
+        <view class="form-field">
+          <text class="field-label">授权手机号（11 位大陆手机号）</text>
+          <input
+            class="input-box num"
+            type="number"
+            maxlength="11"
+            value="{{tutorForm.phone_number}}"
+            placeholder="录入店长本人手机号即可兼任带班"
+            data-form="tutorForm"
+            data-field="phone_number"
+            bindinput="onFormInput"
+          />
+        </view>
+        <view class="form-field">
+          <text class="field-label">所属校区</text>
+          <picker
+            mode="selector"
+            range="{{campusPickerLabels}}"
+            value="{{tutorForm.campusIndex}}"
+            bindchange="onTutorCampusChange"
+          >
+            <view class="picker-box">
+              <text>{{campusPickerLabels[tutorForm.campusIndex]}}</text>
+              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+            </view>
+          </picker>
+        </view>
+        <view class="form-field">
+          <text class="field-label">负责晚托组</text>
+          <picker
+            mode="selector"
+            range="{{tutorGroupPickerLabels}}"
+            value="{{tutorForm.careGroupIndex}}"
+            bindchange="onTutorGroupChange"
+          >
+            <view class="picker-box">
+              <text>{{tutorGroupPickerLabels[tutorForm.careGroupIndex]}}</text>
+              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+            </view>
+          </picker>
+        </view>
+      </view>
+
+      <view wx:if="{{drawerError}}" class="inline-error">
+        <text>{{drawerError}}</text>
+      </view>
+
+      <view class="drawer-footer">
+        <button
+          class="btn btn-secondary drawer-btn"
+          hover-class="btn-hover"
+          bindtap="onCloseDrawer"
+        >
+          <text>取消</text>
+        </button>
+        <button
+          class="btn btn-primary drawer-btn"
+          hover-class="btn-hover"
+          disabled="{{submitting}}"
+          bindtap="onSubmitDrawer"
+        >
+          <text>{{submitting ? '保存中...' : '确认保存'}}</text>
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

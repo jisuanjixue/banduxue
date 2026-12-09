@@ -20,4 +20,40 @@ if Rails.env.development?
     u.active_role = User::PARENT
   end
   parent_user.user_roles.find_or_create_by!(role: User::PARENT) { |r| r.active = true }
+
+  campus = Campus.find_or_create_by!(name: "实验小学南门总校") do |c|
+    c.address = "文教路 88 号二楼"
+    c.contact_phone = "13800000001"
+    c.status = "open"
+  end
+
+  campus.school_classes.find_or_create_by!(school_name: "实验小学", grade: 1, class_number: 3)
+  campus.school_classes.find_or_create_by!(school_name: "实验小学", grade: 3, class_number: 2)
+
+  group_low = campus.care_groups.find_or_create_by!(name: "低年级习惯组") do |g|
+    g.grade_band_description = "1-2年级（专注坐姿、书写规范与口算习惯）"
+    g.lead_tutor_user = manager_tutor_parent
+  end
+  group_mid = campus.care_groups.find_or_create_by!(name: "中高年级提效组") do |g|
+    g.grade_band_description = "3-6年级（分科作业计时与错题当场订正）"
+    g.lead_tutor_user = tutor_user
+  end
+
+  unless TutorAssignment.exists?(campus: campus, phone_number: manager_tutor_parent.phone_number)
+    Organization::TutorWhitelistManager.create!(
+      campus: campus,
+      tutor_name: manager_tutor_parent.display_name,
+      phone_number: manager_tutor_parent.phone_number,
+      care_group: group_low
+    )
+  end
+
+  unless TutorAssignment.exists?(campus: campus, phone_number: tutor_user.phone_number)
+    Organization::TutorWhitelistManager.create!(
+      campus: campus,
+      tutor_name: tutor_user.display_name,
+      phone_number: tutor_user.phone_number,
+      care_group: group_mid
+    )
+  end
 end

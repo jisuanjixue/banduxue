@@ -21,6 +21,20 @@ Rails.application.routes.draw do
       get "parent/workspace", to: "workspaces#parent"
       get "guest/workspace", to: "workspaces#guest"
 
+      namespace :manager do
+        resources :campuses, only: [ :index, :create, :update ] do
+          resources :school_classes, only: [ :index, :create ]
+          resources :care_groups, only: [ :index, :create ]
+        end
+        resources :school_classes, only: [ :update ]
+        resources :care_groups, only: [ :update ]
+        resources :tutor_assignments, only: [ :index, :create, :update ]
+      end
+
+      namespace :tutor do
+        resource :organization, only: [ :show ]
+      end
+
       resources :media_assets, only: [ :create ] do
         member do
           get :signed_url

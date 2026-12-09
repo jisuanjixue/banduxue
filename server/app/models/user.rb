@@ -9,6 +9,7 @@ class User < ApplicationRecord
 
   has_many :user_roles, dependent: :destroy
   has_many :user_sessions, dependent: :destroy
+  has_many :tutor_assignments, dependent: :destroy
 
   before_validation :normalize_phone_number
 

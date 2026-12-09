@@ -30,3 +30,32 @@
   color: var(--ink-secondary);
   line-height: 1.6;
 }
+
+.tutor-org-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.tutor-campus-block {
+  padding: 20rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-subtle);
+  background-color: var(--paper-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.tutor-campus-name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.tutor-group-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 4rpx;
+}

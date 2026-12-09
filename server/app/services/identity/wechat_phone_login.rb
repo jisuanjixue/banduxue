@@ -31,6 +31,9 @@ module Identity
         user.save!
 
         user.sync_initial_manager_role!
+        if user.tutor_assignments.exists?
+          Organization::TutorWhitelistManager.sync_tutor_role_for!(user)
+        end
         resolved_role = user.resolved_active_role
         user.update!(active_role: resolved_role) if user.active_role != resolved_role
 

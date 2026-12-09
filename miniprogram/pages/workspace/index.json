@@ -2,6 +2,7 @@
   "usingComponents": {
     "app-header": "../../components/app-header/index",
     "role-tabbar": "../../components/role-tabbar/index",
-    "svg-icon": "../../components/svg-icon/index"
+    "svg-icon": "../../components/svg-icon/index",
+    "manager-org-panel": "../../components/manager-org-panel/index"
   }
 }

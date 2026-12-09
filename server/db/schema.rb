@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_070500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_080500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -42,6 +42,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_070500) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "campuses", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "address", default: "", null: false
+    t.string "contact_phone", default: "", null: false
+    t.string "status", default: "open", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "care_groups", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.string "name", null: false
+    t.string "grade_band_description", default: "", null: false
+    t.bigint "lead_tutor_user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "name"], name: "index_care_groups_on_campus_id_and_name", unique: true
+    t.index ["campus_id"], name: "index_care_groups_on_campus_id"
+    t.index ["lead_tutor_user_id"], name: "index_care_groups_on_lead_tutor_user_id"
+  end
+
   create_table "media_assets", force: :cascade do |t|
     t.bigint "uploaded_by_id", null: false
     t.bigint "owner_user_id", null: false
@@ -51,6 +72,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_070500) do
     t.datetime "updated_at", null: false
     t.index ["owner_user_id"], name: "index_media_assets_on_owner_user_id"
     t.index ["uploaded_by_id"], name: "index_media_assets_on_uploaded_by_id"
+  end
+
+  create_table "school_classes", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.string "school_name", null: false
+    t.integer "grade", null: false
+    t.integer "class_number", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "school_name", "grade", "class_number"], name: "index_school_classes_uniqueness", unique: true
+    t.index ["campus_id"], name: "index_school_classes_on_campus_id"
+  end
+
+  create_table "tutor_assignments", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "campus_id", null: false
+    t.bigint "care_group_id"
+    t.string "tutor_name", null: false
+    t.string "phone_number", null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "phone_number"], name: "index_tutor_assignments_on_campus_id_and_phone_number", unique: true
+    t.index ["campus_id"], name: "index_tutor_assignments_on_campus_id"
+    t.index ["care_group_id"], name: "index_tutor_assignments_on_care_group_id"
+    t.index ["phone_number"], name: "index_tutor_assignments_on_phone_number"
+    t.index ["user_id"], name: "index_tutor_assignments_on_user_id"
   end
 
   create_table "user_roles", force: :cascade do |t|
@@ -89,8 +137,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_070500) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "care_groups", "campuses"
+  add_foreign_key "care_groups", "users", column: "lead_tutor_user_id"
   add_foreign_key "media_assets", "users", column: "owner_user_id"
   add_foreign_key "media_assets", "users", column: "uploaded_by_id"
+  add_foreign_key "school_classes", "campuses"
+  add_foreign_key "tutor_assignments", "campuses"
+  add_foreign_key "tutor_assignments", "care_groups"
+  add_foreign_key "tutor_assignments", "users"
   add_foreign_key "user_roles", "users"
   add_foreign_key "user_sessions", "users"
 end

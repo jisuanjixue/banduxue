@@ -55,6 +55,42 @@
       </button>
     </view>
 
+    <manager-org-panel
+      wx:elif="{{activeRole === 'manager' && activeTab === 'org'}}"
+      bind:sessionchanged="bootstrapWorkspace"
+    />
+
+    <view wx:elif="{{activeRole === 'tutor' && activeTab === 'roster'}}" class="card">
+      <view class="card-header">
+        <view>
+          <text class="card-title">所属校区与晚托组</text>
+          <text class="card-sub">已通过辅导老师白名单鉴权</text>
+        </view>
+        <text class="tag tag-green">执勤就绪</text>
+      </view>
+
+      <view wx:if="{{tutorCampuses.length === 0}}" class="section-copy">
+        <text>当前账号暂未分配具体校区或晚托组，请联系店长在“校区组织”中配置。</text>
+      </view>
+
+      <view wx:else class="tutor-org-list">
+        <view wx:for="{{tutorCampuses}}" wx:key="id" class="tutor-campus-block">
+          <text class="tutor-campus-name">{{item.name}}</text>
+          <text class="card-sub">{{item.address || '本校区已开启晚托托管服务'}}</text>
+          <view class="tutor-group-tags">
+            <text
+              wx:for="{{item.care_groups}}"
+              wx:for-item="grp"
+              wx:key="id"
+              class="tag {{grp.is_primary ? 'tag-green' : 'tag-gray'}}"
+            >
+              {{grp.name}}{{grp.is_primary ? '（本组）' : ''}}
+            </text>
+          </view>
+        </view>
+      </view>
+    </view>
+
     <view wx:else class="card">
       <view class="card-header">
         <view>

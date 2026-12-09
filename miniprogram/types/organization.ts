@@ -47,27 +47,13 @@ export interface TutorAssignmentItem {
   user_roles: UserRoleKey[];
 }
 
-export interface TutorOrganizationCampus {
-  id: number;
-  name: string;
-  address: string;
-  contact_phone: string;
-  status: CampusStatus;
-  care_groups: Array<{
-    id: number;
-    name: string;
-    grade_band_description: string;
-    lead_tutor_user_id: number | null;
-    lead_tutor_name: string | null;
-    is_primary: boolean;
-  }>;
-  school_classes: Array<{
-    id: number;
-    school_name: string;
-    grade: number;
-    class_number: number;
-    full_name: string;
-  }>;
+export interface TutorCareGroupItem extends CareGroupItem {
+  is_primary: boolean;
+}
+
+export interface TutorOrganizationCampus extends CampusItem {
+  care_groups: TutorCareGroupItem[];
+  school_classes: SchoolClassItem[];
 }
 
 export interface TutorOrganizationPayload {

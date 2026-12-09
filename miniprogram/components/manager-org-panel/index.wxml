@@ -226,6 +226,7 @@
             data-field="name"
             bindinput="onFormInput"
           />
+          <text wx:if="{{fieldErrors.campus_name}}" class="field-error">{{fieldErrors.campus_name}}</text>
         </view>
         <view class="form-field">
           <text class="field-label">校区地址</text>
@@ -277,6 +278,7 @@
             data-field="school_name"
             bindinput="onFormInput"
           />
+          <text wx:if="{{fieldErrors.school_name}}" class="field-error">{{fieldErrors.school_name}}</text>
         </view>
         <view class="form-field">
           <text class="field-label">年级（1–6 年级）</text>
@@ -303,6 +305,7 @@
             data-field="class_number"
             bindinput="onFormInput"
           />
+          <text wx:if="{{fieldErrors.class_number}}" class="field-error">{{fieldErrors.class_number}}</text>
         </view>
       </view>
 
@@ -318,6 +321,7 @@
             data-field="name"
             bindinput="onFormInput"
           />
+          <text wx:if="{{fieldErrors.care_group_name}}" class="field-error">{{fieldErrors.care_group_name}}</text>
         </view>
         <view class="form-field">
           <text class="field-label">适用学段说明</text>
@@ -358,6 +362,7 @@
             data-field="tutor_name"
             bindinput="onFormInput"
           />
+          <text wx:if="{{fieldErrors.tutor_name}}" class="field-error">{{fieldErrors.tutor_name}}</text>
         </view>
         <view class="form-field">
           <text class="field-label">授权手机号（11 位大陆手机号）</text>
@@ -371,6 +376,7 @@
             data-field="phone_number"
             bindinput="onFormInput"
           />
+          <text wx:if="{{fieldErrors.phone_number}}" class="field-error">{{fieldErrors.phone_number}}</text>
         </view>
         <view class="form-field">
           <text class="field-label">所属校区</text>

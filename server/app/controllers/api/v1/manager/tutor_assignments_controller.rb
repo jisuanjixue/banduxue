@@ -8,7 +8,7 @@ module Api
           scope = scope.where(campus_id: params[:campus_id]) if params[:campus_id].present?
 
           render json: {
-            tutor_assignments: scope.map { |a| serialize_assignment(a) }
+            tutor_assignments: scope.map { |a| Organization::Serializers.tutor_assignment(a) }
           }, status: :ok
         end
 
@@ -27,7 +27,7 @@ module Api
             active: active
           )
 
-          render json: { tutor_assignment: serialize_assignment(assignment) }, status: :created
+          render json: { tutor_assignment: Organization::Serializers.tutor_assignment(assignment) }, status: :created
         end
 
         # PATCH /api/v1/manager/tutor_assignments/:id
@@ -41,7 +41,7 @@ module Api
             attributes: attrs
           )
 
-          render json: { tutor_assignment: serialize_assignment(updated) }, status: :ok
+          render json: { tutor_assignment: Organization::Serializers.tutor_assignment(updated) }, status: :ok
         end
 
         private
@@ -52,23 +52,6 @@ module Api
             permitted[:care_group_id] = nil
           end
           permitted
-        end
-
-        def serialize_assignment(assignment)
-          {
-            id: assignment.id,
-            user_id: assignment.user_id,
-            tutor_name: assignment.tutor_name,
-            phone_number: assignment.phone_number,
-            masked_phone: assignment.user.masked_phone,
-            campus_id: assignment.campus_id,
-            campus_name: assignment.campus.name,
-            care_group_id: assignment.care_group_id,
-            care_group_name: assignment.care_group&.name,
-            active: assignment.active,
-            status_label: assignment.active ? "已启用" : "已停用",
-            user_roles: assignment.user.available_roles
-          }
         end
       end
     end

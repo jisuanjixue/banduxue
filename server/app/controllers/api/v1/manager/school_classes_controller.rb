@@ -8,7 +8,7 @@ module Api
           classes = campus.school_classes.ordered
 
           render json: {
-            school_classes: classes.map { |sc| serialize_school_class(sc) }
+            school_classes: classes.map { |sc| Organization::Serializers.school_class(sc) }
           }, status: :ok
         end
 
@@ -19,7 +19,7 @@ module Api
           moderate_texts!(attrs[:school_name])
           school_class = campus.school_classes.create!(attrs)
 
-          render json: { school_class: serialize_school_class(school_class) }, status: :created
+          render json: { school_class: Organization::Serializers.school_class(school_class) }, status: :created
         end
 
         # PATCH /api/v1/manager/school_classes/:id
@@ -29,24 +29,13 @@ module Api
           moderate_texts!(attrs[:school_name])
           school_class.update!(attrs)
 
-          render json: { school_class: serialize_school_class(school_class) }, status: :ok
+          render json: { school_class: Organization::Serializers.school_class(school_class) }, status: :ok
         end
 
         private
 
         def school_class_params
           params.permit(:school_name, :grade, :class_number)
-        end
-
-        def serialize_school_class(school_class)
-          {
-            id: school_class.id,
-            campus_id: school_class.campus_id,
-            school_name: school_class.school_name,
-            grade: school_class.grade,
-            class_number: school_class.class_number,
-            full_name: school_class.full_name
-          }
         end
       end
     end

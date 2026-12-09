@@ -212,6 +212,12 @@
   flex-direction: column;
 }
 
+.field-error {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: var(--coral-ink);
+}
+
 .picker-box {
   min-height: 88rpx;
   padding: 0 22rpx;

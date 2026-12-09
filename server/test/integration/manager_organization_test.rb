@@ -103,6 +103,11 @@ class ManagerOrganizationTest < ActionDispatch::IntegrationTest
 
   test "manager creates and edits care groups with lead tutor assignment" do
     campus = Campus.create!(name: "南门总校", address: "文教路 88 号", contact_phone: "13800001000")
+    Organization::TutorWhitelistManager.create!(
+      campus: campus,
+      tutor_name: "李老师",
+      phone_number: @tutor.phone_number
+    )
 
     post "/api/v1/manager/campuses/#{campus.id}/care_groups",
       params: {
@@ -117,6 +122,19 @@ class ManagerOrganizationTest < ActionDispatch::IntegrationTest
     assert_equal "三四年级晚托一组", json_body.dig("care_group", "name")
     assert_equal @tutor.id, json_body.dig("care_group", "lead_tutor_user_id")
     assert_equal "李老师", json_body.dig("care_group", "lead_tutor_name")
+
+    # Non-whitelisted parent or nonexistent user ID cannot be assigned as lead tutor (422, never 500)
+    post "/api/v1/manager/campuses/#{campus.id}/care_groups",
+      params: { name: "无效主教组", lead_tutor_user_id: @parent.id },
+      headers: auth_headers(@manager_token),
+      as: :json
+    assert_response :unprocessable_entity
+
+    post "/api/v1/manager/campuses/#{campus.id}/care_groups",
+      params: { name: "不存在主教组", lead_tutor_user_id: 999999 },
+      headers: auth_headers(@manager_token),
+      as: :json
+    assert_response :unprocessable_entity
 
     patch "/api/v1/manager/care_groups/#{group_id}",
       params: { name: "中高年级晚托一组", grade_band_description: "3-6年级专项整理" },

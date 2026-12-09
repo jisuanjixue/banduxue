@@ -23,6 +23,7 @@ module Organization
     def self.update!(assignment:, attributes:)
       ActiveRecord::Base.transaction do
         previous_user = assignment.user
+        previous_campus_id = assignment.campus_id
         attrs = attributes.to_h.symbolize_keys
 
         if attrs.key?(:phone_number)
@@ -36,7 +37,13 @@ module Organization
 
         assignment.update!(attrs)
         sync_tutor_role_for!(assignment.user)
-        sync_tutor_role_for!(previous_user) if previous_user.id != assignment.user_id
+        clear_stale_lead_tutor!(user_id: assignment.user_id, campus_id: assignment.campus_id)
+        if previous_user.id != assignment.user_id
+          sync_tutor_role_for!(previous_user)
+          clear_stale_lead_tutor!(user_id: previous_user.id, campus_id: previous_campus_id)
+        elsif previous_campus_id != assignment.campus_id
+          clear_stale_lead_tutor!(user_id: previous_user.id, campus_id: previous_campus_id)
+        end
         assignment
       end
     end
@@ -54,6 +61,13 @@ module Organization
         user.update!(active_role: resolved) if user.active_role != resolved
       end
     end
+
+    def self.clear_stale_lead_tutor!(user_id:, campus_id:)
+      return if TutorAssignment.where(user_id: user_id, campus_id: campus_id, active: true).exists?
+
+      CareGroup.where(campus_id: campus_id, lead_tutor_user_id: user_id).update_all(lead_tutor_user_id: nil)
+    end
+    private_class_method :clear_stale_lead_tutor!
 
     def self.find_or_create_user!(normalized_phone, tutor_name)
       user = User.find_or_initialize_by(phone_number: normalized_phone)

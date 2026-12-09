@@ -43,6 +43,7 @@ Component({
     drawerTitle: "",
     editingId: 0,
     drawerError: "",
+    fieldErrors: {} as Record<string, string>,
 
     campusStatusLabels: CAMPUS_STATUS_LABELS,
     gradeLabels: GRADE_LABELS,
@@ -150,7 +151,7 @@ Component({
     },
 
     onCloseDrawer() {
-      this.setData({ drawerType: "", editingId: 0, drawerError: "" });
+      this.setData({ drawerType: "", editingId: 0, drawerError: "", fieldErrors: {} });
     },
 
     onFormInput(event: WechatMiniprogram.Input) {
@@ -161,7 +162,8 @@ Component({
       }
       this.setData({
         [`${formName}.${field}`]: event.detail.value,
-        drawerError: ""
+        drawerError: "",
+        fieldErrors: {}
       });
     },
 
@@ -395,7 +397,7 @@ Component({
       if (this.data.submitting) {
         return;
       }
-      this.setData({ submitting: true, drawerError: "" });
+      this.setData({ submitting: true, drawerError: "", fieldErrors: {} });
 
       try {
         const { drawerType, editingId, selectedCampusId } = this.data;
@@ -403,7 +405,7 @@ Component({
         if (drawerType === "campus") {
           const form = this.data.campusForm;
           if (!form.name.trim()) {
-            this.setData({ drawerError: "请填写校区名称" });
+            this.setData({ fieldErrors: { campus_name: "请填写校区名称" } });
             return;
           }
           const payload = {
@@ -420,8 +422,15 @@ Component({
         } else if (drawerType === "school_class") {
           const form = this.data.schoolClassForm;
           const classNumber = Number(form.class_number);
-          if (!form.school_name.trim() || !Number.isInteger(classNumber) || classNumber <= 0) {
-            this.setData({ drawerError: "请填写小学名称与有效的行政班号" });
+          const errors: Record<string, string> = {};
+          if (!form.school_name.trim()) {
+            errors.school_name = "请填写小学名称";
+          }
+          if (!Number.isInteger(classNumber) || classNumber <= 0) {
+            errors.class_number = "请填写大于 0 的整数班号";
+          }
+          if (Object.keys(errors).length > 0) {
+            this.setData({ fieldErrors: errors });
             return;
           }
           const payload = {
@@ -439,7 +448,7 @@ Component({
         } else if (drawerType === "care_group") {
           const form = this.data.careGroupForm;
           if (!form.name.trim()) {
-            this.setData({ drawerError: "请填写晚托组名称" });
+            this.setData({ fieldErrors: { care_group_name: "请填写晚托组名称" } });
             return;
           }
           const leadChoice = this.data.leadTutorChoices[form.leadTutorIndex];
@@ -459,8 +468,15 @@ Component({
           const form = this.data.tutorForm;
           const campus = this.data.campuses[form.campusIndex];
           const groupChoice = this.data.tutorGroupChoices[form.careGroupIndex];
-          if (!form.tutor_name.trim() || !/^1\d{10}$/.test(form.phone_number.trim())) {
-            this.setData({ drawerError: "请填写老师姓名与 11 位大陆手机号" });
+          const errors: Record<string, string> = {};
+          if (!form.tutor_name.trim()) {
+            errors.tutor_name = "请填写辅导老师姓名";
+          }
+          if (!/^1\d{10}$/.test(form.phone_number.trim())) {
+            errors.phone_number = "请填写有效 11 位大陆手机号";
+          }
+          if (Object.keys(errors).length > 0) {
+            this.setData({ fieldErrors: errors });
             return;
           }
           if (!campus) {

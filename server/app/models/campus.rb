@@ -9,7 +9,9 @@ class Campus < ApplicationRecord
 
   validates :name, presence: true, length: { maximum: 60 }
   validates :address, length: { maximum: 120 }
-  validates :contact_phone, length: { maximum: 30 }
+  validates :contact_phone,
+    length: { maximum: 30 },
+    format: { with: /\A[\d\-\+\s()]*\z/, message: "联系电话仅支持数字、横杠、括号或空格" }
   validates :status, inclusion: { in: STATUSES }
 
   scope :ordered, -> { order(id: :asc) }

@@ -23,7 +23,14 @@ class TutorAssignment < ApplicationRecord
   end
 
   def care_group_belongs_to_campus
-    return if care_group.nil? || care_group.campus_id == campus_id
+    return if care_group_id.blank?
+
+    if care_group.nil?
+      errors.add(:care_group_id, "所选晚托组不存在")
+      return
+    end
+
+    return if care_group.campus_id == campus_id
 
     errors.add(:care_group_id, "所选晚托组不属于当前校区")
   end

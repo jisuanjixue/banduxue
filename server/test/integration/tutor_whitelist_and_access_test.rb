@@ -57,12 +57,25 @@ class TutorWhitelistAndAccessTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal @group_a2.id, json_body.dig("tutor_assignment", "care_group_id")
 
-    # Reject cross-campus care group mismatch
+    # Reject cross-campus care group mismatch and nonexistent care_group_id (422, never 500)
     patch "/api/v1/manager/tutor_assignments/#{assignment_id}",
       params: { care_group_id: @group_b1.id },
       headers: auth_headers(@manager_token),
       as: :json
     assert_response :unprocessable_entity
+
+    patch "/api/v1/manager/tutor_assignments/#{assignment_id}",
+      params: { care_group_id: 999999 },
+      headers: auth_headers(@manager_token),
+      as: :json
+    assert_response :unprocessable_entity
+
+    # Assign tutor as lead of group_a2, then deactivate -> clears stale lead_tutor_user_id
+    patch "/api/v1/manager/care_groups/#{@group_a2.id}",
+      params: { lead_tutor_user_id: User.find_by!(phone_number: "13800002001").id },
+      headers: auth_headers(@manager_token),
+      as: :json
+    assert_response :ok
 
     # Manager deactivates tutor -> existing session is IMMEDIATELY blocked from tutor endpoints
     patch "/api/v1/manager/tutor_assignments/#{assignment_id}",
@@ -71,6 +84,7 @@ class TutorWhitelistAndAccessTest < ActionDispatch::IntegrationTest
       as: :json
     assert_response :ok
     assert_equal false, json_body.dig("tutor_assignment", "active")
+    assert_nil @group_a2.reload.lead_tutor_user_id
 
     get "/api/v1/tutor/workspace", headers: auth_headers(tutor_token)
     assert_response :forbidden
@@ -116,13 +130,58 @@ class TutorWhitelistAndAccessTest < ActionDispatch::IntegrationTest
     assert_equal @campus_a.id, json_body["campuses"].first["id"]
   end
 
+  test "manager modifying whitelisted phone transfers tutor role to new phone and revokes old phone" do
+    post "/api/v1/manager/tutor_assignments",
+      params: {
+        tutor_name: "赵辅导老师",
+        phone_number: "13800002010",
+        campus_id: @campus_a.id,
+        care_group_id: @group_a1.id
+      },
+      headers: auth_headers(@manager_token),
+      as: :json
+    assert_response :created
+    assignment_id = json_body.dig("tutor_assignment", "id")
+
+    old_token = login_as_phone("13800002010")
+    get "/api/v1/tutor/organization", headers: auth_headers(old_token)
+    assert_response :ok
+
+    # Update phone number to new phone
+    patch "/api/v1/manager/tutor_assignments/#{assignment_id}",
+      params: { phone_number: "13800002011" },
+      headers: auth_headers(@manager_token),
+      as: :json
+    assert_response :ok
+    assert_equal "13800002011", json_body.dig("tutor_assignment", "phone_number")
+
+    # Old phone immediately loses tutor access
+    get "/api/v1/tutor/organization", headers: auth_headers(old_token)
+    assert_response :forbidden
+
+    # New phone automatically gains tutor role on login
+    new_token = login_as_phone("13800002011")
+    get "/api/v1/tutor/organization", headers: auth_headers(new_token)
+    assert_response :ok
+    assert_equal @campus_a.id, json_body["campuses"].first["id"]
+  end
+
   test "non-manager roles cannot list, create, or modify tutor whitelist" do
-    tutor_user = User.create!(phone_number: "13800002005", display_name: "林老师")
-    tutor_user.user_roles.create!(role: User::TUTOR, active: true)
+    existing = Organization::TutorWhitelistManager.create!(
+      campus: @campus_a,
+      tutor_name: "林老师",
+      phone_number: "13800002005",
+      care_group: @group_a1
+    )
     tutor_token = login_as_phone("13800002005")
+
+    parent_user = User.create!(phone_number: "13800002007", display_name: "乐乐妈妈")
+    parent_user.user_roles.create!(role: User::PARENT, active: true)
+    parent_token = login_as_phone("13800002007")
+
     guest_token = login_as_phone("13900002006")
 
-    [ tutor_token, guest_token ].each do |token|
+    [ tutor_token, parent_token, guest_token ].each do |token|
       get "/api/v1/manager/tutor_assignments", headers: auth_headers(token)
       assert_response :forbidden
 
@@ -132,6 +191,12 @@ class TutorWhitelistAndAccessTest < ActionDispatch::IntegrationTest
           phone_number: "13800002098",
           campus_id: @campus_a.id
         },
+        headers: auth_headers(token),
+        as: :json
+      assert_response :forbidden
+
+      patch "/api/v1/manager/tutor_assignments/#{existing.id}",
+        params: { active: false },
         headers: auth_headers(token),
         as: :json
       assert_response :forbidden

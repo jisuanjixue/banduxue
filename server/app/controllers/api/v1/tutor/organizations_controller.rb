@@ -28,32 +28,14 @@ module Api
         private
 
         def serialize_campus(campus, assigned_group_ids)
-          {
-            id: campus.id,
-            name: campus.name,
-            address: campus.address,
-            contact_phone: campus.contact_phone,
-            status: campus.status,
+          Organization::Serializers.campus(campus).merge(
             care_groups: campus.care_groups.ordered.map do |group|
-              {
-                id: group.id,
-                name: group.name,
-                grade_band_description: group.grade_band_description,
-                lead_tutor_user_id: group.lead_tutor_user_id,
-                lead_tutor_name: group.lead_tutor_user&.display_label,
-                is_primary: assigned_group_ids.include?(group.id)
-              }
+              Organization::Serializers.care_group(group, assigned_group_ids: assigned_group_ids)
             end,
             school_classes: campus.school_classes.ordered.map do |sc|
-              {
-                id: sc.id,
-                school_name: sc.school_name,
-                grade: sc.grade,
-                class_number: sc.class_number,
-                full_name: sc.full_name
-              }
+              Organization::Serializers.school_class(sc)
             end
-          }
+          )
         end
       end
     end

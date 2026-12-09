@@ -1,4 +1,4 @@
-import { AuthStore } from "./services/auth-store";
+import { SessionService } from "./services/session";
 
 export interface BanduxueAppOption {
   globalData: {
@@ -35,7 +35,7 @@ App<BanduxueAppOption>({
     }
 
     const launchingInvitePage = options?.path === "pages/invite-bind/index";
-    if (!launchingInvitePage && !AuthStore.isAuthenticated()) {
+    if (!launchingInvitePage && !SessionService.isAuthenticated()) {
       wx.reLaunch({ url: "/pages/login/index" });
     }
   }

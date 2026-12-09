@@ -28,7 +28,21 @@ import {
   StudentUpsertPayload,
   TutorStudentsPayload
 } from "../types/student";
-import { AuthStore } from "./auth-store";
+
+interface ApiAuthHandlers {
+  getToken: () => string;
+  onUnauthorized: () => void;
+}
+
+let authHandlers: ApiAuthHandlers = {
+  getToken: () => "",
+  onUnauthorized: () => {}
+};
+
+// Allows SessionService to wire token injection & 401 cleanup without circular imports.
+export function bindApiAuthHandlers(handlers: ApiAuthHandlers): void {
+  authHandlers = handlers;
+}
 
 export class ApiRequestError extends Error {
   readonly statusCode: number;
@@ -63,7 +77,7 @@ function requestJson<T>(options: RequestOptions): Promise<T> {
   }
 
   if (requiresAuth) {
-    const token = AuthStore.getToken();
+    const token = authHandlers.getToken();
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }
@@ -83,7 +97,7 @@ function requestJson<T>(options: RequestOptions): Promise<T> {
 
         const errBody = (res.data || {}) as Partial<ApiErrorPayload>;
         if (res.statusCode === 401 && requiresAuth) {
-          AuthStore.clear();
+          authHandlers.onUnauthorized();
         }
         reject(
           new ApiRequestError(

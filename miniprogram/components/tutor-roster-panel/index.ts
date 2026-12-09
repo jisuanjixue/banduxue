@@ -1,11 +1,11 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
 import {
-  AttendanceShareCard,
   TutorAvailableCareGroup,
   TutorRosterItem,
   TutorRosterPayload,
   TutorSelectedCareGroup
 } from "../../types/attendance";
+import { buildAttendanceSharePayload, buildInvitationSharePayload } from "../../types/share";
 import { StudentItem } from "../../types/student";
 
 interface DecoratedRosterItem extends TutorRosterItem {
@@ -304,20 +304,23 @@ Component({
       if (!item) {
         return;
       }
-      const card: AttendanceShareCard = item.share_card;
-      this.triggerEvent("sharenotice", {
-        card,
-        studentNickname: item.nickname,
-        statusLabel: item.status_label
-      });
+      this.triggerEvent("openshare", { payload: buildAttendanceSharePayload(item.share_card) });
     },
 
-    onInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {
+    async onInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {
       const studentId = Number(event.currentTarget.dataset.id || 0);
-      if (!studentId) {
+      if (!studentId || this.data.submitting) {
         return;
       }
-      this.triggerEvent("inviteprimary", { studentId });
+      this.setData({ errorMessage: "", noticeMessage: "" });
+      try {
+        const { invitation } = await ApiClient.issuePrimaryParentInvitation(studentId);
+        this.triggerEvent("openshare", { payload: buildInvitationSharePayload(invitation) });
+      } catch (error) {
+        const message =
+          error instanceof ApiRequestError ? error.message : "生成邀请卡片失败，请稍后重试";
+        this.setData({ errorMessage: message });
+      }
     },
 
     onRefreshRoster() {

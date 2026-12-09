@@ -121,6 +121,7 @@ module Api
           },
           workspace_navigation: {
             role: nav[:role],
+            header_title: nav[:header_title],
             pill_label: nav[:pill_label],
             default_tab: nav[:default_tab],
             tabs: nav[:tabs]

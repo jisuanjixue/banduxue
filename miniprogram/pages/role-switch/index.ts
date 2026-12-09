@@ -1,6 +1,5 @@
-import { ApiClient, ApiRequestError } from "../../services/api";
-import { AuthStore } from "../../services/auth-store";
-import { loadAuthenticatedSession } from "../../services/session-loader";
+import { ApiRequestError } from "../../services/api";
+import { SessionService } from "../../services/session";
 import { SessionUser, UserRoleKey } from "../../types/session";
 
 Page({
@@ -20,7 +19,7 @@ Page({
 
   async loadSession() {
     try {
-      await loadAuthenticatedSession(
+      await SessionService.bootstrapAuthenticatedSession(
         (cached) => {
           this.setData({
             user: cached.user,
@@ -48,8 +47,7 @@ Page({
 
     this.setData({ switching: true, roleError: "" });
     try {
-      const updated = await ApiClient.switchActiveRole(targetRole);
-      AuthStore.saveSession(updated);
+      const updated = await SessionService.switchActiveRole(targetRole);
       this.setData({ user: updated.user });
 
       wx.showToast({
@@ -83,8 +81,7 @@ Page({
 
     this.setData({ savingProfile: true, profileError: "", profileSuccess: "" });
     try {
-      const updated = await ApiClient.updateProfile(trimmed);
-      AuthStore.saveSession(updated);
+      const updated = await SessionService.updateProfile(trimmed);
       this.setData({
         user: updated.user,
         displayNameInput: updated.user.display_name,
@@ -100,13 +97,7 @@ Page({
   },
 
   async onLogout() {
-    try {
-      await ApiClient.logout();
-    } catch {
-      // Clear local session even if server session was already expired
-    } finally {
-      AuthStore.clear();
-      wx.reLaunch({ url: "/pages/login/index" });
-    }
+    await SessionService.logout();
+    wx.reLaunch({ url: "/pages/login/index" });
   }
 });

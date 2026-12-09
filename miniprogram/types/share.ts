@@ -1,0 +1,35 @@
+import { AttendanceShareCard } from "./attendance";
+import { ParentInvitationIssued } from "./family";
+
+// Single canonical share-sheet payload shared across all roles and tabs
+// (parent invitations, attendance notices, future daily reports, posters, and trial passes).
+export interface ShareSheetPayload {
+  sheetTitle: string;
+  cardTitle: string;
+  cardSubtitle: string;
+  sharePath: string;
+  buttonText: string;
+  devPreviewPath?: string;
+}
+
+export function buildInvitationSharePayload(invitation: ParentInvitationIssued): ShareSheetPayload {
+  const isPrimary = invitation.invitation_type === "primary_parent";
+  return {
+    sheetTitle: isPrimary ? "转发首位家长绑定卡片" : "转发家庭共享邀请卡片",
+    cardTitle: invitation.share_title,
+    cardSubtitle: `学员：${invitation.student_nickname}（${invitation.student_grade}年级）· 剩余可绑名额 ${invitation.remaining_quota} 位`,
+    sharePath: invitation.share_path,
+    buttonText: "立即转发微信邀请卡片",
+    devPreviewPath: invitation.share_path
+  };
+}
+
+export function buildAttendanceSharePayload(card: AttendanceShareCard): ShareSheetPayload {
+  return {
+    sheetTitle: "转发今日安全到离校卡片",
+    cardTitle: card.title,
+    cardSubtitle: card.summary,
+    sharePath: card.path,
+    buttonText: "一键转发微信到离校卡片"
+  };
+}

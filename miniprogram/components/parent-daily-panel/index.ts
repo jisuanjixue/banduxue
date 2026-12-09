@@ -1,5 +1,6 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { ParentAttendancePayload } from "../../types/attendance";
+import { addDaysIsoDate, getTodayIsoDate } from "../../utils/date";
 
 const QUICK_LEAVE_REASONS = [
   "今晚家庭聚餐请假一天",
@@ -7,21 +8,8 @@ const QUICK_LEAVE_REASONS = [
   "今日家人提前接走"
 ];
 
-function formatIsoDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function getTodayIsoDate(): string {
-  return formatIsoDate(new Date());
-}
-
 function getTomorrowIsoDate(): string {
-  const next = new Date();
-  next.setDate(next.getDate() + 1);
-  return formatIsoDate(next);
+  return addDaysIsoDate(1);
 }
 
 Component({

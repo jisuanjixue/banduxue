@@ -49,6 +49,7 @@ export interface SessionUser {
 
 export interface WorkspaceNavigation {
   role: UserRoleKey;
+  header_title?: string;
   pill_label: string;
   default_tab: string;
   tabs: TabItem[];

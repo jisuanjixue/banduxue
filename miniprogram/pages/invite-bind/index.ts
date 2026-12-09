@@ -1,7 +1,6 @@
 import { ENV_CONFIG } from "../../config/env";
 import { ApiClient, ApiRequestError } from "../../services/api";
-import { AuthStore } from "../../services/auth-store";
-import { fetchWechatLoginCode } from "../../services/wechat-login";
+import { SessionService } from "../../services/session";
 import { ParentInvitationPreview } from "../../types/family";
 
 interface PhoneNumberEventDetail {
@@ -29,7 +28,7 @@ Page({
     const token = String(options.token || "").trim();
     this.setData({
       token,
-      isAuthenticated: AuthStore.isAuthenticated()
+      isAuthenticated: SessionService.isAuthenticated()
     });
     if (!token) {
       this.setData({ loading: false, preview: { valid: false, reason: "缺少邀请参数" } });
@@ -111,9 +110,7 @@ Page({
   async loginAndAccept(phoneCode: string, relation: string) {
     this.setData({ submitting: true, errorMessage: "" });
     try {
-      const loginCode = await fetchWechatLoginCode();
-      const session = await ApiClient.loginWithWechatPhone(loginCode, phoneCode);
-      AuthStore.saveSession(session);
+      await SessionService.loginWithPhoneCode(phoneCode);
       this.setData({ isAuthenticated: true });
       await this.acceptInvitation(relation);
     } catch (error) {
@@ -129,7 +126,7 @@ Page({
     this.setData({ submitting: true, errorMessage: "" });
     try {
       const res = await ApiClient.acceptParentInvitation(this.data.token, relation);
-      AuthStore.saveSession(res.session);
+      SessionService.saveSession(res.session);
       wx.showToast({
         title: res.already_bound ? "您已绑定该学员" : "绑定成功，已进入家长视角",
         icon: "none"

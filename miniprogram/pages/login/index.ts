@@ -1,7 +1,6 @@
 import { ENV_CONFIG } from "../../config/env";
-import { ApiClient, ApiRequestError } from "../../services/api";
-import { AuthStore } from "../../services/auth-store";
-import { fetchWechatLoginCode } from "../../services/wechat-login";
+import { ApiRequestError } from "../../services/api";
+import { SessionService } from "../../services/session";
 
 interface PhoneNumberEventDetail {
   code?: string;
@@ -16,7 +15,7 @@ Page({
   },
 
   onLoad() {
-    if (AuthStore.isAuthenticated()) {
+    if (SessionService.isAuthenticated()) {
       wx.reLaunch({ url: "/pages/workspace/index" });
     }
   },
@@ -47,9 +46,7 @@ Page({
     this.setData({ loading: true, errorMessage: "" });
 
     try {
-      const loginCode = await fetchWechatLoginCode();
-      const session = await ApiClient.loginWithWechatPhone(loginCode, phoneCode);
-      AuthStore.saveSession(session);
+      const session = await SessionService.loginWithPhoneCode(phoneCode);
 
       wx.showToast({
         title: `已进入${session.user.active_role_label}`,

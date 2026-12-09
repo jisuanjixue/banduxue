@@ -1,11 +1,10 @@
 import { BanduxueAppOption } from "../../app";
 import { ENV_CONFIG } from "../../config/env";
 import { ApiClient, ApiRequestError } from "../../services/api";
-import { loadAuthenticatedSession } from "../../services/session-loader";
-import { AttendanceShareCard } from "../../types/attendance";
-import { ParentInvitationIssued, ParentStudentItem } from "../../types/family";
+import { SessionService } from "../../services/session";
+import { ParentStudentItem } from "../../types/family";
 import { SessionPayload, SessionUser, TabItem, UserRoleKey } from "../../types/session";
-import { getRoleDisplayTitle } from "../../utils/navigation";
+import { ShareSheetPayload } from "../../types/share";
 
 const TAB_DESCRIPTIONS: Record<string, string> = {
   dashboard: "店长督办看板：实时查看今日各晚托组到校签到进度与每日学情日报发送状态。",
@@ -39,12 +38,7 @@ Page({
     tutorRefreshNonce: 0,
     parentRefreshNonce: 0,
     headerTotalHeight: 68,
-    activeShareInvitation: null as ParentInvitationIssued | null,
-    activeShareNotice: null as {
-      card: AttendanceShareCard;
-      studentNickname: string;
-      statusLabel: string;
-    } | null,
+    activeShareSheet: null as ShareSheetPayload | null,
     enableDevMockLogin: ENV_CONFIG.enableDevMockLogin,
     workspaceError: ""
   },
@@ -71,7 +65,7 @@ Page({
 
   async bootstrapWorkspace() {
     try {
-      const fresh = await loadAuthenticatedSession(
+      const fresh = await SessionService.bootstrapAuthenticatedSession(
         (cached) => this.applySession(cached),
         (session) => this.applySession(session)
       );
@@ -79,7 +73,6 @@ Page({
         return;
       }
 
-      await ApiClient.fetchWorkspace(fresh.user.active_role);
       if (fresh.user.active_role === "tutor") {
         this.setData({
           tutorRefreshNonce: this.data.tutorRefreshNonce + 1,
@@ -123,17 +116,18 @@ Page({
         ? this.data.activeTab
         : nav.default_tab;
     const activeTabItem = tabs.find((t) => t.key === nextTab);
+    const headerTitle = nav.header_title || nav.pill_label || "伴读学";
 
     this.setData({
       user: session.user,
       activeRole: role,
-      headerTitle: getRoleDisplayTitle(role),
+      headerTitle,
       roleLabel: nav.pill_label,
       canSwitchRoles: session.user.can_switch_roles,
       tabs,
       activeTab: nextTab,
       deepLinkTab: deepLinkValid ? "" : this.data.deepLinkTab,
-      activeTabLabel: activeTabItem ? activeTabItem.label : getRoleDisplayTitle(role),
+      activeTabLabel: activeTabItem ? activeTabItem.label : headerTitle,
       activeTabDescription: TAB_DESCRIPTIONS[nextTab] || ""
     });
   },
@@ -170,90 +164,37 @@ Page({
     this.setData({ selectedParentStudentId: id });
   },
 
-  async onTutorInvitePrimaryParent(
-    event: WechatMiniprogram.CustomEvent<{ studentId?: number }>
-  ) {
-    const studentId = Number(event.detail?.studentId || 0);
-    if (!studentId) {
+  onOpenShareSheet(event: WechatMiniprogram.CustomEvent<{ payload: ShareSheetPayload }>) {
+    const payload = event.detail?.payload;
+    if (!payload) {
       return;
     }
-    try {
-      const { invitation } = await ApiClient.issuePrimaryParentInvitation(studentId);
-      this.setData({
-        activeShareInvitation: invitation,
-        activeShareNotice: null,
-        workspaceError: ""
-      });
-    } catch (error) {
-      const message =
-        error instanceof ApiRequestError ? error.message : "生成邀请卡片失败，请稍后重试";
-      this.setData({ workspaceError: message });
-    }
-  },
-
-  onOpenShareInviteSheet(
-    event: WechatMiniprogram.CustomEvent<{ invitation: ParentInvitationIssued }>
-  ) {
-    const invitation = event.detail?.invitation;
-    if (!invitation) {
-      return;
-    }
-    this.setData({
-      activeShareInvitation: invitation,
-      activeShareNotice: null
-    });
-  },
-
-  onOpenShareNoticeSheet(
-    event: WechatMiniprogram.CustomEvent<{
-      card: AttendanceShareCard;
-      studentNickname: string;
-      statusLabel: string;
-    }>
-  ) {
-    const detail = event.detail;
-    if (!detail?.card) {
-      return;
-    }
-    this.setData({
-      activeShareNotice: detail,
-      activeShareInvitation: null
-    });
+    this.setData({ activeShareSheet: payload });
   },
 
   onCloseShareSheet() {
-    this.setData({
-      activeShareInvitation: null,
-      activeShareNotice: null
-    });
+    this.setData({ activeShareSheet: null });
   },
 
   onStopPropagation() {
     // Prevent modal content taps from closing the backdrop
   },
 
-  onDevPreviewInvitePage() {
-    const invite = this.data.activeShareInvitation;
-    if (!invite) {
+  onDevPreviewShareTarget() {
+    const path = this.data.activeShareSheet?.devPreviewPath;
+    if (!path) {
       return;
     }
-    this.setData({ activeShareInvitation: null });
-    wx.navigateTo({ url: invite.share_path });
+    this.setData({ activeShareSheet: null });
+    wx.navigateTo({ url: path });
   },
 
   onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
-    const notice = this.data.activeShareNotice;
-    if (notice) {
+    const sheet = this.data.activeShareSheet;
+    if (sheet) {
       return {
-        title: notice.card.title,
-        path: notice.card.path
-      };
-    }
-    const invite = this.data.activeShareInvitation;
-    if (invite) {
-      return {
-        title: invite.share_title,
-        path: invite.share_path
+        title: sheet.cardTitle,
+        path: sheet.sharePath
       };
     }
     return {

@@ -1,11 +1,13 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { CampusItem, CareGroupItem, SchoolClassItem } from "../../types/organization";
+import { buildInvitationSharePayload } from "../../types/share";
 import {
   ManagerStudentsSummary,
   StudentFilterParams,
   StudentItem,
   StudentLifecycleStatus
 } from "../../types/student";
+import { addDaysIsoDate } from "../../utils/date";
 
 type StatusFilterKey = "all" | "in_care" | "expiring_soon" | "expired" | "archived";
 
@@ -20,12 +22,7 @@ const STATUS_TABS: Array<{ key: StatusFilterKey; label: string }> = [
 ];
 
 function formatDateOffset(daysFromToday: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + daysFromToday);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return addDaysIsoDate(daysFromToday);
 }
 
 Component({
@@ -431,7 +428,7 @@ Component({
       this.setData({ panelError: "" });
       try {
         const { invitation } = await ApiClient.issuePrimaryParentInvitation(id);
-        this.triggerEvent("shareinvite", { invitation });
+        this.triggerEvent("openshare", { payload: buildInvitationSharePayload(invitation) });
       } catch (error) {
         const message =
           error instanceof ApiRequestError ? error.message : "生成邀请卡片失败，请稍后重试";

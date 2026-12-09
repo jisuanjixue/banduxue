@@ -1,5 +1,6 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { FamilyMemberItem } from "../../types/family";
+import { buildInvitationSharePayload } from "../../types/share";
 
 Component({
   properties: {
@@ -64,7 +65,7 @@ Component({
       this.setData({ issuing: true, panelError: "" });
       try {
         const { invitation } = await ApiClient.issueFamilyInvitation(this.data.studentId);
-        this.triggerEvent("shareinvite", { invitation });
+        this.triggerEvent("openshare", { payload: buildInvitationSharePayload(invitation) });
       } catch (error) {
         const message =
           error instanceof ApiRequestError ? error.message : "生成家庭邀请卡片失败";

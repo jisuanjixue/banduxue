@@ -75,7 +75,7 @@
 
     <manager-students-panel
       wx:elif="{{activeRole === 'manager' && activeTab === 'students'}}"
-      bind:shareinvite="onOpenShareInviteSheet"
+      bind:openshare="onOpenShareSheet"
     />
 
     <parent-daily-panel
@@ -88,7 +88,7 @@
     <parent-family-panel
       wx:elif="{{activeRole === 'parent' && activeTab === 'family' && selectedParentStudentId}}"
       studentId="{{selectedParentStudentId}}"
-      bind:shareinvite="onOpenShareInviteSheet"
+      bind:openshare="onOpenShareSheet"
     />
 
     <view wx:elif="{{activeRole === 'parent' && !selectedParentStudentId}}" class="card">
@@ -99,8 +99,7 @@
     <tutor-roster-panel
       wx:elif="{{activeRole === 'tutor' && activeTab === 'roster'}}"
       refreshNonce="{{tutorRefreshNonce}}"
-      bind:sharenotice="onOpenShareNoticeSheet"
-      bind:inviteprimary="onTutorInvitePrimaryParent"
+      bind:openshare="onOpenShareSheet"
     />
 
     <view wx:else class="card">
@@ -119,13 +118,11 @@
     </view>
   </view>
 
-  <!-- 邀请家长绑定 / 家庭共享卡片转发底部抽屉 -->
-  <view wx:if="{{activeShareInvitation}}" class="share-backdrop" bindtap="onCloseShareSheet">
+  <!-- 通用微信转发卡片底部抽屉（邀请卡 / 到离校通知卡 / 后续日报与海报统一复用） -->
+  <view wx:if="{{activeShareSheet}}" class="share-backdrop" bindtap="onCloseShareSheet">
     <view class="share-sheet" catchtap="onStopPropagation">
       <view class="share-sheet-header">
-        <text class="card-title">
-          {{activeShareInvitation.invitation_type === 'primary_parent' ? '转发首位家长绑定卡片' : '转发家庭共享邀请卡片'}}
-        </text>
+        <text class="card-title">{{activeShareSheet.sheetTitle}}</text>
         <view
           class="share-close-btn"
           hover-class="btn-hover"
@@ -137,10 +134,8 @@
       </view>
 
       <view class="share-preview-card">
-        <text class="share-preview-title">{{activeShareInvitation.share_title}}</text>
-        <text class="card-sub num">
-          学员：{{activeShareInvitation.student_nickname}}（{{activeShareInvitation.student_grade}}年级）· 剩余可绑名额 {{activeShareInvitation.remaining_quota}} 位
-        </text>
+        <text class="share-preview-title">{{activeShareSheet.cardTitle}}</text>
+        <text class="card-sub num">{{activeShareSheet.cardSubtitle}}</text>
       </view>
 
       <button
@@ -149,47 +144,16 @@
         open-type="share"
       >
         <svg-icon name="share" color="#FFFFFF" size="32" />
-        <text>立即转发微信邀请卡片</text>
+        <text>{{activeShareSheet.buttonText}}</text>
       </button>
 
       <button
-        wx:if="{{enableDevMockLogin}}"
+        wx:if="{{enableDevMockLogin && activeShareSheet.devPreviewPath}}"
         class="btn btn-secondary btn-block"
         hover-class="btn-hover"
-        bindtap="onDevPreviewInvitePage"
+        bindtap="onDevPreviewShareTarget"
       >
-        <text>开发联调：直接打开该邀请绑定页</text>
-      </button>
-    </view>
-  </view>
-
-  <!-- 辅导老师一键转发今日安全到离校通知卡片底部抽屉 -->
-  <view wx:if="{{activeShareNotice}}" class="share-backdrop" bindtap="onCloseShareSheet">
-    <view class="share-sheet" catchtap="onStopPropagation">
-      <view class="share-sheet-header">
-        <text class="card-title">转发今日安全到离校卡片</text>
-        <view
-          class="share-close-btn"
-          hover-class="btn-hover"
-          bindtap="onCloseShareSheet"
-          aria-label="关闭转发通知卡片弹窗"
-        >
-          <svg-icon name="close" color="#43574E" size="38" />
-        </view>
-      </view>
-
-      <view class="share-preview-card">
-        <text class="share-preview-title">{{activeShareNotice.card.title}}</text>
-        <text class="card-sub">{{activeShareNotice.card.summary}}</text>
-      </view>
-
-      <button
-        class="btn btn-primary btn-block"
-        hover-class="btn-hover"
-        open-type="share"
-      >
-        <svg-icon name="share" color="#FFFFFF" size="32" />
-        <text>一键转发微信到离校卡片</text>
+        <text>开发联调：直接打开该卡片目标页</text>
       </button>
     </view>
   </view>

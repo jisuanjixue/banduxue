@@ -10,17 +10,18 @@ module Homework
         build_board_payload(student: student, homework_date: homework_date)
       end
 
-      # Reusable summary entrypoint for DailyReport generation (Ticket 08) and dashboards.
+      # Reusable summary entrypoint for DailyReport generation (Ticket 08) and historical reads.
+      # Works even after a student later expires so historical DailyReports remain accurate.
       def daily_summary(student:, homework_date: Date.current)
-        return empty_summary unless student&.in_care_on?(today: homework_date)
+        return empty_summary if student.nil?
 
-        _, items = assemble_items(student: student, homework_date: homework_date)
+        _, items = assemble_items(student: student, homework_date: homework_date, include_historical_list: true)
         compute_summary(items)
       end
 
       def add_custom_task!(access:, actor:, student_id:, homework_date:, subject:, title:, estimated_minutes: 15)
-        student = load_and_authorize_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student, homework_date: homework_date)
+        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
+        ensure_in_care!(student: student)
 
         Security::ContentModerationGuard.verify_texts!(values: [ subject, title ], user: actor)
         minutes = parse_integer_in_range!(
@@ -50,14 +51,13 @@ module Homework
           )
         end
 
-        board = build_board_payload(student: student, homework_date: homework_date)
-        board.merge(task: serialize_custom_task(created))
+        board_with_task(student: student, homework_date: homework_date, task_id: created.id)
       end
 
-      def remove_custom_task!(access:, actor:, student_id:, task_id:)
-        student = load_and_authorize_student!(access: access, student_id: student_id)
+      def remove_custom_task!(access:, student_id:, task_id:)
+        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
+        ensure_in_care!(student: student)
         task = student.student_homework_tasks.find(task_id)
-        ensure_in_care!(student: student, homework_date: task.homework_date)
 
         unless task.custom?
           raise DomainError.new(
@@ -72,37 +72,39 @@ module Homework
       end
 
       def update_progress!(access:, actor:, student_id:, homework_date:, task_id: nil, homework_item_id: nil, status: nil, duration_minutes: nil, exempt: nil)
-        student = load_and_authorize_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student, homework_date: homework_date)
+        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
+        ensure_in_care!(student: student)
 
-        task = resolve_or_materialize_task!(
-          student: student,
-          homework_date: homework_date,
-          actor: actor,
-          task_id: task_id,
-          homework_item_id: homework_item_id
-        )
+        task = nil
+        ActiveRecord::Base.transaction do
+          student.lock!
+          task = resolve_or_materialize_task!(
+            student: student,
+            homework_date: homework_date,
+            actor: actor,
+            task_id: task_id,
+            homework_item_id: homework_item_id
+          )
+          task.apply_progress!(
+            actor: actor,
+            status: status,
+            duration_minutes: duration_minutes,
+            exempt: exempt
+          )
+        end
 
-        apply_progress_updates!(
-          task: task,
-          actor: actor,
-          status: status,
-          duration_minutes: duration_minutes,
-          exempt: exempt
-        )
-
-        board = build_board_payload(student: student, homework_date: homework_date)
-        serialized_task = board[:items].find { |entry| entry[:task_id] == task.id }
-        board.merge(task: serialized_task)
+        board_with_task(student: student, homework_date: homework_date, task_id: task.id)
       end
 
       def start_timer!(access:, actor:, student_id:, homework_date:, task_id: nil, homework_item_id: nil)
-        student = load_and_authorize_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student, homework_date: homework_date)
+        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
+        ensure_in_care!(student: student)
 
         now = Time.current
         task = nil
         ActiveRecord::Base.transaction do
+          # Row-lock student to serialize concurrent stopwatch starts/stops across collaborating tutors.
+          student.lock!
           task = resolve_or_materialize_task!(
             student: student,
             homework_date: homework_date,
@@ -118,13 +120,12 @@ module Homework
             )
           end
 
-          # Auto-stop any other running stopwatch for this student on the same date and bank its duration.
           StudentHomeworkTask
             .where(student_id: student.id, homework_date: homework_date)
             .running_timer
             .where.not(id: task.id)
             .find_each do |other_task|
-              bank_running_timer!(task: other_task, actor: actor, now: now, mark_completed: false)
+              other_task.bank_running_timer!(actor: actor, now: now, mark_completed: false)
             end
 
           unless task.timer_running?
@@ -136,19 +137,18 @@ module Homework
           end
         end
 
-        board = build_board_payload(student: student, homework_date: homework_date)
-        serialized_task = board[:items].find { |entry| entry[:task_id] == task.id }
-        board.merge(task: serialized_task)
+        board_with_task(student: student, homework_date: homework_date, task_id: task.id)
       end
 
       def stop_timer!(access:, actor:, student_id:, homework_date:, task_id: nil, homework_item_id: nil, mark_completed: false)
-        student = load_and_authorize_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student, homework_date: homework_date)
+        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
+        ensure_in_care!(student: student)
 
         now = Time.current
         task = nil
         banked = nil
         ActiveRecord::Base.transaction do
+          student.lock!
           task = resolve_or_materialize_task!(
             student: student,
             homework_date: homework_date,
@@ -164,20 +164,21 @@ module Homework
             )
           end
 
-          banked = bank_running_timer!(
-            task: task,
+          banked = task.bank_running_timer!(
             actor: actor,
             now: now,
             mark_completed: ActiveModel::Type::Boolean.new.cast(mark_completed)
           )
         end
 
-        board = build_board_payload(student: student, homework_date: homework_date)
-        serialized_task = board[:items].find { |entry| entry[:task_id] == task.id }
-        board.merge(
-          task: serialized_task,
-          elapsed_seconds: banked[:elapsed_seconds],
-          added_minutes: banked[:added_minutes]
+        board_with_task(
+          student: student,
+          homework_date: homework_date,
+          task_id: task.id,
+          extra: {
+            elapsed_seconds: banked[:elapsed_seconds],
+            added_minutes: banked[:added_minutes]
+          }
         )
       end
 
@@ -189,13 +190,25 @@ module Homework
         student
       end
 
-      def ensure_in_care!(student:, homework_date:)
-        return if student.in_care_on?(today: homework_date)
+      def load_and_authorize_staff_student!(access:, student_id:)
+        student = Student.includes(:campus, :school_class, :care_group).find(student_id)
+        access.authorize_staff_student!(student)
+        student
+      end
+
+      def ensure_in_care!(student:)
+        return if student.in_care_on?(today: Date.current)
 
         raise DomainError.new(
           code: "student_not_in_care",
-          message: "该学员当前未处于在托状态，暂不可新建或更新当日作业辅导记录"
+          message: "该学员当前未处于在托状态，暂不可新建或更新作业辅导记录"
         )
+      end
+
+      def board_with_task(student:, homework_date:, task_id:, extra: {})
+        board = build_board_payload(student: student, homework_date: homework_date)
+        serialized_task = board[:items].find { |entry| entry[:task_id] == task_id }
+        board.merge(task: serialized_task).merge(extra)
       end
 
       def resolve_or_materialize_task!(student:, homework_date:, actor:, task_id:, homework_item_id:)
@@ -255,69 +268,6 @@ module Homework
         StudentHomeworkTask.find_by!(student: student, homework_date: homework_date, homework_item: item)
       end
 
-      def apply_progress_updates!(task:, actor:, status:, duration_minutes:, exempt:)
-        attrs = { updated_by_user: actor }
-
-        unless exempt.nil?
-          exempt_flag = ActiveModel::Type::Boolean.new.cast(exempt)
-          if exempt_flag && task.custom?
-            raise DomainError.new(
-              code: "custom_task_cannot_exempt",
-              message: "个性化加餐任务如需取消请直接移除，无需标记“今日免做”"
-            )
-          end
-          attrs[:exempt] = exempt_flag
-          attrs[:timer_started_at] = nil if exempt_flag
-        end
-
-        if status.present?
-          status_str = status.to_s.strip
-          unless StudentHomeworkTask::STATUSES.include?(status_str)
-            raise DomainError.new(
-              code: "invalid_task_status",
-              message: "无效的作业完成状态，仅支持未开始、进行中、已完成或已订正"
-            )
-          end
-          attrs[:status] = status_str
-          attrs[:exempt] = false if exempt.nil? && task.exempt?
-        end
-
-        unless duration_minutes.nil?
-          parsed_minutes = parse_integer_in_range!(
-            duration_minutes,
-            range: 0..StudentHomeworkTask::MAX_DURATION_MINUTES,
-            code: "invalid_duration_minutes",
-            message: "作业耗时需在 0 至 #{StudentHomeworkTask::MAX_DURATION_MINUTES} 分钟之间"
-          )
-          attrs[:duration_minutes] = parsed_minutes
-          if status.blank? && parsed_minutes.positive? && task.status == StudentHomeworkTask::STATUS_NOT_STARTED
-            attrs[:status] = StudentHomeworkTask::STATUS_IN_PROGRESS
-          end
-        end
-
-        task.update!(attrs)
-      end
-
-      def bank_running_timer!(task:, actor:, now:, mark_completed:)
-        elapsed_seconds = [ (now - task.timer_started_at).round, 1 ].max
-        added_minutes = [ (elapsed_seconds / 60.0).ceil, 1 ].max
-        next_duration = [ task.duration_minutes + added_minutes, StudentHomeworkTask::MAX_DURATION_MINUTES ].min
-
-        attrs = {
-          duration_minutes: next_duration,
-          timer_started_at: nil,
-          updated_by_user: actor
-        }
-        if mark_completed
-          attrs[:status] = StudentHomeworkTask::STATUS_COMPLETED
-        elsif task.status == StudentHomeworkTask::STATUS_NOT_STARTED
-          attrs[:status] = StudentHomeworkTask::STATUS_IN_PROGRESS
-        end
-
-        task.update!(attrs)
-        { elapsed_seconds: elapsed_seconds, added_minutes: added_minutes }
-      end
-
       def parse_integer_in_range!(raw, range:, code:, message:)
         val = Integer(raw)
         raise DomainError.new(code: code, message: message) unless range.include?(val)
@@ -328,7 +278,7 @@ module Homework
       end
 
       def build_board_payload(student:, homework_date:)
-        active_sync = student.in_care_on?(today: homework_date)
+        active_sync = student.in_care_on?(today: Date.current)
         if active_sync
           list, items = assemble_items(student: student, homework_date: homework_date)
           summary = compute_summary(items)
@@ -345,7 +295,7 @@ module Homework
             full_name: student.full_name,
             nickname: student.nickname,
             grade: student.grade,
-            lifecycle_status: student.effective_lifecycle_status(today: homework_date),
+            lifecycle_status: student.effective_lifecycle_status(today: Date.current),
             school_class_id: student.school_class_id,
             school_class_name: student.school_class.full_name,
             care_group_id: student.care_group_id,
@@ -355,13 +305,23 @@ module Homework
           school_homework_list_id: list&.id,
           quick_duration_presets: StudentHomeworkTask::QUICK_DURATION_PRESETS,
           subject_presets: HomeworkItem::SUBJECT_PRESETS,
+          status_options: StudentHomeworkTask::STATUS_OPTIONS,
           summary: summary,
           items: items
         }
       end
 
-      def assemble_items(student:, homework_date:)
-        list = SchoolHomeworkList.for_student_on(student: student, date: homework_date)
+      def assemble_items(student:, homework_date:, include_historical_list: false)
+        list =
+          if include_historical_list
+            SchoolHomeworkList.includes(:homework_items).find_by(
+              campus_id: student.campus_id,
+              school_class_id: student.school_class_id,
+              homework_date: homework_date
+            )
+          else
+            SchoolHomeworkList.for_student_on(student: student, date: homework_date)
+          end
         persisted = StudentHomeworkTask.for_student_on(student.id, homework_date).to_a
         shared_by_item_id = persisted.select(&:shared?).index_by(&:homework_item_id)
         custom_tasks = persisted.select(&:custom?)
@@ -385,6 +345,7 @@ module Homework
         status = task ? task.status : StudentHomeworkTask::STATUS_NOT_STARTED
         duration = task ? task.duration_minutes : 0
         running = task ? task.timer_running? : false
+        transition = StudentHomeworkTask.next_status_transition(status)
 
         {
           id: item.id,
@@ -398,7 +359,9 @@ module Homework
           position: item.position,
           source: item.source,
           status: status,
-          status_label: exempt ? "今日免做" : StudentHomeworkTask::STATUS_LABELS.fetch(status, status),
+          status_label: StudentHomeworkTask.status_label_for(status, exempt: exempt),
+          next_status: transition[:next_status],
+          next_status_action_label: transition[:label],
           exempt: exempt,
           duration_minutes: duration,
           timer_running: running,
@@ -408,6 +371,8 @@ module Homework
       end
 
       def serialize_custom_task(task, now: Time.current)
+        transition = StudentHomeworkTask.next_status_transition(task.status)
+
         {
           id: task.id,
           task_key: "custom_#{task.id}",
@@ -421,6 +386,8 @@ module Homework
           source: "custom",
           status: task.status,
           status_label: task.status_label,
+          next_status: transition[:next_status],
+          next_status_action_label: transition[:label],
           exempt: false,
           duration_minutes: task.duration_minutes,
           timer_running: task.timer_running?,

@@ -60,7 +60,15 @@
           <text wx:if="{{item.task_kind === 'custom'}}" class="tag tag-amber">个体加餐</text>
           <text wx:else class="tag tag-gray">日校同步</text>
         </view>
-        <text class="tag {{item.statusTagClass}}">{{item.status_label}}</text>
+        <view
+          class="status-pill-tap"
+          hover-class="btn-hover"
+          data-key="{{item.task_key}}"
+          bindtap="onPickTaskStatus"
+          aria-label="切换作业完成状态"
+        >
+          <text class="tag {{item.statusTagClass}}">{{item.status_label}}</text>
+        </view>
       </view>
 
       <text class="task-title {{item.exempt ? 'task-title-exempt' : ''}}">{{item.title}}</text>
@@ -80,7 +88,7 @@
           data-key="{{item.task_key}}"
           bindtap="onCycleTaskStatus"
         >
-          <text>{{item.nextStatusActionLabel}}</text>
+          <text>{{item.next_status_action_label}}</text>
         </button>
 
         <button
@@ -116,7 +124,7 @@
           bindtap="onToggleStopwatch"
         >
           <svg-icon name="clock" color="{{item.timer_running ? '#78350F' : '#16231D'}}" size="28" />
-          <text class="num">{{item.timer_running ? '停止(' + item.liveTimerText + ')' : '秒表(' + item.duration_minutes + '分)'}}</text>
+          <text class="num">{{item.timer_running ? '完成停止(' + item.liveTimerText + ')' : '秒表(' + item.duration_minutes + '分)'}}</text>
         </button>
 
         <button

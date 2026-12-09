@@ -93,6 +93,8 @@ export interface StudentHomeworkTaskItem {
   source: string;
   status: StudentHomeworkStatus;
   status_label: string;
+  next_status: StudentHomeworkStatus;
+  next_status_action_label: string;
   exempt: boolean;
   duration_minutes: number;
   timer_running: boolean;
@@ -130,6 +132,7 @@ export interface StudentHomeworkBoardPayload {
   school_homework_list_id: number | null;
   quick_duration_presets: number[];
   subject_presets: string[];
+  status_options: Array<{ key: StudentHomeworkStatus; label: string }>;
   summary: StudentHomeworkSummary;
   items: StudentHomeworkTaskItem[];
 }

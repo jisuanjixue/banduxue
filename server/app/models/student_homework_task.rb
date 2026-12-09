@@ -27,6 +27,25 @@ class StudentHomeworkTask < ApplicationRecord
     STATUS_CORRECTED => "已订正"
   }.freeze
 
+  STATUS_OPTIONS = STATUSES.map { |key| { key: key, label: STATUS_LABELS.fetch(key) } }.freeze
+
+  def self.status_label_for(status, exempt: false)
+    return "今日免做" if exempt
+
+    STATUS_LABELS.fetch(status.to_s, status.to_s)
+  end
+
+  def self.next_status_transition(status)
+    case status.to_s
+    when STATUS_COMPLETED
+      { next_status: STATUS_CORRECTED, label: "标记已订正" }
+    when STATUS_CORRECTED
+      { next_status: STATUS_NOT_STARTED, label: "重置未开始" }
+    else
+      { next_status: STATUS_COMPLETED, label: "标记完成" }
+    end
+  end
+
   belongs_to :campus
   belongs_to :student
   belongs_to :homework_item, optional: true
@@ -72,9 +91,7 @@ class StudentHomeworkTask < ApplicationRecord
   end
 
   def status_label
-    return "今日免做" if exempt?
-
-    STATUS_LABELS.fetch(status, status)
+    self.class.status_label_for(status, exempt: exempt?)
   end
 
   def elapsed_seconds_at(now: Time.current)
@@ -83,7 +100,100 @@ class StudentHomeworkTask < ApplicationRecord
     [ (now - timer_started_at).floor, 0 ].max
   end
 
+  def apply_progress!(actor:, status: nil, duration_minutes: nil, exempt: nil, now: Time.current)
+    attrs = { updated_by_user: actor }
+    next_exempt = exempt.nil? ? exempt? : ActiveModel::Type::Boolean.new.cast(exempt)
+
+    unless exempt.nil?
+      if next_exempt && custom?
+        raise DomainError.new(
+          code: "custom_task_cannot_exempt",
+          message: "个性化加餐任务如需取消请直接移除，无需标记“今日免做”"
+        )
+      end
+      attrs[:exempt] = next_exempt
+      attrs[:timer_started_at] = nil if next_exempt
+    end
+
+    if next_exempt && (!duration_minutes.nil? || status.present?)
+      raise DomainError.new(
+        code: "task_exempt",
+        message: "已标记“今日免做”的作业不可记录耗时或状态，请先恢复辅导状态"
+      )
+    end
+
+    if status.present?
+      status_str = status.to_s.strip
+      unless STATUSES.include?(status_str)
+        raise DomainError.new(
+          code: "invalid_task_status",
+          message: "无效的作业完成状态，仅支持未开始、进行中、已完成或已订正"
+        )
+      end
+      attrs[:status] = status_str
+      # If completing a task while its stopwatch is running (and no explicit duration override),
+      # bank elapsed seconds cleanly and stop the stopwatch so no phantom time accumulates.
+      if COMPLETED_STATUSES.include?(status_str) && duration_minutes.nil? && timer_running?
+        banked = compute_banked_duration(now: now)
+        attrs[:duration_minutes] = banked[:next_duration]
+        attrs[:timer_started_at] = nil
+      end
+    end
+
+    unless duration_minutes.nil?
+      parsed_minutes = parse_duration_minutes!(duration_minutes)
+      attrs[:duration_minutes] = parsed_minutes
+      # Explicit quick-duration override stops any running stopwatch to prevent double-counting.
+      attrs[:timer_started_at] = nil
+      if status.blank? && parsed_minutes.positive? && self.status == STATUS_NOT_STARTED
+        attrs[:status] = STATUS_IN_PROGRESS
+      end
+    end
+
+    update!(attrs)
+  end
+
+  def bank_running_timer!(actor:, now: Time.current, mark_completed: false)
+    banked = compute_banked_duration(now: now)
+    attrs = {
+      duration_minutes: banked[:next_duration],
+      timer_started_at: nil,
+      updated_by_user: actor
+    }
+    if mark_completed
+      attrs[:status] = STATUS_COMPLETED
+    elsif status == STATUS_NOT_STARTED
+      attrs[:status] = STATUS_IN_PROGRESS
+    end
+
+    update!(attrs)
+    { elapsed_seconds: banked[:elapsed_seconds], added_minutes: banked[:added_minutes] }
+  end
+
   private
+
+  def compute_banked_duration(now:)
+    elapsed_seconds = [ (now - timer_started_at).round, 1 ].max
+    added_minutes = [ (elapsed_seconds / 60.0).ceil, 1 ].max
+    next_duration = [ duration_minutes + added_minutes, MAX_DURATION_MINUTES ].min
+    { elapsed_seconds: elapsed_seconds, added_minutes: added_minutes, next_duration: next_duration }
+  end
+
+  def parse_duration_minutes!(raw)
+    val = Integer(raw)
+    unless (0..MAX_DURATION_MINUTES).include?(val)
+      raise DomainError.new(
+        code: "invalid_duration_minutes",
+        message: "作业耗时需在 0 至 #{MAX_DURATION_MINUTES} 分钟之间"
+      )
+    end
+    val
+  rescue ArgumentError, TypeError
+    raise DomainError.new(
+      code: "invalid_duration_minutes",
+      message: "作业耗时需在 0 至 #{MAX_DURATION_MINUTES} 分钟之间"
+    )
+  end
 
   def normalize_fields
     self.subject = subject.to_s.strip

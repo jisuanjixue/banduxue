@@ -7,23 +7,17 @@ import {
   TutorSchoolHomeworkPayload
 } from "../../types/homework";
 import { formatIsoDate } from "../../utils/date";
+import {
+  CUSTOM_ESTIMATE_PRESETS,
+  DEFAULT_SUBJECT_PRESETS,
+  subjectBadgeClass
+} from "../../utils/homework";
 
 interface HomeworkRowView extends HomeworkItemRecord {
   subjectTagClass: string;
 }
 
-const DEFAULT_SUBJECT_PRESETS = ["语文", "数学", "英语", "科学", "习惯与阅读", "其他"];
-const MINUTE_PRESETS = [10, 15, 20, 30, 45];
-
-function subjectBadgeClass(subject: string): string {
-  if (subject === "数学") {
-    return "tag-green";
-  }
-  if (subject === "语文" || subject === "英语") {
-    return "tag-amber";
-  }
-  return "tag-gray";
-}
+const MINUTE_PRESETS = CUSTOM_ESTIMATE_PRESETS;
 
 let draftCounter = 0;
 function nextDraftId(): string {

@@ -34,7 +34,6 @@ module Api
         def destroy_custom_task
           payload = Homework::StudentTaskManager.remove_custom_task!(
             access: current_access,
-            actor: current_user,
             student_id: params[:student_id],
             task_id: params[:id]
           )

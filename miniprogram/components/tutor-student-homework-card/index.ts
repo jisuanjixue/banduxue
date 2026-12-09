@@ -7,18 +7,25 @@ import {
 } from "../../types/homework";
 import { StudentItem } from "../../types/student";
 import { formatIsoDate } from "../../utils/date";
+import {
+  CUSTOM_ESTIMATE_PRESETS,
+  DEFAULT_SUBJECT_PRESETS,
+  subjectBadgeClass
+} from "../../utils/homework";
 
 interface StudentTaskRowView extends StudentHomeworkTaskItem {
   subjectTagClass: string;
   statusTagClass: string;
-  nextStatus: StudentHomeworkStatus;
-  nextStatusActionLabel: string;
   liveTimerText: string;
 }
 
-const DEFAULT_SUBJECT_PRESETS = ["语文", "数学", "英语", "科学", "习惯与阅读", "其他"];
 const DEFAULT_QUICK_DURATIONS = [10, 15, 20, 30, 45, 60];
-const CUSTOM_ESTIMATE_PRESETS = [10, 15, 20, 30, 45];
+const DEFAULT_STATUS_OPTIONS: Array<{ key: StudentHomeworkStatus; label: string }> = [
+  { key: "not_started", label: "未开始" },
+  { key: "in_progress", label: "进行中" },
+  { key: "completed", label: "已完成" },
+  { key: "corrected", label: "已订正" }
+];
 
 const EMPTY_SUMMARY: StudentHomeworkSummary = {
   total_count: 0,
@@ -33,16 +40,6 @@ const EMPTY_SUMMARY: StudentHomeworkSummary = {
   active_timer_task_key: null
 };
 
-function subjectBadgeClass(subject: string): string {
-  if (subject === "数学") {
-    return "tag-green";
-  }
-  if (subject === "语文" || subject === "英语") {
-    return "tag-amber";
-  }
-  return "tag-gray";
-}
-
 function statusBadgeClass(item: StudentHomeworkTaskItem): string {
   if (item.exempt) {
     return "tag-gray";
@@ -54,19 +51,6 @@ function statusBadgeClass(item: StudentHomeworkTaskItem): string {
     return "tag-amber";
   }
   return "tag-gray";
-}
-
-function resolveNextStatus(status: StudentHomeworkStatus): {
-  nextStatus: StudentHomeworkStatus;
-  label: string;
-} {
-  if (status === "completed") {
-    return { nextStatus: "corrected", label: "标记已订正" };
-  }
-  if (status === "corrected") {
-    return { nextStatus: "in_progress", label: "改回进行中" };
-  }
-  return { nextStatus: "completed", label: "标记完成" };
 }
 
 function formatTimerClock(totalSeconds: number): string {
@@ -95,7 +79,7 @@ Component({
   properties: {
     homeworkDate: {
       type: String,
-      value: formatIsoDate(new Date())
+      value: ""
     },
     syncNonce: {
       type: Number,
@@ -113,6 +97,7 @@ Component({
     items: [] as StudentTaskRowView[],
     quickDurationPresets: DEFAULT_QUICK_DURATIONS,
     subjectPresets: DEFAULT_SUBJECT_PRESETS,
+    statusOptions: DEFAULT_STATUS_OPTIONS,
     customMinutePresets: CUSTOM_ESTIMATE_PRESETS,
     expandedDurationKey: "",
     loading: false,
@@ -145,8 +130,8 @@ Component({
   },
 
   observers: {
-    syncNonce(val: number) {
-      if (val > 0) {
+    "syncNonce, homeworkDate"(nonce: number, dateStr: string) {
+      if (nonce > 0 || (dateStr && this.data.selectedStudent)) {
         this.loadStudentsAndBoard(this.data.selectedStudent?.id);
       }
     }
@@ -232,15 +217,12 @@ Component({
     applyBoardPayload(board: StudentHomeworkBoardPayload) {
       const nowMs = Date.now();
       const decorated: StudentTaskRowView[] = (board.items || []).map((item) => {
-        const next = resolveNextStatus(item.status);
         const liveSecs = computeLiveSeconds(item, nowMs);
         return {
           ...item,
           elapsed_seconds: liveSecs,
           subjectTagClass: subjectBadgeClass(item.subject),
           statusTagClass: statusBadgeClass(item),
-          nextStatus: next.nextStatus,
-          nextStatusActionLabel: next.label,
           liveTimerText: formatTimerClock(liveSecs)
         };
       });
@@ -255,7 +237,11 @@ Component({
         subjectPresets:
           board.subject_presets && board.subject_presets.length > 0
             ? board.subject_presets
-            : DEFAULT_SUBJECT_PRESETS
+            : DEFAULT_SUBJECT_PRESETS,
+        statusOptions:
+          board.status_options && board.status_options.length > 0
+            ? board.status_options
+            : DEFAULT_STATUS_OPTIONS
       });
       this.syncStopwatchInterval();
     },
@@ -315,55 +301,96 @@ Component({
       return ref;
     },
 
-    async onCycleTaskStatus(event: WechatMiniprogram.BaseEvent) {
-      const student = this.data.selectedStudent;
-      const item = this.findItemByKey(String(event.currentTarget.dataset.key || ""));
-      if (!student || !item || this.data.mutating) {
+    async runBoardMutation<T extends StudentHomeworkBoardPayload>(
+      action: () => Promise<T>,
+      fallbackError: string,
+      onSuccess?: (res: T) => void
+    ) {
+      if (this.data.mutating) {
         return;
       }
-
       this.setData({ mutating: true, errorMessage: "", noticeMessage: "" });
       try {
-        const res = await ApiClient.updateStudentHomeworkProgress(student.id, {
-          ...this.buildTaskRef(item),
-          status: item.nextStatus
-        });
+        const res = await action();
         this.applyBoardPayload(res);
+        if (onSuccess) {
+          onSuccess(res);
+        }
       } catch (error) {
         this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "更新完成状态失败"
+          errorMessage: error instanceof ApiRequestError ? error.message : fallbackError
         });
       } finally {
         this.setData({ mutating: false });
       }
     },
 
-    async onQuickDurationTap(event: WechatMiniprogram.BaseEvent) {
+    onCycleTaskStatus(event: WechatMiniprogram.BaseEvent) {
       const student = this.data.selectedStudent;
       const item = this.findItemByKey(String(event.currentTarget.dataset.key || ""));
-      const minutes = Number(event.currentTarget.dataset.minutes || 0);
-      if (!student || !item || !minutes || this.data.mutating) {
+      if (!student || !item) {
         return;
       }
 
-      this.setData({ mutating: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const res = await ApiClient.updateStudentHomeworkProgress(student.id, {
-          ...this.buildTaskRef(item),
-          duration_minutes: minutes
-        });
-        this.applyBoardPayload(res);
-        this.setData({
-          expandedDurationKey: "",
-          noticeMessage: `已记录【${item.subject}】耗时 ${minutes} 分钟。`
-        });
-      } catch (error) {
-        this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "记录耗时失败"
-        });
-      } finally {
-        this.setData({ mutating: false });
+      this.runBoardMutation(
+        () =>
+          ApiClient.updateStudentHomeworkProgress(student.id, {
+            ...this.buildTaskRef(item),
+            status: item.next_status
+          }),
+        "更新完成状态失败"
+      );
+    },
+
+    onPickTaskStatus(event: WechatMiniprogram.BaseEvent) {
+      const student = this.data.selectedStudent;
+      const item = this.findItemByKey(String(event.currentTarget.dataset.key || ""));
+      if (!student || !item || item.exempt || this.data.mutating) {
+        return;
       }
+
+      const options = this.data.statusOptions;
+      wx.showActionSheet({
+        itemList: options.map((opt) => opt.label),
+        success: (res) => {
+          const chosen = options[res.tapIndex];
+          if (!chosen || chosen.key === item.status) {
+            return;
+          }
+          this.runBoardMutation(
+            () =>
+              ApiClient.updateStudentHomeworkProgress(student.id, {
+                ...this.buildTaskRef(item),
+                status: chosen.key
+              }),
+            "切换完成状态失败"
+          );
+        }
+      });
+    },
+
+    onQuickDurationTap(event: WechatMiniprogram.BaseEvent) {
+      const student = this.data.selectedStudent;
+      const item = this.findItemByKey(String(event.currentTarget.dataset.key || ""));
+      const minutes = Number(event.currentTarget.dataset.minutes || 0);
+      if (!student || !item || !minutes) {
+        return;
+      }
+
+      this.runBoardMutation(
+        () =>
+          ApiClient.updateStudentHomeworkProgress(student.id, {
+            ...this.buildTaskRef(item),
+            duration_minutes: minutes
+          }),
+        "记录耗时失败",
+        () => {
+          this.setData({
+            expandedDurationKey: "",
+            noticeMessage: `已记录【${item.subject}】耗时 ${minutes} 分钟。`
+          });
+        }
+      );
     },
 
     onToggleMoreDurations(event: WechatMiniprogram.BaseEvent) {
@@ -373,68 +400,61 @@ Component({
       });
     },
 
-    async onToggleStopwatch(event: WechatMiniprogram.BaseEvent) {
+    onToggleStopwatch(event: WechatMiniprogram.BaseEvent) {
       const student = this.data.selectedStudent;
       const item = this.findItemByKey(String(event.currentTarget.dataset.key || ""));
-      if (!student || !item || this.data.mutating) {
+      if (!student || !item) {
         return;
       }
 
-      this.setData({ mutating: true, errorMessage: "", noticeMessage: "" });
-      try {
-        if (item.timer_running) {
-          const res = await ApiClient.stopStudentHomeworkTimer(student.id, {
-            ...this.buildTaskRef(item)
-          });
-          this.applyBoardPayload(res);
-          this.setData({
-            noticeMessage: `秒表已停止，本次计入 ${res.added_minutes} 分钟（累计 ${res.task.duration_minutes} 分钟）。`
-          });
-        } else {
-          const res = await ApiClient.startStudentHomeworkTimer(student.id, {
-            ...this.buildTaskRef(item)
-          });
-          this.applyBoardPayload(res);
-          this.setData({
-            noticeMessage: `已开始【${item.subject}】秒表计时。`
-          });
-        }
-      } catch (error) {
-        this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "秒表操作失败"
-        });
-      } finally {
-        this.setData({ mutating: false });
+      if (item.timer_running) {
+        this.runBoardMutation(
+          () =>
+            ApiClient.stopStudentHomeworkTimer(student.id, {
+              ...this.buildTaskRef(item),
+              mark_completed: true
+            }),
+          "停止秒表失败",
+          (res) => {
+            this.setData({
+              noticeMessage: `已完成停止，本次计入 ${res.added_minutes} 分钟（累计 ${res.task.duration_minutes} 分钟）。`
+            });
+          }
+        );
+      } else {
+        this.runBoardMutation(
+          () => ApiClient.startStudentHomeworkTimer(student.id, { ...this.buildTaskRef(item) }),
+          "开始秒表计时失败",
+          () => {
+            this.setData({ noticeMessage: `已开始【${item.subject}】秒表计时。` });
+          }
+        );
       }
     },
 
-    async onToggleExempt(event: WechatMiniprogram.BaseEvent) {
+    onToggleExempt(event: WechatMiniprogram.BaseEvent) {
       const student = this.data.selectedStudent;
       const item = this.findItemByKey(String(event.currentTarget.dataset.key || ""));
-      if (!student || !item || item.task_kind !== "shared" || this.data.mutating) {
+      if (!student || !item || item.task_kind !== "shared") {
         return;
       }
 
       const nextExempt = !item.exempt;
-      this.setData({ mutating: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const res = await ApiClient.updateStudentHomeworkProgress(student.id, {
-          ...this.buildTaskRef(item),
-          exempt: nextExempt
-        });
-        this.applyBoardPayload(res);
-        this.setData({
-          noticeMessage: nextExempt
-            ? `已为 ${student.full_name} 标记“今日免做”，不影响同日校班级其他学员。`
-            : `已恢复 ${student.full_name} 的该项学校作业辅导。`
-        });
-      } catch (error) {
-        this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "切换免做状态失败"
-        });
-      } finally {
-        this.setData({ mutating: false });
-      }
+      this.runBoardMutation(
+        () =>
+          ApiClient.updateStudentHomeworkProgress(student.id, {
+            ...this.buildTaskRef(item),
+            exempt: nextExempt
+          }),
+        "切换免做状态失败",
+        () => {
+          this.setData({
+            noticeMessage: nextExempt
+              ? `已为 ${student.full_name} 标记“今日免做”，不影响同日校班级其他学员。`
+              : `已恢复 ${student.full_name} 的该项学校作业辅导。`
+          });
+        }
+      );
     },
 
     onDeleteCustomTask(event: WechatMiniprogram.BaseEvent) {
@@ -449,22 +469,18 @@ Component({
         content: `将从 ${student.full_name} 今日清单中移除“${item.title}”。`,
         confirmText: "确认移除",
         confirmColor: "#C83E37",
-        success: async (modalRes) => {
+        success: (modalRes) => {
           if (!modalRes.confirm || !item.task_id) {
             return;
           }
-          this.setData({ mutating: true, errorMessage: "", noticeMessage: "" });
-          try {
-            const res = await ApiClient.deleteStudentCustomTask(student.id, item.task_id);
-            this.applyBoardPayload(res);
-            this.setData({ noticeMessage: "已移除该个性化加餐任务。" });
-          } catch (error) {
-            this.setData({
-              errorMessage: error instanceof ApiRequestError ? error.message : "移除加餐任务失败"
-            });
-          } finally {
-            this.setData({ mutating: false });
-          }
+          const taskId = item.task_id;
+          this.runBoardMutation(
+            () => ApiClient.deleteStudentCustomTask(student.id, taskId),
+            "移除加餐任务失败",
+            () => {
+              this.setData({ noticeMessage: "已移除该个性化加餐任务。" });
+            }
+          );
         }
       });
     },

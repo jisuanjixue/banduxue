@@ -82,9 +82,9 @@ class StudentCustomTasksAndDurationTrackingTest < ActionDispatch::IntegrationTes
     assert_equal 1, json_body.dig("summary", "total_count")
     assert_equal 0, json_body.dig("summary", "custom_count")
 
-    # 7) Expired student cannot receive custom tasks or progress mutations (422)
+    # 7) Expired student cannot receive custom tasks even with a backdated homework_date (422)
     post "/api/v1/tutor/students/#{fixture[:stu_expired].id}/homework/custom_tasks",
-      params: { homework_date: today, subject: "语文", title: "默写生字", estimated_minutes: 10 },
+      params: { homework_date: (Date.current - 5.days).iso8601, subject: "语文", title: "回溯日期试探", estimated_minutes: 10 },
       headers: auth_headers(fixture[:tutor_a1_token]),
       as: :json
     assert_response :unprocessable_entity
@@ -138,18 +138,22 @@ class StudentCustomTasksAndDurationTrackingTest < ActionDispatch::IntegrationTes
     assert_equal 1, json_body.dig("summary", "completed_count")
     assert_equal 1, json_body.dig("summary", "corrected_count")
 
+    base_time = Time.current.change(usec: 0)
+
     # 3) Stopwatch start on shared english item -> timer_running: true, advances not_started -> in_progress
-    post "/api/v1/tutor/students/#{fixture[:stu_lele].id}/homework/timer/start",
-      params: { homework_date: today, homework_item_id: fixture[:hw_english].id },
-      headers: auth_headers(fixture[:tutor_a1_token]),
-      as: :json
-    assert_response :ok
-    assert_equal true, json_body.dig("task", "timer_running")
-    assert_equal "in_progress", json_body.dig("task", "status")
-    assert_equal "shared_#{fixture[:hw_english].id}", json_body.dig("summary", "active_timer_task_key")
+    travel_to(base_time) do
+      post "/api/v1/tutor/students/#{fixture[:stu_lele].id}/homework/timer/start",
+        params: { homework_date: today, homework_item_id: fixture[:hw_english].id },
+        headers: auth_headers(fixture[:tutor_a1_token]),
+        as: :json
+      assert_response :ok
+      assert_equal true, json_body.dig("task", "timer_running")
+      assert_equal "in_progress", json_body.dig("task", "status")
+      assert_equal "shared_#{fixture[:hw_english].id}", json_body.dig("summary", "active_timer_task_key")
+    end
 
     # 4) After 8 minutes, starting stopwatch on custom task auto-stops english timer & banks 8 minutes
-    travel 8.minutes do
+    travel_to(base_time + 8.minutes) do
       post "/api/v1/tutor/students/#{fixture[:stu_lele].id}/homework/timer/start",
         params: { homework_date: today, task_id: custom_task_id },
         headers: auth_headers(fixture[:tutor_a1_token]),
@@ -163,8 +167,8 @@ class StudentCustomTasksAndDurationTrackingTest < ActionDispatch::IntegrationTes
       assert_equal 8, english_row["duration_minutes"]
     end
 
-    # 5) 12 minutes later (20 minutes from t0), another same-campus Tutor B stops the custom timer & marks completed
-    travel 20.minutes do
+    # 5) 12 minutes later (20 minutes from base_time), another same-campus Tutor B stops the custom timer & marks completed
+    travel_to(base_time + 20.minutes) do
       post "/api/v1/tutor/students/#{fixture[:stu_lele].id}/homework/timer/stop",
         params: { homework_date: today, task_id: custom_task_id, mark_completed: true },
         headers: auth_headers(fixture[:tutor_a2_token]),
@@ -204,7 +208,7 @@ class StudentCustomTasksAndDurationTrackingTest < ActionDispatch::IntegrationTes
     assert_response :unprocessable_entity
     assert_equal "timer_not_running", json_body["code"]
 
-    # 7) Starting timer on an exempt task returns 422 task_exempt
+    # 7) Starting timer OR setting duration on an exempt task returns 422 task_exempt
     patch "/api/v1/tutor/students/#{fixture[:stu_lele].id}/homework/progress",
       params: { homework_date: today, homework_item_id: fixture[:hw_english].id, exempt: true },
       headers: auth_headers(fixture[:tutor_a1_token]),
@@ -217,6 +221,29 @@ class StudentCustomTasksAndDurationTrackingTest < ActionDispatch::IntegrationTes
       as: :json
     assert_response :unprocessable_entity
     assert_equal "task_exempt", json_body["code"]
+
+    patch "/api/v1/tutor/students/#{fixture[:stu_lele].id}/homework/progress",
+      params: { homework_date: today, homework_item_id: fixture[:hw_english].id, duration_minutes: 15 },
+      headers: auth_headers(fixture[:tutor_a1_token]),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "task_exempt", json_body["code"]
+
+    # 8) Setting quick duration on a running timer stops the stopwatch cleanly (no double-counting)
+    post "/api/v1/tutor/students/#{fixture[:stu_lele].id}/homework/timer/start",
+      params: { homework_date: today, task_id: custom_task_id },
+      headers: auth_headers(fixture[:tutor_a1_token]),
+      as: :json
+    assert_response :ok
+    assert_equal true, json_body.dig("task", "timer_running")
+
+    patch "/api/v1/tutor/students/#{fixture[:stu_lele].id}/homework/progress",
+      params: { homework_date: today, task_id: custom_task_id, duration_minutes: 25 },
+      headers: auth_headers(fixture[:tutor_a1_token]),
+      as: :json
+    assert_response :ok
+    assert_equal false, json_body.dig("task", "timer_running")
+    assert_equal 25, json_body.dig("task", "duration_minutes")
   end
 
   private

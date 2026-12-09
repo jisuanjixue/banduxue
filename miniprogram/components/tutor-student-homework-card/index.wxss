@@ -90,7 +90,17 @@
 }
 
 .task-row-exempt {
-  opacity: 0.78;
+  background-color: var(--surface-subtle);
+  padding: 20rpx 16rpx;
+  border-radius: var(--radius-sm);
+}
+
+.status-pill-tap {
+  min-height: 88rpx;
+  min-width: 88rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .task-row-top {
@@ -117,7 +127,7 @@
 
 .task-title-exempt {
   text-decoration: line-through;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
 
 .task-meta-line {

@@ -6,7 +6,6 @@ module Attendance
   # - Excludes expired and archived students from daily check-in cards
   class TutorRosterQuery
     def self.call(user:, access: nil, care_group_id: nil, date: nil, today: Date.current)
-      Student.refresh_expired_statuses!(today: today)
       target_date = Input::IsoDate.parse!(
         date,
         default: today,
@@ -26,10 +25,10 @@ module Attendance
       end
 
       students = Student
-        .in_care
+        .in_care(today: today)
         .includes(:campus, :school_class, :care_group, :parent_student_bindings)
         .where(care_group_id: selected_group.id)
-        .ordered
+        .ordered(today: today)
         .to_a
 
       student_ids = students.map(&:id)
@@ -43,15 +42,17 @@ module Attendance
         .where(student_id: student_ids, attendance_date: target_date)
         .index_by(&:student_id)
 
-      items = students.map do |student|
-        Attendance::Serializers.tutor_roster_item(
+      daily_states = students.map do |student|
+        Attendance::DailyState.new(
           student: student,
           date: target_date,
+          today: today,
           attendance_record: records_by_student[student.id],
-          active_leave: leaves_by_student[student.id],
-          today: today
+          active_leave: leaves_by_student[student.id]
         )
       end
+
+      items = daily_states.map { |state| Attendance::Serializers.tutor_roster_item(state) }
 
       expiring_students = students
         .select { |s| s.expiring_soon?(today: today) }
@@ -62,7 +63,7 @@ module Attendance
         attendance_date: target_date.iso8601,
         current_operator: {
           id: user.id,
-          display_name: Attendance::Serializers.user_name(user, fallback: "辅导老师")
+          display_name: Attendance::DailyState.user_name(user, fallback: "辅导老师")
         },
         selected_care_group: {
           id: selected_group.id,
@@ -83,11 +84,11 @@ module Attendance
           }
         end,
         summary: {
-          total_in_care: items.size,
-          pending_count: items.count { |i| i[:status] == Attendance::Serializers::STATUS_PENDING },
-          leave_count: items.count { |i| i[:status] == Attendance::Serializers::STATUS_LEAVE },
-          arrived_count: items.count { |i| i[:status] == Attendance::Serializers::STATUS_ARRIVED },
-          departed_count: items.count { |i| i[:status] == Attendance::Serializers::STATUS_DEPARTED }
+          total_in_care: daily_states.size,
+          pending_count: daily_states.count { |s| s.status == Attendance::DailyState::STATUS_PENDING },
+          leave_count: daily_states.count { |s| s.status == Attendance::DailyState::STATUS_LEAVE },
+          arrived_count: daily_states.count { |s| s.status == Attendance::DailyState::STATUS_ARRIVED },
+          departed_count: daily_states.count { |s| s.status == Attendance::DailyState::STATUS_DEPARTED }
         },
         expiring_soon_students: expiring_students,
         items: items
@@ -107,7 +108,7 @@ module Attendance
         attendance_date: date.iso8601,
         current_operator: {
           id: user.id,
-          display_name: Attendance::Serializers.user_name(user, fallback: "辅导老师")
+          display_name: Attendance::DailyState.user_name(user, fallback: "辅导老师")
         },
         selected_care_group: nil,
         available_care_groups: [],

@@ -28,7 +28,6 @@ module Attendance
     end
 
     def self.execute!(action:, user:, access:, student_ids:, batch:, attendance_date:, today:)
-      Student.refresh_expired_statuses!(today: today)
       target_date = Input::IsoDate.parse!(
         attendance_date,
         default: today,
@@ -63,7 +62,7 @@ module Attendance
       end
 
       # Hard lifecycle guard: expired or archived students cannot receive attendance writes.
-      if students.any? { |s| s.lifecycle_status != Student::IN_CARE }
+      if students.any? { |s| !s.in_care_on?(today: today) }
         raise ::DomainError.new(
           code: "student_not_in_care",
           message: "已到期或已归档学员不可新建或变更每日签到记录"
@@ -125,13 +124,14 @@ module Attendance
       # Reload operators cleanly for serialization.
       updated_items = updated_pairs.map do |student, record, active_leave|
         reloaded = AttendanceRecord.includes(:arrived_by_user, :departed_by_user, :operator_user).find(record.id)
-        Attendance::Serializers.tutor_roster_item(
+        daily_state = Attendance::DailyState.new(
           student: student,
           date: target_date,
+          today: today,
           attendance_record: reloaded,
-          active_leave: active_leave,
-          today: today
+          active_leave: active_leave
         )
+        Attendance::Serializers.tutor_roster_item(daily_state)
       end
 
       {

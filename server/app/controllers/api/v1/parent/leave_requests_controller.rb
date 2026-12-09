@@ -16,12 +16,12 @@ module Api
             attendance_date: params[:attendance_date]
           )
 
-          summary = Attendance::ParentSummaryQuery.call(student: student, date: result[:attendance_date])
+          daily_state = Attendance::DailyState.load(student: student, date: result[:attendance_date])
           status_code = result[:created] ? :created : :ok
 
           render json: {
             leave_request: Attendance::Serializers.leave_request(result[:leave_request]),
-            attendance_summary: summary
+            attendance_summary: Attendance::Serializers.parent_summary(daily_state)
           }, status: status_code
         end
 
@@ -36,10 +36,10 @@ module Api
             user: current_user
           )
 
-          summary = Attendance::ParentSummaryQuery.call(student: student, date: leave.attendance_date)
+          daily_state = Attendance::DailyState.load(student: student, date: leave.attendance_date)
           render json: {
             leave_request: Attendance::Serializers.leave_request(leave),
-            attendance_summary: summary
+            attendance_summary: Attendance::Serializers.parent_summary(daily_state)
           }, status: :ok
         end
       end

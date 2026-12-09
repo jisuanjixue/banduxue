@@ -1,12 +1,9 @@
 module Attendance
-  # Handles Parent online leave submission and cancellation with lifecycle,
-  # arrival-lock, date-boundary, and WechatGateway UGC moderation invariants.
+  # Handles Parent online leave submission and cancellation using Student's real-time
+  # in_care_on? check, Attendance::DailyState arrival lock, and WechatGateway moderation.
   class LeaveManager
     def self.submit!(student:, user:, reason:, attendance_date: nil, today: Date.current)
-      Student.refresh_expired_statuses!(today: today)
-      student.reload
-
-      unless student.lifecycle_status == Student::IN_CARE
+      unless student.in_care_on?(today: today)
         raise ::DomainError.new(
           code: "student_not_in_care",
           message: "仅“在托”学员可提交在线请假申请"
@@ -43,18 +40,17 @@ module Attendance
       leave = nil
 
       student.with_lock do
-        record = student.attendance_records.find_by(attendance_date: target_date)
-        if record&.arrived_or_departed?
+        state = Attendance::DailyState.load(student: student, date: target_date, today: today)
+        if state.locked_by_arrival?
           raise ::DomainError.new(
             code: "already_arrived",
             message: "老师已确认学员安全到校，无法再提交当日请假"
           )
         end
 
-        existing = student.leave_requests.active.find_by(attendance_date: target_date)
-        if existing
-          existing.update!(reason: cleaned_reason, requested_by_user: user)
-          leave = existing
+        if state.active_leave.present?
+          state.active_leave.update!(reason: cleaned_reason, requested_by_user: user)
+          leave = state.active_leave
         else
           leave = student.leave_requests.create!(
             requested_by_user: user,
@@ -70,10 +66,7 @@ module Attendance
     end
 
     def self.cancel!(student:, leave_request_id:, user:, today: Date.current)
-      Student.refresh_expired_statuses!(today: today)
-      student.reload
-
-      unless student.lifecycle_status == Student::IN_CARE
+      unless student.in_care_on?(today: today)
         raise ::DomainError.new(
           code: "student_not_in_care",
           message: "仅“在托”学员可取消在线请假申请"
@@ -105,8 +98,8 @@ module Attendance
           )
         end
 
-        record = student.attendance_records.find_by(attendance_date: leave.attendance_date)
-        if record&.arrived_or_departed?
+        state = Attendance::DailyState.load(student: student, date: leave.attendance_date, today: today)
+        if state.locked_by_arrival?
           raise ::DomainError.new(
             code: "already_arrived",
             message: "老师已确认学员到校，无法取消请假"

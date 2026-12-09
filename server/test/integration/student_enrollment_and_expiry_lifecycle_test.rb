@@ -181,6 +181,66 @@ class StudentEnrollmentAndExpiryLifecycleTest < ActionDispatch::IntegrationTest
     assert_equal "archived", student.reload.lifecycle_status
   end
 
+  test "overdue in_care student is treated as expired in real time without firing UPDATE queries on read endpoints" do
+    today = Date.current
+    student = Student.create!(
+      campus: @campus_a,
+      school_class: @class_a1,
+      care_group: @group_a1,
+      full_name: "午夜过期生",
+      nickname: "小午",
+      grade: 3,
+      care_expires_on: today + 1.day,
+      lifecycle_status: Student::IN_CARE
+    )
+    ParentStudentBinding.create!(student: student, user: @parent, relation_label: "妈妈", is_primary: true)
+
+    # Simulate midnight passing BEFORE the 00:05 ExpirySweepJob runs
+    student.update_column(:care_expires_on, today - 1.day)
+
+    student_updates = []
+    callback = lambda do |_name, _start, _finish, _id, payload|
+      sql = payload[:sql].to_s
+      student_updates << sql if sql.match?(/\A\s*UPDATE\s+"students"/i)
+    end
+
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+      get "/api/v1/manager/students",
+        params: { campus_id: @campus_a.id, lifecycle_status: "expired" },
+        headers: auth_headers(@manager_token)
+      assert_response :ok
+      assert_equal [ student.id ], json_body["students"].map { |s| s["id"] }
+      assert_equal "expired", json_body["students"].first["lifecycle_status"]
+      assert_equal 1, json_body.dig("summary", "expired_count")
+
+      get "/api/v1/tutor/attendances", headers: auth_headers(@tutor_token)
+      assert_response :ok
+      assert_not_includes json_body["items"].map { |i| i["student_id"] }, student.id
+
+      get "/api/v1/parent/students/#{student.id}/attendance", headers: auth_headers(@parent_token)
+      assert_response :ok
+      assert_equal "expired", json_body.dig("student", "lifecycle_status")
+      assert_equal false, json_body["can_submit_leave"]
+    end
+
+    assert_empty student_updates, "Read-only GET endpoints must not fire UPDATE students queries"
+
+    # Write guards also reject attendance and leave immediately before sweep runs
+    post "/api/v1/tutor/attendances/check_in",
+      params: { student_id: student.id },
+      headers: auth_headers(@tutor_token),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "student_not_in_care", json_body["code"]
+
+    post "/api/v1/parent/students/#{student.id}/leave_requests",
+      params: { reason: "尝试请假" },
+      headers: auth_headers(@parent_token),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "student_not_in_care", json_body["code"]
+  end
+
   test "0 to 5 day expiring-soon alert accurately highlights in_care students for both manager and assigned tutor" do
     today = Date.current
 

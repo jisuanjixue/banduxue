@@ -9,15 +9,13 @@ module Api
           student, _binding = find_bound_student_and_binding!(params[:student_id])
           return if performed?
 
-          Student.refresh_expired_statuses!
-          student.reload
-
           date = Input::IsoDate.parse!(
             params[:date],
             default: Date.current,
             code: "invalid_attendance_date"
           )
-          render json: Attendance::ParentSummaryQuery.call(student: student, date: date), status: :ok
+          daily_state = Attendance::DailyState.load(student: student, date: date)
+          render json: Attendance::Serializers.parent_summary(daily_state), status: :ok
         end
       end
     end

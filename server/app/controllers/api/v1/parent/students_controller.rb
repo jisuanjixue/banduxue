@@ -4,7 +4,6 @@ module Api
       class StudentsController < BaseController
         # GET /api/v1/parent/students
         def index
-          Student.refresh_expired_statuses!
           today = Date.current
 
           bindings = current_user.parent_student_bindings
@@ -18,7 +17,6 @@ module Api
 
         # GET /api/v1/parent/students/:id
         def show
-          Student.refresh_expired_statuses!
           student, binding_record = find_bound_student_and_binding!(params[:id])
           return if performed?
 

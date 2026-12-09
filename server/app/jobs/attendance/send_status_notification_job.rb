@@ -72,14 +72,14 @@ module Attendance
       return nil if cfg.nil?
 
       operator_user = record.public_send(cfg[:user_attr])
-      operator_name = Attendance::Serializers.user_name(operator_user, fallback: "辅导老师") || "辅导老师"
+      operator_name = Attendance::DailyState.user_name(operator_user, fallback: "辅导老师") || "辅导老师"
       is_cross_group = record.public_send(cfg[:cross_group_attr])
       remark = is_cross_group ? "由#{operator_name}跨晚托组协同代管确认" : cfg[:default_remark]
 
       {
         student_name: record.student.nickname,
         status: cfg[:status_label],
-        time: Attendance::Serializers.format_time_label(record.public_send(cfg[:time_attr])),
+        time: Attendance::DailyState.format_time_label(record.public_send(cfg[:time_attr])),
         campus: record.campus.name,
         care_group: record.care_group.name,
         operator: operator_name,

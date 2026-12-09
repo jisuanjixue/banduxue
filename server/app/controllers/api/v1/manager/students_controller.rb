@@ -4,35 +4,13 @@ module Api
       class StudentsController < BaseController
         # GET /api/v1/manager/students
         def index
-          Student.refresh_expired_statuses!
-          today = Date.current
-
-          base_scope = Student.includes(:campus, :school_class, :care_group, :parent_student_bindings)
-          base_scope = base_scope.where(campus_id: params[:campus_id]) if params[:campus_id].present?
-          base_scope = base_scope.where(care_group_id: params[:care_group_id]) if params[:care_group_id].present?
-          base_scope = base_scope.where(school_class_id: params[:school_class_id]) if params[:school_class_id].present?
-
-          filtered = base_scope
-          if params[:lifecycle_status].present?
-            filtered = filtered.where(lifecycle_status: params[:lifecycle_status])
-          end
-          if ActiveModel::Type::Boolean.new.cast(params[:expiring_soon])
-            filtered = filtered.expiring_soon(today: today)
-          end
-
-          expiring_list = base_scope.expiring_soon(today: today).ordered
-
-          render json: {
-            students: filtered.ordered.map { |s| Students::Serializer.call(s, today: today) },
-            expiring_soon_students: expiring_list.map { |s| Students::Serializer.call(s, today: today) },
-            summary: {
-              total_count: base_scope.count,
-              in_care_count: base_scope.where(lifecycle_status: Student::IN_CARE).count,
-              expired_count: base_scope.where(lifecycle_status: Student::EXPIRED).count,
-              archived_count: base_scope.where(lifecycle_status: Student::ARCHIVED).count,
-              expiring_soon_count: expiring_list.size
-            }
-          }, status: :ok
+          render json: Students::ManagerIndexQuery.call(
+            campus_id: params[:campus_id],
+            care_group_id: params[:care_group_id],
+            school_class_id: params[:school_class_id],
+            lifecycle_status: params[:lifecycle_status],
+            expiring_soon: params[:expiring_soon]
+          ), status: :ok
         end
 
         # POST /api/v1/manager/students

@@ -26,17 +26,52 @@ class Student < ApplicationRecord
   validate :school_class_belongs_to_campus
   validate :care_group_belongs_to_campus
 
-  scope :ordered, -> { order(Arel.sql("CASE lifecycle_status WHEN 'in_care' THEN 0 WHEN 'expired' THEN 1 ELSE 2 END"), care_expires_on: :asc, id: :asc) }
-  scope :in_care, -> { where(lifecycle_status: IN_CARE) }
+  scope :ordered, ->(today: Date.current) {
+    order_sql = sanitize_sql_array([
+      "CASE WHEN lifecycle_status = ? THEN 2 WHEN lifecycle_status = ? AND care_expires_on >= ? THEN 0 ELSE 1 END",
+      ARCHIVED, IN_CARE, today
+    ])
+    order(Arel.sql(order_sql), care_expires_on: :asc, id: :asc)
+  }
+  scope :in_care, ->(today: Date.current) {
+    where(lifecycle_status: IN_CARE).where("care_expires_on >= ?", today)
+  }
+  scope :effectively_expired, ->(today: Date.current) {
+    where(lifecycle_status: EXPIRED).or(
+      where(lifecycle_status: IN_CARE).where("care_expires_on < ?", today)
+    )
+  }
+  scope :archived, -> { where(lifecycle_status: ARCHIVED) }
+  scope :by_effective_lifecycle, ->(status, today: Date.current) {
+    case status.to_s
+    when IN_CARE then in_care(today: today)
+    when EXPIRED then effectively_expired(today: today)
+    when ARCHIVED then archived
+    else none
+    end
+  }
   scope :expiring_soon, ->(today: Date.current) {
-    in_care.where(care_expires_on: today..(today + EXPIRING_SOON_WINDOW_DAYS.days))
+    in_care(today: today).where(care_expires_on: today..(today + EXPIRING_SOON_WINDOW_DAYS.days))
   }
 
-  # Idempotent sweep transitioning overdue in_care students to expired.
+  # Idempotent batch sweep persisted by the scheduled daily Students::ExpirySweepJob.
   def self.refresh_expired_statuses!(today: Date.current)
     where(lifecycle_status: IN_CARE)
       .where("care_expires_on < ?", today)
       .update_all(lifecycle_status: EXPIRED, updated_at: Time.current)
+  end
+
+  # Real-time effective lifecycle status: treats overdue in_care records as expired
+  # immediately without requiring table-wide UPDATE sweeps on read paths.
+  def effective_lifecycle_status(today: Date.current)
+    return ARCHIVED if lifecycle_status == ARCHIVED
+    return EXPIRED if care_expires_on.present? && care_expires_on < today
+
+    lifecycle_status
+  end
+
+  def in_care_on?(today: Date.current)
+    effective_lifecycle_status(today: today) == IN_CARE
   end
 
   def days_until_expiry(today: Date.current)
@@ -46,14 +81,14 @@ class Student < ApplicationRecord
   end
 
   def expiring_soon?(today: Date.current)
-    return false unless lifecycle_status == IN_CARE
+    return false unless in_care_on?(today: today)
 
     days = days_until_expiry(today: today)
     days.present? && days >= 0 && days <= EXPIRING_SOON_WINDOW_DAYS
   end
 
-  def lifecycle_label
-    case lifecycle_status
+  def lifecycle_label(today: Date.current)
+    case effective_lifecycle_status(today: today)
     when IN_CARE then "在托"
     when EXPIRED then "已到期"
     when ARCHIVED then "已归档"
@@ -80,7 +115,7 @@ class Student < ApplicationRecord
           errors.add(:care_expires_on, "续期天数需在 1 至 3650 天之间")
           raise ActiveRecord::RecordInvalid, self
         end
-        base_date = lifecycle_status == IN_CARE && care_expires_on >= today ? care_expires_on : today
+        base_date = in_care_on?(today: today) ? care_expires_on : today
         base_date + days.days
       end
 

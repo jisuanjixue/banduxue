@@ -6,7 +6,6 @@ module Api
       class StudentsController < Api::V1::Tutor::BaseController
         # GET /api/v1/tutor/students
         def index
-          Student.refresh_expired_statuses!
           today = Date.current
 
           if params[:campus_id].present?
@@ -22,7 +21,9 @@ module Api
 
           roster_scope = campus_students
           roster_scope = roster_scope.where(care_group_id: params[:care_group_id]) if params[:care_group_id].present?
-          roster_scope = roster_scope.where(lifecycle_status: params[:lifecycle_status]) if params[:lifecycle_status].present?
+          if params[:lifecycle_status].present?
+            roster_scope = roster_scope.by_effective_lifecycle(params[:lifecycle_status], today: today)
+          end
 
           responsible_group_ids = current_access.responsible_care_group_ids(
             campus_ids: params[:campus_id].presence
@@ -37,8 +38,8 @@ module Api
             end
 
           render json: {
-            students: roster_scope.ordered.map { |s| Students::Serializer.call(s, today: today) },
-            expiring_soon_students: alert_scope.ordered.map { |s| Students::Serializer.call(s, today: today) }
+            students: roster_scope.ordered(today: today).map { |s| Students::Serializer.call(s, today: today) },
+            expiring_soon_students: alert_scope.ordered(today: today).map { |s| Students::Serializer.call(s, today: today) }
           }, status: :ok
         end
       end

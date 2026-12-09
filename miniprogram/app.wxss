@@ -1,0 +1,219 @@
+/* ==========================================================================
+ * 伴读学微信小程序 — Variant A 全局设计 Token 与通用基础样式
+ * 护眼微绿底 #F4F7F4 · 纯白卡片 #FFFFFF · 松石墨绿 #146C54 · 暖琥珀 #B45309 · 朱砂红 #C83E37
+ * 严格遵循 >= 44px (88rpx) 触控热区、tabular-nums 等宽数字、>= 4.5:1 对比度
+ * ========================================================================== */
+
+page {
+  --paper-bg: #F4F7F4;
+  --surface: #FFFFFF;
+  --surface-subtle: #EFF4F0;
+  --forest-primary: #146C54;
+  --forest-hover: #0E523F;
+  --forest-soft: #E3F3ED;
+  --amber-warm: #B45309;
+  --amber-soft: #FEF3C7;
+  --amber-ink: #78350F;
+  --coral-mistake: #C83E37;
+  --coral-soft: #FEECEB;
+  --coral-ink: #8C221C;
+  --ink-strong: #16231D;
+  --ink-secondary: #43574E;
+  --ink-muted: #5F746A;
+  --border-subtle: #D5E0D9;
+  --border-strong: #B8C9BF;
+
+  --radius-sm: 16rpx;
+  --radius-md: 24rpx;
+  --radius-lg: 32rpx;
+  --radius-pill: 999rpx;
+
+  background-color: var(--paper-bg);
+  color: var(--ink-strong);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, sans-serif;
+  font-size: 30rpx;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+view,
+text,
+button,
+input {
+  box-sizing: border-box;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.page-shell {
+  min-height: 100vh;
+  background-color: var(--paper-bg);
+  display: flex;
+  flex-direction: column;
+}
+
+.page-content {
+  padding: 24rpx 24rpx calc(48rpx + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.page-content-with-tabbar {
+  padding: 24rpx 24rpx calc(156rpx + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.card {
+  background-color: var(--surface);
+  border: 2rpx solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 28rpx;
+}
+
+.card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+}
+
+.card-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+  line-height: 1.35;
+}
+
+.card-sub {
+  margin-top: 6rpx;
+  font-size: 26rpx;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 12rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tag-green {
+  background-color: var(--forest-soft);
+  color: var(--forest-primary);
+}
+
+.tag-amber {
+  background-color: var(--amber-soft);
+  color: var(--amber-ink);
+}
+
+.tag-red {
+  background-color: var(--coral-soft);
+  color: var(--coral-ink);
+}
+
+.tag-gray {
+  background-color: var(--surface-subtle);
+  color: var(--ink-secondary);
+}
+
+/* >= 44px (88rpx) 触控高度，按压不抖动 */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  min-height: 88rpx;
+  padding: 0 28rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid transparent;
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.btn::after {
+  border: none;
+}
+
+.btn-hover {
+  opacity: 0.86;
+}
+
+.btn-primary {
+  background-color: var(--forest-primary);
+  color: #FFFFFF;
+}
+
+.btn-secondary {
+  background-color: var(--surface);
+  color: var(--ink-strong);
+  border-color: var(--border-strong);
+}
+
+.btn-amber {
+  background-color: var(--amber-soft);
+  color: var(--amber-ink);
+  border-color: #F59E0B;
+}
+
+.btn-danger {
+  background-color: var(--coral-soft);
+  color: var(--coral-ink);
+  border-color: #F2B8B5;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.field-label {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+  margin-bottom: 10rpx;
+}
+
+.input-box {
+  width: 100%;
+  min-height: 88rpx;
+  padding: 0 22rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  font-size: 28rpx;
+  color: var(--ink-strong);
+}
+
+.inline-error {
+  margin-top: 12rpx;
+  padding: 16rpx 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--coral-soft);
+  color: var(--coral-ink);
+  font-size: 26rpx;
+  line-height: 1.45;
+}
+
+.inline-notice {
+  margin-top: 12rpx;
+  padding: 16rpx 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--forest-soft);
+  color: var(--forest-primary);
+  font-size: 26rpx;
+  line-height: 1.45;
+}

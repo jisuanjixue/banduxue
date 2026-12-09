@@ -1,0 +1,22 @@
+{
+  "miniprogramRoot": "./",
+  "projectname": "banduxue-miniprogram",
+  "description": "伴读学：小学生晚托家校互动与 AI 辅学微信小程序",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "libVersion": "3.7.10",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "useCompilerPlugins": ["typescript"],
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
+  },
+  "condition": {}
+}

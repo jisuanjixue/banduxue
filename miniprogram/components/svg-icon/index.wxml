@@ -1,0 +1,7 @@
+<image
+  class="svg-icon-img"
+  src="{{dataUri}}"
+  mode="aspectFit"
+  style="width: {{size}}rpx; height: {{size}}rpx;"
+  aria-hidden="true"
+/>

@@ -1,0 +1,101 @@
+<view class="page-shell">
+  <app-header title="切换角色视角" showBack="{{true}}" />
+
+  <view class="page-content">
+    <view wx:if="{{user}}" class="card">
+      <view class="card-header">
+        <view>
+          <text class="card-title">{{user.display_name}}</text>
+          <text class="card-sub num">绑定手机号：{{user.masked_phone}}</text>
+        </view>
+        <text class="tag tag-green">{{user.active_role_label}}</text>
+      </view>
+      <text class="summary-copy">
+        当前手机号已关联 {{user.available_roles.length}} 个可用视角。切换视角后将立即刷新底部导航与对应工作台权限。
+      </text>
+    </view>
+
+    <view wx:if="{{user}}" class="card">
+      <view class="card-header">
+        <view>
+          <text class="card-title">可用角色视角</text>
+          <text class="card-sub">一人身兼多职时无需退出账号，一键切换工作台</text>
+        </view>
+      </view>
+
+      <view class="role-list">
+        <view
+          wx:for="{{user.role_options}}"
+          wx:key="role"
+          class="role-option-card {{item.role === user.active_role ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-role="{{item.role}}"
+          bindtap="onSelectRole"
+        >
+          <view class="role-option-main">
+            <view class="role-option-title-row">
+              <text class="role-option-title">{{item.title}}</text>
+              <text
+                class="tag {{item.role === user.active_role ? 'tag-green' : 'tag-gray'}}"
+              >
+                {{item.role === user.active_role ? '当前生效' : '点击切换'}}
+              </text>
+            </view>
+            <text class="role-option-desc">{{item.description}}</text>
+          </view>
+          <svg-icon
+            name="{{item.role === user.active_role ? 'check' : 'chevronRight'}}"
+            color="{{item.role === user.active_role ? '#146C54' : '#5F746A'}}"
+            size="34"
+          />
+        </view>
+      </view>
+
+      <view wx:if="{{roleError}}" class="inline-error">
+        <text>{{roleError}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{user}}" class="card">
+      <view class="card-header">
+        <view>
+          <text class="card-title">个人展示称呼</text>
+          <text class="card-sub">保存时自动调用微信内容安全检测，违规词汇将被拦截</text>
+        </view>
+      </view>
+
+      <text class="field-label">展示称呼（如：李老师、乐乐妈妈）</text>
+      <input
+        class="input-box"
+        value="{{displayNameInput}}"
+        maxlength="24"
+        placeholder="请输入展示称呼"
+        bindinput="onDisplayNameInput"
+      />
+
+      <button
+        class="btn btn-primary btn-block save-btn"
+        hover-class="btn-hover"
+        disabled="{{savingProfile}}"
+        bindtap="onSaveProfile"
+      >
+        <text>{{savingProfile ? '正在检测并保存...' : '保存称呼'}}</text>
+      </button>
+
+      <view wx:if="{{profileError}}" class="inline-error">
+        <text>{{profileError}}</text>
+      </view>
+      <view wx:if="{{profileSuccess}}" class="inline-notice">
+        <text>{{profileSuccess}}</text>
+      </view>
+    </view>
+
+    <button
+      class="btn btn-danger btn-block"
+      hover-class="btn-hover"
+      bindtap="onLogout"
+    >
+      <text>退出当前登录账号</text>
+    </button>
+  </view>
+</view>

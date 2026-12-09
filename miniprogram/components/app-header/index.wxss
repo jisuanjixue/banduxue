@@ -1,0 +1,63 @@
+.header-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background-color: #FFFFFF;
+  border-bottom: 2rpx solid #D5E0D9;
+}
+
+.header-bar {
+  display: flex;
+  align-items: center;
+  padding-left: 20rpx;
+  gap: 16rpx;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.back-btn {
+  width: 88rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  min-height: 64rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid #D5E0D9;
+  background-color: #F4F7F4;
+}
+
+.role-pill-text {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #146C54;
+  white-space: nowrap;
+}
+
+.header-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.header-title {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #16231D;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

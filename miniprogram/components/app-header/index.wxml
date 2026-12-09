@@ -1,0 +1,30 @@
+<view class="header-shell" style="padding-top: {{statusBarHeight}}px;">
+  <view class="header-bar" style="height: {{navBarHeight}}px; padding-right: {{capsuleRightOffset}}px;">
+    <view class="header-left">
+      <view
+        wx:if="{{showBack}}"
+        class="back-btn"
+        hover-class="btn-hover"
+        bindtap="onTapBack"
+        aria-label="返回上一页"
+      >
+        <svg-icon name="chevronLeft" color="#16231D" size="40" />
+      </view>
+      <view
+        wx:elif="{{showRolePill}}"
+        class="role-pill"
+        hover-class="btn-hover"
+        bindtap="onTapRolePill"
+        aria-label="切换当前登录角色视角"
+      >
+        <text class="role-pill-text">{{roleLabel}}</text>
+        <svg-icon wx:if="{{canSwitchRoles}}" name="refresh" color="#146C54" size="26" />
+      </view>
+    </view>
+
+    <view class="header-title-wrap">
+      <text class="header-title">{{title}}</text>
+    </view>
+  </view>
+</view>
+<view style="height: {{totalHeight}}px;"></view>

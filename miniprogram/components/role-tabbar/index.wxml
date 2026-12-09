@@ -1,0 +1,17 @@
+<view wx:if="{{tabs.length > 0}}" class="tabbar-shell" role="navigation" aria-label="底部主导航">
+  <view
+    wx:for="{{tabs}}"
+    wx:key="key"
+    class="tabbar-item {{item.key === activeTab ? 'is-active' : ''}}"
+    hover-class="btn-hover"
+    data-key="{{item.key}}"
+    bindtap="onSelectTab"
+  >
+    <svg-icon
+      name="{{item.icon}}"
+      color="{{item.key === activeTab ? '#146C54' : '#5F746A'}}"
+      size="40"
+    />
+    <text class="tabbar-label">{{item.label}}</text>
+  </view>
+</view>

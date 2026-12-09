@@ -1,0 +1,13 @@
+{
+  "name": "banduxue-miniprogram",
+  "version": "0.1.0",
+  "private": true,
+  "description": "伴读学微信小程序客户端（Variant A 原生 WXML/WXSS/TypeScript）",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "miniprogram-api-typings": "^4.1.0",
+    "typescript": "^5.7.2"
+  }
+}

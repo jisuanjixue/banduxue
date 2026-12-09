@@ -1,0 +1,70 @@
+class User < ApplicationRecord
+  MANAGER = "manager"
+  TUTOR = "tutor"
+  PARENT = "parent"
+  GUEST = "guest"
+
+  ASSIGNABLE_ROLES = [ MANAGER, TUTOR, PARENT ].freeze
+  ALL_ROLES = [ MANAGER, TUTOR, PARENT, GUEST ].freeze
+
+  has_many :user_roles, dependent: :destroy
+  has_many :user_sessions, dependent: :destroy
+
+  before_validation :normalize_phone_number
+
+  validates :phone_number,
+    presence: true,
+    uniqueness: true,
+    format: { with: /\A1\d{10}\z/, message: "必须为有效 11 位大陆手机号" }
+  validates :active_role, inclusion: { in: ALL_ROLES }
+
+  # Returns the ordered list of perspectives this user can switch into.
+  # Unmatched users with no active internal/family roles default to ["guest"].
+  def available_roles
+    active_roles = user_roles.where(active: true).pluck(:role)
+    ordered = ASSIGNABLE_ROLES & active_roles
+    ordered.empty? ? [ GUEST ] : ordered
+  end
+
+  def holds_role?(role)
+    available_roles.include?(role.to_s)
+  end
+
+  def resolved_active_role
+    roles = available_roles
+    roles.include?(active_role) ? active_role : roles.first
+  end
+
+  # Grants the manager role automatically if this phone is configured in INITIAL_MANAGER_PHONES.
+  def sync_initial_manager_role!
+    preset_phones = Array(Rails.configuration.x.banduxue.initial_manager_phones).map(&:to_s)
+    return unless preset_phones.include?(phone_number)
+
+    role_record = user_roles.find_or_initialize_by(role: MANAGER)
+    role_record.active = true
+    role_record.save!
+  end
+
+  def masked_phone
+    return "" if phone_number.blank? || phone_number.length < 7
+
+    "#{phone_number[0, 3]}****#{phone_number[-4, 4]}"
+  end
+
+  def display_label
+    return display_name if display_name.present?
+
+    case resolved_active_role
+    when MANAGER then "校区店长"
+    when TUTOR then "辅导老师"
+    when PARENT then "学员家长"
+    else "访客家长"
+    end
+  end
+
+  private
+
+  def normalize_phone_number
+    self.phone_number = phone_number.to_s.strip.gsub(/\A\+?86/, "")
+  end
+end

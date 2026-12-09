@@ -1,0 +1,33 @@
+.tabbar-shell {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  align-items: stretch;
+  background-color: #FFFFFF;
+  border-top: 2rpx solid #D5E0D9;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabbar-item {
+  flex: 1;
+  min-height: 108rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  color: #5F746A;
+}
+
+.tabbar-item.is-active {
+  color: #146C54;
+}
+
+.tabbar-label {
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1.2;
+}

@@ -1,0 +1,6 @@
+{
+  "usingComponents": {
+    "app-header": "../../components/app-header/index",
+    "svg-icon": "../../components/svg-icon/index"
+  }
+}

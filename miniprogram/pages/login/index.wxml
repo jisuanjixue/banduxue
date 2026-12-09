@@ -1,0 +1,109 @@
+<view class="page-shell">
+  <app-header title="伴读学 · 登录与权限" />
+
+  <view class="page-content">
+    <view class="card hero-card">
+      <view class="brand-row">
+        <view class="brand-icon-wrap">
+          <svg-icon name="bookOpen" color="#146C54" size="44" />
+        </view>
+        <view class="brand-copy">
+          <text class="card-title">欢迎使用伴读学晚托小程序</text>
+          <text class="card-sub">自家校区晚托签到、作业完成记录、错题整理与成长档案</text>
+        </view>
+      </view>
+
+      <text class="intro-copy">
+        无需额外注册密码。授权微信绑定手机号后，系统自动识别您在本校区的身份（店长、辅导老师、家长）；未登记的新手机号将进入访客体验页。
+      </text>
+
+      <button
+        class="btn btn-primary btn-block"
+        hover-class="btn-hover"
+        open-type="getPhoneNumber"
+        disabled="{{loading}}"
+        bindgetphonenumber="onGetPhoneNumber"
+      >
+        <svg-icon name="shield" color="#FFFFFF" size="34" />
+        <text>{{loading ? '正在验证身份...' : '微信手机号一键登录'}}</text>
+      </button>
+
+      <view wx:if="{{errorMessage}}" class="inline-error">
+        <text>{{errorMessage}}</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-header">
+        <view>
+          <text class="card-title">隐私保护与合规保障</text>
+          <text class="card-sub">严格守护未成年人作业、错题与书写档案安全</text>
+        </view>
+        <text class="tag tag-green">私有存储</text>
+      </view>
+      <view class="guard-list">
+        <view class="guard-item">
+          <svg-icon name="check" color="#146C54" size="30" />
+          <text class="guard-text">所有作业与书写照片默认关闭公共读，仅向有权角色签发 15 分钟私有链接</text>
+        </view>
+        <view class="guard-item">
+          <svg-icon name="check" color="#146C54" size="30" />
+          <text class="guard-text">文字与图片上传均经过微信内容安全检测，不合规内容自动拦截不落库</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{enableDevMockLogin}}" class="card dev-card">
+      <view class="card-header">
+        <view>
+          <text class="card-title">本地联调快捷登录（模拟微信授权）</text>
+          <text class="card-sub">开发阶段配合 Rails FakeWechatAdapter 体验多角色登录与切换</text>
+        </view>
+        <text class="tag tag-amber">开发联调</text>
+      </view>
+
+      <view class="dev-btn-stack">
+        <button
+          class="btn btn-secondary btn-block"
+          hover-class="btn-hover"
+          disabled="{{loading}}"
+          data-phone="13800000001"
+          bindtap="onDevMockLogin"
+        >
+          <svg-icon name="building" color="#146C54" size="32" />
+          <text>王店长（店长 + 辅导老师 + 家长）</text>
+        </button>
+        <button
+          class="btn btn-secondary btn-block"
+          hover-class="btn-hover"
+          disabled="{{loading}}"
+          data-phone="13800000002"
+          bindtap="onDevMockLogin"
+        >
+          <svg-icon name="check" color="#146C54" size="32" />
+          <text>李辅导老师（辅导老师视角）</text>
+        </button>
+        <button
+          class="btn btn-secondary btn-block"
+          hover-class="btn-hover"
+          disabled="{{loading}}"
+          data-phone="13800000003"
+          bindtap="onDevMockLogin"
+        >
+          <svg-icon name="users" color="#146C54" size="32" />
+          <text>乐乐妈妈（已绑定家长视角）</text>
+        </button>
+        <button
+          class="btn btn-amber btn-block"
+          hover-class="btn-hover"
+          disabled="{{loading}}"
+          data-phone="13900009999"
+          bindtap="onDevMockLogin"
+        >
+          <svg-icon name="sparkles" color="#78350F" size="32" />
+          <text>未报名新手机号（访客体验视角）</text>
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

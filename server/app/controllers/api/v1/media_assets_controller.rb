@@ -37,6 +37,9 @@ module Api
 
       # GET /api/v1/media_assets/:id/signed_url
       def signed_url
+        require_active_role!(User::MANAGER, User::TUTOR, User::PARENT)
+        return if performed?
+
         asset = MediaAsset.find_by(id: params[:id])
         if asset.nil?
           return render_error(code: "not_found", message: "未找到对应的媒体资源", status: :not_found)

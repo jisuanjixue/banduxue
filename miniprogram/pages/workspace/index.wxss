@@ -1,9 +1,9 @@
 .switch-banner {
   margin-top: 12rpx;
   padding: 20rpx;
-  border-radius: 16rpx;
-  background-color: #FEF3C7;
-  border: 2rpx solid #F59E0B;
+  border-radius: var(--radius-sm);
+  background-color: var(--amber-soft);
+  border: 2rpx solid var(--amber-warm);
   display: flex;
   flex-direction: column;
   gap: 16rpx;
@@ -11,12 +11,12 @@
 
 .switch-banner-text {
   font-size: 25rpx;
-  color: #78350F;
+  color: var(--amber-ink);
   line-height: 1.5;
 }
 
 .switch-banner-btn {
-  background-color: #FFFFFF;
+  background-color: var(--surface);
 }
 
 .guest-hero {
@@ -27,6 +27,6 @@
 
 .section-copy {
   font-size: 27rpx;
-  color: #43574E;
+  color: var(--ink-secondary);
   line-height: 1.6;
 }

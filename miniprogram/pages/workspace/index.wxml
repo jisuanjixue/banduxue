@@ -55,23 +55,6 @@
       </button>
     </view>
 
-    <view wx:elif="{{activeTab === 'profile'}}" class="card">
-      <view class="card-header">
-        <view>
-          <text class="card-title">身份与视角管理</text>
-          <text class="card-sub">点击下方按钮进入完整切换视角与个人设置页</text>
-        </view>
-      </view>
-      <button
-        class="btn btn-primary btn-block"
-        hover-class="btn-hover"
-        bindtap="onOpenRoleSwitch"
-      >
-        <svg-icon name="refresh" color="#FFFFFF" size="32" />
-        <text>打开切换视角中心</text>
-      </button>
-    </view>
-
     <view wx:else class="card">
       <view class="card-header">
         <view>

@@ -25,12 +25,12 @@ App<BanduxueAppOption>({
       const capsuleRightOffset = Math.round(windowInfo.windowWidth - menuRect.left + 8);
 
       this.globalData.statusBarHeight = statusBarHeight;
-      this.globalData.navBarHeight = Math.max(44, navBarHeight);
+      this.globalData.navBarHeight = Math.max(48, navBarHeight);
       this.globalData.capsuleRightOffset = Math.max(96, capsuleRightOffset);
     } catch {
       // Safe fallback metrics for simulator or older base libraries
       this.globalData.statusBarHeight = 20;
-      this.globalData.navBarHeight = 44;
+      this.globalData.navBarHeight = 48;
       this.globalData.capsuleRightOffset = 96;
     }
 

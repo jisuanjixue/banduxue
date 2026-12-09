@@ -22,8 +22,10 @@ module Identity
       session = nil
       raw_token = nil
 
+      normalized_phone = User.normalize_phone(identity.fetch(:phone_number))
+
       ActiveRecord::Base.transaction do
-        user = User.find_or_initialize_by(phone_number: identity.fetch(:phone_number))
+        user = User.find_or_initialize_by(phone_number: normalized_phone)
         user.wechat_openid = identity[:openid] if identity[:openid].present?
         user.wechat_unionid = identity[:unionid] if identity[:unionid].present?
         user.save!

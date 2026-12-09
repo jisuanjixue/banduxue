@@ -86,16 +86,4 @@ class AuthorizationGuardsTest < ActionDispatch::IntegrationTest
     get "/api/v1/session", headers: auth_headers(token)
     assert_response :unauthorized
   end
-
-  private
-
-  def login_as_phone(phone_number)
-    code = "code_#{phone_number}"
-    WechatGateway.adapter.register_phone_code(phone_code: code, phone_number: phone_number)
-    post "/api/v1/auth/wechat_phone_login",
-      params: { login_code: "wx_#{phone_number}", phone_code: code },
-      as: :json
-    assert_response :ok
-    json_body.fetch("token")
-  end
 end

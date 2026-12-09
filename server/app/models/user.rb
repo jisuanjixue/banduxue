@@ -18,6 +18,10 @@ class User < ApplicationRecord
     format: { with: /\A1\d{10}\z/, message: "必须为有效 11 位大陆手机号" }
   validates :active_role, inclusion: { in: ALL_ROLES }
 
+  def self.normalize_phone(raw_phone)
+    raw_phone.to_s.strip.gsub(/\A\+?86/, "")
+  end
+
   # Returns the ordered list of perspectives this user can switch into.
   # Unmatched users with no active internal/family roles default to ["guest"].
   def available_roles
@@ -54,17 +58,12 @@ class User < ApplicationRecord
   def display_label
     return display_name if display_name.present?
 
-    case resolved_active_role
-    when MANAGER then "校区店长"
-    when TUTOR then "辅导老师"
-    when PARENT then "学员家长"
-    else "访客家长"
-    end
+    Identity::WorkspaceNavigation.for_role(resolved_active_role)[:default_display_name]
   end
 
   private
 
   def normalize_phone_number
-    self.phone_number = phone_number.to_s.strip.gsub(/\A\+?86/, "")
+    self.phone_number = self.class.normalize_phone(phone_number)
   end
 end

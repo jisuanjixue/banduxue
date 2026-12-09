@@ -2,6 +2,11 @@ module Security
   # Reusable UGC content safety guard backed by WechatGateway.
   # Must execute before any database persistence or cloud storage upload.
   class ContentModerationGuard
+    SCENE_PROFILE = 1
+    SCENE_COMMENT = 2
+    SCENE_FORUM = 3
+    SCENE_SOCIAL_LOG = 4
+
     class RejectedError < StandardError
       attr_reader :label
 
@@ -11,7 +16,7 @@ module Security
       end
     end
 
-    def self.verify_text!(content:, user:, scene: 2)
+    def self.verify_text!(content:, user:, scene: SCENE_COMMENT)
       text = content.to_s.strip
       return { safe: true } if text.empty?
 

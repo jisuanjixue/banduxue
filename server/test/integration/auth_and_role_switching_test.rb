@@ -30,6 +30,21 @@ class AuthAndRoleSwitchingTest < ActionDispatch::IntegrationTest
     assert_equal %w[督办看板 学员续期 试托线索 校区组织], tab_labels
   end
 
+  test "preset initial manager phone with +86 prefix still resolves manager role" do
+    WechatGateway.adapter.register_phone_code(
+      phone_code: "code_manager_cn",
+      phone_number: "+8613800000001"
+    )
+
+    post "/api/v1/auth/wechat_phone_login",
+      params: { login_code: "wx_login_mgr_cn", phone_code: "code_manager_cn" },
+      as: :json
+
+    assert_response :ok
+    assert_equal [ "manager" ], json_body.dig("user", "available_roles")
+    assert_equal "13800000001", json_body.dig("user", "phone_number")
+  end
+
   test "unrecognized phone defaults to guest perspective with zero bottom tabs" do
     WechatGateway.adapter.register_phone_code(
       phone_code: "code_guest_1",

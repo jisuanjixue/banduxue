@@ -57,7 +57,7 @@ Page({
       wx.reLaunch({ url: "/pages/workspace/index" });
     } catch (error) {
       const message =
-        error instanceof ApiRequestError
+        error instanceof ApiRequestError || error instanceof Error
           ? error.message
           : "登录遇到异常，请确认服务端运行后重试";
       this.setData({ errorMessage: message });
@@ -67,13 +67,23 @@ Page({
   },
 
   fetchWechatLoginCode(): Promise<string> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       wx.login({
         success: (res) => {
-          resolve(res.code || "wx_dev_login_code");
+          if (res.code) {
+            resolve(res.code);
+          } else if (ENV_CONFIG.enableDevMockLogin) {
+            resolve("wx_dev_login_code");
+          } else {
+            reject(new Error("未能获取微信登录凭证，请稍后重试"));
+          }
         },
         fail: () => {
-          resolve("wx_dev_login_code");
+          if (ENV_CONFIG.enableDevMockLogin) {
+            resolve("wx_dev_login_code");
+          } else {
+            reject(new Error("微信登录接口调用失败，请检查网络后重试"));
+          }
         }
       });
     });

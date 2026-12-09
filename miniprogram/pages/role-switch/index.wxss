@@ -1,6 +1,6 @@
 .summary-copy {
   font-size: 26rpx;
-  color: #43574E;
+  color: var(--ink-secondary);
   line-height: 1.5;
 }
 
@@ -14,8 +14,8 @@
   min-height: 112rpx;
   padding: 22rpx 24rpx;
   border-radius: 20rpx;
-  border: 2rpx solid #D5E0D9;
-  background-color: #FFFFFF;
+  border: 2rpx solid var(--border-subtle);
+  background-color: var(--surface);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -23,8 +23,8 @@
 }
 
 .role-option-card.is-active {
-  border-color: #146C54;
-  background-color: #E3F3ED;
+  border-color: var(--forest-primary);
+  background-color: var(--forest-soft);
 }
 
 .role-option-main {
@@ -44,12 +44,12 @@
 .role-option-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: #16231D;
+  color: var(--ink-strong);
 }
 
 .role-option-desc {
   font-size: 24rpx;
-  color: #43574E;
+  color: var(--ink-secondary);
   line-height: 1.45;
 }
 

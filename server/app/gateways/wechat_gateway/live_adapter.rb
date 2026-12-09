@@ -61,7 +61,7 @@ class WechatGateway
       }
       data = post_json("/wxa/msg_sec_check?access_token=#{token}", payload)
       suggest = data.dig("result", "suggest")
-      if data["errcode"].to_i == 0 && (suggest.nil? || suggest == "pass")
+      if data.key?("errcode") && data["errcode"] == 0 && suggest == "pass"
         { safe: true, label: "pass", detail: "ok" }
       else
         {
@@ -75,12 +75,13 @@ class WechatGateway
     def check_image_safety(bytes:, content_type:, filename:, openid:)
       token = fetch_mini_access_token
       boundary = "----BanduxueWechatBoundary#{SecureRandom.hex(8)}"
-      body = +""
-      body << "--#{boundary}\r\n"
-      body << "Content-Disposition: form-data; name=\"media\"; filename=\"#{filename}\"\r\n"
-      body << "Content-Type: #{content_type}\r\n\r\n"
+      safe_filename = filename.to_s.gsub(/["\r\n]/, "_")
+      body = "".b
+      body << "--#{boundary}\r\n".b
+      body << "Content-Disposition: form-data; name=\"media\"; filename=\"#{safe_filename}\"\r\n".b
+      body << "Content-Type: #{content_type}\r\n\r\n".b
       body << bytes.to_s.b
-      body << "\r\n--#{boundary}--\r\n"
+      body << "\r\n--#{boundary}--\r\n".b
 
       uri = URI("#{API_BASE}/wxa/img_sec_check?access_token=#{token}")
       req = Net::HTTP::Post.new(uri)
@@ -89,7 +90,7 @@ class WechatGateway
 
       res = execute_http(uri, req)
       data = JSON.parse(res.body)
-      if data["errcode"].to_i == 0
+      if data.key?("errcode") && data["errcode"] == 0
         { safe: true, label: "pass", detail: "ok" }
       else
         { safe: false, label: "risky_image", detail: data["errmsg"].presence || "图片内容未通过微信安全检测" }

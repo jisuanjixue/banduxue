@@ -6,8 +6,8 @@
   z-index: 100;
   display: flex;
   align-items: stretch;
-  background-color: #FFFFFF;
-  border-top: 2rpx solid #D5E0D9;
+  background-color: var(--surface, #FFFFFF);
+  border-top: 2rpx solid var(--border-subtle, #D5E0D9);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -19,11 +19,11 @@
   align-items: center;
   justify-content: center;
   gap: 6rpx;
-  color: #5F746A;
+  color: var(--ink-muted, #5F746A);
 }
 
 .tabbar-item.is-active {
-  color: #146C54;
+  color: var(--forest-primary, #146C54);
 }
 
 .tabbar-label {

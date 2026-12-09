@@ -45,5 +45,16 @@ module ActionDispatch
     def json_body
       JSON.parse(response.body)
     end
+
+    # Shared login helper at the HTTP seam for request integration tests.
+    def login_as_phone(phone_number)
+      code = "code_#{phone_number}"
+      WechatGateway.adapter.register_phone_code(phone_code: code, phone_number: phone_number)
+      post "/api/v1/auth/wechat_phone_login",
+        params: { login_code: "wx_#{phone_number}", phone_code: code },
+        as: :json
+      assert_response :ok
+      json_body.fetch("token")
+    end
   end
 end

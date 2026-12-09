@@ -29,6 +29,9 @@ Rails.application.configure do
   # Store uploaded files in private local disk storage during local development.
   config.active_storage.service = :local
 
+  # Use Solid Queue by default in development (overridable via ACTIVE_JOB_ADAPTER=inline).
+  config.active_job.queue_adapter = ENV.fetch("ACTIVE_JOB_ADAPTER", "solid_queue").to_sym
+
   # Default host for Active Storage signed URL generation in local development.
   config.action_controller.default_url_options = { host: "127.0.0.1", port: 3000 }
   Rails.application.routes.default_url_options = { host: "127.0.0.1", port: 3000 }

@@ -6,6 +6,7 @@ module Identity
       User::MANAGER => {
         role: User::MANAGER,
         title: "店长",
+        default_display_name: "校区店长",
         pill_label: "店长视角",
         description: "管理校区、日校班级、晚托组、学员续期与试托线索",
         default_tab: "dashboard",
@@ -19,6 +20,7 @@ module Identity
       User::TUTOR => {
         role: User::TUTOR,
         title: "辅导老师",
+        default_display_name: "辅导老师",
         pill_label: "老师视角",
         description: "接校签到、日校班级共享作业、30秒AI日报与错题巩固",
         default_tab: "roster",
@@ -32,6 +34,7 @@ module Identity
       User::PARENT => {
         role: User::PARENT,
         title: "家长",
+        default_display_name: "学员家长",
         pill_label: "家长视角",
         description: "查收每日学情日报、个人错题档案、习惯积分与邀请家人",
         default_tab: "daily",
@@ -45,6 +48,7 @@ module Identity
       User::GUEST => {
         role: User::GUEST,
         title: "访客",
+        default_display_name: "访客家长",
         pill_label: "访客体验",
         description: "未报名潜客体验页：免费2次拍照AI访客诊断与试托体验卡",
         default_tab: "guest_landing",

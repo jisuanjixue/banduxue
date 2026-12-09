@@ -33,7 +33,7 @@ module Api
         Security::ContentModerationGuard.verify_text!(
           content: display_name,
           user: current_user,
-          scene: 1
+          scene: Security::ContentModerationGuard::SCENE_PROFILE
         )
 
         current_user.update!(display_name: display_name)

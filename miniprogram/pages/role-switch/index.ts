@@ -1,5 +1,6 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { AuthStore } from "../../services/auth-store";
+import { loadAuthenticatedSession } from "../../services/session-loader";
 import { SessionUser, UserRoleKey } from "../../types/session";
 
 Page({
@@ -18,28 +19,23 @@ Page({
   },
 
   async loadSession() {
-    const cached = AuthStore.getSession();
-    if (!cached) {
-      wx.reLaunch({ url: "/pages/login/index" });
-      return;
-    }
-
-    this.setData({
-      user: cached.user,
-      displayNameInput: cached.user.display_name
-    });
-
     try {
-      const fresh = await ApiClient.fetchSession();
-      AuthStore.saveSession(fresh);
-      this.setData({
-        user: fresh.user,
-        displayNameInput: fresh.user.display_name
-      });
-    } catch (error) {
-      if (error instanceof ApiRequestError && error.statusCode === 401) {
-        wx.reLaunch({ url: "/pages/login/index" });
-      }
+      await loadAuthenticatedSession(
+        (cached) => {
+          this.setData({
+            user: cached.user,
+            displayNameInput: cached.user.display_name
+          });
+        },
+        (fresh) => {
+          this.setData({
+            user: fresh.user,
+            displayNameInput: fresh.user.display_name
+          });
+        }
+      );
+    } catch {
+      // Keep cached UI visible on transient network issues
     }
   },
 

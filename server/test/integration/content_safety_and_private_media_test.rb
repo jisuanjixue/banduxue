@@ -123,17 +123,10 @@ class ContentSafetyAndPrivateMediaTest < ActionDispatch::IntegrationTest
     # Unauthenticated request is rejected
     get "/api/v1/media_assets/#{asset_id}/signed_url"
     assert_response :unauthorized
-  end
 
-  private
-
-  def login_as_phone(phone_number)
-    code = "code_#{phone_number}"
-    WechatGateway.adapter.register_phone_code(phone_code: code, phone_number: phone_number)
-    post "/api/v1/auth/wechat_phone_login",
-      params: { login_code: "wx_#{phone_number}", phone_code: code },
-      as: :json
-    assert_response :ok
-    json_body.fetch("token")
+    # Guest requesting a nonexistent ID still receives 403 (no 404 enumeration leak)
+    get "/api/v1/media_assets/999999/signed_url", headers: auth_headers(guest_token)
+    assert_response :forbidden
+    assert_equal "guest_access_denied", json_body["code"]
   end
 end

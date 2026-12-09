@@ -1,3 +1,4 @@
+import { BanduxueAppOption } from "../../app";
 import { ENV_CONFIG } from "../../config/env";
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { loadAuthenticatedSession } from "../../services/session-loader";
@@ -36,13 +37,16 @@ Page({
     tutorExpiringStudents: [] as StudentItem[],
     parentStudents: [] as ParentStudentItem[],
     selectedParentStudentId: 0,
-    selectedParentStudent: null as ParentStudentItem | null,
+    headerTotalHeight: 68,
     activeShareInvitation: null as ParentInvitationIssued | null,
     enableDevMockLogin: ENV_CONFIG.enableDevMockLogin,
     workspaceError: ""
   },
 
   onShow() {
+    const app = getApp<BanduxueAppOption>();
+    const total = (app?.globalData?.statusBarHeight ?? 20) + (app?.globalData?.navBarHeight ?? 48);
+    this.setData({ headerTotalHeight: total });
     this.bootstrapWorkspace();
   },
 
@@ -67,8 +71,7 @@ Page({
           tutorStudents: tutorStudentsRes.students,
           tutorExpiringStudents: tutorStudentsRes.expiring_soon_students,
           parentStudents: [],
-          selectedParentStudentId: 0,
-          selectedParentStudent: null
+          selectedParentStudentId: 0
         });
       } else if (fresh.user.active_role === "parent") {
         const { students } = await ApiClient.fetchParentStudents();
@@ -77,7 +80,6 @@ Page({
         this.setData({
           parentStudents: students,
           selectedParentStudentId: selected ? selected.id : 0,
-          selectedParentStudent: selected,
           tutorCampuses: [],
           tutorStudents: [],
           tutorExpiringStudents: []
@@ -88,8 +90,7 @@ Page({
           tutorStudents: [],
           tutorExpiringStudents: [],
           parentStudents: [],
-          selectedParentStudentId: 0,
-          selectedParentStudent: null
+          selectedParentStudentId: 0
         });
       }
       this.setData({ workspaceError: "" });
@@ -147,14 +148,10 @@ Page({
 
   onSelectParentStudent(event: WechatMiniprogram.CustomEvent<{ studentId: number }>) {
     const id = Number(event.detail?.studentId || 0);
-    const found = this.data.parentStudents.find((s) => s.id === id) || null;
-    if (!found) {
+    if (!id) {
       return;
     }
-    this.setData({
-      selectedParentStudentId: found.id,
-      selectedParentStudent: found
-    });
+    this.setData({ selectedParentStudentId: id });
   },
 
   async onTutorInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {

@@ -18,6 +18,7 @@ export interface StudentItem {
   expiring_soon: boolean;
   archived_at: string | null;
   bound_parent_count: number;
+  max_parents: number;
   has_primary_parent: boolean;
 }
 

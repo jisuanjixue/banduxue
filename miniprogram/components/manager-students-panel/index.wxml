@@ -107,7 +107,7 @@
             {{item.school_class_name}} · {{item.care_group_name}}
           </text>
           <text class="card-sub num">
-            托管到期日：{{item.care_expires_on}} · 已绑家长 {{item.bound_parent_count}}/6
+            托管到期日：{{item.care_expires_on}} · 已绑家长 {{item.bound_parent_count}}/{{item.max_parents}}
           </text>
         </view>
 

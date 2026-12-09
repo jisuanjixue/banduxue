@@ -3,6 +3,28 @@ module Family
   module Serializers
     module_function
 
+    def invitation_preview(invitation:, eligibility:)
+      student = invitation.student
+      bound_count = eligibility[:bound_count]
+      remaining_quota = [ ParentStudentBinding::MAX_PARENTS_PER_STUDENT - bound_count, 0 ].max
+
+      {
+        valid: eligibility[:valid],
+        code: eligibility[:code],
+        reason: eligibility[:reason],
+        token: invitation.token,
+        invitation_type: invitation.invitation_type,
+        invitation_type_label: invitation.invitation_type == ParentBindingInvitation::PRIMARY_PARENT ? "首位主家长绑定邀请" : "邀请家人共同关注",
+        student_nickname: student.nickname,
+        student_grade: student.grade,
+        campus_name: student.campus.name,
+        bound_count: bound_count,
+        max_parents: ParentStudentBinding::MAX_PARENTS_PER_STUDENT,
+        remaining_quota: remaining_quota,
+        expires_at: invitation.expires_at.iso8601
+      }
+    end
+
     def invitation_issued(invitation)
       student = invitation.student
       bound_count = student.parent_student_bindings.count

@@ -23,6 +23,7 @@ module Students
         expiring_soon: student.expiring_soon?(today: today),
         archived_at: student.archived_at&.iso8601,
         bound_parent_count: bindings.size,
+        max_parents: ParentStudentBinding::MAX_PARENTS_PER_STUDENT,
         has_primary_parent: bindings.any?(&:is_primary)
       }
     end

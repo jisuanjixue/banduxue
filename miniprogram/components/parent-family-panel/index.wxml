@@ -52,7 +52,7 @@
         class="btn btn-secondary btn-block"
         disabled="{{true}}"
       >
-        <text>已达 {{maxParents}}/{{maxParents}} 人上限（可先移除协管家人后再邀请）</text>
+        <text class="num">已达 {{maxParents}}/{{maxParents}} 人上限（可先移除协管家人后再邀请）</text>
       </button>
       <button
         wx:else

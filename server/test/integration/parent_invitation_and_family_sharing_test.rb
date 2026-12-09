@@ -177,17 +177,15 @@ class ParentInvitationAndFamilySharingTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_equal "family_quota_reached", json_body["code"]
 
-    # 7th person attempting to accept is strictly rejected with family_quota_reached
-    extra_invitation = ParentBindingInvitation.create!(
-      student: @student_active,
-      issued_by_user: User.find_by!(phone_number: "13900004101"),
-      invitation_type: ParentBindingInvitation::FAMILY_MEMBER,
-      expires_at: 24.hours.from_now,
-      max_uses: 5
-    )
+    # 7th person clicking the SAME shared family invitation card receives family_quota_reached
+    get "/api/v1/parent_invitations/#{family_token}"
+    assert_response :ok
+    assert_equal false, json_body.dig("invitation", "valid")
+    assert_equal "family_quota_reached", json_body.dig("invitation", "code")
+
     seventh_token = login_as_phone("13900004109")
     assert_no_difference "ParentStudentBinding.count" do
-      post "/api/v1/parent_invitations/#{extra_invitation.token}/accept",
+      post "/api/v1/parent_invitations/#{family_token}/accept",
         params: { relation_label: "叔叔" },
         headers: auth_headers(seventh_token),
         as: :json

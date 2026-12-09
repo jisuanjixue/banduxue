@@ -9,10 +9,17 @@ Component({
     selectedStudentId: {
       type: Number,
       value: 0
-    },
-    selectedStudent: {
-      type: Object,
-      value: {} as Partial<ParentStudentItem>
+    }
+  },
+
+  data: {
+    selectedStudent: null as ParentStudentItem | null
+  },
+
+  observers: {
+    "students, selectedStudentId": function (students: ParentStudentItem[], selectedId: number) {
+      const found = (students || []).find((s) => s.id === selectedId) || null;
+      this.setData({ selectedStudent: found });
     }
   },
 

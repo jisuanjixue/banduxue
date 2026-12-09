@@ -73,43 +73,8 @@ module Family
       return { valid: false, reason: "邀请链接无效或不存在" } if invitation.nil?
 
       student = invitation.student
-      bound_count = student.parent_student_bindings.size
-      remaining_quota = [ MAX_PARENTS_PER_STUDENT - bound_count, 0 ].max
-
-      valid = true
-      reason = nil
-      if student.lifecycle_status == Student::ARCHIVED
-        valid = false
-        reason = "该学员档案已归档，无法继续绑定"
-      elsif invitation.expired?
-        valid = false
-        reason = "该绑定邀请已过期，请联系重新转发"
-      elsif invitation.revoked? || invitation.exhausted?
-        valid = false
-        reason = "该绑定邀请已使用完毕"
-      elsif invitation.invitation_type == ParentBindingInvitation::PRIMARY_PARENT &&
-          student.parent_student_bindings.any?(&:is_primary)
-        valid = false
-        reason = "该学员已完成首位主家长绑定"
-      elsif remaining_quota <= 0
-        valid = false
-        reason = "该学员已绑定满 #{MAX_PARENTS_PER_STUDENT} 位家长"
-      end
-
-      {
-        valid: valid,
-        reason: reason,
-        token: invitation.token,
-        invitation_type: invitation.invitation_type,
-        invitation_type_label: invitation.invitation_type == ParentBindingInvitation::PRIMARY_PARENT ? "首位主家长绑定邀请" : "邀请家人共同关注",
-        student_nickname: student.nickname,
-        student_grade: student.grade,
-        campus_name: student.campus.name,
-        bound_count: bound_count,
-        max_parents: MAX_PARENTS_PER_STUDENT,
-        remaining_quota: remaining_quota,
-        expires_at: invitation.expires_at.iso8601
-      }
+      eligibility = evaluate_eligibility(invitation: invitation, student: student)
+      Family::Serializers.invitation_preview(invitation: invitation, eligibility: eligibility)
     end
 
     def self.accept_invitation!(token:, user:, relation_label:, session: nil)
@@ -139,24 +104,18 @@ module Family
 
         existing_binding = student.parent_student_bindings.find_by(user_id: user.id)
         if existing_binding.present?
-          sync_parent_role_for!(user, promote_session: session)
+          sync_parent_role_for!(user, promote_session: session, switch_to_parent: true)
           result = { binding: existing_binding, already_bound: true, student: student }
           next
         end
 
-        unless invitation.usable?
-          raise InvitationUnavailableError.new("该绑定邀请已过期或已使用完毕", code: "invitation_unavailable")
-        end
-
-        if student.parent_student_bindings.count >= MAX_PARENTS_PER_STUDENT
-          raise QuotaExceededError.new("每位学员最多绑定 #{MAX_PARENTS_PER_STUDENT} 位家长，当前已达人数上限", code: "family_quota_reached")
+        eligibility = evaluate_eligibility(invitation: invitation, student: student)
+        unless eligibility[:valid]
+          error_class = eligibility[:code] == "family_quota_reached" ? QuotaExceededError : InvitationUnavailableError
+          raise error_class.new(eligibility[:reason], code: eligibility[:code])
         end
 
         is_primary = invitation.invitation_type == ParentBindingInvitation::PRIMARY_PARENT
-        if is_primary && student.parent_student_bindings.where(is_primary: true).exists?
-          raise InvitationUnavailableError.new("该学员已完成首位主家长绑定，请联系主家长邀请共享", code: "primary_parent_already_bound")
-        end
-
         binding_record = student.parent_student_bindings.create!(
           user: user,
           relation_label: cleaned_relation,
@@ -169,7 +128,7 @@ module Family
           used_at: Time.current
         )
 
-        sync_parent_role_for!(user, promote_session: session)
+        sync_parent_role_for!(user, promote_session: session, switch_to_parent: true)
         result = { binding: binding_record, already_bound: false, student: student }
       end
 
@@ -195,7 +154,7 @@ module Family
       student.parent_student_bindings.count
     end
 
-    def self.sync_parent_role_for!(user, promote_session: nil)
+    def self.sync_parent_role_for!(user, promote_session: nil, switch_to_parent: false)
       has_bindings = ParentStudentBinding.where(user_id: user.id).exists?
       role_record = user.user_roles.find_or_initialize_by(role: User::PARENT)
 
@@ -203,11 +162,11 @@ module Family
         role_record.active = true
         role_record.save!
 
-        if user.active_role == User::GUEST
-          user.update!(active_role: User::PARENT)
+        if switch_to_parent || user.active_role == User::GUEST
+          user.update!(active_role: User::PARENT) if user.active_role != User::PARENT
         end
-        if promote_session.present? && promote_session.active_role == User::GUEST
-          promote_session.update!(active_role: User::PARENT)
+        if promote_session.present? && (switch_to_parent || promote_session.active_role == User::GUEST)
+          promote_session.update!(active_role: User::PARENT) if promote_session.active_role != User::PARENT
         end
       elsif role_record.persisted?
         role_record.update!(active: false)
@@ -215,6 +174,36 @@ module Family
         user.update!(active_role: resolved) if user.active_role != resolved
       end
     end
+
+    # Single source of truth for invitation eligibility shared by preview and accept.
+    # Checks the 6-parent quota BEFORE exhaustion on family_member invites so a 7th
+    # relative clicking a shared card always receives `family_quota_reached`.
+    def self.evaluate_eligibility(invitation:, student:)
+      bound_count = student.parent_student_bindings.count
+      has_primary = student.parent_student_bindings.where(is_primary: true).exists?
+
+      if student.lifecycle_status == Student::ARCHIVED
+        return { valid: false, code: "student_archived", reason: "该学员档案已归档，无法继续绑定", bound_count: bound_count }
+      end
+      if invitation.revoked?
+        return { valid: false, code: "invitation_unavailable", reason: "该绑定邀请已失效", bound_count: bound_count }
+      end
+      if invitation.expired?
+        return { valid: false, code: "invitation_unavailable", reason: "该绑定邀请已过期，请联系重新转发", bound_count: bound_count }
+      end
+      if invitation.invitation_type == ParentBindingInvitation::PRIMARY_PARENT && has_primary
+        return { valid: false, code: "primary_parent_already_bound", reason: "该学员已完成首位主家长绑定，请联系主家长邀请共享", bound_count: bound_count }
+      end
+      if bound_count >= MAX_PARENTS_PER_STUDENT
+        return { valid: false, code: "family_quota_reached", reason: "每位学员最多绑定 #{MAX_PARENTS_PER_STUDENT} 位家长，当前已达人数上限", bound_count: bound_count }
+      end
+      if invitation.exhausted?
+        return { valid: false, code: "invitation_unavailable", reason: "该绑定邀请已使用完毕", bound_count: bound_count }
+      end
+
+      { valid: true, code: nil, reason: nil, bound_count: bound_count }
+    end
+    private_class_method :evaluate_eligibility
 
     def self.ensure_primary_parent!(student:, user:)
       is_primary = student.parent_student_bindings.where(user_id: user.id, is_primary: true).exists?

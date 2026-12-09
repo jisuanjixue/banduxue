@@ -1,6 +1,7 @@
 import { ENV_CONFIG } from "../../config/env";
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { AuthStore } from "../../services/auth-store";
+import { fetchWechatLoginCode } from "../../services/wechat-login";
 import { ParentInvitationPreview } from "../../types/family";
 
 interface PhoneNumberEventDetail {
@@ -110,7 +111,7 @@ Page({
   async loginAndAccept(phoneCode: string, relation: string) {
     this.setData({ submitting: true, errorMessage: "" });
     try {
-      const loginCode = await this.fetchLoginCode();
+      const loginCode = await fetchWechatLoginCode();
       const session = await ApiClient.loginWithWechatPhone(loginCode, phoneCode);
       AuthStore.saveSession(session);
       this.setData({ isAuthenticated: true });
@@ -135,35 +136,19 @@ Page({
       });
       wx.reLaunch({ url: "/pages/workspace/index" });
     } catch (error) {
-      const message =
-        error instanceof ApiRequestError ? error.message : "绑定失败，请稍后重试";
-      this.setData({ errorMessage: message });
+      if (error instanceof ApiRequestError && error.statusCode === 401) {
+        this.setData({
+          isAuthenticated: false,
+          errorMessage: "登录状态已过期，请重新授权微信手机号完成绑定"
+        });
+      } else {
+        const message =
+          error instanceof ApiRequestError ? error.message : "绑定失败，请稍后重试";
+        this.setData({ errorMessage: message });
+      }
     } finally {
       this.setData({ submitting: false });
     }
-  },
-
-  fetchLoginCode(): Promise<string> {
-    return new Promise((resolve, reject) => {
-      wx.login({
-        success: (res) => {
-          if (res.code) {
-            resolve(res.code);
-          } else if (ENV_CONFIG.enableDevMockLogin) {
-            resolve("wx_dev_invite_login");
-          } else {
-            reject(new Error("未能获取微信登录凭证"));
-          }
-        },
-        fail: () => {
-          if (ENV_CONFIG.enableDevMockLogin) {
-            resolve("wx_dev_invite_login");
-          } else {
-            reject(new Error("微信登录接口调用失败"));
-          }
-        }
-      });
-    });
   },
 
   onGoHome() {

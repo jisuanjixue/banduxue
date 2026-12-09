@@ -7,6 +7,19 @@
     bind:roleswitch="onOpenRoleSwitch"
   />
 
+  <!-- 家长端各 Tab 顶部固定紧凑多学员横向切换胶囊栏 -->
+  <view
+    wx:if="{{activeRole === 'parent' && parentStudents.length > 0}}"
+    class="sticky-child-bar"
+    style="top: {{headerTotalHeight}}px;"
+  >
+    <parent-child-switcher
+      students="{{parentStudents}}"
+      selectedStudentId="{{selectedParentStudentId}}"
+      bind:select="onSelectParentStudent"
+    />
+  </view>
+
   <view class="{{tabs.length > 0 ? 'page-content-with-tabbar' : 'page-content'}}">
     <view wx:if="{{user}}" class="card">
       <view class="card-header">
@@ -33,15 +46,6 @@
         </button>
       </view>
     </view>
-
-    <!-- 家长端各 Tab 顶部固定紧凑多学员横向切换胶囊栏 -->
-    <parent-child-switcher
-      wx:if="{{activeRole === 'parent'}}"
-      students="{{parentStudents}}"
-      selectedStudentId="{{selectedParentStudentId}}"
-      selectedStudent="{{selectedParentStudent}}"
-      bind:select="onSelectParentStudent"
-    />
 
     <view wx:if="{{activeRole === 'guest'}}" class="card guest-hero">
       <view class="card-header">
@@ -153,7 +157,7 @@
               {{item.school_class_name}} · {{item.care_group_name}}
             </text>
             <text class="card-sub num">
-              托管到期日：{{item.care_expires_on}} · 已绑家长 {{item.bound_parent_count}}/6
+              托管到期日：{{item.care_expires_on}} · 已绑家长 {{item.bound_parent_count}}/{{item.max_parents}}
             </text>
             <button
               wx:if="{{!item.has_primary_parent && item.lifecycle_status !== 'archived'}}"

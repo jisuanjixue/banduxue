@@ -1,3 +1,10 @@
+.sticky-child-bar {
+  position: sticky;
+  z-index: 80;
+  padding: 16rpx 24rpx 0;
+  background-color: var(--paper-bg);
+}
+
 .switch-banner {
   margin-top: 12rpx;
   padding: 20rpx;

@@ -166,6 +166,28 @@ class TutorWhitelistAndAccessTest < ActionDispatch::IntegrationTest
     assert_equal @campus_a.id, json_body["campuses"].first["id"]
   end
 
+  test "tutor organization includes lead_tutor_user care groups even when tutor assignment care_group_id is nil" do
+    assignment = Organization::TutorWhitelistManager.create!(
+      campus: @campus_a,
+      tutor_name: "主教林老师",
+      phone_number: "13800002088",
+      care_group: nil
+    )
+    @group_a2.update!(lead_tutor_user: assignment.user)
+
+    tutor_token = login_as_phone("13800002088")
+    get "/api/v1/tutor/organization", headers: auth_headers(tutor_token)
+    assert_response :ok
+    assert_equal @group_a2.id, json_body["primary_care_group_id"]
+    assert_equal [ @group_a2.id ], json_body["assigned_care_group_ids"]
+
+    groups = json_body["campuses"].first["care_groups"]
+    lead_group = groups.find { |g| g["id"] == @group_a2.id }
+    other_group = groups.find { |g| g["id"] == @group_a1.id }
+    assert_equal true, lead_group["is_primary"]
+    assert_equal false, other_group["is_primary"]
+  end
+
   test "non-manager roles cannot list, create, or modify tutor whitelist" do
     existing = Organization::TutorWhitelistManager.create!(
       campus: @campus_a,

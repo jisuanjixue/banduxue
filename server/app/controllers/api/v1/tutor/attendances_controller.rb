@@ -3,10 +3,7 @@ module Api
     module Tutor
       # Daily attendance roster ("接校日报") and single/batch check-in & check-out
       # actions with same-campus cross-group collaborative coverage and audit trail.
-      class AttendancesController < Api::V1::BaseController
-        before_action :authenticate_user!
-        before_action :require_tutor_role!
-
+      class AttendancesController < Api::V1::Tutor::BaseController
         rescue_from Attendance::DomainError do |error|
           render_error(code: error.code, message: error.message, status: error.http_status)
         end
@@ -15,6 +12,7 @@ module Api
         def index
           payload = Attendance::TutorRosterQuery.call(
             user: current_user,
+            access: current_access,
             care_group_id: params[:care_group_id],
             date: params[:date]
           )
@@ -26,6 +24,7 @@ module Api
           ids, is_batch = extract_target_students
           result = Attendance::CheckInOutService.check_in!(
             user: current_user,
+            access: current_access,
             student_ids: ids,
             batch: is_batch,
             attendance_date: params[:attendance_date]
@@ -38,6 +37,7 @@ module Api
           ids, is_batch = extract_target_students
           result = Attendance::CheckInOutService.check_out!(
             user: current_user,
+            access: current_access,
             student_ids: ids,
             batch: is_batch,
             attendance_date: params[:attendance_date]
@@ -46,10 +46,6 @@ module Api
         end
 
         private
-
-        def require_tutor_role!
-          require_active_role!(User::TUTOR)
-        end
 
         def extract_target_students
           if params[:student_ids].is_a?(Array)

@@ -5,6 +5,10 @@ module Api
 
       attr_reader :current_session, :current_user
 
+      rescue_from Access::DeniedError do |error|
+        render_error(code: error.code, message: error.message, status: error.http_status)
+      end
+
       private
 
       def authenticate_user!
@@ -28,6 +32,10 @@ module Api
         # so role revocations take effect immediately on the next request.
         role = @current_session.active_role
         @current_user.holds_role?(role) ? role : @current_user.resolved_active_role
+      end
+
+      def current_access
+        @current_access ||= Access::Scope.new(user: current_user, active_role: current_active_role)
       end
 
       def require_active_role!(*allowed_roles)

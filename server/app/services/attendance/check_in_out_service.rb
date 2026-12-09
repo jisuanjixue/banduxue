@@ -3,10 +3,11 @@ module Attendance
   # transitions for a Tutor, enforcing campus boundaries, in_care lifecycle,
   # leave-status guards, cross-group operator audit, and post-commit notifications.
   class CheckInOutService
-    def self.check_in!(user:, student_ids:, batch:, attendance_date: nil, today: Date.current)
+    def self.check_in!(user:, student_ids:, batch:, access: nil, attendance_date: nil, today: Date.current)
       execute!(
         action: AttendanceRecord::ARRIVED,
         user: user,
+        access: access,
         student_ids: student_ids,
         batch: batch,
         attendance_date: attendance_date,
@@ -14,10 +15,11 @@ module Attendance
       )
     end
 
-    def self.check_out!(user:, student_ids:, batch:, attendance_date: nil, today: Date.current)
+    def self.check_out!(user:, student_ids:, batch:, access: nil, attendance_date: nil, today: Date.current)
       execute!(
         action: AttendanceRecord::DEPARTED,
         user: user,
+        access: access,
         student_ids: student_ids,
         batch: batch,
         attendance_date: attendance_date,
@@ -25,7 +27,7 @@ module Attendance
       )
     end
 
-    def self.execute!(action:, user:, student_ids:, batch:, attendance_date:, today:)
+    def self.execute!(action:, user:, access:, student_ids:, batch:, attendance_date:, today:)
       Student.refresh_expired_statuses!(today: today)
       target_date = Attendance::DateParser.parse!(attendance_date, default: today)
 
@@ -37,7 +39,7 @@ module Attendance
         )
       end
 
-      scope = Attendance::TutorScope.new(user)
+      scope = access || Access::Scope.new(user: user, active_role: User::TUTOR)
       students = Student.includes(:campus, :school_class, :care_group, :parent_student_bindings)
         .where(id: ids)
         .order(:id)
@@ -52,12 +54,8 @@ module Attendance
       end
 
       # Hard security guard: strictly forbid cross-campus attendance operations.
-      if students.any? { |s| !scope.campus_allowed?(s.campus_id) }
-        raise Attendance::DomainError.new(
-          code: "campus_access_denied",
-          message: "严禁跨校区操作其他校区学员的出勤记录",
-          http_status: :forbidden
-        )
+      students.each do |student|
+        scope.authorize_student!(student, message: "严禁跨校区操作其他校区学员的出勤记录")
       end
 
       # Hard lifecycle guard: expired or archived students cannot receive attendance writes.

@@ -1,0 +1,254 @@
+module Access
+  # Single deep authorization module for Manager, Tutor, Parent, and Guest perspectives.
+  # Hides TutorAssignment, CareGroup#lead_tutor_user_id, ParentStudentBinding, and MediaAsset
+  # privacy rules behind one small interface so every controller, domain module, and upload path
+  # enforces identical Campus, CareGroup, Student, and Media invariants.
+  class Scope
+    attr_reader :user, :active_role
+
+    def initialize(user:, active_role:)
+      @user = user
+      @active_role = active_role.to_s
+    end
+
+    def manager?
+      active_role == User::MANAGER
+    end
+
+    def tutor?
+      active_role == User::TUTOR
+    end
+
+    def parent?
+      active_role == User::PARENT
+    end
+
+    # Authoritative Campus IDs accessible under the active role.
+    def allowed_campus_ids
+      return @allowed_campus_ids if defined?(@allowed_campus_ids)
+
+      @allowed_campus_ids =
+        if user.nil?
+          []
+        elsif manager?
+          Campus.pluck(:id)
+        elsif tutor?
+          active_tutor_assignments.map(&:campus_id).uniq
+        elsif parent?
+          Student.where(id: bound_student_ids).distinct.pluck(:campus_id)
+        else
+          []
+        end
+    end
+
+    # Authoritative CareGroup IDs directly led or assigned to a Tutor (within active campuses).
+    # Always computes the union of active TutorAssignment#care_group_id and CareGroup#lead_tutor_user_id.
+    def responsible_care_group_ids(campus_ids: nil)
+      return [] unless tutor? && user.present?
+
+      target_campus_ids =
+        if campus_ids.present?
+          Array(campus_ids).map(&:to_i) & allowed_campus_ids
+        else
+          allowed_campus_ids
+        end
+      return [] if target_campus_ids.empty?
+
+      assigned_ids = active_tutor_assignments
+        .select { |assignment| target_campus_ids.include?(assignment.campus_id) }
+        .filter_map(&:care_group_id)
+      lead_ids = CareGroup
+        .where(campus_id: target_campus_ids, lead_tutor_user_id: user.id)
+        .pluck(:id)
+
+      (assigned_ids + lead_ids).uniq
+    end
+
+    def bound_student_ids
+      return @bound_student_ids if defined?(@bound_student_ids)
+
+      @bound_student_ids =
+        if parent? && user.present?
+          user.parent_student_bindings.pluck(:student_id).uniq
+        else
+          []
+        end
+    end
+
+    def campuses
+      return Campus.ordered if manager?
+      return Campus.none if allowed_campus_ids.empty?
+
+      Campus.where(id: allowed_campus_ids).ordered
+    end
+
+    def available_care_groups
+      return CareGroup.includes(:campus).ordered if manager?
+      return CareGroup.none if allowed_campus_ids.empty?
+
+      CareGroup.includes(:campus).where(campus_id: allowed_campus_ids).ordered
+    end
+
+    def students
+      return Student.all if manager?
+      return Student.where(campus_id: allowed_campus_ids) if tutor?
+      return Student.where(id: bound_student_ids) if parent?
+
+      Student.none
+    end
+
+    def campus_allowed?(campus_id)
+      return false if campus_id.blank?
+      return true if manager?
+
+      allowed_campus_ids.include?(campus_id.to_i)
+    end
+
+    def own_care_group?(care_group_id)
+      return false if care_group_id.blank?
+
+      responsible_care_group_ids.include?(care_group_id.to_i)
+    end
+
+    def student_accessible?(student)
+      return false if student.nil? || user.nil?
+
+      if manager?
+        true
+      elsif tutor?
+        campus_allowed?(student.campus_id)
+      elsif parent?
+        bound_student_ids.include?(student.id)
+      else
+        false
+      end
+    end
+
+    def media_accessible?(media_asset)
+      return false if media_asset.nil? || user.nil? || active_role.blank?
+
+      if manager?
+        true
+      elsif tutor?
+        scoped_campus_id = media_asset.campus_id || media_asset.student&.campus_id
+        if scoped_campus_id.present?
+          campus_allowed?(scoped_campus_id)
+        else
+          # Fail-closed for unscoped legacy media: only uploader/owner may read.
+          media_asset.uploaded_by_id == user.id || media_asset.owner_user_id == user.id
+        end
+      elsif parent?
+        if media_asset.student_id.present?
+          bound_student_ids.include?(media_asset.student_id)
+        else
+          media_asset.owner_user_id == user.id || media_asset.uploaded_by_id == user.id
+        end
+      else
+        false
+      end
+    end
+
+    def authorize_campus!(campus_id, message: "当前辅导老师无权查看或操作该校区的数据")
+      return true if campus_allowed?(campus_id)
+
+      raise Access::DeniedError.new(code: "campus_access_denied", message: message)
+    end
+
+    def authorize_care_group!(care_group_id)
+      group = CareGroup.includes(:campus).find_by(id: care_group_id)
+      if group.nil? || !campus_allowed?(group.campus_id)
+        raise Access::DeniedError.new(
+          code: "campus_access_denied",
+          message: "当前辅导老师无权查看或代管其他校区的晚托组"
+        )
+      end
+
+      group
+    end
+
+    def authorize_student!(student, message: nil)
+      return true if student_accessible?(student)
+
+      if tutor?
+        raise Access::DeniedError.new(
+          code: "campus_access_denied",
+          message: message || "严禁跨校区操作其他校区学员的数据"
+        )
+      elsif parent?
+        raise Access::DeniedError.new(
+          code: "student_access_denied",
+          message: message || "当前家长账号未绑定该学员，无权访问其档案"
+        )
+      elsif active_role == User::GUEST
+        raise Access::DeniedError.new(
+          code: "guest_access_denied",
+          message: message || "当前为访客视角，暂无权访问校区内部学员数据"
+        )
+      else
+        raise Access::DeniedError.new(
+          code: "forbidden_role",
+          message: message || "当前视角无权访问该学员档案"
+        )
+      end
+    end
+
+    def authorize_staff_student!(student, message: "辅导老师仅可为所属校区学员执行该操作")
+      if manager?
+        true
+      elsif tutor?
+        return true if campus_allowed?(student.campus_id)
+
+        raise Access::DeniedError.new(code: "campus_access_denied", message: message)
+      else
+        raise Access::DeniedError.new(
+          code: "forbidden_role",
+          message: "仅店长或所属校区辅导老师可执行该操作"
+        )
+      end
+    end
+
+    def authorize_parent_student_binding!(student_id)
+      unless parent? && user.present?
+        raise Access::DeniedError.new(
+          code: "forbidden_role",
+          message: "当前视角无权执行家长端操作"
+        )
+      end
+
+      binding_record = user.parent_student_bindings
+        .includes(student: [ :campus, :school_class, :care_group, :parent_student_bindings ])
+        .find_by(student_id: student_id)
+
+      if binding_record.nil?
+        raise Access::DeniedError.new(
+          code: "student_access_denied",
+          message: "当前家长账号未绑定该学员，无权查看其档案"
+        )
+      end
+
+      [ binding_record.student, binding_record ]
+    end
+
+    def authorize_media!(media_asset)
+      return true if media_accessible?(media_asset)
+
+      raise Access::DeniedError.new(
+        code: "media_access_denied",
+        message: "当前账号视角无权查看该隐私媒体文件"
+      )
+    end
+
+    private
+
+    def active_tutor_assignments
+      return @active_tutor_assignments if defined?(@active_tutor_assignments)
+
+      @active_tutor_assignments =
+        if tutor? && user.present?
+          user.tutor_assignments.active.ordered.to_a
+        else
+          []
+        end
+    end
+  end
+end

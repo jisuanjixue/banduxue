@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -112,7 +112,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
     t.string "moderation_status", default: "approved", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "student_id"
+    t.bigint "campus_id"
+    t.index ["campus_id"], name: "index_media_assets_on_campus_id"
     t.index ["owner_user_id"], name: "index_media_assets_on_owner_user_id"
+    t.index ["student_id"], name: "index_media_assets_on_student_id"
     t.index ["uploaded_by_id"], name: "index_media_assets_on_uploaded_by_id"
   end
 
@@ -243,6 +247,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
   add_foreign_key "leave_requests", "students"
   add_foreign_key "leave_requests", "users", column: "cancelled_by_user_id"
   add_foreign_key "leave_requests", "users", column: "requested_by_user_id"
+  add_foreign_key "media_assets", "campuses"
+  add_foreign_key "media_assets", "students"
   add_foreign_key "media_assets", "users", column: "owner_user_id"
   add_foreign_key "media_assets", "users", column: "uploaded_by_id"
   add_foreign_key "parent_binding_invitations", "students"

@@ -5,10 +5,10 @@ module Attendance
   # - Strictly blocks cross-campus care groups
   # - Excludes expired and archived students from daily check-in cards
   class TutorRosterQuery
-    def self.call(user:, care_group_id: nil, date: nil, today: Date.current)
+    def self.call(user:, access: nil, care_group_id: nil, date: nil, today: Date.current)
       Student.refresh_expired_statuses!(today: today)
       target_date = Attendance::DateParser.parse!(date, default: today)
-      scope = Attendance::TutorScope.new(user)
+      scope = access || Access::Scope.new(user: user, active_role: User::TUTOR)
       available_groups = scope.available_care_groups.to_a
 
       selected_group = resolve_selected_group!(
@@ -91,19 +91,9 @@ module Attendance
     end
 
     def self.resolve_selected_group!(scope:, available_groups:, requested_group_id:)
-      if requested_group_id.present?
-        group = CareGroup.includes(:campus).find_by(id: requested_group_id)
-        if group.nil? || !scope.campus_allowed?(group.campus_id)
-          raise Attendance::DomainError.new(
-            code: "campus_access_denied",
-            message: "当前辅导老师无权查看或代管其他校区的晚托组",
-            http_status: :forbidden
-          )
-        end
-        return group
-      end
+      return scope.authorize_care_group!(requested_group_id) if requested_group_id.present?
 
-      default_id = scope.responsible_group_ids.first
+      default_id = scope.responsible_care_group_ids.first
       available_groups.find { |g| g.id == default_id } || available_groups.first
     end
     private_class_method :resolve_selected_group!

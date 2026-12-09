@@ -19,14 +19,10 @@ module Family
     class InvitationUnavailableError < Error; end
 
     def self.issue_primary_invitation!(student:, issuer:, issuer_role:)
-      if issuer_role.to_s == User::TUTOR
-        allowed = issuer.tutor_assignments.active.where(campus_id: student.campus_id).exists?
-        unless allowed
-          raise ForbiddenError.new("辅导老师仅可为所属校区学员签发家长绑定邀请", code: "campus_access_denied")
-        end
-      elsif issuer_role.to_s != User::MANAGER
-        raise ForbiddenError.new("仅店长或所属校区辅导老师可签发首位家长绑定邀请", code: "forbidden_role")
-      end
+      Access::Scope.new(user: issuer, active_role: issuer_role).authorize_staff_student!(
+        student,
+        message: "辅导老师仅可为所属校区学员签发家长绑定邀请"
+      )
 
       if student.lifecycle_status == Student::ARCHIVED
         raise InvitationUnavailableError.new("已归档学员暂不支持签发绑定邀请", code: "student_archived")

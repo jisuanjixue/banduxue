@@ -1,0 +1,375 @@
+import { ApiClient, ApiRequestError } from "../../services/api";
+import { DailyReportRecord, StaffDailyReportPayload } from "../../types/daily-report";
+import { buildDailyReportSharePayload } from "../../types/share";
+import { formatIsoDate } from "../../utils/date";
+
+Component({
+  properties: {
+    visible: {
+      type: Boolean,
+      value: false
+    },
+    studentId: {
+      type: Number,
+      value: 0
+    },
+    reportDate: {
+      type: String,
+      value: ""
+    }
+  },
+
+  data: {
+    loading: false,
+    busy: false,
+    generating: false,
+    sending: false,
+    recording: false,
+    recordSeconds: 0,
+    workspace: null as StaffDailyReportPayload | null,
+    report: null as DailyReportRecord | null,
+    tutorNotes: "",
+    aiHighlight: "",
+    aiDetail: "",
+    aiAdvice: "",
+    noticeMessage: "",
+    errorMessage: ""
+  },
+
+  lifetimes: {
+    detached() {
+      this.cleanupRecorder();
+    }
+  },
+
+  observers: {
+    "visible, studentId"(visible: boolean, studentId: number) {
+      if (visible && studentId > 0) {
+        this.loadWorkspace();
+      } else if (!visible) {
+        this.cleanupRecorder();
+      }
+    }
+  },
+
+  methods: {
+    effectiveDate(): string {
+      return this.properties.reportDate || formatIsoDate(new Date());
+    },
+
+    cleanupRecorder() {
+      const self = this as unknown as {
+        _recTick?: number;
+        _recorder?: WechatMiniprogram.RecorderManager;
+      };
+      if (self._recTick) {
+        clearInterval(self._recTick);
+        self._recTick = undefined;
+      }
+      if (this.data.recording && self._recorder) {
+        try {
+          self._recorder.stop();
+        } catch (_err) {
+          // Ignore recorder already-stopped errors on unmount
+        }
+      }
+      this.setData({ recording: false, recordSeconds: 0 });
+    },
+
+    async loadWorkspace() {
+      const studentId = this.properties.studentId;
+      if (!studentId) {
+        return;
+      }
+      this.setData({ loading: true, errorMessage: "", noticeMessage: "" });
+      try {
+        const payload = await ApiClient.fetchStaffDailyReport(studentId, this.effectiveDate());
+        this.applyWorkspace(payload);
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "加载日报工作台失败"
+        });
+      } finally {
+        this.setData({ loading: false });
+      }
+    },
+
+    applyWorkspace(payload: StaffDailyReportPayload) {
+      const rep = payload.daily_report;
+      this.setData({
+        workspace: payload,
+        report: rep,
+        tutorNotes: rep.tutor_notes || "",
+        aiHighlight: rep.ai_highlight || "",
+        aiDetail: rep.ai_detail || "",
+        aiAdvice: rep.ai_advice || ""
+      });
+    },
+
+    onStopPropagation() {
+      // Keep taps inside the drawer from dismissing the backdrop
+    },
+
+    onClose() {
+      this.cleanupRecorder();
+      this.triggerEvent("close");
+    },
+
+    onTutorNotesInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      this.setData({ tutorNotes: event.detail?.value || "", errorMessage: "" });
+    },
+
+    onHighlightInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      this.setData({ aiHighlight: event.detail?.value || "", errorMessage: "" });
+    },
+
+    onDetailInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      this.setData({ aiDetail: event.detail?.value || "", errorMessage: "" });
+    },
+
+    onAdviceInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
+      this.setData({ aiAdvice: event.detail?.value || "", errorMessage: "" });
+    },
+
+    onPreviewPhoto(event: WechatMiniprogram.BaseEvent) {
+      const current = String(event.currentTarget.dataset.url || "");
+      const urls = (this.data.report?.photos || [])
+        .map((p) => p.signed_url || "")
+        .filter((u) => u.length > 0);
+      if (!current || urls.length === 0) {
+        return;
+      }
+      wx.previewImage({ current, urls });
+    },
+
+    onAddPhoto() {
+      const studentId = this.properties.studentId;
+      if (!studentId || this.data.busy) {
+        return;
+      }
+
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ["image"],
+        sourceType: ["camera", "album"],
+        sizeType: ["compressed"],
+        success: async (res) => {
+          const tempFilePath = res.tempFiles?.[0]?.tempFilePath;
+          if (!tempFilePath) {
+            return;
+          }
+          this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
+          try {
+            const payload = await ApiClient.uploadDailyReportPhoto(studentId, {
+              report_date: this.effectiveDate(),
+              filePath: tempFilePath
+            });
+            this.applyWorkspace(payload);
+            this.setData({ noticeMessage: "作业照片已加密保存，可按需点亮“设为书写样本”或“含错题”。" });
+            this.triggerEvent("updated");
+          } catch (error) {
+            this.setData({
+              errorMessage: error instanceof ApiRequestError ? error.message : "上传照片失败，请重试"
+            });
+          } finally {
+            this.setData({ busy: false });
+          }
+        }
+      });
+    },
+
+    async onTogglePhotoFlag(event: WechatMiniprogram.BaseEvent) {
+      if (this.data.report?.status === "sent" || this.data.busy) {
+        return;
+      }
+      const photoId = Number(event.currentTarget.dataset.id || 0);
+      const field = String(event.currentTarget.dataset.field || "");
+      const currentVal = Boolean(event.currentTarget.dataset.val);
+      if (!photoId || !field) {
+        return;
+      }
+
+      this.setData({ busy: true, errorMessage: "" });
+      try {
+        const body =
+          field === "is_handwriting_sample"
+            ? { is_handwriting_sample: !currentVal }
+            : { contains_mistake: !currentVal };
+        const payload = await ApiClient.updateDailyReportPhoto(
+          this.properties.studentId,
+          photoId,
+          body
+        );
+        this.applyWorkspace(payload);
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "更新照片标记失败"
+        });
+      } finally {
+        this.setData({ busy: false });
+      }
+    },
+
+    async onRemovePhoto(event: WechatMiniprogram.BaseEvent) {
+      const photoId = Number(event.currentTarget.dataset.id || 0);
+      if (!photoId || this.data.busy || this.data.report?.status === "sent") {
+        return;
+      }
+      this.setData({ busy: true, errorMessage: "" });
+      try {
+        const payload = await ApiClient.deleteDailyReportPhoto(this.properties.studentId, photoId);
+        this.applyWorkspace(payload);
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "移除照片失败"
+        });
+      } finally {
+        this.setData({ busy: false });
+      }
+    },
+
+    onToggleVoiceRecord() {
+      if (this.data.busy) {
+        return;
+      }
+      const self = this as unknown as {
+        _recTick?: number;
+        _recorder?: WechatMiniprogram.RecorderManager;
+      };
+      if (this.data.recording) {
+        self._recorder?.stop();
+        return;
+      }
+
+      const recorder = wx.getRecorderManager();
+      self._recorder = recorder;
+      recorder.onStop(async (res) => {
+        if (self._recTick) {
+          clearInterval(self._recTick);
+          self._recTick = undefined;
+        }
+        this.setData({ recording: false, recordSeconds: 0 });
+        if (!res.tempFilePath) {
+          return;
+        }
+        this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
+        try {
+          const payload = await ApiClient.uploadDailyReportVoice(this.properties.studentId, {
+            report_date: this.effectiveDate(),
+            filePath: res.tempFilePath
+          });
+          this.applyWorkspace(payload);
+          this.setData({ noticeMessage: "口语点评语音已私有保存，点击“AI 生成分学段草稿”自动转写润色。" });
+        } catch (error) {
+          this.setData({
+            errorMessage: error instanceof ApiRequestError ? error.message : "上传语音失败，可改为直接输入要点"
+          });
+        } finally {
+          this.setData({ busy: false });
+        }
+      });
+
+      recorder.onError(() => {
+        this.cleanupRecorder();
+        this.setData({ errorMessage: "麦克风录音暂不可用，请检查权限或直接在下方输入简短要点。" });
+      });
+
+      this.setData({ recording: true, recordSeconds: 0, errorMessage: "", noticeMessage: "" });
+      self._recTick = setInterval(() => {
+        this.setData({ recordSeconds: this.data.recordSeconds + 1 });
+      }, 1000) as unknown as number;
+
+      recorder.start({ duration: 30000, format: "mp3" });
+    },
+
+    async onGenerateDraft() {
+      if (this.data.busy || !this.properties.studentId) {
+        return;
+      }
+      this.setData({ busy: true, generating: true, errorMessage: "", noticeMessage: "" });
+      try {
+        const payload = await ApiClient.generateDailyReportDraft(this.properties.studentId, {
+          report_date: this.effectiveDate(),
+          tutor_notes: this.data.tutorNotes
+        });
+        this.applyWorkspace(payload);
+        if (payload.daily_report.status === "ready_for_review") {
+          this.setData({
+            noticeMessage: "AI 分学段日报草稿已生成，请人工核对并按需微调后点击确认发送。"
+          });
+        }
+        this.triggerEvent("updated");
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "生成日报草稿失败，请套用标准模板"
+        });
+      } finally {
+        this.setData({ busy: false, generating: false });
+      }
+    },
+
+    async onApplyTemplate() {
+      if (this.data.busy || !this.properties.studentId) {
+        return;
+      }
+      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
+      try {
+        const payload = await ApiClient.applyDailyReportTemplate(
+          this.properties.studentId,
+          this.effectiveDate()
+        );
+        this.applyWorkspace(payload);
+        this.setData({ noticeMessage: "已一键填入本学段标准评语模板，可微调后直接确认发送。" });
+        this.triggerEvent("updated");
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "填入标准模板失败"
+        });
+      } finally {
+        this.setData({ busy: false });
+      }
+    },
+
+    async onConfirmSend() {
+      if (this.data.busy || !this.properties.studentId) {
+        return;
+      }
+      const highlight = this.data.aiHighlight.trim();
+      const detail = this.data.aiDetail.trim();
+      const advice = this.data.aiAdvice.trim();
+      if (!highlight || !detail) {
+        this.setData({ errorMessage: "请先完善“今日亮点”与“分科辅导详情”后再确认发送" });
+        return;
+      }
+
+      this.setData({ busy: true, sending: true, errorMessage: "", noticeMessage: "" });
+      try {
+        const payload = await ApiClient.confirmSendDailyReport(this.properties.studentId, {
+          report_date: this.effectiveDate(),
+          ai_highlight: highlight,
+          ai_detail: detail,
+          ai_advice: advice
+        });
+        this.applyWorkspace(payload);
+        this.setData({
+          noticeMessage: "已人工确认发送！微信服务号模板消息已异步推往全体已绑定家长。"
+        });
+        this.triggerEvent("updated");
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "发送每日学情日报失败"
+        });
+      } finally {
+        this.setData({ busy: false, sending: false });
+      }
+    },
+
+    onShareSentReport() {
+      const shareCard = this.data.workspace?.share_card;
+      if (!shareCard) {
+        return;
+      }
+      this.triggerEvent("openshare", { payload: buildDailyReportSharePayload(shareCard) });
+    }
+  }
+});

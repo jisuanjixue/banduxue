@@ -107,6 +107,9 @@ export interface TutorRosterItem {
   attendance_date: string;
   status: AttendanceStatusKey;
   status_label: string;
+  daily_report_id?: number | null;
+  daily_report_status?: string | null;
+  daily_report_status_label?: string;
   leave_request_id: number | null;
   leave_reason: string | null;
   leave_requested_by_name: string | null;

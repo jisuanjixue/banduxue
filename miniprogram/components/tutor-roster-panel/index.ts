@@ -43,6 +43,8 @@ Component({
     selectedStudentIds: [] as number[],
     selectedPendingCount: 0,
     selectedArrivedCount: 0,
+    reportDrawerVisible: false,
+    activeReportStudentId: 0,
     noticeMessage: "",
     errorMessage: ""
   },
@@ -326,6 +328,29 @@ Component({
     onRefreshRoster() {
       this.setData({ noticeMessage: "", errorMessage: "" });
       this.loadRoster(this.data.selectedCareGroup?.id);
+    },
+
+    onOpenReportDrawer(event: WechatMiniprogram.TouchEvent) {
+      const studentId = Number(event.currentTarget.dataset.id || 0);
+      if (!studentId) {
+        return;
+      }
+      this.setData({
+        activeReportStudentId: studentId,
+        reportDrawerVisible: true
+      });
+    },
+
+    onCloseReportDrawer() {
+      this.setData({ reportDrawerVisible: false });
+    },
+
+    onReportDrawerUpdated() {
+      this.loadRoster(this.data.selectedCareGroup?.id);
+    },
+
+    onForwardShareSheet(event: WechatMiniprogram.CustomEvent) {
+      this.triggerEvent("openshare", event.detail);
     }
   }
 });

@@ -41,6 +41,9 @@ module Attendance
         .includes(:requested_by_user)
         .where(student_id: student_ids, attendance_date: target_date)
         .index_by(&:student_id)
+      reports_by_student = DailyReport
+        .where(student_id: student_ids, report_date: target_date)
+        .index_by(&:student_id)
 
       daily_states = students.map do |student|
         Attendance::DailyState.new(
@@ -52,7 +55,9 @@ module Attendance
         )
       end
 
-      items = daily_states.map { |state| Attendance::Serializers.tutor_roster_item(state) }
+      items = daily_states.map do |state|
+        Attendance::Serializers.tutor_roster_item(state, daily_report: reports_by_student[state.student.id])
+      end
 
       expiring_students = students
         .select { |s| s.expiring_soon?(today: today) }

@@ -1,4 +1,5 @@
 import { AttendanceShareCard } from "./attendance";
+import { DailyReportShareCard } from "./daily-report";
 import { ParentInvitationIssued } from "./family";
 
 // Single canonical share-sheet payload shared across all roles and tabs
@@ -31,5 +32,15 @@ export function buildAttendanceSharePayload(card: AttendanceShareCard): ShareShe
     cardSubtitle: card.summary,
     sharePath: card.path,
     buttonText: "一键转发微信到离校卡片"
+  };
+}
+
+export function buildDailyReportSharePayload(card: DailyReportShareCard): ShareSheetPayload {
+  return {
+    sheetTitle: "转发每日学情日报微信卡片",
+    cardTitle: card.title,
+    cardSubtitle: card.summary,
+    sharePath: card.path,
+    buttonText: "一键转发给家长微信"
   };
 }

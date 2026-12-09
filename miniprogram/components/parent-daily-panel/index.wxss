@@ -212,3 +212,141 @@
   color: var(--ink-secondary);
   line-height: 1.5;
 }
+
+.expired-readonly-banner {
+  padding: 20rpx 22rpx;
+  border-radius: var(--radius-md);
+  background-color: var(--amber-soft);
+  border: 2rpx solid var(--amber-warm);
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.expired-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.expired-banner-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--amber-ink);
+}
+
+.expired-banner-copy {
+  font-size: 26rpx;
+  color: var(--amber-ink);
+  line-height: 1.5;
+}
+
+.report-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.report-body-paper {
+  padding: 20rpx 22rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--paper-bg);
+  border: 2rpx solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.report-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.report-block-label {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--forest-primary);
+}
+
+.report-block-text {
+  font-size: 28rpx;
+  color: var(--ink-strong);
+  line-height: 1.6;
+}
+
+.report-photo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.report-photo-item {
+  width: 200rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.report-photo-img {
+  width: 200rpx;
+  height: 200rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+}
+
+.report-photo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6rpx;
+}
+
+.report-pending-box {
+  padding: 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+}
+
+.report-pending-copy {
+  flex: 1;
+  font-size: 26rpx;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.history-strip {
+  padding-top: 14rpx;
+  border-top: 2rpx solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.history-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.history-chip {
+  min-height: 88rpx;
+  padding: 0 22rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 26rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.history-chip-active {
+  border-color: var(--forest-primary);
+  background-color: var(--forest-soft);
+  color: var(--forest-primary);
+}

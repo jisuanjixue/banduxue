@@ -179,6 +179,13 @@
           <text class="card-sub">
             {{item.school_class_name}} · 已绑家长 <text class="num">{{item.bound_parent_count}}/{{item.max_parents}}</text>
           </text>
+          <view wx:if="{{item.status !== 'leave' && item.daily_report_status_label}}" style="margin-top: 8rpx;">
+            <text
+              class="tag {{item.daily_report_status === 'sent' ? 'tag-green' : item.daily_report_status === 'ai_fallback' ? 'tag-red' : item.daily_report_status === 'ready_for_review' ? 'tag-amber' : 'tag-gray'}}"
+            >
+              {{item.daily_report_status_label}}
+            </text>
+          </view>
         </view>
 
         <text wx:if="{{item.status === 'leave'}}" class="tag tag-gray">今日已请假</text>
@@ -245,6 +252,17 @@
         </button>
 
         <button
+          wx:if="{{item.status !== 'leave'}}"
+          class="btn {{item.daily_report_status === 'sent' ? 'btn-secondary' : 'btn-primary'}} action-btn-share"
+          hover-class="btn-hover"
+          data-id="{{item.student_id}}"
+          bindtap="onOpenReportDrawer"
+        >
+          <svg-icon name="mic" color="{{item.daily_report_status === 'sent' ? '#146C54' : '#FFFFFF'}}" size="28" />
+          <text>{{item.daily_report_status === 'sent' ? '查看已发日报' : '30秒AI日报'}}</text>
+        </button>
+
+        <button
           wx:if="{{!item.has_primary_parent}}"
           class="btn btn-secondary action-btn-share"
           hover-class="btn-hover"
@@ -257,4 +275,14 @@
       </view>
     </view>
   </view>
+
+  <!-- Variant A 老师 30 秒 AI 日报全高底部审核抽屉 -->
+  <tutor-daily-report-drawer
+    visible="{{reportDrawerVisible}}"
+    studentId="{{activeReportStudentId}}"
+    reportDate="{{attendanceDate}}"
+    bind:close="onCloseReportDrawer"
+    bind:updated="onReportDrawerUpdated"
+    bind:openshare="onForwardShareSheet"
+  />
 </view>

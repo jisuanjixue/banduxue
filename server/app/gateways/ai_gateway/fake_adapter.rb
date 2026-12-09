@@ -72,6 +72,10 @@ class AiGateway
       return @stubbed_responses[:compose_educational_content].deep_dup if @stubbed_responses.key?(:compose_educational_content)
 
       nickname = context[:student_nickname].presence || "学员"
+      if task.to_sym == :daily_report
+        return build_daily_report_response(nickname: nickname, context: context)
+      end
+
       summary = "#{nickname}今日晚托整体表现稳健，已按计划推进各项作业与习惯巩固。"
       {
         content: summary,
@@ -82,6 +86,34 @@ class AiGateway
     end
 
     private
+
+    def build_daily_report_response(nickname:, context:)
+      grade_band = context[:grade_band].to_s
+      duration = context[:total_duration_minutes].to_i
+      duration_note = duration.positive? ? "今日共投入约 #{duration} 分钟完成各项任务，" : ""
+
+      data =
+        if grade_band == DailyReport::GRADE_BAND_LOWER
+          {
+            highlight: "【1–2年级习惯专版】#{nickname}今天晚托坐姿端正、握笔规范，#{duration_note}书写工整度与口算专注习惯稳步进步！",
+            detail: "本阶段重点关注书写习惯、口算速度与阅读专注力。#{nickname}在辅导老师陪伴下按步骤完成今日任务，遇到卡壳愿意主动提问并认真修改。",
+            advice: "回家后请多肯定孩子的坐姿与认真态度，可陪伴共读 10 分钟绘本并鼓励自主整理书包。"
+          }
+        else
+          {
+            highlight: "【3–6年级效率专版】#{nickname}今日晚托整体节奏稳健，#{duration_note}各科作业按计划高效推进！",
+            detail: "分科辅导与错因剖析：针对今日作业中的易错步骤，老师已引导#{nickname}先审题、后验算并完成当场错因复盘与订正，薄弱知识点掌握更扎实。",
+            advice: "回家后可请#{nickname}当“小老师”讲一遍今天订正的题目，巩固审题与检查习惯，早点休息。"
+          }
+        end
+
+      {
+        content: JSON.generate(data),
+        data: data,
+        model: "fake/Qwen2.5-72B",
+        adapter: adapter_name
+      }
+    end
 
     def record_call(method_name, payload)
       @calls << { method: method_name, payload: payload, called_at: Time.current }

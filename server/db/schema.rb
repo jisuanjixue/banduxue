@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_201500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -86,6 +86,52 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200000) do
     t.index ["campus_id", "name"], name: "index_care_groups_on_campus_id_and_name", unique: true
     t.index ["campus_id"], name: "index_care_groups_on_campus_id"
     t.index ["lead_tutor_user_id"], name: "index_care_groups_on_lead_tutor_user_id"
+  end
+
+  create_table "daily_report_photos", force: :cascade do |t|
+    t.bigint "daily_report_id", null: false
+    t.bigint "media_asset_id", null: false
+    t.boolean "is_handwriting_sample", default: false, null: false
+    t.boolean "contains_mistake", default: false, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["daily_report_id", "media_asset_id"], name: "idx_daily_report_photos_unique", unique: true
+    t.index ["daily_report_id", "position", "id"], name: "idx_daily_report_photos_order"
+    t.index ["daily_report_id"], name: "index_daily_report_photos_on_daily_report_id"
+    t.index ["media_asset_id"], name: "index_daily_report_photos_on_media_asset_id"
+  end
+
+  create_table "daily_reports", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.bigint "care_group_id", null: false
+    t.date "report_date", null: false
+    t.string "grade_band", limit: 20, null: false
+    t.string "status", limit: 30, default: "collecting", null: false
+    t.bigint "voice_media_asset_id"
+    t.text "voice_transcript"
+    t.text "tutor_notes"
+    t.text "ai_highlight"
+    t.text "ai_detail"
+    t.text "ai_advice"
+    t.string "ai_fallback_reason", limit: 30
+    t.string "ai_fallback_message", limit: 200
+    t.boolean "used_standard_template", default: false, null: false
+    t.jsonb "homework_summary_snapshot", default: {}, null: false
+    t.bigint "operator_user_id", null: false
+    t.bigint "sent_by_user_id"
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "report_date", "status"], name: "idx_daily_reports_campus_date_status"
+    t.index ["campus_id"], name: "index_daily_reports_on_campus_id"
+    t.index ["care_group_id"], name: "index_daily_reports_on_care_group_id"
+    t.index ["operator_user_id"], name: "index_daily_reports_on_operator_user_id"
+    t.index ["sent_by_user_id"], name: "index_daily_reports_on_sent_by_user_id"
+    t.index ["student_id", "report_date"], name: "idx_daily_reports_student_date", unique: true
+    t.index ["student_id"], name: "index_daily_reports_on_student_id"
+    t.index ["voice_media_asset_id"], name: "index_daily_reports_on_voice_media_asset_id"
   end
 
   create_table "homework_items", force: :cascade do |t|
@@ -305,6 +351,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200000) do
   add_foreign_key "attendance_records", "users", column: "operator_user_id"
   add_foreign_key "care_groups", "campuses"
   add_foreign_key "care_groups", "users", column: "lead_tutor_user_id"
+  add_foreign_key "daily_report_photos", "daily_reports"
+  add_foreign_key "daily_report_photos", "media_assets"
+  add_foreign_key "daily_reports", "campuses"
+  add_foreign_key "daily_reports", "care_groups"
+  add_foreign_key "daily_reports", "media_assets", column: "voice_media_asset_id"
+  add_foreign_key "daily_reports", "students"
+  add_foreign_key "daily_reports", "users", column: "operator_user_id"
+  add_foreign_key "daily_reports", "users", column: "sent_by_user_id"
   add_foreign_key "homework_items", "school_homework_lists"
   add_foreign_key "homework_items", "users", column: "created_by_user_id"
   add_foreign_key "leave_requests", "students"

@@ -14,6 +14,7 @@ class Student < ApplicationRecord
   has_many :leave_requests, dependent: :destroy
   has_many :attendance_records, dependent: :destroy
   has_many :student_homework_tasks, dependent: :destroy
+  has_many :daily_reports, dependent: :destroy
 
   before_validation :normalize_fields
   before_validation :sync_lifecycle_with_expiry_date

@@ -66,6 +66,17 @@ Rails.application.routes.draw do
 
       namespace :staff do
         post "students/:student_id/parent_invitations", to: "parent_invitations#create"
+        scope "students/:student_id" do
+          resource :daily_report, only: [ :show, :update ], controller: "daily_reports" do
+            post :photos, action: :add_photo
+            patch "photos/:photo_id", action: :update_photo
+            delete "photos/:photo_id", action: :remove_photo
+            post :voice, action: :attach_voice
+            post :generate
+            post :apply_template
+            post :confirm_send
+          end
+        end
       end
 
       get "parent_invitations/:token", to: "parent_invitations#show"
@@ -77,6 +88,7 @@ Rails.application.routes.draw do
           post :family_invitations, to: "family_members#create_invitation"
           resource :attendance, only: [ :show ], controller: "attendances"
           resources :leave_requests, only: [ :create, :destroy ]
+          resources :daily_reports, only: [ :index, :show ]
         end
       end
 

@@ -6,6 +6,10 @@ import {
   TutorRosterPayload
 } from "../types/attendance";
 import {
+  ParentDailyReportsPayload,
+  StaffDailyReportPayload
+} from "../types/daily-report";
+import {
   AcceptInvitationPayload,
   FamilyMembersPayload,
   ParentInvitationIssued,
@@ -705,6 +709,113 @@ export const ApiClient = {
       method: "POST",
       path: `/tutor/students/${studentId}/homework/timer/stop`,
       data: payload as Record<string, unknown>
+    });
+  },
+
+  fetchStaffDailyReport(studentId: number, date?: string): Promise<StaffDailyReportPayload> {
+    const query = buildQueryString({ date });
+    return requestJson<StaffDailyReportPayload>({
+      method: "GET",
+      path: `/staff/students/${studentId}/daily_report${query}`
+    });
+  },
+
+  uploadDailyReportPhoto(
+    studentId: number,
+    params: {
+      report_date: string;
+      filePath: string;
+      is_handwriting_sample?: boolean;
+      contains_mistake?: boolean;
+    }
+  ): Promise<StaffDailyReportPayload> {
+    return uploadFileJson<StaffDailyReportPayload>({
+      path: `/staff/students/${studentId}/daily_report/photos`,
+      filePath: params.filePath,
+      name: "file",
+      formData: {
+        report_date: params.report_date,
+        is_handwriting_sample: String(Boolean(params.is_handwriting_sample)),
+        contains_mistake: String(Boolean(params.contains_mistake))
+      }
+    });
+  },
+
+  updateDailyReportPhoto(
+    studentId: number,
+    photoId: number,
+    payload: { is_handwriting_sample?: boolean; contains_mistake?: boolean }
+  ): Promise<StaffDailyReportPayload> {
+    return requestJson<StaffDailyReportPayload>({
+      method: "POST",
+      overrideMethod: "PATCH",
+      path: `/staff/students/${studentId}/daily_report/photos/${photoId}`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  deleteDailyReportPhoto(studentId: number, photoId: number): Promise<StaffDailyReportPayload> {
+    return requestJson<StaffDailyReportPayload>({
+      method: "DELETE",
+      path: `/staff/students/${studentId}/daily_report/photos/${photoId}`
+    });
+  },
+
+  uploadDailyReportVoice(
+    studentId: number,
+    params: { report_date: string; filePath: string }
+  ): Promise<StaffDailyReportPayload> {
+    return uploadFileJson<StaffDailyReportPayload>({
+      path: `/staff/students/${studentId}/daily_report/voice`,
+      filePath: params.filePath,
+      name: "file",
+      formData: { report_date: params.report_date }
+    });
+  },
+
+  generateDailyReportDraft(
+    studentId: number,
+    payload: { report_date?: string; tutor_notes?: string }
+  ): Promise<StaffDailyReportPayload> {
+    return requestJson<StaffDailyReportPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/daily_report/generate`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  applyDailyReportTemplate(
+    studentId: number,
+    reportDate?: string
+  ): Promise<StaffDailyReportPayload> {
+    return requestJson<StaffDailyReportPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/daily_report/apply_template`,
+      data: { report_date: reportDate }
+    });
+  },
+
+  confirmSendDailyReport(
+    studentId: number,
+    payload: {
+      report_date?: string;
+      ai_highlight?: string;
+      ai_detail?: string;
+      ai_advice?: string;
+    }
+  ): Promise<StaffDailyReportPayload> {
+    return requestJson<StaffDailyReportPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/daily_report/confirm_send`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  fetchParentDailyReports(studentId: number, date?: string): Promise<ParentDailyReportsPayload> {
+    const query = buildQueryString({ date });
+    return requestJson<ParentDailyReportsPayload>({
+      method: "GET",
+      path: `/parent/students/${studentId}/daily_reports${query}`
     });
   }
 };

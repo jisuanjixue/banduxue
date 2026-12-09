@@ -1,6 +1,15 @@
 <view class="parent-daily-root">
+  <!-- 已到期学员顶部固定呈现温和琥珀色只读留存续期引导横幅 -->
+  <view wx:if="{{readonlyExpiredNotice}}" class="expired-readonly-banner">
+    <view class="expired-banner-head">
+      <svg-icon name="alert" color="#B45309" size="32" />
+      <text class="expired-banner-title">{{readonlyExpiredNotice.title}}</text>
+    </view>
+    <text class="expired-banner-copy">{{readonlyExpiredNotice.message}}</text>
+  </view>
+
   <view wx:if="{{loading && !summary}}" class="card">
-    <text class="card-sub">正在加载学员今日出勤与到离校动态...</text>
+    <text class="card-sub">正在加载学员今日出勤与学情日报...</text>
   </view>
 
   <block wx:if="{{summary}}">
@@ -151,6 +160,81 @@
       </view>
       <view wx:if="{{errorMessage}}" class="inline-error">
         <text>{{errorMessage}}</text>
+      </view>
+    </view>
+
+    <!-- 每日学情日报卡片（严格仅展示老师已人工确认发送的日报；护眼微绿正文分区 + 私有签名照片） -->
+    <view class="card report-card">
+      <view class="card-header">
+        <view class="status-title-col">
+          <text class="card-title">{{summary.student.nickname}} · 每日学情日报</text>
+          <text wx:if="{{dailyReport}}" class="card-sub num">
+            {{dailyReport.report_date}} · {{dailyReport.grade_band_label}} · 发送人：{{dailyReport.sent_by_name || '辅导老师'}}
+          </text>
+          <text wx:else class="card-sub num">{{selectedDate}} 晚托学情反馈</text>
+        </view>
+        <text wx:if="{{dailyReport}}" class="tag tag-green">老师已核验</text>
+        <text wx:else class="tag tag-gray">待确认发送</text>
+      </view>
+
+      <block wx:if="{{dailyReport}}">
+        <view class="report-body-paper">
+          <view class="report-block">
+            <text class="report-block-label">今日亮点与效率点评</text>
+            <text class="report-block-text">{{dailyReport.ai_highlight}}</text>
+          </view>
+
+          <view class="report-block">
+            <text class="report-block-label">分科辅导与习惯/错因详情</text>
+            <text class="report-block-text">{{dailyReport.ai_detail}}</text>
+          </view>
+
+          <view wx:if="{{dailyReport.ai_advice}}" class="report-block">
+            <text class="report-block-label">家庭配合小建议</text>
+            <text class="report-block-text">{{dailyReport.ai_advice}}</text>
+          </view>
+        </view>
+
+        <!-- 私有短时效签名作业照片画廊 -->
+        <view wx:if="{{dailyReport.photos.length > 0}}" class="report-photo-grid">
+          <view
+            wx:for="{{dailyReport.photos}}"
+            wx:key="id"
+            class="report-photo-item"
+            data-url="{{item.signed_url}}"
+            bindtap="onPreviewReportPhoto"
+          >
+            <image class="report-photo-img" src="{{item.signed_url}}" mode="aspectFill" />
+            <view class="report-photo-tags">
+              <text wx:if="{{item.is_handwriting_sample}}" class="tag tag-green">书写样本</text>
+              <text wx:if="{{item.contains_mistake}}" class="tag tag-red">错题巩固</text>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <view wx:else class="report-pending-box">
+        <svg-icon name="fileText" color="#5F746A" size="34" />
+        <text class="report-pending-copy">
+          {{selectedDate}} 暂无已发布的每日学情日报。辅导老师完成晚托辅导并人工确认发送后，系统将第一时间为您推送微信提醒。
+        </text>
+      </view>
+
+      <!-- 历史已发日报快捷切换（保障在托及已到期学员家长随时翻阅全部过往日报） -->
+      <view wx:if="{{recentReports.length > 0}}" class="history-strip">
+        <text class="field-label">历史已发日报快速回看（点击切换日期）</text>
+        <view class="history-chips">
+          <view
+            wx:for="{{recentReports}}"
+            wx:key="id"
+            class="history-chip num {{dailyReport && dailyReport.id === item.id ? 'history-chip-active' : ''}}"
+            hover-class="btn-hover"
+            data-date="{{item.report_date}}"
+            bindtap="onSelectHistoryReportDate"
+          >
+            <text>{{item.report_date}}</text>
+          </view>
+        </view>
       </view>
     </view>
 

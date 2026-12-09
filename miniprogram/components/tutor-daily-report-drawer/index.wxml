@@ -1,0 +1,270 @@
+<!-- Variant A 辅导老师 30 秒 AI 日报全高底部审核抽屉 -->
+<view wx:if="{{visible}}" class="drawer-backdrop" bindtap="onClose">
+  <view class="drawer-sheet" catchtap="onStopPropagation">
+    <view class="drawer-header">
+      <view class="drawer-title-col">
+        <text class="card-title">
+          {{workspace ? workspace.student.full_name + '（' + workspace.student.grade + '年级）· 30秒AI日报台' : '30秒AI学情日报台'}}
+        </text>
+        <text wx:if="{{workspace}}" class="card-sub num">
+          {{workspace.report_date}} · {{workspace.student.school_class_name}}
+        </text>
+      </view>
+      <view
+        class="drawer-close-btn"
+        hover-class="btn-hover"
+        bindtap="onClose"
+        aria-label="关闭30秒AI日报抽屉"
+      >
+        <svg-icon name="close" color="#43574E" size="36" />
+      </view>
+    </view>
+
+    <scroll-view class="drawer-body" scroll-y="true">
+      <view wx:if="{{loading && !workspace}}" class="drawer-section">
+        <text class="card-sub">正在加载学员今日出勤、作业耗时与日报草稿...</text>
+      </view>
+
+      <block wx:if="{{workspace}}">
+        <!-- 学段模板标签 + 人工确认门禁提示 -->
+        <view class="badge-strip">
+          <text class="tag tag-green">已匹配 {{report.grade_band_label}}</text>
+          <text wx:if="{{report.status === 'sent'}}" class="tag tag-green">已发送家长</text>
+          <text wx:elif="{{report.status === 'ai_fallback'}}" class="tag tag-red">AI 超时·手动降级待发</text>
+          <text wx:else class="tag tag-amber">未经人工确认家长不可见</text>
+        </view>
+
+        <!-- 今日出勤与作业耗时实时摘要 -->
+        <view class="summary-banner">
+          <view class="summary-cell">
+            <text class="summary-val">{{workspace.attendance_summary.status_label}}</text>
+            <text class="summary-lbl num">
+              {{workspace.attendance_summary.arrived_time_label ? '到校 ' + workspace.attendance_summary.arrived_time_label : '今日出勤'}}
+            </text>
+          </view>
+          <view class="summary-cell">
+            <text class="summary-val summary-val-green num">
+              {{workspace.homework_summary.completed_count}}/{{workspace.homework_summary.total_count}}
+            </text>
+            <text class="summary-lbl">作业已完成</text>
+          </view>
+          <view class="summary-cell">
+            <text class="summary-val num">{{workspace.homework_summary.total_duration_minutes}}分</text>
+            <text class="summary-lbl">总耗时</text>
+          </view>
+        </view>
+
+        <!-- AI 超时 / 异常降级提示与一键兜底按钮 -->
+        <view wx:if="{{report.status === 'ai_fallback'}}" class="fallback-box">
+          <view class="fallback-head">
+            <svg-icon name="alert" color="#C83E37" size="32" />
+            <text class="fallback-text">{{report.ai_fallback_message}}</text>
+          </view>
+          <view class="fallback-actions">
+            <button
+              class="btn btn-secondary fallback-btn"
+              hover-class="btn-hover"
+              disabled="{{busy}}"
+              bindtap="onGenerateDraft"
+            >
+              <svg-icon name="refresh" color="#146C54" size="28" />
+              <text>重试 AI 生成</text>
+            </button>
+            <button
+              class="btn btn-amber fallback-btn"
+              hover-class="btn-hover"
+              disabled="{{busy}}"
+              bindtap="onApplyTemplate"
+            >
+              <svg-icon name="fileText" color="#78350F" size="28" />
+              <text>填入本学段标准模板</text>
+            </button>
+          </view>
+        </view>
+
+        <!-- 1~3 张私有签名作业照片采集（带“书写样本”与“含错题”独立开关） -->
+        <view class="drawer-section">
+          <view class="section-head">
+            <text class="field-label num">今日作业照片（{{report.photos.length}}/{{report.max_photos}} 张，私有签名加密）</text>
+          </view>
+
+          <view wx:if="{{report.photos.length > 0}}" class="photo-list">
+            <view wx:for="{{report.photos}}" wx:key="id" class="photo-card">
+              <image
+                class="photo-thumb"
+                src="{{item.signed_url}}"
+                mode="aspectFill"
+                data-url="{{item.signed_url}}"
+                bindtap="onPreviewPhoto"
+              />
+              <view class="photo-controls">
+                <view class="photo-flag-row">
+                  <view
+                    class="flag-chip {{item.is_handwriting_sample ? 'flag-chip-active' : ''}}"
+                    hover-class="btn-hover"
+                    data-id="{{item.id}}"
+                    data-field="is_handwriting_sample"
+                    data-val="{{item.is_handwriting_sample}}"
+                    bindtap="onTogglePhotoFlag"
+                  >
+                    <text>设为书写样本</text>
+                  </view>
+                  <view
+                    class="flag-chip {{item.contains_mistake ? 'flag-chip-coral' : ''}}"
+                    hover-class="btn-hover"
+                    data-id="{{item.id}}"
+                    data-field="contains_mistake"
+                    data-val="{{item.contains_mistake}}"
+                    bindtap="onTogglePhotoFlag"
+                  >
+                    <text>含错题</text>
+                  </view>
+                </view>
+                <view
+                  wx:if="{{report.status !== 'sent'}}"
+                  class="photo-remove-btn"
+                  hover-class="btn-hover"
+                  data-id="{{item.id}}"
+                  bindtap="onRemovePhoto"
+                >
+                  <text>移除此照片</text>
+                </view>
+              </view>
+            </view>
+          </view>
+
+          <button
+            wx:if="{{report.status !== 'sent' && report.photos.length < report.max_photos}}"
+            class="btn btn-secondary btn-block"
+            hover-class="btn-hover"
+            disabled="{{busy}}"
+            bindtap="onAddPhoto"
+          >
+            <svg-icon name="camera" color="#146C54" size="30" />
+            <text>拍摄或上传作业照片（最多 3 张）</text>
+          </button>
+        </view>
+
+        <!-- 10 秒口语语音采集 + 简短文字要点 + AI 触发 -->
+        <view wx:if="{{report.status !== 'sent'}}" class="drawer-section">
+          <text class="field-label">辅导口语语音 / 文字要点（自动温和化润色）</text>
+
+          <view class="voice-row">
+            <button
+              class="btn {{recording ? 'btn-amber' : 'btn-secondary'}} voice-btn"
+              hover-class="btn-hover"
+              disabled="{{busy}}"
+              bindtap="onToggleVoiceRecord"
+            >
+              <svg-icon name="mic" color="{{recording ? '#78350F' : '#146C54'}}" size="30" />
+              <text class="num">
+                {{recording ? '录音中(' + recordSeconds + 's) · 点击完成上传' : (report.voice_media_asset_id ? '已录语音 · 点击重录' : '点击录制约 10 秒口语点评')}}
+              </text>
+            </button>
+          </view>
+
+          <view wx:if="{{report.voice_transcript}}" class="transcript-box">
+            <text class="transcript-label">语音转写内容：</text>
+            <text class="transcript-text">{{report.voice_transcript}}</text>
+          </view>
+
+          <textarea
+            class="textarea-box"
+            value="{{tutorNotes}}"
+            maxlength="500"
+            auto-height="true"
+            placeholder="也可直接输入简短要点（例如：数学竖式计算很快，有一道进位粗心已当场订正）"
+            bindinput="onTutorNotesInput"
+          />
+
+          <view class="gen-btn-row">
+            <button
+              class="btn btn-primary gen-btn-main"
+              hover-class="btn-hover"
+              disabled="{{busy || recording}}"
+              bindtap="onGenerateDraft"
+            >
+              <svg-icon name="sparkles" color="#FFFFFF" size="30" />
+              <text>{{generating ? 'AI 生成中...' : 'AI 生成分学段草稿'}}</text>
+            </button>
+            <button
+              class="btn btn-secondary gen-btn-tpl"
+              hover-class="btn-hover"
+              disabled="{{busy || recording}}"
+              bindtap="onApplyTemplate"
+            >
+              <text>套用标准模板</text>
+            </button>
+          </view>
+        </view>
+
+        <!-- 三段可微调日报正文 -->
+        <view class="drawer-section">
+          <text class="field-label">今日亮点与效率点评（老师可微调）</text>
+          <textarea
+            class="textarea-box"
+            value="{{aiHighlight}}"
+            maxlength="1000"
+            auto-height="true"
+            disabled="{{report.status === 'sent'}}"
+            placeholder="点击上方“AI 生成分学段草稿”或“套用标准模板”自动填入，也可直接手写"
+            bindinput="onHighlightInput"
+          />
+
+          <text class="field-label section-gap">分科辅导与习惯/错因详情</text>
+          <textarea
+            class="textarea-box"
+            value="{{aiDetail}}"
+            maxlength="1500"
+            auto-height="true"
+            disabled="{{report.status === 'sent'}}"
+            placeholder="记录今日分科辅导、书写习惯或错题订正情况"
+            bindinput="onDetailInput"
+          />
+
+          <text class="field-label section-gap">高情商家庭配合小建议</text>
+          <textarea
+            class="textarea-box"
+            value="{{aiAdvice}}"
+            maxlength="1000"
+            auto-height="true"
+            disabled="{{report.status === 'sent'}}"
+            placeholder="给家长一条温暖具体的居家配合建议"
+            bindinput="onAdviceInput"
+          />
+        </view>
+
+        <view wx:if="{{noticeMessage}}" class="inline-notice">
+          <text>{{noticeMessage}}</text>
+        </view>
+        <view wx:if="{{errorMessage}}" class="inline-error">
+          <text>{{errorMessage}}</text>
+        </view>
+      </block>
+    </scroll-view>
+
+    <!-- 底部固定全宽人工确认发送主按钮 -->
+    <view wx:if="{{workspace}}" class="drawer-footer">
+      <button
+        wx:if="{{report.status !== 'sent'}}"
+        class="btn btn-primary btn-block"
+        hover-class="btn-hover"
+        disabled="{{busy || recording}}"
+        bindtap="onConfirmSend"
+      >
+        <svg-icon name="check" color="#FFFFFF" size="30" />
+        <text>{{sending ? '正在确认发送...' : '人工确认发送给全体绑定家长'}}</text>
+      </button>
+
+      <button
+        wx:else
+        class="btn btn-secondary btn-block"
+        hover-class="btn-hover"
+        bindtap="onShareSentReport"
+      >
+        <svg-icon name="share" color="#146C54" size="30" />
+        <text>已发送 · 转发日报微信卡片给家长</text>
+      </button>
+    </view>
+  </view>
+</view>

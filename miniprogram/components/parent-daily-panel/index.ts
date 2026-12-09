@@ -1,5 +1,10 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { ParentAttendancePayload } from "../../types/attendance";
+import {
+  DailyReportRecord,
+  DailyReportSummaryItem,
+  ReadonlyExpiredNotice
+} from "../../types/daily-report";
 import { addDaysIsoDate, getTodayIsoDate } from "../../utils/date";
 
 const QUICK_LEAVE_REASONS = [
@@ -35,6 +40,9 @@ Component({
     tomorrowDate: getTomorrowIsoDate(),
     selectedDate: getTodayIsoDate(),
     summary: null as ParentAttendancePayload | null,
+    dailyReport: null as DailyReportRecord | null,
+    recentReports: [] as DailyReportSummaryItem[],
+    readonlyExpiredNotice: null as ReadonlyExpiredNotice | null,
     showLeaveForm: false,
     leaveDate: getTodayIsoDate(),
     leaveMinDate: getTodayIsoDate(),
@@ -89,18 +97,68 @@ Component({
       }
       this.setData({ loading: true, errorMessage: "" });
       try {
-        const summary = await ApiClient.fetchParentAttendance(studentId, dateStr || undefined);
+        const [summary, reportPayload] = await Promise.all([
+          ApiClient.fetchParentAttendance(studentId, dateStr || undefined),
+          ApiClient.fetchParentDailyReports(studentId, dateStr || undefined)
+        ]);
+        if (this.properties.studentId !== studentId) {
+          return;
+        }
+        let activeReport = reportPayload.report;
+        let resolvedDate = summary.attendance_date;
+        // For expired students landing on today (with no new today report), auto-display their latest historical report.
+        if (
+          !activeReport &&
+          reportPayload.readonly_expired_notice &&
+          reportPayload.recent_reports.length > 0 &&
+          (!dateStr || dateStr === this.data.todayDate)
+        ) {
+          const latestDate = reportPayload.recent_reports[0].report_date;
+          const latestPayload = await ApiClient.fetchParentDailyReports(studentId, latestDate);
+          if (this.properties.studentId === studentId) {
+            activeReport = latestPayload.report;
+            resolvedDate = latestDate;
+          }
+        }
         this.setData({
           summary,
-          selectedDate: summary.attendance_date
+          selectedDate: resolvedDate,
+          dailyReport: activeReport,
+          recentReports: reportPayload.recent_reports || [],
+          readonlyExpiredNotice: reportPayload.readonly_expired_notice
         });
       } catch (error) {
         const message =
-          error instanceof ApiRequestError ? error.message : "加载学员到离校动态失败，请稍后重试";
+          error instanceof ApiRequestError ? error.message : "加载学员到离校与学情日报失败，请稍后重试";
         this.setData({ errorMessage: message });
       } finally {
         this.setData({ loading: false });
       }
+    },
+
+    onPreviewReportPhoto(event: WechatMiniprogram.BaseEvent) {
+      const current = String(event.currentTarget.dataset.url || "");
+      const urls = (this.data.dailyReport?.photos || [])
+        .map((p) => p.signed_url || "")
+        .filter((u) => u.length > 0);
+      if (!current || urls.length === 0) {
+        return;
+      }
+      wx.previewImage({ current, urls });
+    },
+
+    onSelectHistoryReportDate(event: WechatMiniprogram.BaseEvent) {
+      const dateStr = String(event.currentTarget.dataset.date || "");
+      if (!dateStr) {
+        return;
+      }
+      this.setData({
+        selectedDate: dateStr,
+        showLeaveForm: false,
+        noticeMessage: "",
+        errorMessage: ""
+      });
+      this.loadAttendance(this.properties.studentId, dateStr);
     },
 
     onDateChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {

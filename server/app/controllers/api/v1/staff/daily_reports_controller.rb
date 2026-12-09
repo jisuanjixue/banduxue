@@ -1,0 +1,145 @@
+module Api
+  module V1
+    module Staff
+      # Staff (Tutor or Manager) DailyReport 30-second capture, AI generation, fallback template,
+      # manual review, and explicit human-in-the-loop confirm_send endpoints.
+      class DailyReportsController < Api::V1::BaseController
+        before_action :authenticate_user!
+        before_action :require_staff_role!
+
+        # GET /api/v1/staff/students/:student_id/daily_report
+        def show
+          report_date = parse_date_param(params[:date] || params[:report_date])
+          payload = DailyReports::Manager.staff_workspace(
+            access: current_access,
+            student_id: params[:student_id],
+            report_date: report_date
+          )
+          render json: payload, status: :ok
+        end
+
+        # PATCH /api/v1/staff/students/:student_id/daily_report
+        def update
+          report_date = parse_date_param(params[:report_date] || params[:date])
+          payload = DailyReports::Manager.update_draft!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            report_date: report_date,
+            tutor_notes: params.key?(:tutor_notes) ? params[:tutor_notes] : nil,
+            ai_highlight: params.key?(:ai_highlight) ? params[:ai_highlight] : nil,
+            ai_detail: params.key?(:ai_detail) ? params[:ai_detail] : nil,
+            ai_advice: params.key?(:ai_advice) ? params[:ai_advice] : nil
+          )
+          render json: payload, status: :ok
+        end
+
+        # POST /api/v1/staff/students/:student_id/daily_report/photos
+        def add_photo
+          report_date = parse_date_param(params[:report_date] || params[:date])
+          payload = DailyReports::Manager.add_photo!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            report_date: report_date,
+            uploaded_file: params[:file],
+            is_handwriting_sample: params[:is_handwriting_sample],
+            contains_mistake: params[:contains_mistake]
+          )
+          render json: payload, status: :created
+        end
+
+        # PATCH /api/v1/staff/students/:student_id/daily_report/photos/:photo_id
+        def update_photo
+          payload = DailyReports::Manager.update_photo!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            photo_id: params[:photo_id],
+            is_handwriting_sample: params.key?(:is_handwriting_sample) ? params[:is_handwriting_sample] : nil,
+            contains_mistake: params.key?(:contains_mistake) ? params[:contains_mistake] : nil
+          )
+          render json: payload, status: :ok
+        end
+
+        # DELETE /api/v1/staff/students/:student_id/daily_report/photos/:photo_id
+        def remove_photo
+          payload = DailyReports::Manager.remove_photo!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            photo_id: params[:photo_id]
+          )
+          render json: payload, status: :ok
+        end
+
+        # POST /api/v1/staff/students/:student_id/daily_report/voice
+        def attach_voice
+          report_date = parse_date_param(params[:report_date] || params[:date])
+          payload = DailyReports::Manager.attach_voice!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            report_date: report_date,
+            uploaded_file: params[:file]
+          )
+          render json: payload, status: :created
+        end
+
+        # POST /api/v1/staff/students/:student_id/daily_report/generate
+        def generate
+          report_date = parse_date_param(params[:report_date] || params[:date])
+          payload = DailyReports::Manager.enqueue_generate!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            report_date: report_date,
+            tutor_notes: params.key?(:tutor_notes) ? params[:tutor_notes] : nil
+          )
+          render json: payload, status: :ok
+        end
+
+        # POST /api/v1/staff/students/:student_id/daily_report/apply_template
+        def apply_template
+          report_date = parse_date_param(params[:report_date] || params[:date])
+          payload = DailyReports::Manager.apply_standard_template!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            report_date: report_date
+          )
+          render json: payload, status: :ok
+        end
+
+        # POST /api/v1/staff/students/:student_id/daily_report/confirm_send
+        def confirm_send
+          report_date = parse_date_param(params[:report_date] || params[:date])
+          payload = DailyReports::Manager.confirm_send!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            report_date: report_date,
+            ai_highlight: params.key?(:ai_highlight) ? params[:ai_highlight] : nil,
+            ai_detail: params.key?(:ai_detail) ? params[:ai_detail] : nil,
+            ai_advice: params.key?(:ai_advice) ? params[:ai_advice] : nil
+          )
+          render json: payload, status: :ok
+        end
+
+        private
+
+        def require_staff_role!
+          require_active_role!(User::MANAGER, User::TUTOR)
+        end
+
+        def parse_date_param(raw)
+          Input::IsoDate.parse!(
+            raw,
+            default: Date.current,
+            message: "日报日期格式无效，请使用 YYYY-MM-DD 格式"
+          )
+        end
+      end
+    end
+  end
+end

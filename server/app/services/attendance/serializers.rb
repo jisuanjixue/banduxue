@@ -132,7 +132,7 @@ module Attendance
       }
     end
 
-    def tutor_roster_item(daily_state)
+    def tutor_roster_item(daily_state, daily_report: nil)
       student = daily_state.student
       record = daily_state.attendance_record
       active_leave = daily_state.active_leave
@@ -148,6 +148,9 @@ module Attendance
         attendance_date: daily_state.date.iso8601,
         status: daily_state.status,
         status_label: daily_state.status_label,
+        daily_report_id: daily_report&.id,
+        daily_report_status: daily_report&.status,
+        daily_report_status_label: DailyReport.status_label_for(daily_report&.status),
         leave_request_id: active_leave&.id,
         leave_reason: active_leave&.reason,
         leave_requested_by_name: Attendance::DailyState.user_name(active_leave&.requested_by_user, fallback: "家长"),

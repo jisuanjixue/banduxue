@@ -1,5 +1,4 @@
 require "stringio"
-require "timeout"
 
 module PracticeSheets
   # Deep domain module owning PracticeSheet creation, async AI variant-question generation,
@@ -127,127 +126,122 @@ module PracticeSheets
         }
       end
 
-      # Executed asynchronously by PracticeSheets::GenerateJob under Solid Queue.
+      # Executed asynchronously by PracticeSheets::GenerateJob under Solid Queue via Ai::AsyncTaskRunner.
       def execute!(practice_sheet_id:)
-        sheet = claim_for_generation(practice_sheet_id)
-        return if sheet.nil?
-
-        student = sheet.student
-        source_mistakes = MistakeRecord.where(student_id: student.id, id: Array(sheet.source_mistake_ids)).order(:id).to_a
-        if source_mistakes.empty?
-          mark_failed!(sheet.id, code: "missing_source_mistakes", message: "关联的错题记录已不存在，请重新勾选错题生成巩固练习卷。")
-          return
-        end
-
-        ai_result = Timeout.timeout(AiGateway.timeout_seconds, AiGateway::TimeoutError) do
-          AiGateway.compose_educational_content(
-            task: :practice_sheet_variants,
-            prompt: build_variant_prompt(student: student, source_mistakes: source_mistakes, question_count: sheet.question_count),
-            context: {
-              student_nickname: student.nickname,
-              grade: student.grade,
-              question_count: sheet.question_count,
-              source_mistakes: source_mistakes.map do |m|
-                {
-                  id: m.id,
-                  subject: m.subject,
-                  knowledge_tags: Array(m.knowledge_tags),
-                  question_summary: m.question_summary,
-                  cause_diagnosis: m.cause_diagnosis
-                }
+        Ai::AsyncTaskRunner.run(
+          model_class: PracticeSheet,
+          record_id: practice_sheet_id,
+          claim_from_status: PracticeSheet::STATUS_QUEUED,
+          expected_status: PracticeSheet::STATUS_GENERATING,
+          includes: [ :created_by_user, { student: { care_group: :lead_tutor_user } } ],
+          log_tag: "PracticeSheets::Generator",
+          before_ai: ->(sheet) {
+            source_mistakes = MistakeRecord.where(student_id: sheet.student_id, id: Array(sheet.source_mistake_ids)).order(:id).to_a
+            if source_mistakes.empty?
+              Ai::AsyncTaskRunner.halt! do |locked, _prep|
+                write_failed!(locked, code: "missing_source_mistakes", message: "关联的错题记录已不存在，请重新勾选错题生成巩固练习卷。")
               end
-            },
-            response_format: :json
-          )
-        end
+            end
+            source_mistakes
+          },
+          ai_call: ->(sheet, source_mistakes) {
+            student = sheet.student
+            AiGateway.compose_educational_content(
+              task: :practice_sheet_variants,
+              prompt: build_variant_prompt(student: student, source_mistakes: source_mistakes, question_count: sheet.question_count),
+              context: {
+                student_nickname: student.nickname,
+                grade: student.grade,
+                question_count: sheet.question_count,
+                source_mistakes: source_mistakes.map do |m|
+                  {
+                    id: m.id,
+                    subject: m.subject,
+                    knowledge_tags: Array(m.knowledge_tags),
+                    question_summary: m.question_summary,
+                    cause_diagnosis: m.cause_diagnosis
+                  }
+                end
+              },
+              response_format: :json
+            )
+          },
+          parse_result: ->(sheet, ai_result, source_mistakes) {
+            parsed_questions = parse_variant_questions(ai_result, expected_count: sheet.question_count, source_mistakes: source_mistakes)
+            if parsed_questions.size < sheet.question_count
+              raise AiGateway::InvalidResponseError, "AI 返回的有效同类变式题数量不足 #{sheet.question_count} 道，请点击重试"
+            end
+            parsed_questions
+          },
+          moderate_texts: ->(_sheet, parsed_questions, _source_mistakes) {
+            parsed_questions.flat_map { |q| [ q[:knowledge_tag], q[:prompt], q[:answer], q[:explanation] ] }
+          },
+          moderation_context: ->(sheet, _source_mistakes) {
+            {
+              user: sheet.created_by_user,
+              student: sheet.student,
+              campus_id: sheet.campus_id
+            }
+          },
+          after_moderation: ->(sheet, parsed_questions, _source_mistakes) {
+            PracticeSheets::PdfRenderer.render(
+              practice_sheet: sheet,
+              student: sheet.student,
+              questions: parsed_questions
+            )
+          },
+          on_commit: ->(locked, parsed_questions, pdf_bytes, _source_mistakes) {
+            student = locked.student
+            asset = MediaAsset.create!(
+              uploaded_by: locked.created_by_user,
+              owner_user: locked.created_by_user,
+              student: student,
+              campus_id: student.campus_id,
+              category: "practice_sheet",
+              moderation_status: "approved"
+            )
+            asset.file.attach(
+              io: StringIO.new(pdf_bytes),
+              filename: "banduxue_practice_sheet_#{locked.id}_#{locked.practice_date.iso8601}.pdf",
+              content_type: "application/pdf"
+            )
 
-        parsed_questions = parse_variant_questions(ai_result, expected_count: sheet.question_count, source_mistakes: source_mistakes)
-        if parsed_questions.size < sheet.question_count
-          raise AiGateway::InvalidResponseError, "AI 返回的有效同类变式题数量不足 #{sheet.question_count} 道，请点击重试"
-        end
-
-        texts_to_check = parsed_questions.flat_map { |q| [ q[:knowledge_tag], q[:prompt], q[:answer], q[:explanation] ] }
-        Security::ContentModerationGuard.verify_texts!(values: texts_to_check, user: sheet.created_by_user)
-
-        pdf_bytes = PracticeSheets::PdfRenderer.render(
-          practice_sheet: sheet,
-          student: student,
-          questions: parsed_questions
-        )
-
-        now = Time.current
-        ActiveRecord::Base.transaction do
-          locked = PracticeSheet.lock.find_by(id: sheet.id)
-          return if locked.nil? || locked.status != PracticeSheet::STATUS_GENERATING
-
-          asset = MediaAsset.create!(
-            uploaded_by: locked.created_by_user,
-            owner_user: locked.created_by_user,
-            student: student,
-            campus_id: student.campus_id,
-            category: "practice_sheet",
-            moderation_status: "approved"
-          )
-          asset.file.attach(
-            io: StringIO.new(pdf_bytes),
-            filename: "banduxue_practice_sheet_#{locked.id}_#{locked.practice_date.iso8601}.pdf",
-            content_type: "application/pdf"
-          )
-
-          locked.update!(
-            status: PracticeSheet::STATUS_READY,
-            questions: parsed_questions,
-            pdf_media_asset: asset,
-            error_code: nil,
-            error_message: nil,
-            completed_at: now
-          )
-        end
-      rescue AiGateway::TimeoutError
-        mark_failed!(
-          practice_sheet_id,
-          code: "ai_timeout",
-          message: "AI 生成同类变式题超过 #{AiGateway.timeout_seconds} 秒超时，请点击“一键重试生成”。"
-        )
-      rescue Security::ContentModerationGuard::RejectedError => e
-        mark_failed!(
-          practice_sheet_id,
-          code: "content_safety",
-          message: "#{e.message}，请重新发起变式题生成。"
-        )
-      rescue AiGateway::Error, PracticeSheets::PdfRenderer::MissingFontError, StandardError => e
-        Rails.logger.warn("[PracticeSheets::Generator] practice_sheet_id=#{practice_sheet_id} failed: #{e.message}")
-        mark_failed!(
-          practice_sheet_id,
-          code: "generation_failed",
-          message: "巩固练习卷生成或 A4 PDF 排版失败，请点击“一键重试生成”。"
+            locked.update!(
+              status: PracticeSheet::STATUS_READY,
+              questions: parsed_questions,
+              pdf_media_asset: asset,
+              error_code: nil,
+              error_message: nil,
+              completed_at: Time.current
+            )
+          },
+          on_failure: ->(locked, failure_kind, error, _source_mistakes) {
+            code, message = generation_failure_for(failure_kind: failure_kind, error: error)
+            write_failed!(locked, code: code, message: message)
+          }
         )
       end
 
       private
 
-      def claim_for_generation(practice_sheet_id)
-        ActiveRecord::Base.transaction do
-          record = PracticeSheet.lock.includes(:student, :created_by_user).find_by(id: practice_sheet_id)
-          return nil if record.nil? || record.status != PracticeSheet::STATUS_QUEUED
-
-          record.update!(status: PracticeSheet::STATUS_GENERATING)
-          record
+      def generation_failure_for(failure_kind:, error:)
+        case failure_kind
+        when :timeout
+          [ "ai_timeout", "AI 生成同类变式题超过 #{AiGateway.timeout_seconds} 秒超时，请点击“一键重试生成”。" ]
+        when :content_safety
+          [ "content_safety", "#{error.message}，请重新发起变式题生成。" ]
+        else
+          [ "generation_failed", "巩固练习卷生成或 A4 PDF 排版失败，请点击“一键重试生成”。" ]
         end
       end
 
-      def mark_failed!(practice_sheet_id, code:, message:)
-        ActiveRecord::Base.transaction do
-          locked = PracticeSheet.lock.find_by(id: practice_sheet_id)
-          return if locked.nil? || locked.status != PracticeSheet::STATUS_GENERATING
-
-          locked.update!(
-            status: PracticeSheet::STATUS_FAILED,
-            error_code: code.to_s.slice(0, 40),
-            error_message: message.to_s.slice(0, 200),
-            completed_at: Time.current
-          )
-        end
+      def write_failed!(locked, code:, message:)
+        locked.update!(
+          status: PracticeSheet::STATUS_FAILED,
+          error_code: code.to_s.slice(0, 40),
+          error_message: message.to_s.slice(0, 200),
+          completed_at: Time.current
+        )
       end
 
       def ensure_student_in_care!(student)

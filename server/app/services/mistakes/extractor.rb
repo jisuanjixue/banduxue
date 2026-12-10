@@ -1,5 +1,3 @@
-require "timeout"
-
 module Mistakes
   # Deep domain module owning asynchronous multi-mistake AI vision extraction from
   # either DailyReport photos (contains_mistake: true) or standalone Mistake Book uploads.
@@ -87,142 +85,128 @@ module Mistakes
         build_extraction_response(extraction.id)
       end
 
-      # Executed by Mistakes::ExtractFromPhotoJob under Solid Queue.
+      # Executed by Mistakes::ExtractFromPhotoJob under Solid Queue via Ai::AsyncTaskRunner.
       def execute!(extraction_id:)
-        extraction = claim_for_processing(extraction_id)
-        return if extraction.nil?
+        Ai::AsyncTaskRunner.run(
+          model_class: MistakeExtraction,
+          record_id: extraction_id,
+          claim_from_status: MistakeExtraction::STATUS_QUEUED,
+          expected_status: MistakeExtraction::STATUS_PROCESSING,
+          includes: [ :media_asset, :requested_by_user, { student: { care_group: :lead_tutor_user } } ],
+          log_tag: "Mistakes::Extractor",
+          before_ai: ->(extraction) {
+            asset = extraction.media_asset
+            unless asset&.file&.attached?
+              Ai::AsyncTaskRunner.halt! do |locked, _prep|
+                write_failed!(locked, code: "missing_media", message: "错题原图不存在或已移除，请重新上传照片。")
+              end
+            end
 
-        student = extraction.student
-        asset = extraction.media_asset
-        unless asset&.file&.attached?
-          mark_failed!(extraction.id, code: "missing_media", message: "错题原图不存在或已移除，请重新上传照片。")
-          return
-        end
-
-        raw_result = Timeout.timeout(AiGateway.timeout_seconds, AiGateway::TimeoutError) do
-          AiGateway.analyze_study_images(
-            task: :extract_mistakes,
-            images: [
-              {
-                bytes: asset.file.download,
-                filename: asset.file.filename.to_s,
-                content_type: asset.file.content_type.presence || "image/jpeg"
-              }
-            ],
-            prompt: build_vision_prompt(student: student),
-            context: {
-              student_nickname: student.nickname,
-              grade: student.grade
+            {
+              bytes: asset.file.download,
+              filename: asset.file.filename.to_s,
+              content_type: asset.file.content_type.presence || "image/jpeg"
             }
-          )
-        end
-
-        normalized = parse_mistakes(raw_result, grade: student.grade)
-        if normalized.empty?
-          mark_empty!(extraction.id)
-          return
-        end
-
-        texts_to_check = normalized.flat_map { |m| [ m[:question_summary], m[:cause_diagnosis], *m[:knowledge_tags] ] }
-        Security::ContentModerationGuard.verify_texts!(values: texts_to_check, user: extraction.requested_by_user)
-
-        now = Time.current
-        ActiveRecord::Base.transaction do
-          locked = MistakeExtraction.lock.find_by(id: extraction.id)
-          return if locked.nil? || locked.status != MistakeExtraction::STATUS_PROCESSING
-
-          normalized.each do |item|
-            MistakeRecord.create!(
-              campus_id: locked.campus_id,
-              student_id: locked.student_id,
-              daily_report_id: locked.daily_report_id,
-              daily_report_photo_id: locked.daily_report_photo_id,
-              mistake_extraction_id: locked.id,
-              source_media_asset_id: locked.media_asset_id,
-              recorded_date: locked.recorded_date,
-              grade: student.grade,
-              subject: item[:subject],
-              question_summary: item[:question_summary],
-              knowledge_tags: item[:knowledge_tags],
-              cause_diagnosis: item[:cause_diagnosis],
-              status: MistakeRecord::STATUS_PENDING,
-              status_updated_at: now,
-              status_updated_by_user_id: locked.requested_by_user_id,
-              source: MistakeRecord::SOURCE_AI_VISION,
-              created_by_user_id: locked.requested_by_user_id,
-              updated_by_user_id: locked.requested_by_user_id
+          },
+          ai_call: ->(extraction, image_payload) {
+            student = extraction.student
+            AiGateway.analyze_study_images(
+              task: :extract_mistakes,
+              images: [ image_payload ],
+              prompt: build_vision_prompt(student: student),
+              context: {
+                student_nickname: student.nickname,
+                grade: student.grade
+              }
             )
-          end
+          },
+          parse_result: ->(extraction, raw_result, _prep) {
+            normalized = parse_mistakes(raw_result, grade: extraction.student.grade)
+            if normalized.empty?
+              Ai::AsyncTaskRunner.halt! do |locked, _prep|
+                locked.update!(
+                  status: MistakeExtraction::STATUS_EMPTY,
+                  extracted_count: 0,
+                  error_code: "no_mistakes_detected",
+                  error_message: "未能从照片中切分出有效错题，请点击“一键重试识别”或“基于此照片手动补录”。",
+                  completed_at: Time.current
+                )
+              end
+            end
+            normalized
+          },
+          moderate_texts: ->(_extraction, normalized, _prep) {
+            normalized.flat_map { |m| [ m[:question_summary], m[:cause_diagnosis], *m[:knowledge_tags] ] }
+          },
+          moderation_context: ->(extraction, _prep) {
+            {
+              user: extraction.requested_by_user,
+              student: extraction.student,
+              campus_id: extraction.campus_id
+            }
+          },
+          on_commit: ->(locked, normalized, _extra, _prep) {
+            now = Time.current
+            grade = locked.student.grade
+            normalized.each do |item|
+              MistakeRecord.create!(
+                campus_id: locked.campus_id,
+                student_id: locked.student_id,
+                daily_report_id: locked.daily_report_id,
+                daily_report_photo_id: locked.daily_report_photo_id,
+                mistake_extraction_id: locked.id,
+                source_media_asset_id: locked.media_asset_id,
+                recorded_date: locked.recorded_date,
+                grade: grade,
+                subject: item[:subject],
+                question_summary: item[:question_summary],
+                knowledge_tags: item[:knowledge_tags],
+                cause_diagnosis: item[:cause_diagnosis],
+                status: MistakeRecord::STATUS_PENDING,
+                status_updated_at: now,
+                status_updated_by_user_id: locked.requested_by_user_id,
+                source: MistakeRecord::SOURCE_AI_VISION,
+                created_by_user_id: locked.requested_by_user_id,
+                updated_by_user_id: locked.requested_by_user_id
+              )
+            end
 
-          locked.update!(
-            status: MistakeExtraction::STATUS_SUCCEEDED,
-            extracted_count: normalized.size,
-            error_code: nil,
-            error_message: nil,
-            completed_at: now
-          )
-        end
-      rescue AiGateway::TimeoutError
-        mark_failed!(
-          extraction_id,
-          code: "ai_timeout",
-          message: "AI 视觉识题超过 #{AiGateway.timeout_seconds} 秒超时，请点击“一键重试识别”或“基于此照片手动补录”。"
-        )
-      rescue Security::ContentModerationGuard::RejectedError => e
-        mark_failed!(
-          extraction_id,
-          code: "content_safety",
-          message: "#{e.message}，请改为基于此照片手动补录规范错题内容。"
-        )
-      rescue AiGateway::Error, StandardError => e
-        Rails.logger.warn("[Mistakes::Extractor] extraction_id=#{extraction_id} failed: #{e.message}")
-        mark_failed!(
-          extraction_id,
-          code: "ai_error",
-          message: "AI 视觉识题服务暂时不可用，请点击“一键重试识别”或“基于此照片手动补录”。"
+            locked.update!(
+              status: MistakeExtraction::STATUS_SUCCEEDED,
+              extracted_count: normalized.size,
+              error_code: nil,
+              error_message: nil,
+              completed_at: now
+            )
+          },
+          on_failure: ->(locked, failure_kind, error, _prep) {
+            code, message = extraction_failure_for(failure_kind: failure_kind, error: error)
+            write_failed!(locked, code: code, message: message)
+          }
         )
       end
 
       private
 
-      def claim_for_processing(extraction_id)
-        ActiveRecord::Base.transaction do
-          record = MistakeExtraction.lock.includes(:student, :media_asset, :requested_by_user).find_by(id: extraction_id)
-          return nil if record.nil? || record.status != MistakeExtraction::STATUS_QUEUED
-
-          record.update!(status: MistakeExtraction::STATUS_PROCESSING)
-          record
+      def extraction_failure_for(failure_kind:, error:)
+        case failure_kind
+        when :timeout
+          [ "ai_timeout", "AI 视觉识题超过 #{AiGateway.timeout_seconds} 秒超时，请点击“一键重试识别”或“基于此照片手动补录”。" ]
+        when :content_safety
+          [ "content_safety", "#{error.message}，请改为基于此照片手动补录规范错题内容。" ]
+        else
+          [ "ai_error", "AI 视觉识题服务暂时不可用，请点击“一键重试识别”或“基于此照片手动补录”。" ]
         end
       end
 
-      def mark_empty!(extraction_id)
-        ActiveRecord::Base.transaction do
-          locked = MistakeExtraction.lock.find_by(id: extraction_id)
-          return if locked.nil? || locked.status != MistakeExtraction::STATUS_PROCESSING
-
-          locked.update!(
-            status: MistakeExtraction::STATUS_EMPTY,
-            extracted_count: 0,
-            error_code: "no_mistakes_detected",
-            error_message: "未能从照片中切分出有效错题，请点击“一键重试识别”或“基于此照片手动补录”。",
-            completed_at: Time.current
-          )
-        end
-      end
-
-      def mark_failed!(extraction_id, code:, message:)
-        ActiveRecord::Base.transaction do
-          locked = MistakeExtraction.lock.find_by(id: extraction_id)
-          return if locked.nil? || locked.status != MistakeExtraction::STATUS_PROCESSING
-
-          locked.update!(
-            status: MistakeExtraction::STATUS_FAILED,
-            extracted_count: 0,
-            error_code: code.to_s.slice(0, 40),
-            error_message: message.to_s.slice(0, 200),
-            completed_at: Time.current
-          )
-        end
+      def write_failed!(locked, code:, message:)
+        locked.update!(
+          status: MistakeExtraction::STATUS_FAILED,
+          extracted_count: 0,
+          error_code: code.to_s.slice(0, 40),
+          error_message: message.to_s.slice(0, 200),
+          completed_at: Time.current
+        )
       end
 
       def parse_mistakes(raw_result, grade:)

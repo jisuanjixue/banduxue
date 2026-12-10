@@ -1,5 +1,3 @@
-require "timeout"
-
 module DailyReports
   # Deep domain module owning the complete pre-send DailyReport authoring & publishing lifecycle
   # for Tutors and Managers:
@@ -140,109 +138,104 @@ module DailyReports
           operator_user: actor
         }
         update_attrs[:tutor_notes] = tutor_notes.to_s.strip unless tutor_notes.nil?
-        report.update!(update_attrs)
+        ActiveRecord::Base.transaction do
+          report.lock!
+          ensure_not_sent!(report)
+          report.update!(update_attrs)
+        end
 
         DailyReports::GenerateDraftJob.perform_later(daily_report_id: report.id)
 
         build_staff_payload(student: student, report_date: report_date, report: reload_report(report.id))
       end
 
-      # Executes the async grade-band AI draft pipeline under one shared 15s hard deadline.
-      # Hard invariants:
-      # - NEVER transitions a report to `sent` and NEVER triggers parent notifications.
-      # - Locks & re-checks `status == "ai_generating"` before persisting so a slow job
-      #   can never overwrite manual edits, standard templates, or an already-sent report.
+      # Executes the async grade-band AI draft pipeline via Ai::AsyncTaskRunner.
+      # Hard invariants (15s AI-only timeout, post-AI moderation, row-locked CAS commit,
+      # zero parent visibility before confirm_send!) are enforced centrally by the runner.
       def execute_ai_draft!(daily_report_id:)
-        report = DailyReport
-          .includes(:student, :campus, :care_group, :voice_media_asset, :operator_user)
-          .find_by(id: daily_report_id)
-        return if report.nil? || report.status != DailyReport::STATUS_AI_GENERATING
+        Ai::AsyncTaskRunner.run(
+          model_class: DailyReport,
+          record_id: daily_report_id,
+          expected_status: DailyReport::STATUS_AI_GENERATING,
+          includes: [ :campus, :care_group, :voice_media_asset, :operator_user, { student: { care_group: :lead_tutor_user } } ],
+          log_tag: "DailyReports::Publishing",
+          before_ai: ->(report) {
+            load_daily_context(student: report.student, report_date: report.report_date)
+          },
+          ai_call: ->(report, context) {
+            student = report.student
+            homework_summary = context[:homework_summary]
+            transcribed = transcribe_voice_if_present(report: report, student: student)
 
-        student = report.student
-        context = load_daily_context(student: student, report_date: report.report_date)
-        homework_summary = context[:homework_summary]
-        attendance_record = context[:attendance_record]
+            prompt = DailyReports::GradeBandTemplates.build_ai_prompt(
+              report: report,
+              student: student,
+              homework_summary: homework_summary,
+              attendance_record: context[:attendance_record],
+              voice_transcript: transcribed,
+              tutor_notes: report.tutor_notes
+            )
 
-        transcript, highlight, detail, advice = Timeout.timeout(AiGateway.timeout_seconds, AiGateway::TimeoutError) do
-          transcribed = transcribe_voice_if_present(report: report, student: student)
-          if transcribed.present?
-            Security::ContentModerationGuard.verify_text!(content: transcribed, user: report.operator_user)
-          end
+            ai_result = AiGateway.compose_educational_content(
+              task: :daily_report,
+              prompt: prompt,
+              context: {
+                student_nickname: student.nickname,
+                grade: student.grade,
+                grade_band: report.grade_band,
+                total_duration_minutes: homework_summary[:total_duration_minutes],
+                completed_count: homework_summary[:completed_count],
+                total_count: homework_summary[:total_count]
+              },
+              response_format: :json
+            )
 
-          prompt = DailyReports::GradeBandTemplates.build_ai_prompt(
-            report: report,
-            student: student,
-            homework_summary: homework_summary,
-            attendance_record: attendance_record,
-            voice_transcript: transcribed,
-            tutor_notes: report.tutor_notes
-          )
+            { transcript: transcribed, ai_result: ai_result }
+          },
+          parse_result: ->(_report, raw, _context) {
+            data = raw[:ai_result][:data].is_a?(Hash) ? raw[:ai_result][:data] : {}
+            highlight = (data[:highlight] || data["highlight"]).to_s.strip
+            detail = (data[:detail] || data["detail"]).to_s.strip
+            advice = (data[:advice] || data["advice"]).to_s.strip
+            if highlight.empty? || detail.empty?
+              raise AiGateway::InvalidResponseError, "AI 生成日报结构不完整"
+            end
 
-          ai_result = AiGateway.compose_educational_content(
-            task: :daily_report,
-            prompt: prompt,
-            context: {
-              student_nickname: student.nickname,
-              grade: student.grade,
-              grade_band: report.grade_band,
-              total_duration_minutes: homework_summary[:total_duration_minutes],
-              completed_count: homework_summary[:completed_count],
-              total_count: homework_summary[:total_count]
-            },
-            response_format: :json
-          )
-
-          data = ai_result[:data].is_a?(Hash) ? ai_result[:data] : {}
-          parsed_highlight = (data[:highlight] || data["highlight"]).to_s.strip
-          parsed_detail = (data[:detail] || data["detail"]).to_s.strip
-          parsed_advice = (data[:advice] || data["advice"]).to_s.strip
-
-          if parsed_highlight.empty? || parsed_detail.empty?
-            raise AiGateway::InvalidResponseError, "AI 生成日报结构不完整"
-          end
-
-          Security::ContentModerationGuard.verify_texts!(
-            values: [ parsed_highlight, parsed_detail, parsed_advice ],
-            user: report.operator_user
-          )
-
-          [ transcribed, parsed_highlight, parsed_detail, parsed_advice ]
-        end
-
-        persist_if_still_generating!(report_id: report.id) do |locked|
-          locked.update!(
-            status: DailyReport::STATUS_READY_FOR_REVIEW,
-            voice_transcript: transcript.presence || locked.voice_transcript,
-            ai_highlight: highlight.slice(0, 1000),
-            ai_detail: detail.slice(0, 1500),
-            ai_advice: advice.presence&.slice(0, 1000) || DailyReports::GradeBandTemplates::DEFAULT_ADVICE,
-            ai_fallback_reason: nil,
-            ai_fallback_message: nil,
-            used_standard_template: false,
-            homework_summary_snapshot: homework_summary
-          )
-        end
-      rescue AiGateway::TimeoutError
-        mark_fallback!(
-          report_id: daily_report_id,
-          homework_summary: homework_summary,
-          reason: "timeout",
-          message: "AI 生成日报超过 #{AiGateway.timeout_seconds} 秒超时，已自动进入降级待手动确认，可点击“重试 AI 生成”或“填入本学段标准评语模板”。"
-        )
-      rescue Security::ContentModerationGuard::RejectedError => e
-        mark_fallback!(
-          report_id: daily_report_id,
-          homework_summary: homework_summary,
-          reason: "content_safety",
-          message: "#{e.message}，请改为手动微调评语或填入标准模板后发送。"
-        )
-      rescue AiGateway::Error, StandardError => e
-        Rails.logger.warn("[DailyReports::Publishing] daily_report_id=#{daily_report_id} fallback: #{e.message}")
-        mark_fallback!(
-          report_id: daily_report_id,
-          homework_summary: homework_summary,
-          reason: "error",
-          message: "AI 服务暂时不可用，已切换降级待手动确认，可重试 AI 或一键填入本学段标准评语模板。"
+            { transcript: raw[:transcript], highlight: highlight, detail: detail, advice: advice }
+          },
+          moderate_texts: ->(_report, parsed, _context) {
+            [ parsed[:transcript], parsed[:highlight], parsed[:detail], parsed[:advice] ]
+          },
+          moderation_context: ->(report, _context) {
+            {
+              user: report.operator_user,
+              student: report.student,
+              campus_id: report.campus_id,
+              allow_deferred_when_no_openid: true
+            }
+          },
+          on_commit: ->(locked, parsed, _extra, context) {
+            locked.update!(
+              status: DailyReport::STATUS_READY_FOR_REVIEW,
+              voice_transcript: parsed[:transcript].presence || locked.voice_transcript,
+              ai_highlight: parsed[:highlight].slice(0, 1000),
+              ai_detail: parsed[:detail].slice(0, 1500),
+              ai_advice: parsed[:advice].presence&.slice(0, 1000) || DailyReports::GradeBandTemplates::DEFAULT_ADVICE,
+              ai_fallback_reason: nil,
+              ai_fallback_message: nil,
+              used_standard_template: false,
+              homework_summary_snapshot: context[:homework_summary]
+            )
+          },
+          on_failure: ->(locked, failure_kind, error, context) {
+            reason, message = daily_fallback_for(failure_kind: failure_kind, error: error)
+            locked.update!(
+              status: DailyReport::STATUS_AI_FALLBACK,
+              ai_fallback_reason: reason,
+              ai_fallback_message: message.to_s.slice(0, 200),
+              homework_summary_snapshot: context&.dig(:homework_summary) || locked.homework_summary_snapshot
+            )
+          }
         )
       end
 
@@ -258,17 +251,21 @@ module DailyReports
           attendance_record: context[:attendance_record]
         )
 
-        report.update!(
-          status: DailyReport::STATUS_READY_FOR_REVIEW,
-          ai_highlight: template[:highlight],
-          ai_detail: template[:detail],
-          ai_advice: template[:advice],
-          used_standard_template: true,
-          ai_fallback_reason: nil,
-          ai_fallback_message: nil,
-          homework_summary_snapshot: context[:homework_summary],
-          operator_user: actor
-        )
+        ActiveRecord::Base.transaction do
+          report.lock!
+          ensure_not_sent!(report)
+          report.update!(
+            status: DailyReport::STATUS_READY_FOR_REVIEW,
+            ai_highlight: template[:highlight],
+            ai_detail: template[:detail],
+            ai_advice: template[:advice],
+            used_standard_template: true,
+            ai_fallback_reason: nil,
+            ai_fallback_message: nil,
+            homework_summary_snapshot: context[:homework_summary],
+            operator_user: actor
+          )
+        end
 
         build_staff_payload(student: student, report_date: report_date, report: reload_report(report.id), context: context)
       end
@@ -279,7 +276,9 @@ module DailyReports
 
         Security::ContentModerationGuard.verify_texts!(
           values: [ tutor_notes, ai_highlight, ai_detail, ai_advice ],
-          user: actor
+          user: actor,
+          student: student,
+          campus_id: student.campus_id
         )
 
         report = find_or_create_editable_report!(student: student, report_date: report_date, actor: actor)
@@ -295,10 +294,22 @@ module DailyReports
           )
           attrs[:selected_habit_rule_ids] = validated_rules.map(&:id)
         end
-        if report.status == DailyReport::STATUS_COLLECTING && attrs[:ai_highlight].present? && attrs[:ai_detail].present?
-          attrs[:status] = DailyReport::STATUS_READY_FOR_REVIEW
+
+        ActiveRecord::Base.transaction do
+          report.lock!
+          ensure_not_sent!(report)
+
+          effective_highlight = attrs.key?(:ai_highlight) ? attrs[:ai_highlight] : report.ai_highlight.to_s.strip
+          effective_detail = attrs.key?(:ai_detail) ? attrs[:ai_detail] : report.ai_detail.to_s.strip
+          if [ DailyReport::STATUS_COLLECTING, DailyReport::STATUS_AI_FALLBACK, DailyReport::STATUS_AI_GENERATING ].include?(report.status) &&
+             effective_highlight.present? && effective_detail.present?
+            attrs[:status] = DailyReport::STATUS_READY_FOR_REVIEW
+            attrs[:ai_fallback_reason] = nil
+            attrs[:ai_fallback_message] = nil
+          end
+
+          report.update!(attrs)
         end
-        report.update!(attrs)
 
         build_staff_payload(student: student, report_date: report_date, report: reload_report(report.id))
       end
@@ -308,24 +319,20 @@ module DailyReports
         ensure_in_care!(student: student)
 
         report = find_or_create_editable_report!(student: student, report_date: report_date, actor: actor)
-        final_highlight = (ai_highlight.nil? ? report.ai_highlight : ai_highlight).to_s.strip
-        final_detail = (ai_detail.nil? ? report.ai_detail : ai_detail).to_s.strip
-        final_advice = (ai_advice.nil? ? report.ai_advice : ai_advice).to_s.strip
+        candidate_highlight = (ai_highlight.nil? ? report.ai_highlight : ai_highlight).to_s.strip
+        candidate_detail = (ai_detail.nil? ? report.ai_detail : ai_detail).to_s.strip
+        candidate_advice = (ai_advice.nil? ? report.ai_advice : ai_advice).to_s.strip
 
-        if final_highlight.empty? || final_detail.empty?
-          raise DomainError.new(
-            code: "incomplete_report_content",
-            message: "发送前请先完善“今日亮点”与“辅导详情”（可点击 AI 生成或填入标准评语模板）"
+        if candidate_highlight.present? || candidate_detail.present? || candidate_advice.present?
+          Security::ContentModerationGuard.verify_texts!(
+            values: [ candidate_highlight, candidate_detail, candidate_advice ],
+            user: actor,
+            student: student,
+            campus_id: student.campus_id
           )
         end
 
-        Security::ContentModerationGuard.verify_texts!(
-          values: [ final_highlight, final_detail, final_advice ],
-          user: actor
-        )
-
         context = load_daily_context(student: student, report_date: report_date)
-        effective_rule_ids = habit_rule_ids.nil? ? report.selected_habit_rule_ids : habit_rule_ids
         habit_award = nil
 
         ActiveRecord::Base.transaction do
@@ -333,6 +340,27 @@ module DailyReports
           report.lock!
           ensure_not_sent!(report)
 
+          final_highlight = (ai_highlight.nil? ? report.ai_highlight : ai_highlight).to_s.strip
+          final_detail = (ai_detail.nil? ? report.ai_detail : ai_detail).to_s.strip
+          final_advice = (ai_advice.nil? ? report.ai_advice : ai_advice).to_s.strip
+
+          if final_highlight.empty? || final_detail.empty?
+            raise DomainError.new(
+              code: "incomplete_report_content",
+              message: "发送前请先完善“今日亮点”与“辅导详情”（可点击 AI 生成或填入标准评语模板）"
+            )
+          end
+
+          if final_highlight != candidate_highlight || final_detail != candidate_detail || final_advice != candidate_advice
+            Security::ContentModerationGuard.verify_texts!(
+              values: [ final_highlight, final_detail, final_advice ],
+              user: actor,
+              student: student,
+              campus_id: student.campus_id
+            )
+          end
+
+          effective_rule_ids = habit_rule_ids.nil? ? report.selected_habit_rule_ids : habit_rule_ids
           validated_rules = Incentives::HabitPointsService.normalize_and_validate_rules!(
             campus: student.campus,
             raw_ids: effective_rule_ids
@@ -499,23 +527,14 @@ module DailyReports
         result[:text].to_s.strip
       end
 
-      def persist_if_still_generating!(report_id:)
-        ActiveRecord::Base.transaction do
-          locked = DailyReport.lock.find_by(id: report_id)
-          return if locked.nil? || locked.status != DailyReport::STATUS_AI_GENERATING
-
-          yield locked
-        end
-      end
-
-      def mark_fallback!(report_id:, homework_summary:, reason:, message:)
-        persist_if_still_generating!(report_id: report_id) do |locked|
-          locked.update!(
-            status: DailyReport::STATUS_AI_FALLBACK,
-            ai_fallback_reason: reason,
-            ai_fallback_message: message.to_s.slice(0, 200),
-            homework_summary_snapshot: homework_summary || locked.homework_summary_snapshot
-          )
+      def daily_fallback_for(failure_kind:, error:)
+        case failure_kind
+        when :timeout
+          [ "timeout", "AI 生成日报超过 #{AiGateway.timeout_seconds} 秒超时，已自动进入降级待手动确认，可点击“重试 AI 生成”或“填入本学段标准评语模板”。" ]
+        when :content_safety
+          [ "content_safety", "#{error.message}，请改为手动微调评语或填入标准模板后发送。" ]
+        else
+          [ "error", "AI 服务暂时不可用，已切换降级待手动确认，可重试 AI 或一键填入本学段标准评语模板。" ]
         end
       end
 

@@ -1,6 +1,10 @@
 module Security
   # Reusable UGC content safety guard backed by WechatGateway.
   # Must execute before any database persistence or cloud storage upload.
+  #
+  # Centralizes real staff `wechat_openid` resolution so background Solid Queue
+  # jobs (including unattended scheduled tasks with `user: nil`) never pass invalid
+  # synthetic openids to WeChat's live `msg_sec_check` v2 endpoint.
   class ContentModerationGuard
     SCENE_PROFILE = 1
     SCENE_COMMENT = 2
@@ -21,20 +25,35 @@ module Security
       end
     end
 
-    def self.verify_texts!(values:, user:, scene: SCENE_COMMENT)
+    def self.verify_texts!(values:, user:, scene: SCENE_COMMENT, student: nil, campus_id: nil, allow_deferred_when_no_openid: false)
       combined = Array(values).compact.map { |v| v.to_s.strip }.reject(&:empty?).join(" ")
       return { safe: true } if combined.empty?
 
-      verify_text!(content: combined, user: user, scene: scene)
+      verify_text!(
+        content: combined,
+        user: user,
+        scene: scene,
+        student: student,
+        campus_id: campus_id,
+        allow_deferred_when_no_openid: allow_deferred_when_no_openid
+      )
     end
 
-    def self.verify_text!(content:, user:, scene: SCENE_COMMENT)
+    def self.verify_text!(content:, user:, scene: SCENE_COMMENT, student: nil, campus_id: nil, allow_deferred_when_no_openid: false)
       text = content.to_s.strip
       return { safe: true } if text.empty?
 
+      openid = resolve_openid(
+        user: user,
+        student: student,
+        campus_id: campus_id,
+        allow_deferred_when_no_openid: allow_deferred_when_no_openid
+      )
+      return { safe: true, deferred: true } if openid.nil?
+
       result = WechatGateway.check_text_safety(
         content: text,
-        openid: user.wechat_openid.presence || "user_#{user.id}",
+        openid: openid,
         scene: scene
       )
 
@@ -48,6 +67,27 @@ module Security
       result
     end
 
+    # Resolves a real WeChat `openid` for moderation in priority order:
+    # 1) Explicit actor `user.wechat_openid`
+    # 2) Student's CareGroup `lead_tutor_user.wechat_openid`
+    # 3) Any active TutorAssignment user on the same Campus with a `wechat_openid`
+    # 4) Any active Manager user with a `wechat_openid`
+    #
+    # Returns `nil` when no real openid exists and `allow_deferred_when_no_openid` is enabled
+    # under either `live` WeChat adapter or unattended (`user: nil`) background execution.
+    def self.resolve_openid(user:, student: nil, campus_id: nil, allow_deferred_when_no_openid: false)
+      real_openid = find_real_openid(user: user, student: student, campus_id: campus_id)
+      return real_openid if real_openid.present?
+
+      if allow_deferred_when_no_openid && (WechatGateway.adapter_name.to_s == "live" || user.nil?)
+        return nil
+      end
+
+      return "user_#{user.id}" if user.present?
+
+      nil
+    end
+
     def self.read_uploaded_bytes(uploaded_file)
       io = uploaded_file.respond_to?(:tempfile) ? uploaded_file.tempfile : uploaded_file
       io.rewind if io.respond_to?(:rewind)
@@ -56,13 +96,19 @@ module Security
       bytes
     end
 
-    def self.verify_image!(uploaded_file:, user:)
+    def self.verify_image!(uploaded_file:, user:, student: nil, campus_id: nil)
       bytes = read_uploaded_bytes(uploaded_file)
+      openid = resolve_openid(
+        user: user,
+        student: student,
+        campus_id: campus_id,
+        allow_deferred_when_no_openid: false
+      )
       result = WechatGateway.check_image_safety(
         bytes: bytes,
         content_type: uploaded_file.content_type.presence || "application/octet-stream",
         filename: uploaded_file.original_filename.presence || "upload.bin",
-        openid: user.wechat_openid.presence || "user_#{user.id}"
+        openid: openid
       )
 
       unless result[:safe]
@@ -74,5 +120,27 @@ module Security
 
       bytes
     end
+
+    def self.find_real_openid(user:, student:, campus_id:)
+      return user.wechat_openid if user&.wechat_openid.present?
+
+      lead_tutor = student&.care_group&.lead_tutor_user
+      return lead_tutor.wechat_openid if lead_tutor&.wechat_openid.present?
+
+      effective_campus_id = campus_id || student&.campus_id
+      if effective_campus_id.present?
+        campus_openid = User.joins(:tutor_assignments)
+          .where(tutor_assignments: { campus_id: effective_campus_id, active: true })
+          .where.not(wechat_openid: [ nil, "" ])
+          .pick(:wechat_openid)
+        return campus_openid if campus_openid.present?
+      end
+
+      User.joins(:user_roles)
+        .where(user_roles: { role: User::MANAGER, active: true })
+        .where.not(wechat_openid: [ nil, "" ])
+        .pick(:wechat_openid)
+    end
+    private_class_method :find_real_openid
   end
 end

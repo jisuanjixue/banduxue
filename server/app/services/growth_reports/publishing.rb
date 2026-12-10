@@ -1,5 +1,3 @@
-require "timeout"
-
 module GrowthReports
   # Deep domain module owning the complete Weekly/Monthly GrowthReport lifecycle:
   # - On-demand & scheduled batch draft generation for in_care students
@@ -94,87 +92,80 @@ module GrowthReports
         { period_type: type, period_start_on: start_on.iso8601, period_end_on: end_on.iso8601, generated_count: created_ids.size }
       end
 
-      # Invoked by GrowthReports::GenerateDraftJob under Solid Queue.
+      # Invoked by GrowthReports::GenerateDraftJob under Solid Queue via Ai::AsyncTaskRunner.
       def execute_ai_draft!(growth_report_id:)
-        report = GrowthReport.includes(
-          :campus, :operator_user, student: { care_group: :lead_tutor_user }
-        ).find_by(id: growth_report_id)
-        return if report.nil? || report.status != GrowthReport::STATUS_AI_GENERATING
-
-        student = report.student
-        stats = (report.stats_snapshot || {}).deep_symbolize_keys
-        moderator = resolve_moderation_user(report)
-
-        summary, advice = Timeout.timeout(AiGateway.timeout_seconds, AiGateway::TimeoutError) do
-          prompt = GrowthReports::Aggregator.build_ai_prompt(
-            student: student,
-            period_type: report.period_type,
-            period_start_on: report.period_start_on,
-            period_end_on: report.period_end_on,
-            stats: stats
-          )
-
-          ai_result = AiGateway.compose_educational_content(
-            task: :growth_report,
-            prompt: prompt,
-            context: {
-              student_nickname: student.nickname,
-              grade: student.grade,
+        Ai::AsyncTaskRunner.run(
+          model_class: GrowthReport,
+          record_id: growth_report_id,
+          expected_status: GrowthReport::STATUS_AI_GENERATING,
+          includes: [ :campus, :operator_user, { student: { care_group: :lead_tutor_user } } ],
+          log_tag: "GrowthReports::Publishing",
+          before_ai: ->(report) {
+            (report.stats_snapshot || {}).deep_symbolize_keys
+          },
+          ai_call: ->(report, stats) {
+            student = report.student
+            prompt = GrowthReports::Aggregator.build_ai_prompt(
+              student: student,
               period_type: report.period_type,
-              attendance_days: stats[:attendance_days],
-              avg_daily_duration_minutes: stats[:avg_daily_duration_minutes],
-              previous_avg_daily_duration_minutes: stats[:previous_avg_daily_duration_minutes],
-              mastered_mistakes_count: stats[:mastered_mistakes_count],
-              earned_habit_points: stats[:earned_habit_points]
-            },
-            response_format: :json
-          )
-
-          data = ai_result[:data].is_a?(Hash) ? ai_result[:data] : {}
-          parsed_summary = (data[:summary] || data["summary"]).to_s.strip
-          parsed_advice = (data[:advice] || data["advice"]).to_s.strip
-          raise AiGateway::InvalidResponseError, "AI 生成成长报告评语为空" if parsed_summary.empty?
-
-          # Only run WeChat msg_sec_check v2 when a real staff user with a valid WeChat openid
-          # is available; confirm_send! always enforces full moderation with the confirming actor.
-          if moderator.present?
-            Security::ContentModerationGuard.verify_texts!(
-              values: [ parsed_summary, parsed_advice ],
-              user: moderator
+              period_start_on: report.period_start_on,
+              period_end_on: report.period_end_on,
+              stats: stats
             )
-          end
 
-          [ parsed_summary, parsed_advice ]
-        end
+            AiGateway.compose_educational_content(
+              task: :growth_report,
+              prompt: prompt,
+              context: {
+                student_nickname: student.nickname,
+                grade: student.grade,
+                period_type: report.period_type,
+                attendance_days: stats[:attendance_days],
+                avg_daily_duration_minutes: stats[:avg_daily_duration_minutes],
+                previous_avg_daily_duration_minutes: stats[:previous_avg_daily_duration_minutes],
+                mastered_mistakes_count: stats[:mastered_mistakes_count],
+                earned_habit_points: stats[:earned_habit_points]
+              },
+              response_format: :json
+            )
+          },
+          parse_result: ->(_report, ai_result, _stats) {
+            data = ai_result[:data].is_a?(Hash) ? ai_result[:data] : {}
+            summary = (data[:summary] || data["summary"]).to_s.strip
+            advice = (data[:advice] || data["advice"]).to_s.strip
+            raise AiGateway::InvalidResponseError, "AI 生成成长报告评语为空" if summary.empty?
 
-        persist_if_still_generating!(report_id: report.id) do |locked|
-          locked.update!(
-            status: GrowthReport::STATUS_READY_FOR_REVIEW,
-            ai_summary: summary.slice(0, 1500),
-            ai_advice: advice.presence&.slice(0, 1000) || GrowthReports::Aggregator::DEFAULT_ADVICE,
-            ai_fallback_reason: nil,
-            ai_fallback_message: nil,
-            used_standard_template: false
-          )
-        end
-      rescue AiGateway::TimeoutError
-        mark_fallback!(
-          report_id: growth_report_id,
-          reason: "timeout",
-          message: "AI 生成成长总结超过 #{AiGateway.timeout_seconds} 秒超时，已切换降级态，可点击“重试 AI 总结”或“填入标准模板”。"
-        )
-      rescue Security::ContentModerationGuard::RejectedError => e
-        mark_fallback!(
-          report_id: growth_report_id,
-          reason: "content_safety",
-          message: "#{e.message}，请改为套用标准成长评语模板或手动编辑后发送。"
-        )
-      rescue AiGateway::Error, StandardError => e
-        Rails.logger.warn("[GrowthReports::Publishing] growth_report_id=#{growth_report_id} fallback: #{e.message}")
-        mark_fallback!(
-          report_id: growth_report_id,
-          reason: "error",
-          message: "AI 服务暂时不可用，已切换降级态，可一键重试或填入标准成长评语模板。"
+            { summary: summary, advice: advice }
+          },
+          moderate_texts: ->(_report, parsed, _stats) {
+            [ parsed[:summary], parsed[:advice] ]
+          },
+          moderation_context: ->(report, _stats) {
+            {
+              user: report.operator_user,
+              student: report.student,
+              campus_id: report.campus_id,
+              allow_deferred_when_no_openid: true
+            }
+          },
+          on_commit: ->(locked, parsed, _extra, _stats) {
+            locked.update!(
+              status: GrowthReport::STATUS_READY_FOR_REVIEW,
+              ai_summary: parsed[:summary].slice(0, 1500),
+              ai_advice: parsed[:advice].presence&.slice(0, 1000) || GrowthReports::Aggregator::DEFAULT_ADVICE,
+              ai_fallback_reason: nil,
+              ai_fallback_message: nil,
+              used_standard_template: false
+            )
+          },
+          on_failure: ->(locked, failure_kind, error, _stats) {
+            reason, message = growth_fallback_for(failure_kind: failure_kind, error: error)
+            locked.update!(
+              status: GrowthReport::STATUS_AI_FALLBACK,
+              ai_fallback_reason: reason,
+              ai_fallback_message: message.to_s.slice(0, 200)
+            )
+          }
         )
       end
 
@@ -277,7 +268,9 @@ module GrowthReports
         if candidate_summary.present? || candidate_advice.present?
           Security::ContentModerationGuard.verify_texts!(
             values: [ candidate_summary, candidate_advice ],
-            user: actor
+            user: actor,
+            student: student,
+            campus_id: student.campus_id
           )
         end
 
@@ -307,7 +300,9 @@ module GrowthReports
           if final_summary != candidate_summary || final_advice != candidate_advice
             Security::ContentModerationGuard.verify_texts!(
               values: [ final_summary, final_advice ],
-              user: actor
+              user: actor,
+              student: student,
+              campus_id: student.campus_id
             )
           end
 
@@ -449,7 +444,12 @@ module GrowthReports
         end
 
         if moderate_texts && texts_to_moderate.any?
-          Security::ContentModerationGuard.verify_texts!(values: texts_to_moderate, user: actor)
+          Security::ContentModerationGuard.verify_texts!(
+            values: texts_to_moderate,
+            user: actor,
+            student: student,
+            campus_id: student.campus_id
+          )
         end
 
         if attributes.key?(:early_handwriting_photo_id)
@@ -500,24 +500,15 @@ module GrowthReports
         sample
       end
 
-      def resolve_moderation_user(report)
-        candidates = [
-          report.operator_user,
-          report.student&.care_group&.lead_tutor_user
-        ].compact
-        matched = candidates.find { |u| u.wechat_openid.present? }
-        return matched if matched.present?
-
-        campus_tutor = User.joins(:tutor_assignments)
-          .where(tutor_assignments: { campus_id: report.campus_id, active: true })
-          .where.not(wechat_openid: [ nil, "" ])
-          .first
-        return campus_tutor if campus_tutor.present?
-
-        User.joins(:user_roles)
-          .where(user_roles: { role: User::MANAGER, active: true })
-          .where.not(wechat_openid: [ nil, "" ])
-          .first
+      def growth_fallback_for(failure_kind:, error:)
+        case failure_kind
+        when :timeout
+          [ "timeout", "AI 生成成长总结超过 #{AiGateway.timeout_seconds} 秒超时，已切换降级态，可点击“重试 AI 总结”或“填入标准模板”。" ]
+        when :content_safety
+          [ "content_safety", "#{error.message}，请改为套用标准成长评语模板或手动编辑后发送。" ]
+        else
+          [ "error", "AI 服务暂时不可用，已切换降级态，可一键重试或填入标准成长评语模板。" ]
+        end
       end
 
       def reload_report(report_id)
@@ -540,25 +531,6 @@ module GrowthReports
           code: "growth_report_already_sent",
           message: "该份成长报告已人工确认发送给家长，不可重复修改或重发"
         )
-      end
-
-      def persist_if_still_generating!(report_id:)
-        ActiveRecord::Base.transaction do
-          locked = GrowthReport.lock.find_by(id: report_id)
-          return if locked.nil? || locked.status != GrowthReport::STATUS_AI_GENERATING
-
-          yield locked
-        end
-      end
-
-      def mark_fallback!(report_id:, reason:, message:)
-        persist_if_still_generating!(report_id: report_id) do |locked|
-          locked.update!(
-            status: GrowthReport::STATUS_AI_FALLBACK,
-            ai_fallback_reason: reason,
-            ai_fallback_message: message.to_s.slice(0, 200)
-          )
-        end
       end
     end
   end

@@ -8,13 +8,8 @@ module PracticeSheets
       asset&.signed_payload(include_file_meta: true, default_content_type: "application/pdf")
     end
 
-    def practice_sheet(sheet, source_mistakes: nil)
-      mistakes =
-        if source_mistakes.nil?
-          MistakeRecord.where(student_id: sheet.student_id, id: Array(sheet.source_mistake_ids)).order(:id).to_a
-        else
-          Array(source_mistakes)
-        end
+    def practice_sheet(sheet, source_mistakes:)
+      mistakes = Array(source_mistakes)
 
       all_mastered = mistakes.any? && mistakes.all? { |m| m.status == MistakeRecord::STATUS_MASTERED }
 

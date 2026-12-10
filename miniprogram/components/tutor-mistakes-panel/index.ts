@@ -3,7 +3,6 @@ import {
   MistakeExtractionItem,
   MistakeRecordItem,
   MistakeStatus,
-  MistakeSubject,
   MistakeSummary,
   StaffMistakesPayload
 } from "../../types/mistake";
@@ -11,9 +10,7 @@ import { PracticeSheetItem } from "../../types/practice-sheet";
 import { StudentItem } from "../../types/student";
 import { getTodayIsoDate } from "../../utils/date";
 import {
-  MISTAKE_STATUS_EDIT_OPTIONS,
   MISTAKE_STATUS_FILTER_OPTIONS,
-  MISTAKE_SUBJECT_EDIT_OPTIONS,
   MISTAKE_SUBJECT_FILTER_OPTIONS,
   previewSinglePhoto
 } from "../../utils/mistakes";
@@ -43,9 +40,7 @@ Component({
     selectedStudentId: 0,
     selectedStudent: null as StudentItem | null,
     subjectFilterOptions: MISTAKE_SUBJECT_FILTER_OPTIONS,
-    subjectEditOptions: MISTAKE_SUBJECT_EDIT_OPTIONS,
     statusOptions: MISTAKE_STATUS_FILTER_OPTIONS,
-    statusEditOptions: MISTAKE_STATUS_EDIT_OPTIONS,
     selectedSubject: "",
     selectedStatus: "",
     summary: {
@@ -66,18 +61,9 @@ Component({
     errorMessage: "",
     editorVisible: false,
     editorMode: "create" as "create" | "edit",
-    editingMistakeId: 0,
+    editingMistake: null as MistakeRecordItem | null,
     editingExtractionId: 0,
-    editingPhotoUrl: "",
-    formSubject: "数学" as MistakeSubject,
-    formSummary: "",
-    formTagsText: "",
-    formCause: "",
-    formStatus: "pending_correction" as MistakeStatus,
-    summaryError: "",
-    tagsError: "",
-    causeError: "",
-    formError: ""
+    editingPhotoUrl: ""
   },
 
   observers: {
@@ -441,22 +427,12 @@ Component({
     onOpenManualCreate(event: WechatMiniprogram.BaseEvent) {
       const extractionId = Number(event.currentTarget.dataset.extractionId || 0);
       const photoUrl = String(event.currentTarget.dataset.photoUrl || "");
-      const grade = this.data.selectedStudent?.grade || 3;
       this.setData({
         editorVisible: true,
         editorMode: "create",
-        editingMistakeId: 0,
+        editingMistake: null,
         editingExtractionId: extractionId,
-        editingPhotoUrl: photoUrl,
-        formSubject: "数学",
-        formSummary: "",
-        formTagsText: `${grade}年级数学`,
-        formCause: "",
-        formStatus: "pending_correction",
-        summaryError: "",
-        tagsError: "",
-        causeError: "",
-        formError: ""
+        editingPhotoUrl: photoUrl
       });
     },
 
@@ -469,138 +445,27 @@ Component({
       this.setData({
         editorVisible: true,
         editorMode: "edit",
-        editingMistakeId: item.id,
+        editingMistake: item,
         editingExtractionId: 0,
-        editingPhotoUrl: item.source_photo?.signed_url || "",
-        formSubject: item.subject,
-        formSummary: item.question_summary,
-        formTagsText: (item.knowledge_tags || []).join("，"),
-        formCause: item.cause_diagnosis,
-        formStatus: item.status,
-        summaryError: "",
-        tagsError: "",
-        causeError: "",
-        formError: ""
+        editingPhotoUrl: item.source_photo?.signed_url || ""
       });
     },
 
     onCloseEditor() {
+      this.setData({ editorVisible: false, editingMistake: null });
+    },
+
+    onMistakeEditorSaved(event: WechatMiniprogram.CustomEvent<{ mode?: string }>) {
+      const mode = event.detail?.mode === "create" ? "create" : "edit";
       this.setData({
         editorVisible: false,
-        summaryError: "",
-        tagsError: "",
-        causeError: "",
-        formError: ""
+        editingMistake: null,
+        noticeMessage:
+          mode === "create"
+            ? "已手动补录错题记录并归入该学员个人错题本。"
+            : "已保存错题记录修正内容与最新掌握状态。"
       });
-    },
-
-    onStopPropagation() {
-      // Keep taps inside modal from dismissing backdrop
-    },
-
-    onPickFormSubject(event: WechatMiniprogram.BaseEvent) {
-      const sub = String(event.currentTarget.dataset.subject || "数学") as MistakeSubject;
-      this.setData({ formSubject: sub, formError: "" });
-    },
-
-    onPickFormStatus(event: WechatMiniprogram.BaseEvent) {
-      const st = String(event.currentTarget.dataset.status || "pending_correction") as MistakeStatus;
-      this.setData({ formStatus: st, formError: "" });
-    },
-
-    onFormInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      const field = String(event.currentTarget.dataset.field || "");
-      if (!field) {
-        return;
-      }
-      const clearPatch: Record<string, unknown> = { [field]: event.detail?.value || "", formError: "" };
-      if (field === "formSummary") clearPatch.summaryError = "";
-      if (field === "formTagsText") clearPatch.tagsError = "";
-      if (field === "formCause") clearPatch.causeError = "";
-      this.setData(clearPatch);
-    },
-
-    async onSubmitEditor() {
-      const studentId = this.data.selectedStudentId;
-      if (!studentId || this.data.busy) {
-        return;
-      }
-
-      const summary = this.data.formSummary.trim();
-      const cause = this.data.formCause.trim();
-      const tags = this.data.formTagsText
-        .split(/[,，、;\n]+/)
-        .map((t) => t.trim())
-        .filter((t) => t.length > 0);
-
-      const summaryError = summary ? "" : "请填写错题题干摘要";
-      const tagsError = tags.length > 0 ? "" : "请至少填写 1 个小学知识点标签（多个标签用逗号分隔）";
-      const causeError = cause ? "" : "请填写错因诊断说明";
-      if (summaryError || tagsError || causeError) {
-        this.setData({ summaryError, tagsError, causeError, formError: "" });
-        return;
-      }
-
-      const mode = this.data.editorMode;
-      const editingMistakeId = this.data.editingMistakeId;
-      const editingExtractionId = this.data.editingExtractionId;
-      const formSubject = this.data.formSubject;
-      const formStatus = this.data.formStatus;
-
-      await getComponentAsyncController(this).run({
-        getContextKey: () => this.studentContextKey(),
-        onStart: () =>
-          this.setData({
-            busy: true,
-            summaryError: "",
-            tagsError: "",
-            causeError: "",
-            formError: "",
-            errorMessage: "",
-            noticeMessage: ""
-          }),
-        task: async () => {
-          if (mode === "create") {
-            await ApiClient.createManualMistake(studentId, {
-              subject: formSubject,
-              question_summary: summary,
-              knowledge_tags: tags,
-              cause_diagnosis: cause,
-              // Preserve the original photo's recorded_date when falling back from a prior-day extraction.
-              recorded_date: editingExtractionId ? undefined : getTodayIsoDate(),
-              mistake_extraction_id: editingExtractionId || undefined
-            });
-          } else {
-            await ApiClient.updateStaffMistake(studentId, editingMistakeId, {
-              subject: formSubject,
-              question_summary: summary,
-              knowledge_tags: tags,
-              cause_diagnosis: cause,
-              status: formStatus
-            });
-          }
-          return ApiClient.fetchStaffStudentMistakes(studentId, {
-            subject: this.data.selectedSubject || undefined,
-            status: this.data.selectedStatus || undefined
-          });
-        },
-        onSuccess: (fresh) => {
-          this.applyMistakesPayload(fresh);
-          this.setData({
-            editorVisible: false,
-            noticeMessage:
-              mode === "create"
-                ? "已手动补录错题记录并归入该学员个人错题本。"
-                : "已保存错题记录修正内容与最新掌握状态。"
-          });
-        },
-        onError: (error) => {
-          this.setData({
-            formError: formatApiError(error, "保存错题记录失败，请检查内容后重试")
-          });
-        },
-        onFinally: () => this.setData({ busy: false })
-      });
+      this.loadStudentMistakes(this.data.selectedStudentId, { silent: true });
     },
 
     onPreviewPhoto(event: WechatMiniprogram.BaseEvent) {

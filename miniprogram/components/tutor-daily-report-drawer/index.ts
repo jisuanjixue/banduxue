@@ -1,10 +1,9 @@
 import { ApiClient } from "../../services/api";
 import { DailyReportRecord, StaffDailyReportPayload } from "../../types/daily-report";
 import { HabitPointRuleItem } from "../../types/incentive";
-import { MistakeStatus, MistakeSubject } from "../../types/mistake";
+import { MistakeRecordItem, MistakeStatus } from "../../types/mistake";
 import { buildDailyReportSharePayload } from "../../types/share";
 import { formatIsoDate } from "../../utils/date";
-import { MISTAKE_SUBJECT_EDIT_OPTIONS } from "../../utils/mistakes";
 import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 Component({
@@ -38,12 +37,8 @@ Component({
     aiHighlight: "",
     aiDetail: "",
     aiAdvice: "",
-    mistakeSubjects: MISTAKE_SUBJECT_EDIT_OPTIONS,
-    editingMistakeId: 0,
-    editMistakeSubject: "数学" as MistakeSubject,
-    editMistakeSummary: "",
-    editMistakeTagsText: "",
-    editMistakeCause: "",
+    mistakeEditorVisible: false,
+    editingMistake: null as MistakeRecordItem | null,
     habitRulesView: [] as Array<HabitPointRuleItem & { selected: boolean }>,
     selectedHabitRuleIds: [] as number[],
     selectedHabitPointsTotal: 0,
@@ -72,7 +67,7 @@ Component({
         self._loadedKey = "";
         this.cleanupRecorder(true);
         getComponentAsyncController(this).dispose();
-        this.setData({ loading: false, busy: false, generating: false, sending: false });
+        this.setData({ loading: false, busy: false, generating: false, sending: false, mistakeEditorVisible: false, editingMistake: null });
       }
     }
   },
@@ -570,58 +565,30 @@ Component({
         return;
       }
       this.setData({
-        editingMistakeId: target.id,
-        editMistakeSubject: target.subject,
-        editMistakeSummary: target.question_summary,
-        editMistakeTagsText: (target.knowledge_tags || []).join("，"),
-        editMistakeCause: target.cause_diagnosis,
+        mistakeEditorVisible: true,
+        editingMistake: target,
         errorMessage: ""
       });
     },
 
-    onCancelDrawerMistakeEdit() {
-      this.setData({ editingMistakeId: 0 });
+    onCloseDrawerMistakeEdit() {
+      this.setData({ mistakeEditorVisible: false, editingMistake: null });
     },
 
-    onPickDrawerMistakeSubject(event: WechatMiniprogram.BaseEvent) {
-      const sub = String(event.currentTarget.dataset.subject || "数学") as MistakeSubject;
-      this.setData({ editMistakeSubject: sub });
-    },
-
-    async onSaveDrawerMistakeEdit() {
-      const mistakeId = this.data.editingMistakeId;
+    async onDrawerMistakeSaved() {
       const studentId = this.properties.studentId;
-      if (!mistakeId || !studentId || this.data.busy) {
+      this.setData({ mistakeEditorVisible: false, editingMistake: null });
+      if (!studentId) {
         return;
       }
-      const summary = this.data.editMistakeSummary.trim();
-      const cause = this.data.editMistakeCause.trim();
-      const tags = this.data.editMistakeTagsText
-        .split(/[,，、;\n]+/)
-        .map((t) => t.trim())
-        .filter((t) => t.length > 0);
-      if (!summary || !cause || tags.length === 0) {
-        this.setData({ errorMessage: "请完整填写错题题干摘要、知识点标签与错因诊断" });
-        return;
-      }
-
       const targetDate = this.effectiveDate();
-      const subject = this.data.editMistakeSubject;
       await this.runBusyAction(
-        async () => {
-          await ApiClient.updateStaffMistake(studentId, mistakeId, {
-            subject,
-            question_summary: summary,
-            knowledge_tags: tags,
-            cause_diagnosis: cause
-          });
-          return ApiClient.fetchStaffDailyReport(studentId, targetDate);
-        },
+        () => ApiClient.fetchStaffDailyReport(studentId, targetDate),
         (fresh) => {
           this.applyWorkspace(fresh, { preserveDraftText: true });
-          this.setData({ editingMistakeId: 0, noticeMessage: "已同步修正本份日报关联的错题记录。" });
+          this.setData({ noticeMessage: "已同步修正本份日报关联的错题记录。" });
         },
-        "保存错题修正失败"
+        "刷新日报错题记录失败"
       );
     },
 

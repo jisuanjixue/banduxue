@@ -172,96 +172,34 @@
               </text>
             </view>
 
-            <block wx:if="{{editingMistakeId === item.id}}">
-              <view class="dr-mistake-subjects">
-                <view
-                  wx:for="{{mistakeSubjects}}"
-                  wx:for-item="sub"
-                  wx:key="*this"
-                  class="flag-chip {{editMistakeSubject === sub ? 'flag-chip-active' : ''}}"
-                  hover-class="btn-hover"
-                  data-subject="{{sub}}"
-                  bindtap="onPickDrawerMistakeSubject"
-                >
-                  <text>{{sub}}</text>
-                </view>
-              </view>
-              <textarea
-                class="textarea-box"
-                value="{{editMistakeSummary}}"
-                maxlength="600"
-                auto-height="true"
-                data-field="editMistakeSummary"
-                placeholder="题干摘要"
-                bindinput="onReportFieldInput"
-              />
-              <input
-                class="input-box"
-                value="{{editMistakeTagsText}}"
-                maxlength="160"
-                data-field="editMistakeTagsText"
-                placeholder="知识点标签（逗号分隔）"
-                bindinput="onReportFieldInput"
-              />
-              <textarea
-                class="textarea-box"
-                value="{{editMistakeCause}}"
-                maxlength="500"
-                auto-height="true"
-                data-field="editMistakeCause"
-                placeholder="错因诊断说明"
-                bindinput="onReportFieldInput"
-              />
-              <view class="dr-mistake-actions">
-                <button
-                  class="btn btn-primary dr-mistake-btn"
-                  hover-class="btn-hover"
-                  disabled="{{busy}}"
-                  bindtap="onSaveDrawerMistakeEdit"
-                >
-                  <text>保存修正</text>
-                </button>
-                <button
-                  class="btn btn-secondary dr-mistake-btn"
-                  hover-class="btn-hover"
-                  disabled="{{busy}}"
-                  bindtap="onCancelDrawerMistakeEdit"
-                >
-                  <text>取消</text>
-                </button>
-              </view>
-            </block>
-
-            <block wx:else>
-              <text class="dr-mistake-summary">{{item.question_summary}}</text>
-              <text class="dr-mistake-cause">错因诊断：{{item.cause_diagnosis}}</text>
-              <view class="dr-mistake-tags">
-                <text wx:for="{{item.knowledge_tags}}" wx:for-item="tg" wx:key="*this" class="tag tag-gray">
-                  {{tg}}
-                </text>
-              </view>
-              <view wx:if="{{!isNonInCareReadonly}}" class="dr-mistake-actions">
-                <button
-                  class="btn btn-secondary dr-mistake-btn"
-                  hover-class="btn-hover"
-                  disabled="{{busy}}"
-                  data-id="{{item.id}}"
-                  data-next-status="{{item.next_status}}"
-                  bindtap="onAdvanceDrawerMistakeStatus"
-                >
-                  <text>{{item.next_status_label}}</text>
-                </button>
-                <button
-                  class="btn btn-secondary dr-mistake-edit-btn"
-                  hover-class="btn-hover"
-                  disabled="{{busy}}"
-                  data-id="{{item.id}}"
-                  bindtap="onStartDrawerMistakeEdit"
-                >
-                  <text>修正</text>
-                </button>
-              </view>
-            </block>
+            <text class="dr-mistake-summary">{{item.question_summary}}</text>
+            <text class="dr-mistake-cause">错因诊断：{{item.cause_diagnosis}}</text>
+            <view class="dr-mistake-tags">
+              <text wx:for="{{item.knowledge_tags}}" wx:for-item="tg" wx:key="*this" class="tag tag-gray">
+                {{tg}}
+              </text>
+            </view>
+            <view wx:if="{{!isNonInCareReadonly}}" class="dr-mistake-actions">
+              <button
+                class="btn btn-secondary dr-mistake-btn"
+                hover-class="btn-hover"
+                disabled="{{busy}}"
+                data-id="{{item.id}}"
+                data-next-status="{{item.next_status}}"
+                bindtap="onAdvanceDrawerMistakeStatus"
+              >
+                <text>{{item.next_status_label}}</text>
+              </button>
+              <button
+                class="btn btn-secondary dr-mistake-edit-btn"
+                hover-class="btn-hover"
+                disabled="{{busy}}"
+                data-id="{{item.id}}"
+                bindtap="onStartDrawerMistakeEdit"
+              >
+                <text>修正</text>
+              </button>
+            </view>
           </view>
         </view>
 
@@ -446,3 +384,14 @@
     </view>
   </view>
 </view>
+
+<!-- 共享错题详情编辑抽屉（独立挂载避免事件冒泡关闭外层日报抽屉） -->
+<mistake-editor-modal
+  visible="{{mistakeEditorVisible}}"
+  mode="edit"
+  studentId="{{studentId}}"
+  studentGrade="{{workspace ? workspace.student.grade : 3}}"
+  mistake="{{editingMistake}}"
+  bind:close="onCloseDrawerMistakeEdit"
+  bind:saved="onDrawerMistakeSaved"
+/>

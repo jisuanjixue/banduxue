@@ -27,7 +27,10 @@ module PracticeSheets
 
         {
           student: Students::Serializer.brief(student, today: Date.current, include_contact_phone: true),
-          practice_sheet: PracticeSheets::Serializers.practice_sheet(sheet)
+          practice_sheet: PracticeSheets::Serializers.practice_sheet(
+            sheet,
+            source_mistakes: load_source_mistakes(sheet)
+          )
         }
       end
 
@@ -55,7 +58,12 @@ module PracticeSheets
 
         PracticeSheets::GenerateJob.perform_later(practice_sheet_id: sheet.id)
         reloaded = PracticeSheet.with_associations.find(sheet.id)
-        { practice_sheet: PracticeSheets::Serializers.practice_sheet(reloaded) }
+        {
+          practice_sheet: PracticeSheets::Serializers.practice_sheet(
+            reloaded,
+            source_mistakes: load_source_mistakes(reloaded)
+          )
+        }
       end
 
       def retry!(access:, actor:, student_id:, sheet_id:)
@@ -83,7 +91,12 @@ module PracticeSheets
 
         PracticeSheets::GenerateJob.perform_later(practice_sheet_id: sheet.id)
         reloaded = PracticeSheet.with_associations.find(sheet.id)
-        { practice_sheet: PracticeSheets::Serializers.practice_sheet(reloaded) }
+        {
+          practice_sheet: PracticeSheets::Serializers.practice_sheet(
+            reloaded,
+            source_mistakes: load_source_mistakes(reloaded)
+          )
+        }
       end
 
       # Atomically marks ALL MistakeRecords associated with a ready PracticeSheet as `mastered` (巩固已通关).
@@ -106,22 +119,12 @@ module PracticeSheets
         updated_records = []
         ActiveRecord::Base.transaction do
           locked_sheet = PracticeSheet.lock.find(sheet.id)
-          mistakes = student.mistake_records
-            .where(id: Array(locked_sheet.source_mistake_ids).map(&:to_i))
-            .order(:id)
-            .lock
-            .to_a
-
-          mistakes.each do |record|
-            record.update!(
-              status: MistakeRecord::STATUS_MASTERED,
-              status_updated_at: now,
-              status_updated_by_user: actor,
-              updated_by_user: actor
-            )
-            updated_records << record
-          end
-
+          updated_records = Mistakes::Book.batch_master_in_transaction!(
+            student: student,
+            mistake_ids: locked_sheet.source_mistake_ids,
+            actor: actor,
+            now: now
+          )
           locked_sheet.update!(mastered_at: now, mastered_by_user: actor)
         end
 
@@ -247,6 +250,10 @@ module PracticeSheets
           error_message: message.to_s.slice(0, 200),
           completed_at: Time.current
         )
+      end
+
+      def load_source_mistakes(sheet)
+        MistakeRecord.where(student_id: sheet.student_id, id: Array(sheet.source_mistake_ids)).order(:id).to_a
       end
 
       def normalize_and_validate_mistake_ids!(student:, raw_ids:)

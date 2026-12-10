@@ -184,6 +184,50 @@ module Mistakes
         }
       end
 
+      # Sole-writer entrypoint invoked by DailyReports::Publishing when unchecking
+      # `contains_mistake` (ai_only: true) or deleting an unsent draft photo (ai_only: false).
+      def purge_for_unsent_photo!(photo:, ai_only: false)
+        ActiveRecord::Base.transaction do
+          if ai_only
+            photo.mistake_records.where(source: MistakeRecord::SOURCE_AI_VISION).destroy_all
+            extraction = photo.mistake_extraction
+            extraction&.destroy! if extraction.present? && extraction.mistake_records.none?
+          else
+            photo.mistake_records.destroy_all
+            photo.mistake_extraction&.destroy!
+          end
+        end
+      end
+
+      def media_asset_referenced?(media_asset_id)
+        return false if media_asset_id.blank?
+
+        MistakeRecord.exists?(source_media_asset_id: media_asset_id) ||
+          MistakeExtraction.exists?(media_asset_id: media_asset_id)
+      end
+
+      # Sole-writer entrypoint invoked by PracticeSheets::Generator#batch_master! inside
+      # its DB transaction so batch mastery shares the exact canonical status audit invariant.
+      def batch_master_in_transaction!(student:, mistake_ids:, actor:, now: Time.current)
+        ids = Array(mistake_ids).map(&:to_i).uniq
+        return [] if ids.empty?
+
+        records = student.mistake_records.where(id: ids).order(:id).lock.to_a
+        records.each do |record|
+          updates = { updated_by_user: actor }
+          apply_status_updates!(
+            updates: updates,
+            record: record,
+            status: MistakeRecord::STATUS_MASTERED,
+            actor: actor,
+            force_stamp: true,
+            now: now
+          )
+          record.update!(updates)
+        end
+        records
+      end
+
       private
 
       def apply_filters(scope, subject:, status:, knowledge_tag:)
@@ -200,13 +244,13 @@ module Mistakes
         result
       end
 
-      def apply_status_updates!(updates:, record:, status:, actor:, force_stamp: false)
+      def apply_status_updates!(updates:, record:, status:, actor:, force_stamp: false, now: Time.current)
         next_status = status.to_s.strip
         validate_status!(next_status)
         return unless force_stamp || next_status != record.status
 
         updates[:status] = next_status
-        updates[:status_updated_at] = Time.current
+        updates[:status_updated_at] = now
         updates[:status_updated_by_user] = actor
       end
 

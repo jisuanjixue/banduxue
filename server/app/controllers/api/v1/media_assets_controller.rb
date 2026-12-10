@@ -38,15 +38,24 @@ module Api
 
       # GET /api/v1/media_assets/:id/signed_url
       def signed_url
-        require_active_role!(User::MANAGER, User::TUTOR, User::PARENT)
+        require_active_role!(User::MANAGER, User::TUTOR, User::PARENT, User::GUEST)
         return if performed?
 
         asset = MediaAsset.includes(:student).find_by(id: params[:id])
-        if asset.nil?
+        if current_active_role == User::GUEST
+          # Prevent guest ID-enumeration leaks: both nonexistent and unauthorized IDs return 403.
+          unless asset.present? && current_access.media_accessible?(asset)
+            return render_error(
+              code: "guest_access_denied",
+              message: "当前为访客视角，暂无权访问校区内部媒体资源",
+              status: :forbidden
+            )
+          end
+        elsif asset.nil?
           return render_error(code: "not_found", message: "未找到对应的媒体资源", status: :not_found)
+        else
+          current_access.authorize_media!(asset)
         end
-
-        current_access.authorize_media!(asset)
 
         payload = asset.signed_payload
         raise ActiveRecord::RecordNotFound, "媒体文件不存在" if payload.nil?

@@ -21,8 +21,14 @@ Rails.application.routes.draw do
       get "parent/workspace", to: "workspaces#parent"
       get "guest/workspace", to: "workspaces#guest"
 
+      namespace :guest do
+        get "landing", to: "diagnoses#landing"
+        resources :diagnoses, only: [ :index, :show, :create ]
+      end
+
       namespace :manager do
         resource :supervision_dashboard, only: [ :show ]
+        resources :guest_leads, only: [ :index ]
         resources :campuses, only: [ :index, :create, :update ] do
           resources :school_classes, only: [ :index, :create ]
           resources :care_groups, only: [ :index, :create ]

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_103000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -189,6 +189,63 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_103000) do
     t.index ["student_id", "period_type", "period_start_on", "period_end_on"], name: "idx_growth_reports_unique_student_period", unique: true
     t.index ["student_id", "status", "period_end_on"], name: "idx_growth_reports_student_status_end"
     t.index ["student_id"], name: "index_growth_reports_on_student_id"
+  end
+
+  create_table "guest_diagnoses", force: :cascade do |t|
+    t.bigint "guest_lead_id", null: false
+    t.bigint "user_id", null: false
+    t.string "phone_number", null: false
+    t.bigint "media_asset_id", null: false
+    t.bigint "referrer_parent_user_id"
+    t.bigint "referrer_student_id"
+    t.bigint "referrer_campus_id"
+    t.string "status", default: "queued", null: false
+    t.integer "child_grade"
+    t.string "subject"
+    t.jsonb "weak_knowledge_points", default: [], null: false
+    t.text "mistake_summary"
+    t.text "cause_analysis"
+    t.text "home_guidance"
+    t.string "error_code"
+    t.string "error_message"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["guest_lead_id", "created_at"], name: "index_guest_diagnoses_on_guest_lead_id_and_created_at"
+    t.index ["guest_lead_id"], name: "index_guest_diagnoses_on_guest_lead_id"
+    t.index ["media_asset_id"], name: "index_guest_diagnoses_on_media_asset_id"
+    t.index ["phone_number"], name: "index_guest_diagnoses_on_phone_number"
+    t.index ["referrer_campus_id"], name: "index_guest_diagnoses_on_referrer_campus_id"
+    t.index ["referrer_parent_user_id"], name: "index_guest_diagnoses_on_referrer_parent_user_id"
+    t.index ["referrer_student_id"], name: "index_guest_diagnoses_on_referrer_student_id"
+    t.index ["user_id"], name: "index_guest_diagnoses_on_user_id"
+  end
+
+  create_table "guest_leads", force: :cascade do |t|
+    t.string "phone_number", null: false
+    t.bigint "user_id"
+    t.bigint "referrer_parent_user_id"
+    t.bigint "referrer_student_id"
+    t.bigint "referrer_campus_id"
+    t.string "referrer_relation_label"
+    t.string "referral_code"
+    t.datetime "first_referred_at"
+    t.integer "diagnosis_used_count", default: 0, null: false
+    t.integer "diagnosis_quota_limit", default: 2, null: false
+    t.integer "latest_grade"
+    t.string "latest_subject"
+    t.string "latest_weak_points_summary"
+    t.datetime "last_diagnosed_at"
+    t.datetime "authorized_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["authorized_at"], name: "index_guest_leads_on_authorized_at"
+    t.index ["last_diagnosed_at"], name: "index_guest_leads_on_last_diagnosed_at"
+    t.index ["phone_number"], name: "index_guest_leads_on_phone_number", unique: true
+    t.index ["referrer_campus_id"], name: "index_guest_leads_on_referrer_campus_id"
+    t.index ["referrer_parent_user_id"], name: "index_guest_leads_on_referrer_parent_user_id"
+    t.index ["referrer_student_id"], name: "index_guest_leads_on_referrer_student_id"
+    t.index ["user_id"], name: "index_guest_leads_on_user_id"
   end
 
   create_table "habit_point_ledgers", force: :cascade do |t|
@@ -589,6 +646,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_103000) do
   add_foreign_key "growth_reports", "students"
   add_foreign_key "growth_reports", "users", column: "operator_user_id"
   add_foreign_key "growth_reports", "users", column: "sent_by_user_id"
+  add_foreign_key "guest_diagnoses", "campuses", column: "referrer_campus_id"
+  add_foreign_key "guest_diagnoses", "guest_leads"
+  add_foreign_key "guest_diagnoses", "media_assets"
+  add_foreign_key "guest_diagnoses", "students", column: "referrer_student_id"
+  add_foreign_key "guest_diagnoses", "users"
+  add_foreign_key "guest_diagnoses", "users", column: "referrer_parent_user_id"
+  add_foreign_key "guest_leads", "campuses", column: "referrer_campus_id"
+  add_foreign_key "guest_leads", "students", column: "referrer_student_id"
+  add_foreign_key "guest_leads", "users"
+  add_foreign_key "guest_leads", "users", column: "referrer_parent_user_id"
   add_foreign_key "habit_point_ledgers", "campuses"
   add_foreign_key "habit_point_ledgers", "daily_reports", on_delete: :nullify
   add_foreign_key "habit_point_ledgers", "students"

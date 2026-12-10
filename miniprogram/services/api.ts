@@ -1,3 +1,4 @@
+import { acquisitionApi } from "./api/acquisition";
 import { attendanceHomeworkApi } from "./api/attendance-homework";
 import { authOrgApi } from "./api/auth-org";
 import { dailyReportsSupervisionApi } from "./api/daily-reports-supervision";
@@ -18,5 +19,6 @@ export const ApiClient = {
   ...mistakesApi,
   ...practiceSheetsApi,
   ...incentivesApi,
-  ...growthReportsApi
+  ...growthReportsApi,
+  ...acquisitionApi
 };

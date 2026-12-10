@@ -21,7 +21,7 @@
   </view>
 
   <view class="{{tabs.length > 0 ? 'page-content-with-tabbar' : 'page-content'}}">
-    <view wx:if="{{user}}" class="card">
+    <view wx:if="{{user && activeRole !== 'guest'}}" class="card">
       <view class="card-header">
         <view>
           <text class="card-title">{{user.display_name}} · {{roleLabel}}</text>
@@ -47,26 +47,13 @@
       </view>
     </view>
 
-    <view wx:if="{{activeRole === 'guest'}}" class="card guest-hero">
-      <view class="card-header">
-        <view>
-          <text class="card-title">伴读学 · 访客体验页</text>
-          <text class="card-sub">单页高转化落地流（无底部导航栏）</text>
-        </view>
-        <text class="tag tag-amber">免费 2 次</text>
-      </view>
-      <text class="section-copy">
-        您当前手机号尚未绑定本校区在托学员。后续任务单将在此挂载拍照 AI 错题访客诊断（限免 2 次）与试托体验卡一键领卡入口。
-      </text>
-      <button
-        class="btn btn-secondary btn-block"
-        hover-class="btn-hover"
-        bindtap="onOpenRoleSwitch"
-      >
-        <svg-icon name="users" color="#16231D" size="30" />
-        <text>查看账号与退出登录</text>
-      </button>
-    </view>
+    <guest-experience-panel
+      wx:if="{{activeRole === 'guest'}}"
+      refreshNonce="{{guestRefreshNonce}}"
+      referralCode="{{guestReferralCode}}"
+      referralScene="{{guestReferralScene}}"
+      bind:sessionchanged="bootstrapWorkspace"
+    />
 
     <manager-dashboard-panel
       wx:elif="{{activeRole === 'manager' && activeTab === 'dashboard'}}"
@@ -82,6 +69,11 @@
     <manager-students-panel
       wx:elif="{{activeRole === 'manager' && activeTab === 'students'}}"
       bind:openshare="onOpenShareSheet"
+    />
+
+    <manager-leads-panel
+      wx:elif="{{activeRole === 'manager' && activeTab === 'leads'}}"
+      refreshNonce="{{managerRefreshNonce}}"
     />
 
     <parent-daily-panel

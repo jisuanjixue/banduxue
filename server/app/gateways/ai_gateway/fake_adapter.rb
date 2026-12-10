@@ -58,6 +58,8 @@ class AiGateway
         build_homework_list_response(filename: first_filename, context: context)
       when :extract_mistakes
         build_mistakes_response(filename: first_filename, context: context)
+      when :guest_diagnosis
+        build_guest_diagnosis_response(filename: first_filename, context: context)
       else
         {
           items: [],
@@ -377,6 +379,47 @@ class AiGateway
         model: "fake/Qwen2.5-VL",
         adapter: adapter_name
       }
+    end
+
+    def build_guest_diagnosis_response(filename:, context:)
+      lower = filename.to_s.downcase
+      if lower.include?("risky_text")
+        return {
+          subject: "数学",
+          estimated_grade: context[:grade].to_i.between?(1, 6) ? context[:grade].to_i : 3,
+          weak_knowledge_points: [ "违规代写保过广告" ],
+          mistake_summary: "包含违规代写保过广告内容",
+          cause_analysis: "违规内容测试",
+          home_guidance: "违规内容测试",
+          model: "fake/Qwen2.5-VL",
+          adapter: adapter_name
+        }
+      end
+
+      grade = context[:grade].to_i.between?(1, 6) ? context[:grade].to_i : 3
+      if lower.include?("chinese")
+        {
+          subject: "语文",
+          estimated_grade: grade,
+          weak_knowledge_points: [ "#{grade}年级语文", "形近字辨析", "审题漏字检查" ],
+          mistake_summary: "看拼音写词语与句子仿写中出现“晴/睛”偏旁混淆，且句末遗漏标点。",
+          cause_analysis: "书写速度偏快导致未先辨析偏旁含义，完成句子后缺少通读复查习惯。",
+          home_guidance: "建议在家写完作业后留出 3 分钟“指读复查”，把易错偏旁用彩笔圈出，每天巩固 2–3 个高频形近字即可稳步改善。",
+          model: "fake/Qwen2.5-VL",
+          adapter: adapter_name
+        }
+      else
+        {
+          subject: "数学",
+          estimated_grade: grade,
+          weak_knowledge_points: [ "#{grade}年级数学", "竖式进位计算", "审题画图习惯" ],
+          mistake_summary: "两位数乘法竖式十位漏加个位进位数字，导致最终结果偏小 40；应用题忽略关键限定词。",
+          cause_analysis: "核心并非知识点完全不会，而是计算过程未随手标记进位小数字、读题时未圈画关键词，属于典型的作业习惯与验算细节漏洞。",
+          home_guidance: "建议每天先完成 5 分钟“标进位”规范竖式热身，读应用题时养成用铅笔圈出“至少/一共/剩余”等关键词的习惯，完成后用逆运算验算 1 遍。",
+          model: "fake/Qwen2.5-VL",
+          adapter: adapter_name
+        }
+      end
     end
   end
 end

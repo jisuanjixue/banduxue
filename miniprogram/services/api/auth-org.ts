@@ -1,3 +1,4 @@
+import { ReferralAttributionInput } from "../../types/acquisition";
 import {
   CampusItem,
   CampusStatus,
@@ -10,11 +11,24 @@ import { SessionPayload, UserRoleKey, WorkspacePayload } from "../../types/sessi
 import { requestJson } from "../http";
 
 export const authOrgApi = {
-  loginWithWechatPhone(loginCode: string, phoneCode: string): Promise<SessionPayload> {
+  loginWithWechatPhone(
+    loginCode: string,
+    phoneCode: string,
+    referral?: ReferralAttributionInput | null
+  ): Promise<SessionPayload> {
+    const data: Record<string, unknown> = {
+      login_code: loginCode,
+      phone_code: phoneCode
+    };
+    if (referral?.referral_code) data.referral_code = referral.referral_code;
+    if (referral?.scene) data.scene = referral.scene;
+    if (referral?.referrer_parent_id) data.referrer_parent_id = referral.referrer_parent_id;
+    if (referral?.referrer_student_id) data.referrer_student_id = referral.referrer_student_id;
+
     return requestJson<SessionPayload>({
       method: "POST",
       path: "/auth/wechat_phone_login",
-      data: { login_code: loginCode, phone_code: phoneCode },
+      data,
       requiresAuth: false
     });
   },

@@ -35,6 +35,9 @@ Page({
     deepLinkTab: "",
     deepLinkStudentId: 0,
     deepLinkDate: "",
+    guestReferralCode: "",
+    guestReferralScene: "",
+    guestRefreshNonce: 0,
     managerRefreshNonce: 0,
     tutorRefreshNonce: 0,
     parentRefreshNonce: 0,
@@ -48,6 +51,24 @@ Page({
     const tab = (options?.tab || "").trim();
     const studentId = Number(options?.student_id || 0);
     const dateStr = (options?.date || "").trim();
+    const rawRef = (options?.ref || options?.referral_code || "").trim();
+    const rawScene = options?.scene ? decodeURIComponent(options.scene).trim() : "";
+    const refParentId = Number(options?.referrer_parent_id || 0);
+    const refStudentId = Number(options?.referrer_student_id || 0);
+
+    if (rawRef || rawScene || (refParentId > 0 && refStudentId > 0)) {
+      SessionService.captureReferralIfAbsent({
+        referral_code: rawRef || undefined,
+        scene: rawScene || undefined,
+        referrer_parent_id: refParentId > 0 ? refParentId : undefined,
+        referrer_student_id: refStudentId > 0 ? refStudentId : undefined
+      });
+      this.setData({
+        guestReferralCode: rawRef,
+        guestReferralScene: rawScene
+      });
+    }
+
     if (tab || studentId || dateStr) {
       this.setData({
         deepLinkTab: tab,
@@ -68,9 +89,23 @@ Page({
     try {
       const fresh = await SessionService.bootstrapAuthenticatedSession(
         (cached) => this.applySession(cached),
-        (session) => this.applySession(session)
+        (session) => this.applySession(session),
+        { allowGuestLanding: true }
       );
       if (!fresh) {
+        this.setData({
+          user: null,
+          activeRole: "guest",
+          headerTitle: "伴读学 · 访客体验",
+          roleLabel: "访客体验",
+          canSwitchRoles: false,
+          tabs: [],
+          activeTab: "",
+          parentStudents: [],
+          selectedParentStudentId: 0,
+          guestRefreshNonce: this.data.guestRefreshNonce + 1,
+          workspaceError: ""
+        });
         return;
       }
 
@@ -99,7 +134,8 @@ Page({
       } else {
         this.setData({
           parentStudents: [],
-          selectedParentStudentId: 0
+          selectedParentStudentId: 0,
+          guestRefreshNonce: this.data.guestRefreshNonce + 1
         });
       }
       this.setData({ workspaceError: "" });

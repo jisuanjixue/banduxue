@@ -1,0 +1,153 @@
+<!-- Variant A 店长端 Tab 3：试托线索（上半区预留试托体验卡核销转化，下半区实时潜客手机号诊断线索流） -->
+<view class="ml-shell">
+  <!-- 上半区预留位：试托体验卡到店核销与转化台账（工单 16 接入） -->
+  <view class="card ml-trial-slot-card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">《试托体验卡》预约核销区</text>
+        <text class="card-sub">
+          待到店体验卡核销与正式报名转化登记将在工单 16 上线，下方已实时同步全部潜客手机号诊断线索
+        </text>
+      </view>
+      <text class="tag tag-amber">待接入核销</text>
+    </view>
+  </view>
+
+  <!-- 下半区：实时潜客手机号诊断线索流 -->
+  <view class="card ml-leads-header-card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">实时潜客手机号诊断线索流</text>
+        <text class="card-sub">
+          每次访客授权手机号与拍照 AI 诊断均实时入库，优先跟进已用满 2 次配额与老家长推荐潜客
+        </text>
+      </view>
+      <button
+        class="btn btn-secondary ml-refresh-btn"
+        hover-class="btn-hover"
+        disabled="{{loading}}"
+        bindtap="onRefresh"
+      >
+        <svg-icon name="refresh" color="#146C54" size="28" />
+        <text>刷新</text>
+      </button>
+    </view>
+
+    <!-- 4 宫格潜客漏斗核心 KPI -->
+    <view class="ml-kpi-grid">
+      <view class="ml-kpi-cell">
+        <text class="ml-kpi-val num">{{summary.total_leads_count}}</text>
+        <text class="ml-kpi-lbl">授权潜客</text>
+      </view>
+      <view class="ml-kpi-cell">
+        <text class="ml-kpi-val ml-kpi-green num">{{summary.diagnosed_leads_count}}</text>
+        <text class="ml-kpi-lbl">已做诊断</text>
+      </view>
+      <view class="ml-kpi-cell">
+        <text class="ml-kpi-val ml-kpi-amber num">{{summary.referred_leads_count}}</text>
+        <text class="ml-kpi-lbl">老家长推荐</text>
+      </view>
+      <view class="ml-kpi-cell">
+        <text class="ml-kpi-val ml-kpi-red num">{{summary.quota_exhausted_count}}</text>
+        <text class="ml-kpi-lbl">满额待约卡</text>
+      </view>
+    </view>
+
+    <!-- 来源筛选胶囊 -->
+    <view class="ml-filter-row">
+      <view
+        wx:for="{{filterOptions}}"
+        wx:key="key"
+        class="ml-filter-pill {{referralFilter === item.key ? 'ml-filter-pill-active' : ''}}"
+        hover-class="btn-hover"
+        data-key="{{item.key}}"
+        bindtap="onSelectFilter"
+      >
+        <text>{{item.label}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="inline-error">
+    <text>{{errorMessage}}</text>
+  </view>
+
+  <view wx:if="{{loading && leads.length === 0}}" class="card">
+    <text class="card-sub">正在加载实时潜客手机号诊断线索...</text>
+  </view>
+
+  <view wx:elif="{{leads.length === 0}}" class="card">
+    <text class="card-title">当前筛选下暂无潜客线索</text>
+    <text class="card-sub">
+      外部家长通过老家长推荐码或搜索进入小程序授权手机号并体验免费 AI 诊断后，线索将第一时间出现于此。
+    </text>
+  </view>
+
+  <!-- 纵向潜客线索卡片流 -->
+  <view wx:else class="ml-lead-list">
+    <view wx:for="{{leads}}" wx:key="id" class="card ml-lead-card">
+      <view class="card-header">
+        <view class="ml-lead-main">
+          <view class="ml-lead-phone-row">
+            <text class="card-title num">{{item.phone_number}}</text>
+            <text class="tag {{item.quota_exhausted ? 'tag-red' : 'tag-amber'}} num">
+              已用 {{item.diagnosis_used_count}}/{{item.diagnosis_quota_limit}} 次
+            </text>
+          </view>
+          <text class="card-sub num">
+            {{item.last_diagnosed_time_label ? '最近诊断：' + item.last_diagnosed_time_label : '授权时间：' + item.authorized_time_label}}
+          </text>
+        </view>
+
+        <text class="tag {{item.referrer ? 'tag-green' : 'tag-gray'}}">
+          {{item.referrer ? '推荐：' + item.referrer.parent_name : '自然到访'}}
+        </text>
+      </view>
+
+      <!-- 推荐老家长归因行 -->
+      <view wx:if="{{item.referrer}}" class="ml-ref-bar">
+        <svg-icon name="users" color="#146C54" size="26" />
+        <text class="ml-ref-text">
+          老家长归因：{{item.referrer.display_label}}{{item.referrer.campus_name ? ' · ' + item.referrer.campus_name : ''}}
+        </text>
+      </view>
+
+      <!-- 孩子错题关注的年级、学科与薄弱点摘要 -->
+      <view wx:if="{{item.latest_subject || item.latest_weak_points_summary}}" class="ml-diag-summary">
+        <text class="ml-diag-label num">
+          关注学情：{{item.latest_grade ? item.latest_grade + '年级 · ' : ''}}{{item.latest_subject || '综合学科'}}
+        </text>
+        <text class="ml-diag-points">
+          薄弱知识点：{{item.latest_weak_points_summary || '已完成拍照初筛'}}
+        </text>
+      </view>
+      <view wx:else class="ml-diag-summary">
+        <text class="card-sub">已授权手机号，尚未上传首张错题照片，建议电话回访邀约免费体验。</text>
+      </view>
+
+      <!-- 最近一次诊断缩略图与一键拨号跟进 -->
+      <view class="ml-lead-actions">
+        <button
+          class="btn btn-primary ml-call-btn"
+          hover-class="btn-hover"
+          data-phone="{{item.phone_number}}"
+          bindtap="onCallLead"
+        >
+          <svg-icon name="shield" color="#FFFFFF" size="28" />
+          <text class="num">电话联系潜客</text>
+        </button>
+
+        <button
+          wx:if="{{item.recent_diagnoses.length > 0 && item.recent_diagnoses[0].source_photo && item.recent_diagnoses[0].source_photo.signed_url}}"
+          class="btn btn-secondary ml-photo-btn"
+          hover-class="btn-hover"
+          data-url="{{item.recent_diagnoses[0].source_photo.signed_url}}"
+          bindtap="onPreviewDiagnosisPhoto"
+        >
+          <svg-icon name="camera" color="#146C54" size="28" />
+          <text>看最近错题照</text>
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

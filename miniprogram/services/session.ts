@@ -1,9 +1,11 @@
 import { ENV_CONFIG } from "../config/env";
+import { ReferralAttributionInput } from "../types/acquisition";
 import { SessionPayload, UserRoleKey } from "../types/session";
 import { ApiClient, ApiRequestError, bindApiAuthHandlers } from "./api";
 
 const TOKEN_STORAGE_KEY = "banduxue_auth_token";
 const SESSION_STORAGE_KEY = "banduxue_session_payload";
+const PENDING_REFERRAL_KEY = "banduxue_pending_referral";
 
 function fetchWechatLoginCode(): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -65,20 +67,47 @@ export const SessionService = {
     return session ? session.user.active_role : "guest";
   },
 
-  async loginWithPhoneCode(phoneCode: string): Promise<SessionPayload> {
+  getPendingReferral(): ReferralAttributionInput | null {
+    const raw = wx.getStorageSync(PENDING_REFERRAL_KEY) as ReferralAttributionInput | "";
+    return raw && typeof raw === "object" ? raw : null;
+  },
+
+  // Locks the FIRST valid referral launch parameter locally until authenticated so
+  // subsequent taps without query params still preserve referrer attribution.
+  captureReferralIfAbsent(input: ReferralAttributionInput | null): void {
+    if (!input) {
+      return;
+    }
+    const hasSignal = Boolean(
+      input.referral_code || input.scene || (input.referrer_parent_id && input.referrer_student_id)
+    );
+    if (!hasSignal || this.getPendingReferral()) {
+      return;
+    }
+    wx.setStorageSync(PENDING_REFERRAL_KEY, input);
+  },
+
+  async loginWithPhoneCode(
+    phoneCode: string,
+    explicitReferral?: ReferralAttributionInput | null
+  ): Promise<SessionPayload> {
     const loginCode = await fetchWechatLoginCode();
-    const session = await ApiClient.loginWithWechatPhone(loginCode, phoneCode);
+    const referral = explicitReferral || this.getPendingReferral();
+    const session = await ApiClient.loginWithWechatPhone(loginCode, phoneCode, referral);
     this.saveSession(session);
     return session;
   },
 
   async bootstrapAuthenticatedSession(
     onCached: (session: SessionPayload) => void,
-    onFresh: (session: SessionPayload) => void
+    onFresh: (session: SessionPayload) => void,
+    options: { allowGuestLanding?: boolean } = {}
   ): Promise<SessionPayload | null> {
     const cached = this.getSession();
     if (!cached) {
-      wx.reLaunch({ url: "/pages/login/index" });
+      if (!options.allowGuestLanding) {
+        wx.reLaunch({ url: "/pages/login/index" });
+      }
       return null;
     }
 
@@ -91,7 +120,9 @@ export const SessionService = {
       return fresh;
     } catch (error) {
       if (error instanceof ApiRequestError && error.statusCode === 401) {
-        wx.reLaunch({ url: "/pages/login/index" });
+        if (!options.allowGuestLanding) {
+          wx.reLaunch({ url: "/pages/login/index" });
+        }
         return null;
       }
       throw error;

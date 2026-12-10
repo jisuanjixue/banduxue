@@ -162,6 +162,10 @@ module Access
         else
           media_asset.owner_user_id == user.id || media_asset.uploaded_by_id == user.id
         end
+      elsif active_role == User::GUEST
+        media_asset.category == "guest_diagnosis" &&
+          media_asset.student_id.nil? &&
+          (media_asset.owner_user_id == user.id || media_asset.uploaded_by_id == user.id)
       else
         false
       end

@@ -6,6 +6,8 @@
     "manager-dashboard-panel": "../../components/manager-dashboard-panel/index",
     "manager-org-panel": "../../components/manager-org-panel/index",
     "manager-students-panel": "../../components/manager-students-panel/index",
+    "manager-leads-panel": "../../components/manager-leads-panel/index",
+    "guest-experience-panel": "../../components/guest-experience-panel/index",
     "parent-child-switcher": "../../components/parent-child-switcher/index",
     "parent-family-panel": "../../components/parent-family-panel/index",
     "parent-daily-panel": "../../components/parent-daily-panel/index",

@@ -6,6 +6,7 @@ import {
   MistakeSubject,
   MistakeSummary
 } from "../../types/mistake";
+import { PracticeSheetItem } from "../../types/practice-sheet";
 import { StudentItem } from "../../types/student";
 import { getTodayIsoDate } from "../../utils/date";
 import {
@@ -49,9 +50,13 @@ Component({
       mastered_count: 0
     } as MistakeSummary,
     activeExtractions: [] as MistakeExtractionItem[],
+    practiceSheets: [] as PracticeSheetItem[],
     mistakes: [] as MistakeCardView[],
     selectedIdsMap: {} as Record<number, boolean>,
+    selectedMistakeIds: [] as number[],
     selectedCount: 0,
+    practiceModalVisible: false,
+    practiceModalSheetId: 0,
     noticeMessage: "",
     errorMessage: "",
     editorVisible: false,
@@ -115,7 +120,14 @@ Component({
         if (chosen) {
           this.loadStudentMistakes(chosen.id);
         } else {
-          this.setData({ mistakes: [], activeExtractions: [], selectedIdsMap: {}, selectedCount: 0 });
+          this.setData({
+            mistakes: [],
+            activeExtractions: [],
+            practiceSheets: [],
+            selectedIdsMap: {},
+            selectedMistakeIds: [],
+            selectedCount: 0
+          });
         }
       } catch (error) {
         if (!guard.isCurrent(token)) {
@@ -144,10 +156,13 @@ Component({
       }
 
       try {
-        const payload = await ApiClient.fetchStaffStudentMistakes(targetId, {
-          subject: this.data.selectedSubject || undefined,
-          status: this.data.selectedStatus || undefined
-        });
+        const [payload, sheetsPayload] = await Promise.all([
+          ApiClient.fetchStaffStudentMistakes(targetId, {
+            subject: this.data.selectedSubject || undefined,
+            status: this.data.selectedStatus || undefined
+          }),
+          ApiClient.fetchStaffPracticeSheets(targetId)
+        ]);
         if (!guard.isCurrent(token) || this.data.selectedStudentId !== targetId) {
           return;
         }
@@ -156,13 +171,15 @@ Component({
           ...item,
           selected: Boolean(selectedMap[item.id])
         }));
-        const nextSelectedCount = views.filter((m) => m.selected).length;
+        const selectedMistakeIds = views.filter((m) => m.selected).map((m) => m.id);
 
         this.setData({
           summary: payload.summary,
           activeExtractions: payload.active_extractions || [],
+          practiceSheets: sheetsPayload.practice_sheets || [],
           mistakes: views,
-          selectedCount: nextSelectedCount
+          selectedMistakeIds,
+          selectedCount: selectedMistakeIds.length
         });
 
         const hasInFlight = (payload.active_extractions || []).some(
@@ -205,7 +222,11 @@ Component({
         selectedStudentId: id,
         selectedStudent: chosen,
         selectedIdsMap: {},
+        selectedMistakeIds: [],
         selectedCount: 0,
+        practiceSheets: [],
+        practiceModalVisible: false,
+        practiceModalSheetId: 0,
         noticeMessage: "",
         errorMessage: ""
       });
@@ -240,11 +261,12 @@ Component({
       const nextMistakes = this.data.mistakes.map((item) =>
         item.id === id ? { ...item, selected: nextMap[id] } : item
       );
-      const selectedCount = nextMistakes.filter((item) => item.selected).length;
+      const selectedMistakeIds = nextMistakes.filter((item) => item.selected).map((item) => item.id);
       this.setData({
         selectedIdsMap: nextMap,
         mistakes: nextMistakes,
-        selectedCount
+        selectedMistakeIds,
+        selectedCount: selectedMistakeIds.length
       });
     },
 
@@ -498,14 +520,63 @@ Component({
       previewSinglePhoto(String(event.currentTarget.dataset.url || ""));
     },
 
-    onPracticeSheetHint() {
-      if (this.data.selectedCount === 0) {
-        this.setData({ noticeMessage: "请先勾选左侧 1 条及以上错题记录，再生成巩固练习卷。" });
-      } else {
+    onOpenPracticeSheetExport() {
+      const selectedIds = this.data.selectedMistakeIds;
+      if (selectedIds.length === 0) {
         this.setData({
-          noticeMessage: `已勾选 ${this.data.selectedCount} 道错题记录，已就绪待导出 A4 巩固练习卷。`
+          errorMessage: "请先勾选左侧 1 至 10 条错题记录，再导出 A4 巩固练习卷。",
+          noticeMessage: ""
         });
+        return;
       }
+      if (selectedIds.length > 10) {
+        this.setData({
+          errorMessage: "单份巩固练习卷最多关联 10 条错题记录，请适当取消多余勾选。",
+          noticeMessage: ""
+        });
+        return;
+      }
+      this.setData({
+        errorMessage: "",
+        noticeMessage: "",
+        practiceModalSheetId: 0,
+        practiceModalVisible: true
+      });
+    },
+
+    onOpenExistingPracticeSheet(event: WechatMiniprogram.BaseEvent) {
+      const sheetId = Number(event.currentTarget.dataset.id || 0);
+      if (!sheetId) {
+        return;
+      }
+      this.setData({
+        errorMessage: "",
+        noticeMessage: "",
+        practiceModalSheetId: sheetId,
+        practiceModalVisible: true
+      });
+    },
+
+    onClosePracticeModal() {
+      this.setData({ practiceModalVisible: false });
+    },
+
+    onPracticeModalUpdated() {
+      this.loadStudentMistakes(this.data.selectedStudentId, { silent: true });
+    },
+
+    onPracticeModalMastered(event: WechatMiniprogram.CustomEvent<{ masteredCount?: number }>) {
+      const count = Number(event.detail?.masteredCount || 0);
+      this.setData({
+        selectedIdsMap: {},
+        selectedMistakeIds: [],
+        selectedCount: 0,
+        noticeMessage:
+          count > 0
+            ? `已批量将 ${count} 道错题记录更新为“巩固已通关”。`
+            : "已更新关联错题记录为“巩固已通关”。"
+      });
+      this.loadStudentMistakes(this.data.selectedStudentId, { silent: true });
     }
   }
 });

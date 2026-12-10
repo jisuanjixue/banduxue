@@ -1,0 +1,60 @@
+import {
+  PracticeSheetBatchMasterPayload,
+  StaffPracticeSheetDetailPayload,
+  StaffPracticeSheetsPayload
+} from "../../types/practice-sheet";
+import { requestJson } from "../http";
+
+export const practiceSheetsApi = {
+  fetchStaffPracticeSheets(studentId: number): Promise<StaffPracticeSheetsPayload> {
+    return requestJson<StaffPracticeSheetsPayload>({
+      method: "GET",
+      path: `/staff/students/${studentId}/practice_sheets`
+    });
+  },
+
+  fetchStaffPracticeSheet(
+    studentId: number,
+    sheetId: number
+  ): Promise<StaffPracticeSheetDetailPayload> {
+    return requestJson<StaffPracticeSheetDetailPayload>({
+      method: "GET",
+      path: `/staff/students/${studentId}/practice_sheets/${sheetId}`
+    });
+  },
+
+  createStaffPracticeSheet(
+    studentId: number,
+    payload: {
+      mistake_ids: number[];
+      question_count?: number;
+      practice_date?: string;
+    }
+  ): Promise<StaffPracticeSheetDetailPayload> {
+    return requestJson<StaffPracticeSheetDetailPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/practice_sheets`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  retryStaffPracticeSheet(
+    studentId: number,
+    sheetId: number
+  ): Promise<StaffPracticeSheetDetailPayload> {
+    return requestJson<StaffPracticeSheetDetailPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/practice_sheets/${sheetId}/retry`
+    });
+  },
+
+  batchMasterPracticeSheet(
+    studentId: number,
+    sheetId: number
+  ): Promise<PracticeSheetBatchMasterPayload> {
+    return requestJson<PracticeSheetBatchMasterPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/practice_sheets/${sheetId}/batch_master`
+    });
+  }
+};

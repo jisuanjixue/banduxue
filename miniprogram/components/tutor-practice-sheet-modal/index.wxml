@@ -1,0 +1,162 @@
+<!-- Variant A 仿真 A4 PDF《专属巩固练习卷》预览、微信打印与批量通关弹窗 -->
+<view wx:if="{{visible}}" class="ps-backdrop" bindtap="onClose">
+  <view class="ps-sheet" catchtap="onStopPropagation">
+    <view class="ps-header">
+      <text class="card-title">A4 PDF《专属巩固练习卷》预览</text>
+      <view
+        class="ps-close-btn"
+        hover-class="btn-hover"
+        bindtap="onClose"
+        aria-label="关闭巩固练习卷预览弹窗"
+      >
+        <svg-icon name="close" color="#43574E" size="36" />
+      </view>
+    </view>
+
+    <scroll-view class="ps-body" scroll-y="true">
+      <view wx:if="{{loading && !sheet}}" class="ps-status-card">
+        <text class="card-sub">正在加载巩固练习卷内容与私有签名链接...</text>
+      </view>
+
+      <!-- 未生成前：选择 5～10 道出题数量并发起 AI 生成 -->
+      <view wx:elif="{{!sheet}}" class="ps-config-box">
+        <view class="ps-config-head">
+          <text class="card-title num">
+            已勾选 {{selectedMistakeIds.length}} 条错题记录 · 定制同类变式题
+          </text>
+          <text class="card-sub">
+            AI 将围绕所选错题的知识点与{{studentGrade}}年级难度生成变式练习题，并自动排版为带独立尾页参考答案的 A4 打印 PDF。
+          </text>
+        </view>
+
+        <text class="field-label">指定出题数量（默认 6 道，可选 5～10 道）</text>
+        <view class="ps-count-grid">
+          <view
+            wx:for="{{questionCountOptions}}"
+            wx:key="*this"
+            class="ps-count-pill {{questionCount === item ? 'ps-count-pill-active' : ''}}"
+            hover-class="btn-hover"
+            data-count="{{item}}"
+            bindtap="onPickQuestionCount"
+          >
+            <text class="num">{{item}} 道</text>
+          </view>
+        </view>
+
+        <button
+          class="btn btn-primary btn-block ps-gen-btn"
+          hover-class="btn-hover"
+          disabled="{{busy}}"
+          bindtap="onGenerateSheet"
+        >
+          <svg-icon name="sparkles" color="#FFFFFF" size="30" />
+          <text class="num">{{busy ? '正在生成变式题与 A4 PDF...' : '立即生成 ' + questionCount + ' 道变式题 A4 巩固卷'}}</text>
+        </button>
+      </view>
+
+      <!-- 后台排队 / 生成中状态 -->
+      <view wx:elif="{{sheet.status === 'queued' || sheet.status === 'generating'}}" class="ps-status-card">
+        <view class="ps-status-row">
+          <svg-icon name="sparkles" color="#146C54" size="36" />
+          <text class="card-title">{{sheet.status_label}}</text>
+        </view>
+        <text class="card-sub">
+          后台正在生成同知识点变式题并排版中文 A4 PDF（含独立尾页参考答案），每 1.5 秒自动刷新状态。
+        </text>
+        <button
+          class="btn btn-secondary btn-block"
+          hover-class="btn-hover"
+          bindtap="onManualRefresh"
+        >
+          <svg-icon name="refresh" color="#146C54" size="28" />
+          <text>立即刷新生成进度</text>
+        </button>
+      </view>
+
+      <!-- 生成失败兜底重试卡片 -->
+      <view wx:elif="{{sheet.status === 'failed'}}" class="ps-failed-card">
+        <view class="ps-status-row">
+          <svg-icon name="alert" color="#C83E37" size="34" />
+          <text class="card-title">{{sheet.status_label}}</text>
+        </view>
+        <text class="ps-failed-msg">{{sheet.error_message || '巩固练习卷生成失败，请点击重试。'}}</text>
+        <button
+          class="btn btn-primary btn-block"
+          hover-class="btn-hover"
+          disabled="{{busy}}"
+          bindtap="onRetrySheet"
+        >
+          <svg-icon name="refresh" color="#FFFFFF" size="28" />
+          <text>{{busy ? '正在重新生成...' : '一键重试生成 A4 巩固卷'}}</text>
+        </button>
+      </view>
+
+      <!-- Variant A 仿真 A4 纸面排版预览（双粗线页眉 + 编号变式题列表 + 虚线分隔尾页参考答案区） -->
+      <block wx:else>
+        <view class="ps-meta-strip">
+          <text class="tag tag-green num">{{sheet.question_count}} 道变式题 · A4 PDF 就绪</text>
+          <text wx:if="{{sheet.all_source_mistakes_mastered}}" class="tag tag-green">关联错题已全部通关</text>
+          <text wx:else class="tag tag-amber num">关联 {{sheet.source_mistake_ids.length}} 道错题待验收</text>
+        </view>
+
+        <view class="a4-paper">
+          <view class="a4-header">
+            <text class="a4-brand">伴读学 · 一对一靶向巩固练习卷 (A4)</text>
+            <text class="a4-student num">学员：{{studentName}}({{studentGrade}}年级) · {{sheet.practice_date}}</text>
+          </view>
+
+          <text class="a4-sub num">
+            针对近期 {{sheet.source_mistake_ids.length}} 条薄弱错题记录，由 AI 按同知识点变式生成：
+          </text>
+
+          <view class="a4-question-list">
+            <view wx:for="{{sheet.questions}}" wx:key="index" class="a4-question-item">
+              <text class="a4-q-head num">{{item.index}}. 【{{item.subject}} · {{item.knowledge_tag}}】</text>
+              <text class="a4-q-prompt">{{item.prompt}}</text>
+            </view>
+          </view>
+
+          <view class="a4-answer-key">
+            <text class="a4-answer-title">【独立尾页 · 辅导老师批改参考答案】</text>
+            <view wx:for="{{sheet.questions}}" wx:key="index" class="a4-answer-row">
+              <text class="a4-answer-line num">{{item.index}}. 参考答案：{{item.answer}}</text>
+              <text class="a4-answer-exp">解析：{{item.explanation}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <view wx:if="{{noticeMessage}}" class="inline-notice">
+        <text>{{noticeMessage}}</text>
+      </view>
+      <view wx:if="{{errorMessage}}" class="inline-error">
+        <text>{{errorMessage}}</text>
+      </view>
+    </scroll-view>
+
+    <!-- 底部并排双主操作按钮（仅 A4 PDF 就绪后展示） -->
+    <view wx:if="{{sheet && sheet.status === 'ready'}}" class="ps-footer">
+      <button
+        class="btn btn-secondary ps-footer-btn"
+        hover-class="btn-hover"
+        disabled="{{downloadingPdf || mastering}}"
+        bindtap="onOpenPdfForPrint"
+      >
+        <svg-icon name="printer" color="#146C54" size="28" />
+        <text>{{downloadingPdf ? '正在打开PDF...' : '微信打开连打印机'}}</text>
+      </button>
+
+      <button
+        class="btn btn-primary ps-footer-btn"
+        hover-class="btn-hover"
+        disabled="{{mastering || downloadingPdf || sheet.all_source_mistakes_mastered}}"
+        bindtap="onBatchMaster"
+      >
+        <svg-icon name="check" color="#FFFFFF" size="28" />
+        <text>
+          {{sheet.all_source_mistakes_mastered ? '已全部标为巩固已通关' : (mastering ? '正在更新状态...' : '纸质全对·批量标为已通关')}}
+        </text>
+      </button>
+    </view>
+  </view>
+</view>

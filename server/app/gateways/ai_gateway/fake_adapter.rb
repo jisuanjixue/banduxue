@@ -74,8 +74,11 @@ class AiGateway
       return @stubbed_responses[:compose_educational_content].deep_dup if @stubbed_responses.key?(:compose_educational_content)
 
       nickname = context[:student_nickname].presence || "学员"
-      if task.to_sym == :daily_report
+      case task.to_sym
+      when :daily_report
         return build_daily_report_response(nickname: nickname, context: context)
+      when :practice_sheet_variants
+        return build_practice_sheet_response(nickname: nickname, context: context)
       end
 
       summary = "#{nickname}今日晚托整体表现稳健，已按计划推进各项作业与习惯巩固。"
@@ -115,6 +118,95 @@ class AiGateway
         model: "fake/Qwen2.5-72B",
         adapter: adapter_name
       }
+    end
+
+    def build_practice_sheet_response(nickname:, context:)
+      question_count = (context[:question_count] || PracticeSheet::DEFAULT_QUESTION_COUNT).to_i
+        .clamp(PracticeSheet::MIN_QUESTION_COUNT, PracticeSheet::MAX_QUESTION_COUNT)
+      grade = (context[:grade] || 3).to_i
+      sources = Array(context[:source_mistakes])
+
+      questions = question_count.times.map do |idx|
+        src = sources[idx % [ sources.size, 1 ].max] || {}
+        subject = (src[:subject] || src["subject"]).presence || "数学"
+        tags = Array(src[:knowledge_tags] || src["knowledge_tags"])
+        tag = tags.last.presence || tags.first.presence || "#{grade}年级#{subject}巩固"
+        source_id = src[:id] || src["id"]
+        num = idx + 1
+
+        build_fake_variant_question(
+          index: num,
+          subject: subject,
+          knowledge_tag: tag,
+          grade: grade,
+          source_mistake_id: source_id
+        )
+      end
+
+      data = {
+        sheet_subtitle: "针对 #{nickname}（#{grade}年级）近期 #{sources.size} 条薄弱错题定制同类变式巩固练习",
+        questions: questions
+      }
+
+      {
+        content: JSON.generate(data),
+        data: data,
+        model: "fake/Qwen2.5-72B",
+        adapter: adapter_name
+      }
+    end
+
+    def build_fake_variant_question(index:, subject:, knowledge_tag:, grade:, source_mistake_id:)
+      case subject
+      when "语文"
+        {
+          index: index,
+          subject: "语文",
+          knowledge_tag: knowledge_tag,
+          prompt: "【形近字与词句变式 #{index}】请先辨析偏旁再填空组词：（孤 / 狐）___独、（晴 / 睛）___朗，并用其中一个词语写一句完整的话。",
+          answer: "孤独；晴朗（造句语句通顺、无错别字即可）",
+          explanation: "“孤”右半边为“瓜”表示独自；“晴”为日字旁与天气有关，书写时注意区分笔画。",
+          source_mistake_id: source_mistake_id
+        }
+      when "英语"
+        {
+          index: index,
+          subject: "英语",
+          knowledge_tag: knowledge_tag,
+          prompt: "【语法情景变式 #{index}】用所给词的适当形式填空：Tom usually ___ (walk) to school, and there ___ (be) three trees near the gate.",
+          answer: "walks；are",
+          explanation: "Tom 为第三人称单数动词加 s；three trees 为复数名词，There be 句型用 are。",
+          source_mistake_id: source_mistake_id
+        }
+      else
+        a = 24 + (index * 7)
+        b = 15 + (index * 4)
+        product = a * b
+        if index.even?
+          length = 10 + index
+          width = 6 + (index / 2)
+          fence = length + (width * 2)
+          {
+            index: index,
+            subject: "数学",
+            knowledge_tag: knowledge_tag,
+            prompt: "【周长与审题变式 #{index}】用篱笆靠一面院墙围一个长 #{length} 米、宽 #{width} 米的长方形菜园，至少需要多少米篱笆？",
+            answer: "#{fence} 米（算式：#{length} + #{width} × 2 = #{fence}）",
+            explanation: "要求“至少”时应让较长边靠墙，只需围 1 条长边和 2 条宽边。",
+            source_mistake_id: source_mistake_id
+          }
+        else
+          {
+            index: index,
+            subject: "数学",
+            knowledge_tag: knowledge_tag,
+            prompt: "【竖式进位变式 #{index}】列竖式计算并标出进位小数字：#{a} × #{b} = ______ （#{grade}年级计算专项）",
+            answer: "#{product}（算式：#{a} × #{b} = #{product}）",
+            explanation: "先用个位与十位分别相乘，每一步进位小数字标注在横线上，再相加核对结果。",
+            source_mistake_id: source_mistake_id
+          }
+        end
+      end
     end
 
     def record_call(method_name, payload)

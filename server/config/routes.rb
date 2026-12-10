@@ -88,6 +88,12 @@ Rails.application.routes.draw do
               patch :status, action: :update_status
             end
           end
+          resources :practice_sheets, only: [ :index, :show, :create ], controller: "practice_sheets" do
+            member do
+              post :retry
+              post :batch_master
+            end
+          end
         end
       end
 

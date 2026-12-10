@@ -75,12 +75,13 @@
     </view>
 
     <button
-      class="btn btn-secondary btn-block tm-sheet-btn"
+      class="btn btn-primary btn-block tm-sheet-btn"
       hover-class="btn-hover"
-      bindtap="onPracticeSheetHint"
+      disabled="{{busy}}"
+      bindtap="onOpenPracticeSheetExport"
     >
-      <svg-icon name="printer" color="#146C54" size="30" />
-      <text class="num">巩固练习卷待选（已勾选 {{selectedCount}} 题）</text>
+      <svg-icon name="printer" color="#FFFFFF" size="30" />
+      <text class="num">导出A4巩固卷(已选{{selectedCount}}题)</text>
     </button>
 
     <view wx:if="{{noticeMessage}}" class="inline-notice">
@@ -137,6 +138,38 @@
         <svg-icon name="plus" color="#78350F" size="28" />
         <text>基于此图手动补录</text>
       </button>
+    </view>
+  </view>
+
+  <!-- 近期已生成的 A4 巩固练习卷记录（可随时重新打开打印或批量通关） -->
+  <view wx:if="{{selectedStudent && practiceSheets.length > 0}}" class="card tm-sheets-card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">近期 A4 巩固练习卷</text>
+        <text class="card-sub">点击可预览 A4 纸面排版、微信连打印机或批量标为已通关</text>
+      </view>
+      <text class="tag tag-green num">{{practiceSheets.length}} 份</text>
+    </view>
+
+    <view class="tm-sheets-list">
+      <view
+        wx:for="{{practiceSheets}}"
+        wx:key="id"
+        class="tm-sheet-row"
+        hover-class="btn-hover"
+        data-id="{{item.id}}"
+        bindtap="onOpenExistingPracticeSheet"
+      >
+        <view class="tm-sheet-info">
+          <text class="tm-sheet-title">{{item.title}}</text>
+          <text class="card-sub num">
+            {{item.question_count}} 道变式题 · 关联 {{item.source_mistake_ids.length}} 道错题
+          </text>
+        </view>
+        <text class="tag {{item.all_source_mistakes_mastered ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}}">
+          {{item.all_source_mistakes_mastered ? '已全部通关' : (item.status === 'ready' ? '可打印/验收' : item.status_label)}}
+        </text>
+      </view>
     </view>
   </view>
 
@@ -357,4 +390,17 @@
       </view>
     </view>
   </view>
+
+  <!-- Variant A A4 PDF 巩固练习卷预览、打印与批量通关弹窗 -->
+  <tutor-practice-sheet-modal
+    visible="{{practiceModalVisible}}"
+    studentId="{{selectedStudentId}}"
+    studentName="{{selectedStudent ? selectedStudent.full_name : ''}}"
+    studentGrade="{{selectedStudent ? selectedStudent.grade : 3}}"
+    selectedMistakeIds="{{selectedMistakeIds}}"
+    initialSheetId="{{practiceModalSheetId}}"
+    bind:close="onClosePracticeModal"
+    bind:updated="onPracticeModalUpdated"
+    bind:mastered="onPracticeModalMastered"
+  />
 </view>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_091000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_094000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -293,6 +293,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_091000) do
     t.index ["user_id"], name: "index_parent_student_bindings_on_user_id"
   end
 
+  create_table "practice_sheets", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.bigint "created_by_user_id", null: false
+    t.string "title", limit: 120, null: false
+    t.date "practice_date", null: false
+    t.integer "question_count", default: 6, null: false
+    t.string "status", limit: 24, default: "queued", null: false
+    t.jsonb "source_mistake_ids", default: [], null: false
+    t.jsonb "questions", default: [], null: false
+    t.bigint "pdf_media_asset_id"
+    t.string "error_code", limit: 40
+    t.string "error_message", limit: 200
+    t.datetime "completed_at"
+    t.datetime "mastered_at"
+    t.bigint "mastered_by_user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "status"], name: "idx_practice_sheets_campus_status"
+    t.index ["campus_id"], name: "index_practice_sheets_on_campus_id"
+    t.index ["created_by_user_id"], name: "index_practice_sheets_on_created_by_user_id"
+    t.index ["mastered_by_user_id"], name: "index_practice_sheets_on_mastered_by_user_id"
+    t.index ["pdf_media_asset_id"], name: "index_practice_sheets_on_pdf_media_asset_id"
+    t.index ["student_id", "created_at"], name: "idx_practice_sheets_student_created"
+    t.index ["student_id"], name: "index_practice_sheets_on_student_id"
+  end
+
   create_table "school_classes", force: :cascade do |t|
     t.bigint "campus_id", null: false
     t.string "school_name", null: false
@@ -472,6 +499,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_091000) do
   add_foreign_key "parent_student_bindings", "students"
   add_foreign_key "parent_student_bindings", "users"
   add_foreign_key "parent_student_bindings", "users", column: "invited_by_user_id"
+  add_foreign_key "practice_sheets", "campuses"
+  add_foreign_key "practice_sheets", "media_assets", column: "pdf_media_asset_id", on_delete: :nullify
+  add_foreign_key "practice_sheets", "students"
+  add_foreign_key "practice_sheets", "users", column: "created_by_user_id"
+  add_foreign_key "practice_sheets", "users", column: "mastered_by_user_id"
   add_foreign_key "school_classes", "campuses"
   add_foreign_key "school_homework_lists", "campuses"
   add_foreign_key "school_homework_lists", "media_assets", column: "source_media_asset_id"

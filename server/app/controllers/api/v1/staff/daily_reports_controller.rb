@@ -29,7 +29,8 @@ module Api
             tutor_notes: params.key?(:tutor_notes) ? params[:tutor_notes] : nil,
             ai_highlight: params.key?(:ai_highlight) ? params[:ai_highlight] : nil,
             ai_detail: params.key?(:ai_detail) ? params[:ai_detail] : nil,
-            ai_advice: params.key?(:ai_advice) ? params[:ai_advice] : nil
+            ai_advice: params.key?(:ai_advice) ? params[:ai_advice] : nil,
+            habit_rule_ids: params.key?(:habit_rule_ids) ? params[:habit_rule_ids] : nil
           )
           render json: payload, status: :ok
         end
@@ -121,7 +122,8 @@ module Api
             report_date: report_date,
             ai_highlight: params.key?(:ai_highlight) ? params[:ai_highlight] : nil,
             ai_detail: params.key?(:ai_detail) ? params[:ai_detail] : nil,
-            ai_advice: params.key?(:ai_advice) ? params[:ai_advice] : nil
+            ai_advice: params.key?(:ai_advice) ? params[:ai_advice] : nil,
+            habit_rule_ids: params.key?(:habit_rule_ids) ? params[:habit_rule_ids] : nil
           )
           render json: payload, status: :ok
         end

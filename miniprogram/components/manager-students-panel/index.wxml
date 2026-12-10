@@ -107,7 +107,7 @@
             {{item.school_class_name}} · {{item.care_group_name}}
           </text>
           <text class="card-sub num">
-            托管到期日：{{item.care_expires_on}} · 已绑家长 {{item.bound_parent_count}}/{{item.max_parents}}
+            托管到期日：{{item.care_expires_on}} · 已绑家长 {{item.bound_parent_count}}/{{item.max_parents}} · 积分余额 {{item.habit_points_balance || 0}} 分
           </text>
         </view>
 
@@ -145,6 +145,18 @@
         >
           <svg-icon name="share" color="#78350F" size="28" />
           <text>邀请首位家长</text>
+        </button>
+
+        <button
+          wx:if="{{item.lifecycle_status !== 'archived'}}"
+          class="btn btn-amber action-btn"
+          hover-class="btn-hover"
+          data-id="{{item.id}}"
+          data-name="{{item.nickname}}"
+          bindtap="onOpenRedeemModal"
+        >
+          <svg-icon name="award" color="#78350F" size="28" />
+          <text>兑奖核销</text>
         </button>
 
         <button
@@ -310,4 +322,13 @@
       </view>
     </view>
   </view>
+
+  <!-- Variant A 线下兑奖积分核销弹窗 -->
+  <staff-redeem-points-modal
+    visible="{{redeemModalVisible}}"
+    studentId="{{redeemStudentId}}"
+    studentName="{{redeemStudentName}}"
+    bind:close="onCloseRedeemModal"
+    bind:redeemed="onRedeemedPoints"
+  />
 </view>

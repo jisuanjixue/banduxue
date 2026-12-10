@@ -31,7 +31,9 @@ module Students
         care_group_name: student.care_group.name,
         lifecycle_status: student.effective_lifecycle_status(today: today),
         lifecycle_label: student.lifecycle_label(today: today),
-        care_expires_on: student.care_expires_on.iso8601
+        care_expires_on: student.care_expires_on.iso8601,
+        habit_points_balance: student.habit_points_balance,
+        habit_points_total_earned: student.habit_points_total_earned
       }
       payload[:campus_contact_phone] = student.campus.contact_phone if include_contact_phone
       payload

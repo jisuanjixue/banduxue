@@ -338,3 +338,38 @@
   width: 148rpx;
   flex-shrink: 0;
 }
+
+.habit-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
+}
+
+.habit-pill-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.habit-pill {
+  min-height: 88rpx;
+  padding: 0 22rpx;
+  border-radius: var(--radius-pill);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--ink-strong);
+  font-size: 25rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  box-sizing: border-box;
+}
+
+.habit-pill-active {
+  background-color: var(--forest-primary);
+  border-color: var(--forest-primary);
+  color: var(--surface);
+}

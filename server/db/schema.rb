@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_094000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -137,6 +137,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_094000) do
     t.string "next_day_note_by_label", limit: 40
     t.datetime "next_day_note_acknowledged_at"
     t.bigint "next_day_note_acknowledged_by_user_id"
+    t.jsonb "selected_habit_rule_ids", default: [], null: false
     t.index ["campus_id", "report_date", "status"], name: "idx_daily_reports_campus_date_status"
     t.index ["campus_id"], name: "index_daily_reports_on_campus_id"
     t.index ["care_group_id"], name: "index_daily_reports_on_care_group_id"
@@ -152,6 +153,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_094000) do
     t.index ["voice_media_asset_id"], name: "index_daily_reports_on_voice_media_asset_id"
   end
 
+  create_table "habit_point_ledgers", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.bigint "daily_report_id"
+    t.string "entry_type", limit: 30, null: false
+    t.integer "points_delta", null: false
+    t.integer "balance_after", null: false
+    t.string "title", limit: 140, null: false
+    t.jsonb "awarded_rules_snapshot", default: [], null: false
+    t.string "reward_name", limit: 80
+    t.bigint "operator_user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "entry_type"], name: "idx_habit_point_ledgers_campus_type"
+    t.index ["campus_id"], name: "index_habit_point_ledgers_on_campus_id"
+    t.index ["daily_report_id"], name: "idx_habit_point_ledgers_unique_daily_report", unique: true, where: "((daily_report_id IS NOT NULL) AND ((entry_type)::text = 'daily_report_award'::text))"
+    t.index ["daily_report_id"], name: "index_habit_point_ledgers_on_daily_report_id"
+    t.index ["operator_user_id"], name: "index_habit_point_ledgers_on_operator_user_id"
+    t.index ["student_id", "created_at", "id"], name: "idx_habit_point_ledgers_student_time"
+    t.index ["student_id"], name: "index_habit_point_ledgers_on_student_id"
+  end
+
+  create_table "habit_point_rules", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.string "label", limit: 40, null: false
+    t.integer "points", null: false
+    t.boolean "active", default: true, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "active", "position", "id"], name: "idx_habit_point_rules_campus_order"
+    t.index ["campus_id", "label"], name: "idx_habit_point_rules_campus_label", unique: true
+    t.index ["campus_id"], name: "index_habit_point_rules_on_campus_id"
+  end
+
   create_table "homework_items", force: :cascade do |t|
     t.bigint "school_homework_list_id", null: false
     t.string "subject", limit: 30, null: false
@@ -165,6 +201,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_094000) do
     t.index ["created_by_user_id"], name: "index_homework_items_on_created_by_user_id"
     t.index ["school_homework_list_id", "position", "id"], name: "idx_homework_items_list_order"
     t.index ["school_homework_list_id"], name: "index_homework_items_on_school_homework_list_id"
+  end
+
+  create_table "honor_badges", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.string "name", limit: 40, null: false
+    t.string "icon_key", limit: 30, default: "award", null: false
+    t.integer "required_total_points", null: false
+    t.string "description", limit: 120, default: "", null: false
+    t.boolean "active", default: true, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "active", "required_total_points", "id"], name: "idx_honor_badges_campus_threshold"
+    t.index ["campus_id", "name"], name: "idx_honor_badges_campus_name", unique: true
+    t.index ["campus_id"], name: "index_honor_badges_on_campus_id"
   end
 
   create_table "leave_requests", force: :cascade do |t|
@@ -349,6 +400,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_094000) do
     t.index ["updated_by_user_id"], name: "index_school_homework_lists_on_updated_by_user_id"
   end
 
+  create_table "student_badges", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.bigint "honor_badge_id"
+    t.string "badge_name_snapshot", limit: 40, null: false
+    t.string "badge_icon_key_snapshot", limit: 30, default: "award", null: false
+    t.integer "required_total_points_snapshot", null: false
+    t.integer "earned_total_points_at_unlock", null: false
+    t.date "unlocked_on", null: false
+    t.datetime "unlocked_at", null: false
+    t.bigint "source_ledger_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id"], name: "index_student_badges_on_campus_id"
+    t.index ["honor_badge_id"], name: "index_student_badges_on_honor_badge_id"
+    t.index ["source_ledger_id"], name: "index_student_badges_on_source_ledger_id"
+    t.index ["student_id", "honor_badge_id"], name: "idx_student_badges_unique_student_badge", unique: true, where: "(honor_badge_id IS NOT NULL)"
+    t.index ["student_id", "unlocked_on", "id"], name: "idx_student_badges_student_date"
+    t.index ["student_id"], name: "index_student_badges_on_student_id"
+  end
+
   create_table "student_homework_tasks", force: :cascade do |t|
     t.bigint "campus_id", null: false
     t.bigint "student_id", null: false
@@ -390,6 +462,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_094000) do
     t.integer "habit_points_balance", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "habit_points_total_earned", default: 0, null: false
     t.index ["campus_id", "lifecycle_status"], name: "index_students_on_campus_id_and_lifecycle_status"
     t.index ["campus_id"], name: "index_students_on_campus_id"
     t.index ["care_expires_on"], name: "index_students_on_care_expires_on"
@@ -470,8 +543,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_094000) do
   add_foreign_key "daily_reports", "users", column: "operator_user_id"
   add_foreign_key "daily_reports", "users", column: "parent_reacted_by_user_id"
   add_foreign_key "daily_reports", "users", column: "sent_by_user_id"
+  add_foreign_key "habit_point_ledgers", "campuses"
+  add_foreign_key "habit_point_ledgers", "daily_reports", on_delete: :nullify
+  add_foreign_key "habit_point_ledgers", "students"
+  add_foreign_key "habit_point_ledgers", "users", column: "operator_user_id"
+  add_foreign_key "habit_point_rules", "campuses"
   add_foreign_key "homework_items", "school_homework_lists"
   add_foreign_key "homework_items", "users", column: "created_by_user_id"
+  add_foreign_key "honor_badges", "campuses"
   add_foreign_key "leave_requests", "students"
   add_foreign_key "leave_requests", "users", column: "cancelled_by_user_id"
   add_foreign_key "leave_requests", "users", column: "requested_by_user_id"
@@ -510,6 +589,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_094000) do
   add_foreign_key "school_homework_lists", "school_classes"
   add_foreign_key "school_homework_lists", "users", column: "created_by_user_id"
   add_foreign_key "school_homework_lists", "users", column: "updated_by_user_id"
+  add_foreign_key "student_badges", "campuses"
+  add_foreign_key "student_badges", "habit_point_ledgers", column: "source_ledger_id", on_delete: :nullify
+  add_foreign_key "student_badges", "honor_badges", on_delete: :nullify
+  add_foreign_key "student_badges", "students"
   add_foreign_key "student_homework_tasks", "campuses"
   add_foreign_key "student_homework_tasks", "homework_items"
   add_foreign_key "student_homework_tasks", "students"

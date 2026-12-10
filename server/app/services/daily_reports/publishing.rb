@@ -273,7 +273,7 @@ module DailyReports
         build_staff_payload(student: student, report_date: report_date, report: reload_report(report.id), context: context)
       end
 
-      def update_draft!(access:, actor:, student_id:, report_date:, tutor_notes: nil, ai_highlight: nil, ai_detail: nil, ai_advice: nil)
+      def update_draft!(access:, actor:, student_id:, report_date:, tutor_notes: nil, ai_highlight: nil, ai_detail: nil, ai_advice: nil, habit_rule_ids: nil)
         student = load_and_authorize_staff_student!(access: access, student_id: student_id)
         ensure_in_care!(student: student)
 
@@ -288,6 +288,13 @@ module DailyReports
         attrs[:ai_highlight] = ai_highlight.to_s.strip unless ai_highlight.nil?
         attrs[:ai_detail] = ai_detail.to_s.strip unless ai_detail.nil?
         attrs[:ai_advice] = ai_advice.to_s.strip unless ai_advice.nil?
+        unless habit_rule_ids.nil?
+          validated_rules = Incentives::HabitPointsService.normalize_and_validate_rules!(
+            campus: student.campus,
+            raw_ids: habit_rule_ids
+          )
+          attrs[:selected_habit_rule_ids] = validated_rules.map(&:id)
+        end
         if report.status == DailyReport::STATUS_COLLECTING && attrs[:ai_highlight].present? && attrs[:ai_detail].present?
           attrs[:status] = DailyReport::STATUS_READY_FOR_REVIEW
         end
@@ -296,7 +303,7 @@ module DailyReports
         build_staff_payload(student: student, report_date: report_date, report: reload_report(report.id))
       end
 
-      def confirm_send!(access:, actor:, student_id:, report_date:, ai_highlight: nil, ai_detail: nil, ai_advice: nil)
+      def confirm_send!(access:, actor:, student_id:, report_date:, ai_highlight: nil, ai_detail: nil, ai_advice: nil, habit_rule_ids: nil)
         student = load_and_authorize_staff_student!(access: access, student_id: student_id)
         ensure_in_care!(student: student)
 
@@ -318,11 +325,18 @@ module DailyReports
         )
 
         context = load_daily_context(student: student, report_date: report_date)
+        effective_rule_ids = habit_rule_ids.nil? ? report.selected_habit_rule_ids : habit_rule_ids
+        habit_award = nil
 
         ActiveRecord::Base.transaction do
           student.lock!
           report.lock!
           ensure_not_sent!(report)
+
+          validated_rules = Incentives::HabitPointsService.normalize_and_validate_rules!(
+            campus: student.campus,
+            raw_ids: effective_rule_ids
+          )
 
           report.update!(
             status: DailyReport::STATUS_SENT,
@@ -331,20 +345,29 @@ module DailyReports
             ai_advice: final_advice.presence || DailyReports::GradeBandTemplates::DEFAULT_ADVICE,
             ai_fallback_reason: nil,
             ai_fallback_message: nil,
+            selected_habit_rule_ids: validated_rules.map(&:id),
             homework_summary_snapshot: context[:homework_summary],
             operator_user: actor,
             sent_by_user: actor,
             sent_at: Time.current
+          )
+
+          habit_award = Incentives::HabitPointsService.award_for_daily_report!(
+            student: student,
+            daily_report: report,
+            rule_ids: validated_rules.map(&:id),
+            actor: actor
           )
         end
 
         DailyReports::SendNotificationJob.perform_later(daily_report_id: report.id)
 
         build_staff_payload(
-          student: student,
+          student: student.reload,
           report_date: report_date,
           report: reload_report(report.id),
-          context: context
+          context: context,
+          habit_award: habit_award
         )
       end
 
@@ -435,12 +458,12 @@ module DailyReports
         }
       end
 
-      def build_staff_payload(student:, report_date:, report:, context: nil)
+      def build_staff_payload(student:, report_date:, report:, context: nil, habit_award: nil)
         ctx = context || load_daily_context(student: student, report_date: report_date)
         daily_state = ctx[:daily_state]
         attendance_record = ctx[:attendance_record]
 
-        {
+        payload = {
           report_date: report_date.iso8601,
           student: DailyReports::Serializers.student_brief(student),
           attendance_summary: {
@@ -450,6 +473,7 @@ module DailyReports
             departed_time_label: Display::Formatting.time_hhmm(attendance_record&.departed_at)
           },
           homework_summary: ctx[:homework_summary],
+          available_habit_rules: student.campus.habit_point_rules.active.ordered.map { |r| Incentives::Serializers.habit_rule(r) },
           daily_report: DailyReports::Serializers.staff_report(
             report: report,
             student: student,
@@ -457,6 +481,8 @@ module DailyReports
           ),
           share_card: report&.sent? ? DailyReports::Serializers.share_card(student: student, report: report) : nil
         }
+        payload[:habit_award] = habit_award unless habit_award.nil?
+        payload
       end
 
       def transcribe_voice_if_present(report:, student:)

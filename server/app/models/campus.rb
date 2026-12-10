@@ -5,6 +5,8 @@ class Campus < ApplicationRecord
   has_many :care_groups, dependent: :destroy
   has_many :tutor_assignments, dependent: :destroy
   has_many :students, dependent: :destroy
+  has_many :habit_point_rules, dependent: :destroy
+  has_many :honor_badges, dependent: :destroy
 
   before_validation :normalize_fields
 

@@ -1,0 +1,100 @@
+<!-- Variant A 家长端 Tab 3：成长积分（上半区预留周/月成长报告，下半区为习惯积分存折、双列勋章进度网格与红绿分色流水） -->
+<view class="pg-shell">
+  <!-- 已到期学员温情留存只读提示卡 -->
+  <view wx:if="{{readonlyExpiredNotice}}" class="card pg-expired-card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">{{readonlyExpiredNotice.title}}</text>
+        <text class="card-sub">{{readonlyExpiredNotice.message}}</text>
+      </view>
+      <text class="tag tag-amber">历史只读</text>
+    </view>
+    <button
+      wx:if="{{readonlyExpiredNotice.contact_phone}}"
+      class="btn btn-amber btn-block"
+      hover-class="btn-hover"
+      bindtap="onCallCampus"
+    >
+      <svg-icon name="shield" color="#78350F" size="30" />
+      <text class="num">联系 {{readonlyExpiredNotice.campus_name}}（{{readonlyExpiredNotice.contact_phone}}）</text>
+    </button>
+  </view>
+
+  <!-- 习惯积分存折与荣誉勋章墙主卡 -->
+  <view class="card">
+    <view class="card-header">
+      <view>
+        <text class="card-title num">
+          {{studentNickname ? studentNickname + ' · ' : ''}}习惯积分存折（可用 {{balance}} 分）
+        </text>
+        <text class="card-sub">
+          按时完成、字迹工整、主动订正均可攒习惯积分在线下换文具礼盒
+        </text>
+      </view>
+      <text class="tag tag-amber num">累计 +{{totalEarned}} 分</text>
+    </view>
+
+    <view wx:if="{{loading && badges.length === 0 && ledgers.length === 0}}" class="pg-empty">
+      <text class="card-sub">正在加载学员习惯积分存折与荣誉勋章墙...</text>
+    </view>
+
+    <block wx:else>
+      <!-- 双列荣誉勋章进度网格（已点亮松石墨绿软底 / 待点亮标注差额分值） -->
+      <view wx:if="{{badges.length > 0}}" class="pg-badge-grid">
+        <view
+          wx:for="{{badges}}"
+          wx:key="name"
+          class="pg-badge-card {{item.unlocked ? 'pg-badge-unlocked' : 'pg-badge-locked'}}"
+        >
+          <view class="pg-badge-top">
+            <view class="pg-badge-name-row">
+              <svg-icon
+                name="{{item.icon_key}}"
+                color="{{item.unlocked ? '#146C54' : '#5F746A'}}"
+                size="32"
+              />
+              <text class="pg-badge-name">{{item.name}}</text>
+            </view>
+            <text class="tag {{item.unlocked ? 'tag-green' : 'tag-gray'}} num">
+              {{item.unlocked ? '已点亮' : '差' + item.remaining_points + '分'}}
+            </text>
+          </view>
+          <text class="pg-badge-desc num">
+            {{item.unlocked && item.unlocked_on ? '获得日期：' + item.unlocked_on : item.description}}
+          </text>
+        </view>
+      </view>
+
+      <view wx:else class="pg-empty-mini">
+        <text class="card-sub">校区暂未配置阶段荣誉勋章，敬请期待。</text>
+      </view>
+
+      <!-- 红绿分色等宽数字习惯积分流水明细 -->
+      <view class="pg-ledger-block">
+        <text class="field-label">习惯积分加减流水明细</text>
+
+        <view wx:if="{{ledgers.length === 0}}" class="pg-empty-mini">
+          <text class="card-sub">暂无习惯积分流水记录，随每日学情日报达标后将自动入账。</text>
+        </view>
+
+        <view wx:else class="pg-ledger-list">
+          <view wx:for="{{ledgers}}" wx:key="id" class="pg-ledger-row">
+            <view class="pg-ledger-info">
+              <text class="pg-ledger-title">{{item.title}}</text>
+              <text class="pg-ledger-meta num">
+                {{item.time_label}} · 余额 {{item.balance_after}} 分
+              </text>
+            </view>
+            <text class="pg-ledger-delta num {{item.points_delta > 0 ? 'pg-delta-pos' : 'pg-delta-neg'}}">
+              {{item.points_delta > 0 ? '+' + item.points_delta : item.points_delta}}
+            </text>
+          </view>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="inline-error">
+    <text>{{errorMessage}}</text>
+  </view>
+</view>

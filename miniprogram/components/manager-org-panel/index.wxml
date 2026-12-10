@@ -199,6 +199,9 @@
     </view>
   </view>
 
+  <!-- 选中校区的习惯积分快捷标签与阶段荣誉勋章门槛配置 -->
+  <manager-incentives-card campusId="{{selectedCampusId}}" />
+
   <!-- 轻量底部抽屉弹窗表单 -->
   <view wx:if="{{drawerType}}" class="drawer-backdrop" bindtap="onCloseDrawer">
     <view class="drawer-sheet" catchtap="onStopPropagation">

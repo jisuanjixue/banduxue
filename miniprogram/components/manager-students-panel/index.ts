@@ -46,6 +46,9 @@ Component({
 
     students: [] as StudentItem[],
     expiringSoonStudents: [] as StudentItem[],
+    redeemModalVisible: false,
+    redeemStudentId: 0,
+    redeemStudentName: "",
     summary: {
       total_count: 0,
       in_care_count: 0,
@@ -463,6 +466,27 @@ Component({
           }
         }
       });
+    },
+
+    onOpenRedeemModal(event: WechatMiniprogram.TouchEvent) {
+      const id = Number(event.currentTarget.dataset.id || 0);
+      const name = String(event.currentTarget.dataset.name || "");
+      if (!id) {
+        return;
+      }
+      this.setData({
+        redeemStudentId: id,
+        redeemStudentName: name,
+        redeemModalVisible: true
+      });
+    },
+
+    onCloseRedeemModal() {
+      this.setData({ redeemModalVisible: false });
+    },
+
+    onRedeemedPoints() {
+      this.loadStudents();
     }
   }
 });

@@ -18,6 +18,8 @@ class Student < ApplicationRecord
   has_many :mistake_extractions, dependent: :destroy
   has_many :mistake_records, dependent: :destroy
   has_many :practice_sheets, dependent: :destroy
+  has_many :habit_point_ledgers, dependent: :destroy
+  has_many :student_badges, dependent: :destroy
 
   before_validation :normalize_fields
   before_validation :sync_lifecycle_with_expiry_date

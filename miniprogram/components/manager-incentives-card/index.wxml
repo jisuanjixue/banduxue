@@ -1,0 +1,240 @@
+<!-- 店长端校区习惯积分快捷标签与阶段荣誉勋章配置卡 -->
+<view wx:if="{{campusId}}" class="card mi-card">
+  <view class="card-header">
+    <view>
+      <text class="card-title">习惯积分规则与荣誉勋章配置</text>
+      <text class="card-sub">自定义本校区日报快捷加分项与阶段荣誉勋章累计正积分门槛</text>
+    </view>
+    <text class="tag tag-amber">激励配置</text>
+  </view>
+
+  <view wx:if="{{noticeMessage}}" class="inline-notice">
+    <text>{{noticeMessage}}</text>
+  </view>
+  <view wx:if="{{errorMessage}}" class="inline-error">
+    <text>{{errorMessage}}</text>
+  </view>
+
+  <!-- 1) 习惯积分快捷标签 -->
+  <view class="mi-sub">
+    <view class="mi-sub-head">
+      <text class="mi-sub-title num">习惯积分快捷标签（{{rules.length}}）</text>
+      <button
+        class="btn btn-secondary mi-add-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        bindtap="onOpenCreateRule"
+      >
+        <svg-icon name="plus" color="#146C54" size="26" />
+        <text>新增标签</text>
+      </button>
+    </view>
+
+    <view wx:if="{{rules.length === 0}}" class="mi-empty">
+      <text class="card-sub">尚未配置习惯积分快捷标签。</text>
+    </view>
+
+    <view wx:else class="mi-list">
+      <view wx:for="{{rules}}" wx:key="id" class="mi-row">
+        <view class="mi-row-info">
+          <view class="mi-title-line">
+            <text class="mi-row-title">{{item.label}}</text>
+            <text class="tag tag-green num">+{{item.points}} 分</text>
+            <text class="tag {{item.active ? 'tag-green' : 'tag-gray'}}">
+              {{item.active ? '已启用' : '已停用'}}
+            </text>
+          </view>
+        </view>
+        <view class="mi-row-actions">
+          <button
+            class="btn btn-secondary mi-op-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onOpenEditRule"
+          >
+            <text>编辑</text>
+          </button>
+          <button
+            class="btn {{item.active ? 'btn-amber' : 'btn-primary'}} mi-op-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onToggleRuleActive"
+          >
+            <text>{{item.active ? '停用' : '启用'}}</text>
+          </button>
+          <button
+            class="btn btn-danger mi-op-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onDeleteRule"
+          >
+            <text>删除</text>
+          </button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 2) 阶段荣誉勋章配置 -->
+  <view class="mi-sub">
+    <view class="mi-sub-head">
+      <text class="mi-sub-title num">阶段荣誉勋章门槛（{{badges.length}}）</text>
+      <button
+        class="btn btn-secondary mi-add-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        bindtap="onOpenCreateBadge"
+      >
+        <svg-icon name="plus" color="#146C54" size="26" />
+        <text>新增勋章</text>
+      </button>
+    </view>
+
+    <view wx:if="{{badges.length === 0}}" class="mi-empty">
+      <text class="card-sub">尚未配置阶段荣誉勋章。</text>
+    </view>
+
+    <view wx:else class="mi-list">
+      <view wx:for="{{badges}}" wx:key="id" class="mi-row">
+        <view class="mi-row-info">
+          <view class="mi-title-line">
+            <svg-icon name="{{item.icon_key}}" color="#146C54" size="30" />
+            <text class="mi-row-title">{{item.name}}</text>
+            <text class="tag tag-amber num">满 {{item.required_total_points}} 分解锁</text>
+            <text class="tag {{item.active ? 'tag-green' : 'tag-gray'}}">
+              {{item.active ? '已启用' : '已停用'}}
+            </text>
+          </view>
+          <text class="card-sub">{{item.description}}</text>
+        </view>
+        <view class="mi-row-actions">
+          <button
+            class="btn btn-secondary mi-op-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onOpenEditBadge"
+          >
+            <text>编辑</text>
+          </button>
+          <button
+            class="btn {{item.active ? 'btn-amber' : 'btn-primary'}} mi-op-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onToggleBadgeActive"
+          >
+            <text>{{item.active ? '停用' : '启用'}}</text>
+          </button>
+          <button
+            class="btn btn-danger mi-op-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onDeleteBadge"
+          >
+            <text>删除</text>
+          </button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部抽屉表单弹窗 -->
+  <view wx:if="{{modalType}}" class="mi-backdrop" bindtap="onCloseModal">
+    <view class="mi-sheet" catchtap="onStopPropagation">
+      <view class="mi-sheet-header">
+        <text class="card-title">
+          {{modalType === 'rule' ? (editingId ? '编辑习惯积分标签' : '新增习惯积分标签') : (editingId ? '编辑荣誉勋章' : '新增荣誉勋章')}}
+        </text>
+        <view class="mi-close-btn" hover-class="btn-hover" bindtap="onCloseModal">
+          <svg-icon name="close" color="#43574E" size="36" />
+        </view>
+      </view>
+
+      <scroll-view class="mi-sheet-body" scroll-y="true">
+        <block wx:if="{{modalType === 'rule'}}">
+          <text class="field-label">快捷标签名称（必填）</text>
+          <input
+            class="input-box"
+            value="{{ruleLabel}}"
+            maxlength="40"
+            data-field="ruleLabel"
+            placeholder="例如：高效按时完成作业"
+            bindinput="onFieldInput"
+          />
+
+          <text class="field-label mi-gap">单次加分分值（1–100）</text>
+          <input
+            class="input-box num"
+            type="number"
+            value="{{rulePoints}}"
+            maxlength="3"
+            data-field="rulePoints"
+            placeholder="例如：5"
+            bindinput="onFieldInput"
+          />
+        </block>
+
+        <block wx:else>
+          <text class="field-label">荣誉勋章名称（必填）</text>
+          <input
+            class="input-box"
+            value="{{badgeName}}"
+            maxlength="40"
+            data-field="badgeName"
+            placeholder="例如：高效专注小达人"
+            bindinput="onFieldInput"
+          />
+
+          <text class="field-label mi-gap">勋章图标标识</text>
+          <view class="mi-icon-grid">
+            <view
+              wx:for="{{badgeIconOptions}}"
+              wx:key="key"
+              class="mi-icon-pill {{badgeIconKey === item.key ? 'mi-icon-pill-active' : ''}}"
+              hover-class="btn-hover"
+              data-key="{{item.key}}"
+              bindtap="onPickBadgeIcon"
+            >
+              <svg-icon name="{{item.key}}" color="{{badgeIconKey === item.key ? '#FFFFFF' : '#146C54'}}" size="28" />
+              <text>{{item.label}}</text>
+            </view>
+          </view>
+
+          <text class="field-label mi-gap">解锁所需累计正积分数（必填）</text>
+          <input
+            class="input-box num"
+            type="number"
+            value="{{badgePoints}}"
+            maxlength="6"
+            data-field="badgePoints"
+            placeholder="例如：50"
+            bindinput="onFieldInput"
+          />
+
+          <text class="field-label mi-gap">勋章说明（选填）</text>
+          <input
+            class="input-box"
+            value="{{badgeDesc}}"
+            maxlength="120"
+            data-field="badgeDesc"
+            placeholder="例如：累计获得 50 习惯积分即可点亮"
+            bindinput="onFieldInput"
+          />
+        </block>
+
+        <view wx:if="{{fieldError}}" class="inline-error">
+          <text>{{fieldError}}</text>
+        </view>
+
+        <button
+          class="btn btn-primary btn-block mi-save-btn"
+          hover-class="btn-hover"
+          disabled="{{busy}}"
+          bindtap="onSubmitModal"
+        >
+          <svg-icon name="check" color="#FFFFFF" size="30" />
+          <text>确认保存配置</text>
+        </button>
+      </scroll-view>
+    </view>
+  </view>
+</view>

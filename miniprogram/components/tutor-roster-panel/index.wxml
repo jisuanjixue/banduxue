@@ -280,6 +280,17 @@
         </button>
 
         <button
+          class="btn btn-amber action-btn-share"
+          hover-class="btn-hover"
+          data-id="{{item.student_id}}"
+          data-name="{{item.nickname}}"
+          bindtap="onOpenRedeemModal"
+        >
+          <svg-icon name="award" color="#78350F" size="28" />
+          <text>兑奖核销</text>
+        </button>
+
+        <button
           wx:if="{{!item.has_primary_parent}}"
           class="btn btn-secondary action-btn-share"
           hover-class="btn-hover"
@@ -301,5 +312,14 @@
     bind:close="onCloseReportDrawer"
     bind:updated="onReportDrawerUpdated"
     bind:openshare="onForwardShareSheet"
+  />
+
+  <!-- Variant A 线下兑奖积分核销弹窗 -->
+  <staff-redeem-points-modal
+    visible="{{redeemModalVisible}}"
+    studentId="{{redeemStudentId}}"
+    studentName="{{redeemStudentName}}"
+    bind:close="onCloseRedeemModal"
+    bind:redeemed="onRedeemedPoints"
   />
 </view>

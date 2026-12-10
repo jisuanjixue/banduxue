@@ -46,6 +46,7 @@ class DailyReport < ApplicationRecord
   has_many :daily_report_photos, -> { order(position: :asc, id: :asc) }, dependent: :destroy
   has_many :mistake_extractions, dependent: :nullify
   has_many :mistake_records, dependent: :nullify
+  has_one :habit_point_ledger, -> { where(entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD) }, dependent: :nullify
 
   validates :report_date, presence: true
   validates :grade_band, inclusion: { in: GRADE_BANDS }
@@ -65,14 +66,18 @@ class DailyReport < ApplicationRecord
   scope :recent_first, -> { order(report_date: :desc, id: :desc) }
   scope :with_publishing_associations, -> {
     includes(
-      :operator_user, :sent_by_user, :voice_media_asset,
+      :operator_user, :sent_by_user, :voice_media_asset, :habit_point_ledger,
       :next_day_note_acknowledged_by_user,
       daily_report_photos: [ :media_asset, :mistake_extraction ],
       mistake_records: [ :source_media_asset, :status_updated_by_user, :created_by_user, :updated_by_user ]
     )
   }
   scope :with_engagement_associations, -> {
-    includes(:sent_by_user, :campus, :next_day_note_acknowledged_by_user, daily_report_photos: :media_asset)
+    includes(
+      :sent_by_user, :campus, :habit_point_ledger,
+      :next_day_note_acknowledged_by_user,
+      daily_report_photos: :media_asset
+    )
   }
 
   def self.grade_band_for(grade)

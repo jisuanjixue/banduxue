@@ -20,6 +20,8 @@ export interface StudentItem {
   bound_parent_count: number;
   max_parents: number;
   has_primary_parent: boolean;
+  habit_points_balance?: number;
+  habit_points_total_earned?: number;
 }
 
 export interface ManagerStudentsSummary {

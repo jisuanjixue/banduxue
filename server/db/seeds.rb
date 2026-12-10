@@ -118,4 +118,23 @@ if Rails.env.development?
       }
     ])
   end
+
+  if campus.habit_point_rules.empty?
+    campus.habit_point_rules.create!([
+      { label: "高效按时完成作业", points: 5, position: 1 },
+      { label: "书写工整卷面整洁", points: 3, position: 2 },
+      { label: "错题当场独立订正", points: 3, position: 3 },
+      { label: "专注坐得住不离座", points: 2, position: 4 },
+      { label: "营养晚餐光盘行动", points: 2, position: 5 }
+    ])
+  end
+
+  if campus.honor_badges.empty?
+    campus.honor_badges.create!([
+      { name: "高效专注小达人", icon_key: "sparkles", required_total_points: 50, description: "累计获得 50 习惯积分", position: 1 },
+      { name: "卷面书法进步星", icon_key: "bookOpen", required_total_points: 100, description: "累计获得 100 习惯积分", position: 2 },
+      { name: "错题清零小博士", icon_key: "shield", required_total_points: 150, description: "累计获得 150 习惯积分", position: 3 },
+      { name: "自律晚托小榜样", icon_key: "award", required_total_points: 220, description: "累计获得 220 习惯积分", position: 4 }
+    ])
+  end
 end

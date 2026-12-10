@@ -99,6 +99,7 @@ export const dailyReportsSupervisionApi = {
       ai_highlight?: string;
       ai_detail?: string;
       ai_advice?: string;
+      habit_rule_ids?: number[];
     }
   ): Promise<StaffDailyReportPayload> {
     return requestJson<StaffDailyReportPayload>({

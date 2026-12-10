@@ -360,6 +360,49 @@
           />
         </view>
 
+        <!-- Variant A 底部圆角可勾选习惯积分快捷胶囊（随日报确认发送原子入账） -->
+        <view wx:if="{{!isReadonly && habitRulesView.length > 0}}" class="drawer-section">
+          <view class="habit-head-row">
+            <text class="field-label">顺手点亮今日习惯积分（随日报发送原子入账）</text>
+            <text wx:if="{{selectedHabitPointsTotal > 0}}" class="tag tag-amber num">
+              本次 +{{selectedHabitPointsTotal}} 分
+            </text>
+          </view>
+          <view class="habit-pill-wrap">
+            <view
+              wx:for="{{habitRulesView}}"
+              wx:key="id"
+              class="habit-pill {{item.selected ? 'habit-pill-active' : ''}}"
+              hover-class="btn-hover"
+              data-id="{{item.id}}"
+              bindtap="onToggleHabitRule"
+            >
+              <svg-icon
+                wx:if="{{item.selected}}"
+                name="check"
+                color="#FFFFFF"
+                size="24"
+              />
+              <text class="num">{{item.label}} +{{item.points}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view wx:elif="{{report.status === 'sent' && report.awarded_habit_points > 0}}" class="drawer-section">
+          <text class="field-label num">
+            本份日报已原子发放习惯积分 +{{report.awarded_habit_points}} 分
+          </text>
+          <view class="habit-pill-wrap">
+            <text
+              wx:for="{{report.awarded_habit_rules}}"
+              wx:key="rule_id"
+              class="tag tag-amber num"
+            >
+              {{item.label}} +{{item.points}}
+            </text>
+          </view>
+        </view>
+
         <view wx:if="{{noticeMessage}}" class="inline-notice">
           <text>{{noticeMessage}}</text>
         </view>

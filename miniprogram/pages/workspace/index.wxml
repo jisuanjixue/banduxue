@@ -97,6 +97,12 @@
       refreshNonce="{{parentRefreshNonce}}"
     />
 
+    <parent-growth-panel
+      wx:elif="{{activeRole === 'parent' && activeTab === 'growth' && selectedParentStudentId}}"
+      studentId="{{selectedParentStudentId}}"
+      refreshNonce="{{parentRefreshNonce}}"
+    />
+
     <parent-family-panel
       wx:elif="{{activeRole === 'parent' && activeTab === 'family' && selectedParentStudentId}}"
       studentId="{{selectedParentStudentId}}"

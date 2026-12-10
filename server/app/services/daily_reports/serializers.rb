@@ -35,6 +35,9 @@ module DailyReports
         homework_summary_snapshot: report&.homework_summary_snapshot || {},
         photos: report ? report.daily_report_photos.map { |p| photo(p, include_extraction: true) } : [],
         extracted_mistakes: report ? report.mistake_records.sort_by(&:id).map { |m| Mistakes::Serializers.mistake(m) } : [],
+        selected_habit_rule_ids: report ? Array(report.selected_habit_rule_ids).map(&:to_i) : [],
+        awarded_habit_points: report&.habit_point_ledger&.points_delta.to_i,
+        awarded_habit_rules: Array(report&.habit_point_ledger&.awarded_rules_snapshot),
         max_photos: DailyReport::MAX_PHOTOS,
         sent_by_name: Display::Formatting.user_name(report&.sent_by_user, fallback: "辅导老师"),
         sent_at: report&.sent_at&.iso8601
@@ -58,6 +61,8 @@ module DailyReports
         ai_advice: report.ai_advice.to_s,
         homework_summary_snapshot: report.homework_summary_snapshot || {},
         photos: report.daily_report_photos.map { |p| photo(p) },
+        awarded_habit_points: report.habit_point_ledger&.points_delta.to_i,
+        awarded_habit_rules: Array(report.habit_point_ledger&.awarded_rules_snapshot),
         sent_by_name: Display::Formatting.user_name(report.sent_by_user, fallback: "辅导老师"),
         sent_at: report.sent_at&.iso8601
       }.merge(parent_feedback_fields(report))

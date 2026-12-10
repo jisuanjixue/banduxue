@@ -1,0 +1,85 @@
+<!-- Variant A 线下兑奖积分核销弹窗（实时展示可用余额与超额拦截提示） -->
+<view wx:if="{{visible}}" class="rp-backdrop" bindtap="onClose">
+  <view class="rp-sheet" catchtap="onStopPropagation">
+    <view class="rp-header">
+      <text class="card-title">{{studentName ? studentName + ' · 线下奖品积分核销' : '线下奖品积分核销'}}</text>
+      <view
+        class="rp-close-btn"
+        hover-class="btn-hover"
+        bindtap="onClose"
+        aria-label="关闭线下兑奖核销弹窗"
+      >
+        <svg-icon name="close" color="#43574E" size="36" />
+      </view>
+    </view>
+
+    <scroll-view class="rp-body" scroll-y="true">
+      <view class="rp-balance-box">
+        <view class="rp-balance-main">
+          <text class="rp-balance-label">当前可用习惯积分余额</text>
+          <text class="rp-balance-val num">{{loading ? '--' : balance}} 分</text>
+        </view>
+        <text class="card-sub num">
+          历史累计正积分：{{totalEarned}} 分（线下核销扣减余额，不影响已点亮荣誉勋章）
+        </text>
+      </view>
+
+      <view class="rp-field">
+        <text class="field-label">兑换实物奖品名称（必填）</text>
+        <input
+          class="input-box"
+          value="{{rewardName}}"
+          maxlength="80"
+          placeholder="例如：晨光太空人修正带礼盒 / 文具盲盒"
+          bindinput="onRewardInput"
+        />
+        <text wx:if="{{rewardError}}" class="rp-field-error">{{rewardError}}</text>
+      </view>
+
+      <view class="rp-field">
+        <text class="field-label">扣减习惯积分分值（必填）</text>
+        <input
+          class="input-box num"
+          type="number"
+          value="{{pointsInput}}"
+          maxlength="6"
+          placeholder="例如：30"
+          bindinput="onPointsInput"
+        />
+        <text wx:if="{{overBalanceWarning}}" class="rp-field-error">{{overBalanceWarning}}</text>
+        <text wx:elif="{{pointsError}}" class="rp-field-error">{{pointsError}}</text>
+      </view>
+
+      <view wx:if="{{noticeMessage}}" class="inline-notice">
+        <text>{{noticeMessage}}</text>
+      </view>
+      <view wx:if="{{errorMessage}}" class="inline-error">
+        <text>{{errorMessage}}</text>
+      </view>
+
+      <button
+        class="btn btn-primary btn-block rp-submit-btn"
+        hover-class="btn-hover"
+        disabled="{{submitting || loading || !!overBalanceWarning || balance <= 0}}"
+        bindtap="onConfirmRedeem"
+      >
+        <svg-icon name="award" color="#FFFFFF" size="30" />
+        <text>{{submitting ? '正在核销...' : (balance <= 0 ? '当前暂无可用积分余额' : '确认核销并扣减习惯积分')}}</text>
+      </button>
+
+      <!-- 最近流水参考 -->
+      <view wx:if="{{ledgers.length > 0}}" class="rp-ledger-section">
+        <text class="field-label">近期习惯积分流水</text>
+        <view wx:for="{{ledgers}}" wx:key="id" class="rp-ledger-row">
+          <view class="rp-ledger-left">
+            <text class="rp-ledger-title">{{item.title}}</text>
+            <text class="rp-ledger-meta num">{{item.time_label}} · {{item.operator_name}}</text>
+          </view>
+          <text class="rp-ledger-delta num {{item.points_delta > 0 ? 'rp-delta-pos' : 'rp-delta-neg'}}">
+            {{item.points_delta > 0 ? '+' + item.points_delta : item.points_delta}}
+          </text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</view>

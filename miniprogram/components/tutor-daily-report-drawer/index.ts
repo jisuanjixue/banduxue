@@ -1,5 +1,6 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { DailyReportRecord, StaffDailyReportPayload } from "../../types/daily-report";
+import { HabitPointRuleItem } from "../../types/incentive";
 import { MistakeStatus, MistakeSubject } from "../../types/mistake";
 import { buildDailyReportSharePayload } from "../../types/share";
 import { formatIsoDate } from "../../utils/date";
@@ -43,6 +44,9 @@ Component({
     editMistakeSummary: "",
     editMistakeTagsText: "",
     editMistakeCause: "",
+    habitRulesView: [] as Array<HabitPointRuleItem & { selected: boolean }>,
+    selectedHabitRuleIds: [] as number[],
+    selectedHabitPointsTotal: 0,
     noticeMessage: "",
     errorMessage: ""
   },
@@ -210,11 +214,28 @@ Component({
       const rep = payload.daily_report;
       const nonInCare = payload.student.lifecycle_status !== "in_care";
       const isReadonly = rep.status === "sent" || nonInCare;
+      const rules = payload.available_habit_rules || [];
+      const currentSelectedIds = options.preserveDraftText
+        ? this.data.selectedHabitRuleIds
+        : rep.selected_habit_rule_ids || [];
+      const selectedSet = new Set(currentSelectedIds);
+      const habitRulesView = rules.map((r) => ({
+        ...r,
+        selected: selectedSet.has(r.id)
+      }));
+      const selectedHabitRuleIds = habitRulesView.filter((r) => r.selected).map((r) => r.id);
+      const selectedHabitPointsTotal = habitRulesView
+        .filter((r) => r.selected)
+        .reduce((sum, r) => sum + r.points, 0);
+
       const baseUpdate: Record<string, unknown> = {
         workspace: payload,
         report: rep,
         isReadonly,
-        isNonInCareReadonly: rep.status !== "sent" && nonInCare
+        isNonInCareReadonly: rep.status !== "sent" && nonInCare,
+        habitRulesView,
+        selectedHabitRuleIds,
+        selectedHabitPointsTotal
       };
       if (!options.preserveDraftText) {
         baseUpdate.tutorNotes = rep.tutor_notes || "";
@@ -484,12 +505,22 @@ Component({
           report_date: this.effectiveDate(),
           ai_highlight: highlight,
           ai_detail: detail,
-          ai_advice: advice
+          ai_advice: advice,
+          habit_rule_ids: this.data.selectedHabitRuleIds
         });
         this.applyWorkspace(payload);
-        this.setData({
-          noticeMessage: "已人工确认发送！微信服务号模板消息已异步推往全体已绑定家长。"
-        });
+        const award = payload.habit_award;
+        const badgeNames = (award?.newly_unlocked_badges || []).map((b) => `“${b.name}”`).join("、");
+        let notice = "已人工确认发送！微信服务号模板消息已异步推往全体已绑定家长。";
+        if (award && award.awarded_points > 0) {
+          notice += ` 同步原子入账习惯积分 +${award.awarded_points} 分（当前余额 ${award.balance_after} 分）`;
+          if (badgeNames) {
+            notice += `，新点亮荣誉勋章 ${badgeNames}！`;
+          } else {
+            notice += "。";
+          }
+        }
+        this.setData({ noticeMessage: notice });
         this.triggerEvent("updated");
       } catch (error) {
         this.setData({
@@ -498,6 +529,28 @@ Component({
       } finally {
         this.setData({ busy: false, sending: false });
       }
+    },
+
+    onToggleHabitRule(event: WechatMiniprogram.BaseEvent) {
+      if (this.data.isReadonly || this.data.busy) {
+        return;
+      }
+      const ruleId = Number(event.currentTarget.dataset.id || 0);
+      if (!ruleId) {
+        return;
+      }
+      const nextView = this.data.habitRulesView.map((r) =>
+        r.id === ruleId ? { ...r, selected: !r.selected } : r
+      );
+      const selectedHabitRuleIds = nextView.filter((r) => r.selected).map((r) => r.id);
+      const selectedHabitPointsTotal = nextView
+        .filter((r) => r.selected)
+        .reduce((sum, r) => sum + r.points, 0);
+      this.setData({
+        habitRulesView: nextView,
+        selectedHabitRuleIds,
+        selectedHabitPointsTotal
+      });
     },
 
     onShareSentReport() {

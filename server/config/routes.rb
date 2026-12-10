@@ -26,6 +26,8 @@ Rails.application.routes.draw do
         resources :campuses, only: [ :index, :create, :update ] do
           resources :school_classes, only: [ :index, :create ]
           resources :care_groups, only: [ :index, :create ]
+          resources :habit_point_rules, only: [ :index, :create, :update, :destroy ]
+          resources :honor_badges, only: [ :index, :create, :update, :destroy ]
         end
         resources :school_classes, only: [ :update ]
         resources :care_groups, only: [ :update ]
@@ -94,6 +96,9 @@ Rails.application.routes.draw do
               post :batch_master
             end
           end
+          resource :habit_points, only: [ :show ], controller: "habit_points" do
+            post :redeem
+          end
         end
       end
 
@@ -114,6 +119,7 @@ Rails.application.routes.draw do
             end
           end
           resources :mistakes, only: [ :index, :show ], controller: "mistakes"
+          resource :habit_points, only: [ :show ], controller: "habit_points"
         end
       end
 

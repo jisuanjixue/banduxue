@@ -1,5 +1,6 @@
 import { ParentAttendancePayload } from "./attendance";
 import { StudentHomeworkSummary } from "./homework";
+import { AwardedHabitRuleSnapshot, HabitAwardResult, HabitPointRuleItem } from "./incentive";
 import { MistakeExtractionItem, MistakeRecordItem } from "./mistake";
 
 export type DailyReportStatus =
@@ -58,6 +59,9 @@ export interface DailyReportRecord {
   homework_summary_snapshot: Partial<StudentHomeworkSummary>;
   photos: DailyReportPhotoItem[];
   extracted_mistakes?: MistakeRecordItem[];
+  selected_habit_rule_ids?: number[];
+  awarded_habit_points?: number;
+  awarded_habit_rules?: AwardedHabitRuleSnapshot[];
   max_photos?: number;
   sent_by_name: string | null;
   sent_at: string | null;
@@ -96,6 +100,8 @@ export interface DailyReportStudentBrief {
   lifecycle_status: string;
   lifecycle_label: string;
   care_expires_on: string;
+  habit_points_balance?: number;
+  habit_points_total_earned?: number;
 }
 
 export interface ReadonlyExpiredNotice {
@@ -127,8 +133,10 @@ export interface StaffDailyReportPayload {
     departed_time_label: string | null;
   };
   homework_summary: StudentHomeworkSummary;
+  available_habit_rules?: HabitPointRuleItem[];
   daily_report: DailyReportRecord;
   share_card: DailyReportShareCard | null;
+  habit_award?: HabitAwardResult;
 }
 
 export interface ParentDailyReportsPayload {

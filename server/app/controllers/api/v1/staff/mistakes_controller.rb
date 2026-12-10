@@ -2,10 +2,7 @@ module Api
   module V1
     module Staff
       # Staff (Tutor / Manager) student Mistake Book index, manual entry, editing, and status flow.
-      class MistakesController < Api::V1::BaseController
-        before_action :authenticate_user!
-        before_action :require_staff_role!
-
+      class MistakesController < Api::V1::Staff::BaseController
         # GET /api/v1/staff/students/:student_id/mistakes
         def index
           payload = Mistakes::Book.staff_index(
@@ -73,12 +70,6 @@ module Api
             status: params[:status]
           )
           render json: payload, status: :ok
-        end
-
-        private
-
-        def require_staff_role!
-          require_active_role!(User::MANAGER, User::TUTOR)
         end
       end
     end

@@ -71,6 +71,8 @@ module DailyReports
 
         if attrs[:contains_mistake] == true
           Mistakes::Extractor.enqueue_from_daily_report_photo!(daily_report_photo: photo, actor: actor)
+        elsif attrs[:contains_mistake] == false
+          retract_unsent_photo_mistakes!(photo: photo)
         end
 
         build_staff_payload(student: student, report_date: report.report_date, report: reload_report(report.id))
@@ -84,8 +86,20 @@ module DailyReports
         report = photo.daily_report
         ensure_not_sent!(report)
 
-        photo.destroy!
-        report.update!(operator_user: actor)
+        ActiveRecord::Base.transaction do
+          asset = photo.media_asset
+          photo.mistake_records.destroy_all
+          photo.mistake_extraction&.destroy!
+          photo.destroy!
+          report.update!(operator_user: actor)
+
+          # Destroy orphaned private MediaAsset so a deleted unsent draft photo can never be signed later.
+          if asset.present? && !DailyReportPhoto.exists?(media_asset_id: asset.id) &&
+             !MistakeRecord.exists?(source_media_asset_id: asset.id) &&
+             !MistakeExtraction.exists?(media_asset_id: asset.id)
+            asset.destroy!
+          end
+        end
 
         build_staff_payload(student: student, report_date: report.report_date, report: reload_report(report.id))
       end
@@ -481,6 +495,14 @@ module DailyReports
 
       def cast_bool(val)
         ActiveModel::Type::Boolean.new.cast(val) == true
+      end
+
+      def retract_unsent_photo_mistakes!(photo:)
+        ActiveRecord::Base.transaction do
+          photo.mistake_records.where(source: MistakeRecord::SOURCE_AI_VISION).destroy_all
+          extraction = photo.mistake_extraction
+          extraction&.destroy! if extraction.present? && extraction.mistake_records.none?
+        end
       end
     end
   end

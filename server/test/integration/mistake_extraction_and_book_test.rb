@@ -71,6 +71,43 @@ class MistakeExtractionAndBookTest < ActionDispatch::IntegrationTest
         as: :json
     end
     assert_response :ok
+    assert_equal 6, json_body.dig("daily_report", "extracted_mistakes").size
+
+    # Unmarking contains_mistake -> false on an unsent draft photo retracts its AI-extracted mistakes
+    patch "/api/v1/staff/students/#{fixture[:stu_grade3].id}/daily_report/photos/#{second_photo_id}",
+      params: { contains_mistake: false },
+      headers: auth_headers(fixture[:tutor_a_token]),
+      as: :json
+    assert_response :ok
+    assert_nil json_body.dig("daily_report", "photos", 1, "mistake_extraction")
+    assert_equal 3, json_body.dig("daily_report", "extracted_mistakes").size
+
+    # Removing an unsent draft photo with mistakes removes its extracted records AND destroys the orphaned private MediaAsset
+    post "/api/v1/staff/students/#{fixture[:stu_grade3].id}/daily_report/photos",
+      params: {
+        report_date: today,
+        file: build_png("draft_to_delete.png"),
+        contains_mistake: true
+      },
+      headers: auth_headers(fixture[:tutor_a_token])
+    assert_response :created
+    doomed_photo = json_body.dig("daily_report", "photos", 2)
+    doomed_asset_id = doomed_photo["media_asset_id"]
+    assert_equal 6, json_body.dig("daily_report", "extracted_mistakes").size
+
+    delete "/api/v1/staff/students/#{fixture[:stu_grade3].id}/daily_report/photos/#{doomed_photo['id']}",
+      headers: auth_headers(fixture[:tutor_a_token])
+    assert_response :ok
+    assert_equal 3, json_body.dig("daily_report", "extracted_mistakes").size
+    assert_not MediaAsset.exists?(doomed_asset_id)
+
+    # Re-mark second photo contains_mistake: true so total DailyReport mistakes = 6 before confirm_send
+    patch "/api/v1/staff/students/#{fixture[:stu_grade3].id}/daily_report/photos/#{second_photo_id}",
+      params: { contains_mistake: true },
+      headers: auth_headers(fixture[:tutor_a_token]),
+      as: :json
+    assert_response :ok
+    assert_equal 6, json_body.dig("daily_report", "extracted_mistakes").size
 
     # 4) Unsent DailyReport mistakes remain hidden from parent until human confirm_send
     get "/api/v1/parent/students/#{fixture[:stu_grade3].id}/mistakes",

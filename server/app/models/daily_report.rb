@@ -67,7 +67,8 @@ class DailyReport < ApplicationRecord
     includes(
       :operator_user, :sent_by_user, :voice_media_asset,
       :next_day_note_acknowledged_by_user,
-      daily_report_photos: [ :media_asset, :mistake_extraction ]
+      daily_report_photos: [ :media_asset, :mistake_extraction ],
+      mistake_records: [ :source_media_asset, :status_updated_by_user, :created_by_user, :updated_by_user ]
     )
   }
   scope :with_engagement_associations, -> {

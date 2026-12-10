@@ -99,7 +99,7 @@ module Mistakes
 
       {
         title: "温情留存只读模式",
-        message: "#{student.nickname}的托管周期已于 #{student.care_expires_on.iso8601} 结束。您仍可随时翻阅过往个人错题本、原错题照片与错因解析，如需续期恢复每日记录，请联系#{student.campus.name}（#{student.campus.contact_phone}）。",
+        message: "#{student.nickname}的托管周期已于 #{student.care_expires_on.iso8601} 结束。您仍可随时翻阅过往个人错题本、含错题作业原图与错因解析，如需续期恢复每日记录，请联系#{student.campus.name}（#{student.campus.contact_phone}）。",
         campus_name: student.campus.name,
         contact_phone: student.campus.contact_phone,
         care_expires_on: student.care_expires_on.iso8601

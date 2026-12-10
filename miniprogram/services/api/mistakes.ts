@@ -106,5 +106,15 @@ export const mistakesApi = {
       method: "GET",
       path: `/parent/students/${studentId}/mistakes${query}`
     });
+  },
+
+  fetchParentStudentMistakeDetail(
+    studentId: number,
+    mistakeId: number
+  ): Promise<{ mistake: MistakeRecordItem }> {
+    return requestJson<{ mistake: MistakeRecordItem }>({
+      method: "GET",
+      path: `/parent/students/${studentId}/mistakes/${mistakeId}`
+    });
   }
 };

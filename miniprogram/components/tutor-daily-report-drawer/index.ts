@@ -1,7 +1,9 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { DailyReportRecord, StaffDailyReportPayload } from "../../types/daily-report";
+import { MistakeStatus, MistakeSubject } from "../../types/mistake";
 import { buildDailyReportSharePayload } from "../../types/share";
 import { formatIsoDate } from "../../utils/date";
+import { MISTAKE_SUBJECT_EDIT_OPTIONS } from "../../utils/mistakes";
 import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
 
 Component({
@@ -35,6 +37,12 @@ Component({
     aiHighlight: "",
     aiDetail: "",
     aiAdvice: "",
+    mistakeSubjects: MISTAKE_SUBJECT_EDIT_OPTIONS,
+    editingMistakeId: 0,
+    editMistakeSubject: "数学" as MistakeSubject,
+    editMistakeSummary: "",
+    editMistakeTagsText: "",
+    editMistakeCause: "",
     noticeMessage: "",
     errorMessage: ""
   },
@@ -77,9 +85,19 @@ Component({
       }
     },
 
+    hasInFlightMistakeExtraction(payload: StaffDailyReportPayload): boolean {
+      return (payload.daily_report.photos || []).some((p) => {
+        const st = p.mistake_extraction?.status;
+        return st === "queued" || st === "processing";
+      });
+    },
+
     schedulePollIfGenerating(status: string, attempt = 0) {
       this.clearPollingTimer();
-      if (status !== "ai_generating" || !this.properties.visible || attempt >= 12) {
+      const shouldPoll =
+        status === "ai_generating" ||
+        (this.data.workspace ? this.hasInFlightMistakeExtraction(this.data.workspace) : false);
+      if (!shouldPoll || !this.properties.visible || attempt >= 12) {
         this.setData({ generating: false });
         return;
       }
@@ -87,7 +105,7 @@ Component({
       const targetDate = this.effectiveDate();
       const guard = getComponentRequestGuard(this);
       const token = guard.next();
-      this.setData({ generating: true });
+      this.setData({ generating: status === "ai_generating" });
       const self = this as unknown as { _pollTimer?: number };
       self._pollTimer = setTimeout(async () => {
         if (
@@ -107,16 +125,16 @@ Component({
           ) {
             return;
           }
-          this.applyWorkspace(fresh);
-          if (fresh.daily_report.status === "ai_generating") {
-            this.schedulePollIfGenerating("ai_generating", attempt + 1);
+          this.applyWorkspace(fresh, { preserveDraftText: status !== "ai_generating" });
+          if (fresh.daily_report.status === "ai_generating" || this.hasInFlightMistakeExtraction(fresh)) {
+            this.schedulePollIfGenerating(fresh.daily_report.status, attempt + 1);
           } else {
             this.setData({
               generating: false,
               noticeMessage:
-                fresh.daily_report.status === "ready_for_review"
+                status === "ai_generating" && fresh.daily_report.status === "ready_for_review"
                   ? "AI 分学段日报草稿已生成，请人工核对并按需微调后点击确认发送。"
-                  : ""
+                  : this.data.noticeMessage
             });
             this.triggerEvent("updated");
           }
@@ -171,8 +189,8 @@ Component({
           return;
         }
         this.applyWorkspace(payload);
-        if (payload.daily_report.status === "ai_generating") {
-          this.schedulePollIfGenerating("ai_generating");
+        if (payload.daily_report.status === "ai_generating" || this.hasInFlightMistakeExtraction(payload)) {
+          this.schedulePollIfGenerating(payload.daily_report.status);
         }
       } catch (error) {
         if (!guard.isCurrent(token)) {
@@ -295,6 +313,9 @@ Component({
           body
         );
         this.applyWorkspace(payload, { preserveDraftText: true });
+        if (this.hasInFlightMistakeExtraction(payload)) {
+          this.schedulePollIfGenerating(payload.daily_report.status);
+        }
       } catch (error) {
         this.setData({
           errorMessage: error instanceof ApiRequestError ? error.message : "更新照片标记失败"
@@ -487,6 +508,86 @@ Component({
       // Close the high z-index drawer first so the workspace share sheet renders on top.
       this.onClose();
       this.triggerEvent("openshare", { payload: buildDailyReportSharePayload(shareCard) });
+    },
+
+    onStartDrawerMistakeEdit(event: WechatMiniprogram.BaseEvent) {
+      const id = Number(event.currentTarget.dataset.id || 0);
+      const target = (this.data.report?.extracted_mistakes || []).find((m) => m.id === id);
+      if (!target) {
+        return;
+      }
+      this.setData({
+        editingMistakeId: target.id,
+        editMistakeSubject: target.subject,
+        editMistakeSummary: target.question_summary,
+        editMistakeTagsText: (target.knowledge_tags || []).join("，"),
+        editMistakeCause: target.cause_diagnosis,
+        errorMessage: ""
+      });
+    },
+
+    onCancelDrawerMistakeEdit() {
+      this.setData({ editingMistakeId: 0 });
+    },
+
+    onPickDrawerMistakeSubject(event: WechatMiniprogram.BaseEvent) {
+      const sub = String(event.currentTarget.dataset.subject || "数学") as MistakeSubject;
+      this.setData({ editMistakeSubject: sub });
+    },
+
+    async onSaveDrawerMistakeEdit() {
+      const mistakeId = this.data.editingMistakeId;
+      const studentId = this.properties.studentId;
+      if (!mistakeId || !studentId || this.data.busy) {
+        return;
+      }
+      const summary = this.data.editMistakeSummary.trim();
+      const cause = this.data.editMistakeCause.trim();
+      const tags = this.data.editMistakeTagsText
+        .split(/[,，、;\n]+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length > 0);
+      if (!summary || !cause || tags.length === 0) {
+        this.setData({ errorMessage: "请完整填写错题题干摘要、知识点标签与错因诊断" });
+        return;
+      }
+
+      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
+      try {
+        await ApiClient.updateStaffMistake(studentId, mistakeId, {
+          subject: this.data.editMistakeSubject,
+          question_summary: summary,
+          knowledge_tags: tags,
+          cause_diagnosis: cause
+        });
+        const fresh = await ApiClient.fetchStaffDailyReport(studentId, this.effectiveDate());
+        this.applyWorkspace(fresh, { preserveDraftText: true });
+        this.setData({ editingMistakeId: 0, noticeMessage: "已同步修正本份日报关联的错题记录。" });
+      } catch (error) {
+        this.setData({ errorMessage: formatApiError(error, "保存错题修正失败") });
+      } finally {
+        this.setData({ busy: false });
+      }
+    },
+
+    async onAdvanceDrawerMistakeStatus(event: WechatMiniprogram.BaseEvent) {
+      const mistakeId = Number(event.currentTarget.dataset.id || 0);
+      const nextStatus = String(event.currentTarget.dataset.nextStatus || "") as MistakeStatus;
+      const studentId = this.properties.studentId;
+      if (!mistakeId || !nextStatus || !studentId || this.data.busy) {
+        return;
+      }
+      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
+      try {
+        const { mistake } = await ApiClient.updateStaffMistakeStatus(studentId, mistakeId, nextStatus);
+        const fresh = await ApiClient.fetchStaffDailyReport(studentId, this.effectiveDate());
+        this.applyWorkspace(fresh, { preserveDraftText: true });
+        this.setData({ noticeMessage: `已将该错题状态更新为“${mistake.status_label}”。` });
+      } catch (error) {
+        this.setData({ errorMessage: formatApiError(error, "推进错题状态失败") });
+      } finally {
+        this.setData({ busy: false });
+      }
     }
   }
 });

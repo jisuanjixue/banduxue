@@ -332,6 +332,7 @@
   flex: 1;
   padding: 20rpx 28rpx;
   max-height: 62vh;
+  box-sizing: border-box;
 }
 
 .tm-modal-photo {
@@ -358,6 +359,15 @@
   font-size: 28rpx;
   color: var(--ink-strong);
   line-height: 1.5;
+  box-sizing: border-box;
+}
+
+.tm-field-error {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: var(--coral-ink);
+  font-weight: 600;
 }
 
 .tm-modal-footer {

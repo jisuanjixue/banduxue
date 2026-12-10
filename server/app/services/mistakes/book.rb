@@ -55,7 +55,7 @@ module Mistakes
             extraction.media_asset_id
           elsif source_media_asset_id.present?
             asset = MediaAsset.find_by(id: source_media_asset_id, student_id: student.id)
-            raise DomainError.new(code: "invalid_source_photo", message: "关联的原错题照片不属于当前学员") if asset.nil?
+            raise DomainError.new(code: "invalid_source_photo", message: "关联的作业原图不属于当前学员") if asset.nil?
 
             asset.id
           end
@@ -132,13 +132,7 @@ module Mistakes
           texts_to_moderate.concat(tags)
         end
         if attributes.key?(:status)
-          next_status = attributes[:status].to_s.strip
-          validate_status!(next_status)
-          if next_status != record.status
-            updates[:status] = next_status
-            updates[:status_updated_at] = Time.current
-            updates[:status_updated_by_user] = actor
-          end
+          apply_status_updates!(updates: updates, record: record, status: attributes[:status], actor: actor)
         end
 
         if texts_to_moderate.any?
@@ -156,19 +150,28 @@ module Mistakes
         student = load_and_authorize_staff_student!(access: access, student_id: student_id)
         ensure_in_care!(student: student)
 
-        next_status = status.to_s.strip
-        validate_status!(next_status)
-
         record = student.mistake_records.find(mistake_id)
-        record.update!(
-          status: next_status,
-          status_updated_at: Time.current,
-          status_updated_by_user: actor,
-          updated_by_user: actor
-        )
+        updates = { updated_by_user: actor }
+        apply_status_updates!(updates: updates, record: record, status: status, actor: actor, force_stamp: true)
+        record.update!(updates)
 
         reloaded = MistakeRecord.with_associations.find(record.id)
         { mistake: Mistakes::Serializers.mistake(reloaded) }
+      end
+
+      def load_and_authorize_staff_student!(access:, student_id:)
+        student = Student.includes(:campus, :school_class, :care_group).find(student_id)
+        access.authorize_staff_student!(student)
+        student
+      end
+
+      def ensure_in_care!(student:)
+        return if student.in_care_on?(today: Date.current)
+
+        raise DomainError.new(
+          code: "student_not_in_care",
+          message: "该学员当前未处于在托状态，暂不可新增或修改错题记录"
+        )
       end
 
       def parent_index(access:, student_id:, subject: nil, status: nil, knowledge_tag: nil)
@@ -213,19 +216,14 @@ module Mistakes
         result
       end
 
-      def load_and_authorize_staff_student!(access:, student_id:)
-        student = Student.includes(:campus, :school_class, :care_group).find(student_id)
-        access.authorize_staff_student!(student)
-        student
-      end
+      def apply_status_updates!(updates:, record:, status:, actor:, force_stamp: false)
+        next_status = status.to_s.strip
+        validate_status!(next_status)
+        return unless force_stamp || next_status != record.status
 
-      def ensure_in_care!(student:)
-        return if student.in_care_on?(today: Date.current)
-
-        raise DomainError.new(
-          code: "student_not_in_care",
-          message: "该学员当前未处于在托状态，暂不可新增或修改错题记录"
-        )
+        updates[:status] = next_status
+        updates[:status_updated_at] = Time.current
+        updates[:status_updated_by_user] = actor
       end
 
       def validate_status!(status)

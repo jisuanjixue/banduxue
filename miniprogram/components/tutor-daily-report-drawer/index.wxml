@@ -132,7 +132,7 @@
                   wx:if="{{item.contains_mistake && item.mistake_extraction}}"
                   class="card-sub num"
                 >
-                  {{item.mistake_extraction.status === 'succeeded' ? 'AI 已自动切分入库 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.can_retry ? '错题识题未完成，可在“错题巩固”重试或手动补录' : '后台 AI 正在自动切分错题...')}}
+                  {{item.mistake_extraction.status === 'succeeded' ? 'AI 已自动切分入库 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.status === 'resolved_manual' ? '已手动补录 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.can_retry ? '错题识题未完成，可在“错题巩固”重试或手动补录' : '后台 AI 正在自动切分错题...'))}}
                 </text>
                 <view
                   wx:if="{{!isReadonly}}"
@@ -157,6 +157,112 @@
             <svg-icon name="camera" color="#146C54" size="30" />
             <text>拍摄或上传作业照片（最多 3 张）</text>
           </button>
+        </view>
+
+        <!-- 本份日报切分出的错题记录：支持审核日报时直接修正与推进掌握状态 -->
+        <view wx:if="{{report.extracted_mistakes && report.extracted_mistakes.length > 0}}" class="drawer-section">
+          <text class="field-label num">
+            本份日报已切分错题记录（{{report.extracted_mistakes.length}} 道 · 审核时可直接修正与推进状态）
+          </text>
+          <view wx:for="{{report.extracted_mistakes}}" wx:key="id" class="dr-mistake-card">
+            <view class="dr-mistake-head">
+              <text class="dr-mistake-sub">【{{item.subject}}】{{item.source_label}}</text>
+              <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
+                {{item.status_label}}
+              </text>
+            </view>
+
+            <block wx:if="{{editingMistakeId === item.id}}">
+              <view class="dr-mistake-subjects">
+                <view
+                  wx:for="{{mistakeSubjects}}"
+                  wx:for-item="sub"
+                  wx:key="*this"
+                  class="flag-chip {{editMistakeSubject === sub ? 'flag-chip-active' : ''}}"
+                  hover-class="btn-hover"
+                  data-subject="{{sub}}"
+                  bindtap="onPickDrawerMistakeSubject"
+                >
+                  <text>{{sub}}</text>
+                </view>
+              </view>
+              <textarea
+                class="textarea-box"
+                value="{{editMistakeSummary}}"
+                maxlength="600"
+                auto-height="true"
+                data-field="editMistakeSummary"
+                placeholder="题干摘要"
+                bindinput="onReportFieldInput"
+              />
+              <input
+                class="input-box"
+                value="{{editMistakeTagsText}}"
+                maxlength="160"
+                data-field="editMistakeTagsText"
+                placeholder="知识点标签（逗号分隔）"
+                bindinput="onReportFieldInput"
+              />
+              <textarea
+                class="textarea-box"
+                value="{{editMistakeCause}}"
+                maxlength="500"
+                auto-height="true"
+                data-field="editMistakeCause"
+                placeholder="错因诊断说明"
+                bindinput="onReportFieldInput"
+              />
+              <view class="dr-mistake-actions">
+                <button
+                  class="btn btn-primary dr-mistake-btn"
+                  hover-class="btn-hover"
+                  disabled="{{busy}}"
+                  bindtap="onSaveDrawerMistakeEdit"
+                >
+                  <text>保存修正</text>
+                </button>
+                <button
+                  class="btn btn-secondary dr-mistake-btn"
+                  hover-class="btn-hover"
+                  disabled="{{busy}}"
+                  bindtap="onCancelDrawerMistakeEdit"
+                >
+                  <text>取消</text>
+                </button>
+              </view>
+            </block>
+
+            <block wx:else>
+              <text class="dr-mistake-summary">{{item.question_summary}}</text>
+              <text class="dr-mistake-cause">错因诊断：{{item.cause_diagnosis}}</text>
+              <view class="dr-mistake-tags">
+                <text wx:for="{{item.knowledge_tags}}" wx:for-item="tg" wx:key="*this" class="tag tag-gray">
+                  {{tg}}
+                </text>
+              </view>
+              <view wx:if="{{!isNonInCareReadonly}}" class="dr-mistake-actions">
+                <button
+                  class="btn btn-secondary dr-mistake-btn"
+                  hover-class="btn-hover"
+                  disabled="{{busy}}"
+                  data-id="{{item.id}}"
+                  data-next-status="{{item.next_status}}"
+                  bindtap="onAdvanceDrawerMistakeStatus"
+                >
+                  <text>{{item.next_status_label}}</text>
+                </button>
+                <button
+                  class="btn btn-secondary dr-mistake-edit-btn"
+                  hover-class="btn-hover"
+                  disabled="{{busy}}"
+                  data-id="{{item.id}}"
+                  bindtap="onStartDrawerMistakeEdit"
+                >
+                  <text>修正</text>
+                </button>
+              </view>
+            </block>
+          </view>
         </view>
 
         <!-- 10 秒口语语音采集 + 简短文字要点 + AI 触发 -->

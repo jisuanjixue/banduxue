@@ -221,7 +221,7 @@
         bindtap="onPreviewPhoto"
       >
         <svg-icon name="camera" color="#146C54" size="28" />
-        <text>查看原错题照片（{{item.source_label}}）</text>
+        <text>查看含错题作业原图（{{item.source_label}}）</text>
       </view>
     </view>
 
@@ -298,6 +298,7 @@
           placeholder="例如：38 × 26 竖式计算中十位漏加进位 4，错算为 948"
           bindinput="onFormInput"
         />
+        <text wx:if="{{summaryError}}" class="tm-field-error">{{summaryError}}</text>
 
         <text class="field-label tm-field-gap">小学知识点标签（多个标签用逗号分隔）</text>
         <input
@@ -308,6 +309,7 @@
           placeholder="例如：三年级数学，两位数乘两位数，连续进位乘法"
           bindinput="onFormInput"
         />
+        <text wx:if="{{tagsError}}" class="tm-field-error">{{tagsError}}</text>
 
         <text class="field-label tm-field-gap">错因诊断说明</text>
         <textarea
@@ -319,6 +321,7 @@
           placeholder="例如：进位数字未标记导致漏加，已引导画横线标注"
           bindinput="onFormInput"
         />
+        <text wx:if="{{causeError}}" class="tm-field-error">{{causeError}}</text>
 
         <block wx:if="{{editorMode === 'edit'}}">
           <text class="field-label tm-field-gap">当前掌握状态</text>

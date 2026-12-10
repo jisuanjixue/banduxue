@@ -8,29 +8,14 @@ import {
 } from "../../types/mistake";
 import { StudentItem } from "../../types/student";
 import { getTodayIsoDate } from "../../utils/date";
+import {
+  MISTAKE_STATUS_EDIT_OPTIONS,
+  MISTAKE_STATUS_FILTER_OPTIONS,
+  MISTAKE_SUBJECT_EDIT_OPTIONS,
+  MISTAKE_SUBJECT_FILTER_OPTIONS,
+  previewSinglePhoto
+} from "../../utils/mistakes";
 import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
-
-const SUBJECT_FILTER_OPTIONS = [
-  { key: "", label: "全部" },
-  { key: "数学", label: "数学" },
-  { key: "语文", label: "语文" },
-  { key: "英语", label: "英语" }
-];
-
-const SUBJECT_EDIT_OPTIONS: MistakeSubject[] = ["数学", "语文", "英语"];
-
-const STATUS_OPTIONS = [
-  { key: "", label: "全部状态" },
-  { key: "pending_correction", label: "待订正" },
-  { key: "corrected_on_site", label: "当场已订正" },
-  { key: "mastered", label: "巩固已通关" }
-];
-
-const STATUS_EDIT_OPTIONS: Array<{ key: MistakeStatus; label: string }> = [
-  { key: "pending_correction", label: "待订正" },
-  { key: "corrected_on_site", label: "当场已订正" },
-  { key: "mastered", label: "巩固已通关" }
-];
 
 interface MistakeCardView extends MistakeRecordItem {
   selected: boolean;
@@ -51,10 +36,10 @@ Component({
     students: [] as StudentItem[],
     selectedStudentId: 0,
     selectedStudent: null as StudentItem | null,
-    subjectFilterOptions: SUBJECT_FILTER_OPTIONS,
-    subjectEditOptions: SUBJECT_EDIT_OPTIONS,
-    statusOptions: STATUS_OPTIONS,
-    statusEditOptions: STATUS_EDIT_OPTIONS,
+    subjectFilterOptions: MISTAKE_SUBJECT_FILTER_OPTIONS,
+    subjectEditOptions: MISTAKE_SUBJECT_EDIT_OPTIONS,
+    statusOptions: MISTAKE_STATUS_FILTER_OPTIONS,
+    statusEditOptions: MISTAKE_STATUS_EDIT_OPTIONS,
     selectedSubject: "",
     selectedStatus: "",
     summary: {
@@ -79,6 +64,9 @@ Component({
     formTagsText: "",
     formCause: "",
     formStatus: "pending_correction" as MistakeStatus,
+    summaryError: "",
+    tagsError: "",
+    causeError: "",
     formError: ""
   },
 
@@ -287,7 +275,7 @@ Component({
                 noticeMessage: `AI 已从照片自动切分并入库 ${ext.extracted_count} 道错题记录。`
               });
             } else if (ext.status === "queued" || ext.status === "processing") {
-              this.setData({ noticeMessage: "错题照片已加密上传，后台 AI 正在切分识题..." });
+              this.setData({ noticeMessage: "含错题作业原图已加密上传，后台 AI 正在切分识题..." });
             } else {
               this.setData({
                 noticeMessage: ext.error_message || "未识别出有效错题，可一键重试或手动补录。"
@@ -296,7 +284,7 @@ Component({
             await this.loadStudentMistakes(studentId, { silent: true });
           } catch (error) {
             this.setData({
-              errorMessage: formatApiError(error, "上传错题照片失败，请重试")
+              errorMessage: formatApiError(error, "上传作业原图失败，请重试")
             });
           } finally {
             this.setData({ busy: false });
@@ -371,6 +359,9 @@ Component({
         formTagsText: `${grade}年级数学`,
         formCause: "",
         formStatus: "pending_correction",
+        summaryError: "",
+        tagsError: "",
+        causeError: "",
         formError: ""
       });
     },
@@ -392,12 +383,21 @@ Component({
         formTagsText: (item.knowledge_tags || []).join("，"),
         formCause: item.cause_diagnosis,
         formStatus: item.status,
+        summaryError: "",
+        tagsError: "",
+        causeError: "",
         formError: ""
       });
     },
 
     onCloseEditor() {
-      this.setData({ editorVisible: false, formError: "" });
+      this.setData({
+        editorVisible: false,
+        summaryError: "",
+        tagsError: "",
+        causeError: "",
+        formError: ""
+      });
     },
 
     onStopPropagation() {
@@ -419,7 +419,11 @@ Component({
       if (!field) {
         return;
       }
-      this.setData({ [field]: event.detail?.value || "", formError: "" });
+      const clearPatch: Record<string, unknown> = { [field]: event.detail?.value || "", formError: "" };
+      if (field === "formSummary") clearPatch.summaryError = "";
+      if (field === "formTagsText") clearPatch.tagsError = "";
+      if (field === "formCause") clearPatch.causeError = "";
+      this.setData(clearPatch);
     },
 
     async onSubmitEditor() {
@@ -435,20 +439,23 @@ Component({
         .map((t) => t.trim())
         .filter((t) => t.length > 0);
 
-      if (!summary) {
-        this.setData({ formError: "请填写错题题干摘要" });
-        return;
-      }
-      if (!cause) {
-        this.setData({ formError: "请填写错因诊断说明" });
-        return;
-      }
-      if (tags.length === 0) {
-        this.setData({ formError: "请至少填写 1 个小学知识点标签（多个标签用逗号分隔）" });
+      const summaryError = summary ? "" : "请填写错题题干摘要";
+      const tagsError = tags.length > 0 ? "" : "请至少填写 1 个小学知识点标签（多个标签用逗号分隔）";
+      const causeError = cause ? "" : "请填写错因诊断说明";
+      if (summaryError || tagsError || causeError) {
+        this.setData({ summaryError, tagsError, causeError, formError: "" });
         return;
       }
 
-      this.setData({ busy: true, formError: "", errorMessage: "", noticeMessage: "" });
+      this.setData({
+        busy: true,
+        summaryError: "",
+        tagsError: "",
+        causeError: "",
+        formError: "",
+        errorMessage: "",
+        noticeMessage: ""
+      });
       try {
         if (this.data.editorMode === "create") {
           await ApiClient.createManualMistake(studentId, {
@@ -456,7 +463,8 @@ Component({
             question_summary: summary,
             knowledge_tags: tags,
             cause_diagnosis: cause,
-            recorded_date: getTodayIsoDate(),
+            // Preserve the original photo's recorded_date when falling back from a prior-day extraction.
+            recorded_date: this.data.editingExtractionId ? undefined : getTodayIsoDate(),
             mistake_extraction_id: this.data.editingExtractionId || undefined
           });
           this.setData({
@@ -487,19 +495,15 @@ Component({
     },
 
     onPreviewPhoto(event: WechatMiniprogram.BaseEvent) {
-      const url = String(event.currentTarget.dataset.url || "");
-      if (!url) {
-        return;
-      }
-      wx.previewImage({ current: url, urls: [url] });
+      previewSinglePhoto(String(event.currentTarget.dataset.url || ""));
     },
 
     onPracticeSheetHint() {
       if (this.data.selectedCount === 0) {
-        this.setData({ noticeMessage: "请先勾选左侧 1 条及以上错题记录，后续可直接导出 A4 巩固练习卷。" });
+        this.setData({ noticeMessage: "请先勾选左侧 1 条及以上错题记录，再生成巩固练习卷。" });
       } else {
         this.setData({
-          noticeMessage: `已勾选 ${this.data.selectedCount} 道错题，A4 PDF 巩固练习卷导出功能将在任务单 12 接入。`
+          noticeMessage: `已勾选 ${this.data.selectedCount} 道错题记录，已就绪待导出 A4 巩固练习卷。`
         });
       }
     }

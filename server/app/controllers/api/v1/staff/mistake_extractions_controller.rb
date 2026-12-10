@@ -2,10 +2,7 @@ module Api
   module V1
     module Staff
       # Staff (Tutor / Manager) standalone mistake photo upload & AI retry endpoints.
-      class MistakeExtractionsController < Api::V1::BaseController
-        before_action :authenticate_user!
-        before_action :require_staff_role!
-
+      class MistakeExtractionsController < Api::V1::Staff::BaseController
         # POST /api/v1/staff/students/:student_id/mistake_extractions
         def create
           recorded_date = Input::IsoDate.parse!(
@@ -32,12 +29,6 @@ module Api
             extraction_id: params[:id]
           )
           render json: payload, status: :ok
-        end
-
-        private
-
-        def require_staff_role!
-          require_active_role!(User::MANAGER, User::TUTOR)
         end
       end
     end

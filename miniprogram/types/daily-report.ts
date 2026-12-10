@@ -1,6 +1,6 @@
 import { ParentAttendancePayload } from "./attendance";
 import { StudentHomeworkSummary } from "./homework";
-import { MistakeExtractionItem } from "./mistake";
+import { MistakeExtractionItem, MistakeRecordItem } from "./mistake";
 
 export type DailyReportStatus =
   | "collecting"
@@ -57,6 +57,7 @@ export interface DailyReportRecord {
   used_standard_template?: boolean;
   homework_summary_snapshot: Partial<StudentHomeworkSummary>;
   photos: DailyReportPhotoItem[];
+  extracted_mistakes?: MistakeRecordItem[];
   max_photos?: number;
   sent_by_name: string | null;
   sent_at: string | null;

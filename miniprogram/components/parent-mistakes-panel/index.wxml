@@ -136,7 +136,7 @@
         bindtap="onPreviewPhoto"
       >
         <svg-icon name="camera" color="#146C54" size="28" />
-        <text>点击放大查看原错题照片（私有加密）</text>
+        <text>点击放大查看含错题作业原图（私有加密）</text>
       </view>
     </view>
 

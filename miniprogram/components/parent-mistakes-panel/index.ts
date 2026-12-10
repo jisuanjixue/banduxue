@@ -1,21 +1,12 @@
 import { ApiClient } from "../../services/api";
 import { ReadonlyExpiredNotice } from "../../types/daily-report";
 import { MistakeRecordItem, MistakeSummary } from "../../types/mistake";
+import {
+  MISTAKE_STATUS_FILTER_OPTIONS,
+  MISTAKE_SUBJECT_FILTER_OPTIONS,
+  previewSinglePhoto
+} from "../../utils/mistakes";
 import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
-
-const SUBJECT_OPTIONS = [
-  { key: "", label: "全部" },
-  { key: "数学", label: "数学" },
-  { key: "语文", label: "语文" },
-  { key: "英语", label: "英语" }
-];
-
-const STATUS_OPTIONS = [
-  { key: "", label: "全部状态" },
-  { key: "pending_correction", label: "待订正" },
-  { key: "corrected_on_site", label: "当场已订正" },
-  { key: "mastered", label: "巩固已通关" }
-];
 
 Component({
   properties: {
@@ -41,8 +32,8 @@ Component({
       corrected_count: 0,
       mastered_count: 0
     } as MistakeSummary,
-    subjectOptions: SUBJECT_OPTIONS,
-    statusOptions: STATUS_OPTIONS,
+    subjectOptions: MISTAKE_SUBJECT_FILTER_OPTIONS,
+    statusOptions: MISTAKE_STATUS_FILTER_OPTIONS,
     selectedSubject: "",
     selectedStatus: "",
     selectedTag: "",
@@ -137,11 +128,7 @@ Component({
     },
 
     onPreviewPhoto(event: WechatMiniprogram.BaseEvent) {
-      const url = String(event.currentTarget.dataset.url || "");
-      if (!url) {
-        return;
-      }
-      wx.previewImage({ current: url, urls: [url] });
+      previewSinglePhoto(String(event.currentTarget.dataset.url || ""));
     },
 
     onCallCampus() {

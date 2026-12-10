@@ -274,3 +274,67 @@
   border-top: 2rpx solid var(--border-subtle);
   background-color: var(--surface);
 }
+
+.dr-mistake-card {
+  padding: 18rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-subtle);
+  background-color: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  box-sizing: border-box;
+}
+
+.dr-mistake-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.dr-mistake-sub {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.dr-mistake-summary {
+  font-size: 26rpx;
+  color: var(--ink-strong);
+  line-height: 1.5;
+}
+
+.dr-mistake-cause {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--coral-ink);
+  line-height: 1.45;
+}
+
+.dr-mistake-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.dr-mistake-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.dr-mistake-actions {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 6rpx;
+}
+
+.dr-mistake-btn {
+  flex: 1;
+}
+
+.dr-mistake-edit-btn {
+  width: 148rpx;
+  flex-shrink: 0;
+}

@@ -16,15 +16,7 @@ module Mistakes
         if existing.present?
           return existing unless existing.can_retry?
 
-          existing.update!(
-            status: MistakeExtraction::STATUS_QUEUED,
-            error_code: nil,
-            error_message: nil,
-            completed_at: nil,
-            requested_by_user: actor
-          )
-          Mistakes::ExtractFromPhotoJob.perform_later(extraction_id: existing.id)
-          return existing.reload
+          return requeue_and_enqueue!(extraction: existing, actor: actor)
         end
 
         extraction =
@@ -51,8 +43,8 @@ module Mistakes
 
       # Standalone mistake photo upload on the Tutor Mistake Book tab.
       def upload_and_enqueue!(access:, actor:, student_id:, uploaded_file:, recorded_date: Date.current)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
+        Mistakes::Book.ensure_in_care!(student: student)
         if uploaded_file.blank?
           raise DomainError.new(code: "missing_file", message: "请先拍摄或选择包含错题的作业照片")
         end
@@ -80,8 +72,8 @@ module Mistakes
 
       # Retries a failed or empty AI vision extraction against the same private photo.
       def retry!(access:, actor:, student_id:, extraction_id:)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
+        Mistakes::Book.ensure_in_care!(student: student)
 
         extraction = student.mistake_extractions.find(extraction_id)
         unless extraction.can_retry?
@@ -91,15 +83,7 @@ module Mistakes
           )
         end
 
-        extraction.update!(
-          status: MistakeExtraction::STATUS_QUEUED,
-          error_code: nil,
-          error_message: nil,
-          completed_at: nil,
-          requested_by_user: actor
-        )
-
-        Mistakes::ExtractFromPhotoJob.perform_later(extraction_id: extraction.id)
+        requeue_and_enqueue!(extraction: extraction, actor: actor)
         build_extraction_response(extraction.id)
       end
 
@@ -278,6 +262,18 @@ module Mistakes
         PROMPT
       end
 
+      def requeue_and_enqueue!(extraction:, actor:)
+        extraction.update!(
+          status: MistakeExtraction::STATUS_QUEUED,
+          error_code: nil,
+          error_message: nil,
+          completed_at: nil,
+          requested_by_user: actor
+        )
+        Mistakes::ExtractFromPhotoJob.perform_later(extraction_id: extraction.id)
+        extraction.reload
+      end
+
       def build_extraction_response(extraction_id)
         reloaded = MistakeExtraction.includes(:media_asset).find(extraction_id)
         created = MistakeRecord.with_associations
@@ -289,21 +285,6 @@ module Mistakes
           extraction: Mistakes::Serializers.extraction(reloaded),
           created_mistakes: created
         }
-      end
-
-      def load_and_authorize_staff_student!(access:, student_id:)
-        student = Student.includes(:campus, :school_class, :care_group).find(student_id)
-        access.authorize_staff_student!(student)
-        student
-      end
-
-      def ensure_in_care!(student:)
-        return if student.in_care_on?(today: Date.current)
-
-        raise DomainError.new(
-          code: "student_not_in_care",
-          message: "该学员当前未处于在托状态，暂不可上传或新增错题记录"
-        )
       end
     end
   end

@@ -34,6 +34,7 @@ module DailyReports
         used_standard_template: report&.used_standard_template || false,
         homework_summary_snapshot: report&.homework_summary_snapshot || {},
         photos: report ? report.daily_report_photos.map { |p| photo(p, include_extraction: true) } : [],
+        extracted_mistakes: report ? report.mistake_records.sort_by(&:id).map { |m| Mistakes::Serializers.mistake(m) } : [],
         max_photos: DailyReport::MAX_PHOTOS,
         sent_by_name: Display::Formatting.user_name(report&.sent_by_user, fallback: "辅导老师"),
         sent_at: report&.sent_at&.iso8601

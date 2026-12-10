@@ -1,11 +1,11 @@
-import { ApiClient, ApiRequestError } from "../../services/api";
+import { ApiClient } from "../../services/api";
 import { DailyReportRecord, StaffDailyReportPayload } from "../../types/daily-report";
 import { HabitPointRuleItem } from "../../types/incentive";
 import { MistakeStatus, MistakeSubject } from "../../types/mistake";
 import { buildDailyReportSharePayload } from "../../types/share";
 import { formatIsoDate } from "../../utils/date";
 import { MISTAKE_SUBJECT_EDIT_OPTIONS } from "../../utils/mistakes";
-import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
+import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 Component({
   properties: {
@@ -54,7 +54,7 @@ Component({
   lifetimes: {
     detached() {
       this.cleanupRecorder(true);
-      this.clearPollingTimer();
+      getComponentAsyncController(this).dispose();
     }
   },
 
@@ -65,13 +65,14 @@ Component({
         const nextKey = `${studentId}:${this.effectiveDate()}`;
         if (self._loadedKey !== nextKey) {
           self._loadedKey = nextKey;
+          this.setData({ busy: false, generating: false, sending: false });
           this.loadWorkspace();
         }
       } else if (!visible) {
         self._loadedKey = "";
-        getComponentRequestGuard(this).invalidate();
         this.cleanupRecorder(true);
-        this.clearPollingTimer();
+        getComponentAsyncController(this).dispose();
+        this.setData({ loading: false, busy: false, generating: false, sending: false });
       }
     }
   },
@@ -81,12 +82,10 @@ Component({
       return this.properties.reportDate || formatIsoDate(new Date());
     },
 
-    clearPollingTimer() {
-      const self = this as unknown as { _pollTimer?: number };
-      if (self._pollTimer) {
-        clearTimeout(self._pollTimer);
-        self._pollTimer = undefined;
-      }
+    contextKey(): string {
+      return this.properties.visible && this.properties.studentId > 0
+        ? `${this.properties.studentId}:${this.effectiveDate()}`
+        : "";
     },
 
     hasInFlightMistakeExtraction(payload: StaffDailyReportPayload): boolean {
@@ -96,58 +95,53 @@ Component({
       });
     },
 
-    schedulePollIfGenerating(status: string, attempt = 0) {
-      this.clearPollingTimer();
+    schedulePollIfGenerating(status: string) {
       const shouldPoll =
         status === "ai_generating" ||
         (this.data.workspace ? this.hasInFlightMistakeExtraction(this.data.workspace) : false);
-      if (!shouldPoll || !this.properties.visible || attempt >= 12) {
+      if (!shouldPoll || !this.properties.visible) {
+        getComponentAsyncController(this).stopPolling();
         this.setData({ generating: false });
         return;
       }
+
       const targetStudentId = this.properties.studentId;
       const targetDate = this.effectiveDate();
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      this.setData({ generating: status === "ai_generating" });
-      const self = this as unknown as { _pollTimer?: number };
-      self._pollTimer = setTimeout(async () => {
-        if (
-          !this.properties.visible ||
-          this.properties.studentId !== targetStudentId ||
-          this.effectiveDate() !== targetDate
-        ) {
-          return;
+      let wasGenerating = status === "ai_generating";
+      this.setData({ generating: wasGenerating });
+
+      getComponentAsyncController(this).poll({
+        getContextKey: () => this.contextKey(),
+        tick: () => ApiClient.fetchStaffDailyReport(targetStudentId, targetDate),
+        shouldContinue: (fresh) =>
+          fresh.daily_report.status === "ai_generating" || this.hasInFlightMistakeExtraction(fresh),
+        onTick: (fresh) => {
+          this.applyWorkspace(fresh, { preserveDraftText: !wasGenerating });
+          const stillGenerating = fresh.daily_report.status === "ai_generating";
+          this.setData({ generating: stillGenerating });
+          if (wasGenerating && !stillGenerating) {
+            wasGenerating = false;
+            if (fresh.daily_report.status === "ready_for_review") {
+              this.setData({
+                noticeMessage: "AI 分学段日报草稿已生成，请人工核对并按需微调后点击确认发送。"
+              });
+            }
+          }
+        },
+        onComplete: () => {
+          this.setData({ generating: false });
+          this.triggerEvent("updated");
+        },
+        onError: () => {
+          this.setData({ generating: false });
+        },
+        onTimeout: () => {
+          this.setData({
+            generating: false,
+            noticeMessage: "AI 仍在后台处理中，可点击“重试 AI 生成”或直接套用标准评语模板。"
+          });
         }
-        try {
-          const fresh = await ApiClient.fetchStaffDailyReport(targetStudentId, targetDate);
-          if (
-            !guard.isCurrent(token) ||
-            !this.properties.visible ||
-            this.properties.studentId !== targetStudentId ||
-            this.effectiveDate() !== targetDate
-          ) {
-            return;
-          }
-          this.applyWorkspace(fresh, { preserveDraftText: status !== "ai_generating" });
-          if (fresh.daily_report.status === "ai_generating" || this.hasInFlightMistakeExtraction(fresh)) {
-            this.schedulePollIfGenerating(fresh.daily_report.status, attempt + 1);
-          } else {
-            this.setData({
-              generating: false,
-              noticeMessage:
-                status === "ai_generating" && fresh.daily_report.status === "ready_for_review"
-                  ? "AI 分学段日报草稿已生成，请人工核对并按需微调后点击确认发送。"
-                  : this.data.noticeMessage
-            });
-            this.triggerEvent("updated");
-          }
-        } catch (_err) {
-          if (guard.isCurrent(token)) {
-            this.setData({ generating: false });
-          }
-        }
-      }, 1500) as unknown as number;
+      });
     },
 
     cleanupRecorder(abortUpload = false) {
@@ -179,35 +173,21 @@ Component({
         return;
       }
       const targetDate = this.effectiveDate();
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      this.setData({ loading: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const payload = await ApiClient.fetchStaffDailyReport(studentId, targetDate);
-        if (
-          !guard.isCurrent(token) ||
-          !this.properties.visible ||
-          this.properties.studentId !== studentId ||
-          this.effectiveDate() !== targetDate
-        ) {
-          return;
-        }
-        this.applyWorkspace(payload, { initialLoad: true });
-        if (payload.daily_report.status === "ai_generating" || this.hasInFlightMistakeExtraction(payload)) {
-          this.schedulePollIfGenerating(payload.daily_report.status);
-        }
-      } catch (error) {
-        if (!guard.isCurrent(token)) {
-          return;
-        }
-        this.setData({
-          errorMessage: formatApiError(error, "加载日报工作台失败")
-        });
-      } finally {
-        if (guard.isCurrent(token)) {
-          this.setData({ loading: false });
-        }
-      }
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () => this.setData({ loading: true, errorMessage: "", noticeMessage: "" }),
+        task: () => ApiClient.fetchStaffDailyReport(studentId, targetDate),
+        onSuccess: (payload) => {
+          this.applyWorkspace(payload, { initialLoad: true });
+          if (payload.daily_report.status === "ai_generating" || this.hasInFlightMistakeExtraction(payload)) {
+            this.schedulePollIfGenerating(payload.daily_report.status);
+          }
+        },
+        onError: (error) => {
+          this.setData({ errorMessage: formatApiError(error, "加载日报工作台失败") });
+        },
+        onFinally: () => this.setData({ loading: false })
+      });
     },
 
     applyWorkspace(
@@ -252,13 +232,28 @@ Component({
       this.setData(baseUpdate);
     },
 
+    async runBusyAction<T>(
+      task: () => Promise<T>,
+      onSuccess: (result: T) => void,
+      fallbackError: string
+    ) {
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () => this.setData({ busy: true, errorMessage: "", noticeMessage: "" }),
+        task,
+        onSuccess,
+        onError: (error) => this.setData({ errorMessage: formatApiError(error, fallbackError) }),
+        onFinally: () => this.setData({ busy: false })
+      });
+    },
+
     onStopPropagation() {
       // Keep taps inside the drawer from dismissing the backdrop
     },
 
     onClose() {
       this.cleanupRecorder(true);
-      this.clearPollingTimer();
+      getComponentAsyncController(this).dispose();
       this.triggerEvent("close");
     },
 
@@ -283,6 +278,7 @@ Component({
 
     onAddPhoto() {
       const studentId = this.properties.studentId;
+      const targetDate = this.effectiveDate();
       if (!studentId || this.data.busy || this.data.isReadonly) {
         return;
       }
@@ -294,25 +290,22 @@ Component({
         sizeType: ["compressed"],
         success: async (res) => {
           const tempFilePath = res.tempFiles?.[0]?.tempFilePath;
-          if (!tempFilePath) {
+          if (!tempFilePath || this.contextKey() !== `${studentId}:${targetDate}`) {
             return;
           }
-          this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-          try {
-            const payload = await ApiClient.uploadDailyReportPhoto(studentId, {
-              report_date: this.effectiveDate(),
-              filePath: tempFilePath
-            });
-            this.applyWorkspace(payload, { preserveDraftText: true });
-            this.setData({ noticeMessage: "作业照片已加密保存，可按需点亮“设为书写样本”或“含错题”。" });
-            this.triggerEvent("updated");
-          } catch (error) {
-            this.setData({
-              errorMessage: error instanceof ApiRequestError ? error.message : "上传照片失败，请重试"
-            });
-          } finally {
-            this.setData({ busy: false });
-          }
+          await this.runBusyAction(
+            () =>
+              ApiClient.uploadDailyReportPhoto(studentId, {
+                report_date: targetDate,
+                filePath: tempFilePath
+              }),
+            (payload) => {
+              this.applyWorkspace(payload, { preserveDraftText: true });
+              this.setData({ noticeMessage: "作业照片已加密保存，可按需点亮“设为书写样本”或“含错题”。" });
+              this.triggerEvent("updated");
+            },
+            "上传照片失败，请重试"
+          );
         }
       });
     },
@@ -324,56 +317,49 @@ Component({
       const photoId = Number(event.currentTarget.dataset.id || 0);
       const field = String(event.currentTarget.dataset.field || "");
       const currentVal = Boolean(event.currentTarget.dataset.val);
-      if (!photoId || !field) {
+      const studentId = this.properties.studentId;
+      if (!photoId || !field || !studentId) {
         return;
       }
 
-      this.setData({ busy: true, errorMessage: "" });
-      try {
-        const body =
-          field === "is_handwriting_sample"
-            ? { is_handwriting_sample: !currentVal }
-            : { contains_mistake: !currentVal };
-        const payload = await ApiClient.updateDailyReportPhoto(
-          this.properties.studentId,
-          photoId,
-          body
-        );
-        this.applyWorkspace(payload, { preserveDraftText: true });
-        if (this.hasInFlightMistakeExtraction(payload)) {
-          this.schedulePollIfGenerating(payload.daily_report.status);
-        }
-      } catch (error) {
-        this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "更新照片标记失败"
-        });
-      } finally {
-        this.setData({ busy: false });
-      }
+      const body =
+        field === "is_handwriting_sample"
+          ? { is_handwriting_sample: !currentVal }
+          : { contains_mistake: !currentVal };
+
+      await this.runBusyAction(
+        () => ApiClient.updateDailyReportPhoto(studentId, photoId, body),
+        (payload) => {
+          this.applyWorkspace(payload, { preserveDraftText: true });
+          if (this.hasInFlightMistakeExtraction(payload)) {
+            this.schedulePollIfGenerating(payload.daily_report.status);
+          }
+        },
+        "更新照片标记失败"
+      );
     },
 
     async onRemovePhoto(event: WechatMiniprogram.BaseEvent) {
       const photoId = Number(event.currentTarget.dataset.id || 0);
-      if (!photoId || this.data.busy || this.data.isReadonly) {
+      const studentId = this.properties.studentId;
+      if (!photoId || !studentId || this.data.busy || this.data.isReadonly) {
         return;
       }
-      this.setData({ busy: true, errorMessage: "" });
-      try {
-        const payload = await ApiClient.deleteDailyReportPhoto(this.properties.studentId, photoId);
-        this.applyWorkspace(payload, { preserveDraftText: true });
-      } catch (error) {
-        this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "移除照片失败"
-        });
-      } finally {
-        this.setData({ busy: false });
-      }
+      await this.runBusyAction(
+        () => ApiClient.deleteDailyReportPhoto(studentId, photoId),
+        (payload) => {
+          this.applyWorkspace(payload, { preserveDraftText: true });
+        },
+        "移除照片失败"
+      );
     },
 
     onStartVoiceRecord() {
       if (this.data.busy || this.data.recording || this.data.isReadonly) {
         return;
       }
+      const studentId = this.properties.studentId;
+      const targetDate = this.effectiveDate();
       const self = this as unknown as {
         _recTick?: number;
         _recorder?: WechatMiniprogram.RecorderManager;
@@ -389,24 +375,25 @@ Component({
           self._recTick = undefined;
         }
         this.setData({ recording: false, recordSeconds: 0 });
-        if (self._abortRecording || !this.properties.visible || !res.tempFilePath) {
+        if (
+          self._abortRecording ||
+          !res.tempFilePath ||
+          this.contextKey() !== `${studentId}:${targetDate}`
+        ) {
           return;
         }
-        this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-        try {
-          const payload = await ApiClient.uploadDailyReportVoice(this.properties.studentId, {
-            report_date: this.effectiveDate(),
-            filePath: res.tempFilePath
-          });
-          this.applyWorkspace(payload, { preserveDraftText: true });
-          this.setData({ noticeMessage: "口语点评语音已私有保存，点击“AI 生成分学段草稿”自动转写润色。" });
-        } catch (error) {
-          this.setData({
-            errorMessage: error instanceof ApiRequestError ? error.message : "上传语音失败，可改为直接输入要点"
-          });
-        } finally {
-          this.setData({ busy: false });
-        }
+        await this.runBusyAction(
+          () =>
+            ApiClient.uploadDailyReportVoice(studentId, {
+              report_date: targetDate,
+              filePath: res.tempFilePath
+            }),
+          (payload) => {
+            this.applyWorkspace(payload, { preserveDraftText: true });
+            this.setData({ noticeMessage: "口语点评语音已私有保存，点击“AI 生成分学段草稿”自动转写润色。" });
+          },
+          "上传语音失败，可改为直接输入要点"
+        );
       });
 
       recorder.onError(() => {
@@ -438,63 +425,66 @@ Component({
     },
 
     async onGenerateDraft() {
-      if (this.data.busy || this.data.isReadonly || !this.properties.studentId) {
+      const studentId = this.properties.studentId;
+      if (this.data.busy || this.data.isReadonly || !studentId) {
         return;
       }
-      this.setData({ busy: true, generating: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const payload = await ApiClient.generateDailyReportDraft(this.properties.studentId, {
-          report_date: this.effectiveDate(),
-          tutor_notes: this.data.tutorNotes
-        });
-        this.applyWorkspace(payload);
-        if (payload.daily_report.status === "ai_generating") {
-          this.setData({ noticeMessage: "后台正在转写语音并生成分学段日报草稿，请稍候..." });
-          this.schedulePollIfGenerating("ai_generating");
-        } else if (payload.daily_report.status === "ready_for_review") {
+      const targetDate = this.effectiveDate();
+      const notes = this.data.tutorNotes;
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () => this.setData({ busy: true, generating: true, errorMessage: "", noticeMessage: "" }),
+        task: () =>
+          ApiClient.generateDailyReportDraft(studentId, {
+            report_date: targetDate,
+            tutor_notes: notes
+          }),
+        onSuccess: (payload) => {
+          this.applyWorkspace(payload);
+          if (payload.daily_report.status === "ai_generating") {
+            this.setData({ noticeMessage: "后台正在转写语音并生成分学段日报草稿，请稍候..." });
+            this.schedulePollIfGenerating("ai_generating");
+          } else if (payload.daily_report.status === "ready_for_review") {
+            this.setData({
+              generating: false,
+              noticeMessage: "AI 分学段日报草稿已生成，请人工核对并按需微调后点击确认发送。"
+            });
+            this.triggerEvent("updated");
+          } else {
+            this.setData({ generating: false });
+            this.triggerEvent("updated");
+          }
+        },
+        onError: (error) => {
           this.setData({
             generating: false,
-            noticeMessage: "AI 分学段日报草稿已生成，请人工核对并按需微调后点击确认发送。"
+            errorMessage: formatApiError(error, "生成日报草稿失败，请套用标准模板")
           });
-          this.triggerEvent("updated");
-        } else {
-          this.setData({ generating: false });
-          this.triggerEvent("updated");
-        }
-      } catch (error) {
-        this.setData({
-          generating: false,
-          errorMessage: error instanceof ApiRequestError ? error.message : "生成日报草稿失败，请套用标准模板"
-        });
-      } finally {
-        this.setData({ busy: false });
-      }
+        },
+        onFinally: () => this.setData({ busy: false })
+      });
     },
 
     async onApplyTemplate() {
-      if (this.data.busy || this.data.isReadonly || !this.properties.studentId) {
+      const studentId = this.properties.studentId;
+      if (this.data.busy || this.data.isReadonly || !studentId) {
         return;
       }
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const payload = await ApiClient.applyDailyReportTemplate(
-          this.properties.studentId,
-          this.effectiveDate()
-        );
-        this.applyWorkspace(payload);
-        this.setData({ noticeMessage: "已一键填入本学段标准评语模板，可微调后直接确认发送。" });
-        this.triggerEvent("updated");
-      } catch (error) {
-        this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "填入标准模板失败"
-        });
-      } finally {
-        this.setData({ busy: false });
-      }
+      const targetDate = this.effectiveDate();
+      await this.runBusyAction(
+        () => ApiClient.applyDailyReportTemplate(studentId, targetDate),
+        (payload) => {
+          this.applyWorkspace(payload);
+          this.setData({ generating: false, noticeMessage: "已一键填入本学段标准评语模板，可微调后直接确认发送。" });
+          this.triggerEvent("updated");
+        },
+        "填入标准模板失败"
+      );
     },
 
     async onConfirmSend() {
-      if (this.data.busy || this.data.isReadonly || !this.properties.studentId) {
+      const studentId = this.properties.studentId;
+      if (this.data.busy || this.data.isReadonly || !studentId) {
         return;
       }
       const highlight = this.data.aiHighlight.trim();
@@ -505,36 +495,40 @@ Component({
         return;
       }
 
-      this.setData({ busy: true, sending: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const payload = await ApiClient.confirmSendDailyReport(this.properties.studentId, {
-          report_date: this.effectiveDate(),
-          ai_highlight: highlight,
-          ai_detail: detail,
-          ai_advice: advice,
-          habit_rule_ids: this.data.selectedHabitRuleIds
-        });
-        this.applyWorkspace(payload, { initialLoad: true });
-        const award = payload.habit_award;
-        const badgeNames = (award?.newly_unlocked_badges || []).map((b) => `“${b.name}”`).join("、");
-        let notice = "已人工确认发送！微信服务号模板消息已异步推往全体已绑定家长。";
-        if (award && award.awarded_points > 0) {
-          notice += ` 同步原子入账习惯积分 +${award.awarded_points} 分（当前余额 ${award.balance_after} 分）`;
-          if (badgeNames) {
-            notice += `，新点亮荣誉勋章 ${badgeNames}！`;
-          } else {
-            notice += "。";
+      const targetDate = this.effectiveDate();
+      const ruleIds = this.data.selectedHabitRuleIds;
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () => this.setData({ busy: true, sending: true, errorMessage: "", noticeMessage: "" }),
+        task: () =>
+          ApiClient.confirmSendDailyReport(studentId, {
+            report_date: targetDate,
+            ai_highlight: highlight,
+            ai_detail: detail,
+            ai_advice: advice,
+            habit_rule_ids: ruleIds
+          }),
+        onSuccess: (payload) => {
+          this.applyWorkspace(payload, { initialLoad: true });
+          const award = payload.habit_award;
+          const badgeNames = (award?.newly_unlocked_badges || []).map((b) => `“${b.name}”`).join("、");
+          let notice = "已人工确认发送！微信服务号模板消息已异步推往全体已绑定家长。";
+          if (award && award.awarded_points > 0) {
+            notice += ` 同步原子入账习惯积分 +${award.awarded_points} 分（当前余额 ${award.balance_after} 分）`;
+            if (badgeNames) {
+              notice += `，新点亮荣誉勋章 ${badgeNames}！`;
+            } else {
+              notice += "。";
+            }
           }
-        }
-        this.setData({ noticeMessage: notice });
-        this.triggerEvent("updated");
-      } catch (error) {
-        this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "发送每日学情日报失败"
-        });
-      } finally {
-        this.setData({ busy: false, sending: false });
-      }
+          this.setData({ noticeMessage: notice });
+          this.triggerEvent("updated");
+        },
+        onError: (error) => {
+          this.setData({ errorMessage: formatApiError(error, "发送每日学情日报失败") });
+        },
+        onFinally: () => this.setData({ busy: false, sending: false })
+      });
     },
 
     onToggleHabitRule(event: WechatMiniprogram.BaseEvent) {
@@ -611,22 +605,24 @@ Component({
         return;
       }
 
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        await ApiClient.updateStaffMistake(studentId, mistakeId, {
-          subject: this.data.editMistakeSubject,
-          question_summary: summary,
-          knowledge_tags: tags,
-          cause_diagnosis: cause
-        });
-        const fresh = await ApiClient.fetchStaffDailyReport(studentId, this.effectiveDate());
-        this.applyWorkspace(fresh, { preserveDraftText: true });
-        this.setData({ editingMistakeId: 0, noticeMessage: "已同步修正本份日报关联的错题记录。" });
-      } catch (error) {
-        this.setData({ errorMessage: formatApiError(error, "保存错题修正失败") });
-      } finally {
-        this.setData({ busy: false });
-      }
+      const targetDate = this.effectiveDate();
+      const subject = this.data.editMistakeSubject;
+      await this.runBusyAction(
+        async () => {
+          await ApiClient.updateStaffMistake(studentId, mistakeId, {
+            subject,
+            question_summary: summary,
+            knowledge_tags: tags,
+            cause_diagnosis: cause
+          });
+          return ApiClient.fetchStaffDailyReport(studentId, targetDate);
+        },
+        (fresh) => {
+          this.applyWorkspace(fresh, { preserveDraftText: true });
+          this.setData({ editingMistakeId: 0, noticeMessage: "已同步修正本份日报关联的错题记录。" });
+        },
+        "保存错题修正失败"
+      );
     },
 
     async onAdvanceDrawerMistakeStatus(event: WechatMiniprogram.BaseEvent) {
@@ -636,17 +632,19 @@ Component({
       if (!mistakeId || !nextStatus || !studentId || this.data.busy) {
         return;
       }
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const { mistake } = await ApiClient.updateStaffMistakeStatus(studentId, mistakeId, nextStatus);
-        const fresh = await ApiClient.fetchStaffDailyReport(studentId, this.effectiveDate());
-        this.applyWorkspace(fresh, { preserveDraftText: true });
-        this.setData({ noticeMessage: `已将该错题状态更新为“${mistake.status_label}”。` });
-      } catch (error) {
-        this.setData({ errorMessage: formatApiError(error, "推进错题状态失败") });
-      } finally {
-        this.setData({ busy: false });
-      }
+      const targetDate = this.effectiveDate();
+      await this.runBusyAction(
+        async () => {
+          const { mistake } = await ApiClient.updateStaffMistakeStatus(studentId, mistakeId, nextStatus);
+          const fresh = await ApiClient.fetchStaffDailyReport(studentId, targetDate);
+          return { mistake, fresh };
+        },
+        ({ mistake, fresh }) => {
+          this.applyWorkspace(fresh, { preserveDraftText: true });
+          this.setData({ noticeMessage: `已将该错题状态更新为“${mistake.status_label}”。` });
+        },
+        "推进错题状态失败"
+      );
     }
   }
 });

@@ -1,7 +1,7 @@
 import { ApiClient } from "../../services/api";
 import { PracticeSheetItem } from "../../types/practice-sheet";
 import { getTodayIsoDate } from "../../utils/date";
-import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
+import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 const QUESTION_COUNT_OPTIONS = [5, 6, 7, 8, 9, 10];
 
@@ -50,8 +50,8 @@ Component({
       const self = this as unknown as { _openedKey?: string };
       if (!visible) {
         self._openedKey = "";
-        this.clearPollTimer();
-        getComponentRequestGuard(this).invalidate();
+        getComponentAsyncController(this).dispose();
+        this.setData({ loading: false, busy: false, downloadingPdf: false, mastering: false });
         return;
       }
       const nextKey = `${this.properties.studentId}:${initialSheetId}:${(this.properties.selectedMistakeIds || []).join(",")}`;
@@ -64,6 +64,7 @@ Component({
       if (initialSheetId > 0) {
         this.loadSheetDetail(initialSheetId);
       } else {
+        getComponentAsyncController(this).stopPolling();
         this.setData({ sheet: null });
       }
     }
@@ -71,72 +72,65 @@ Component({
 
   lifetimes: {
     detached() {
-      this.clearPollTimer();
-      getComponentRequestGuard(this).invalidate();
+      getComponentAsyncController(this).dispose();
     }
   },
 
   methods: {
-    clearPollTimer() {
-      const self = this as unknown as { _pollTimer?: number };
-      if (self._pollTimer) {
-        clearTimeout(self._pollTimer);
-        self._pollTimer = undefined;
-      }
+    contextKey(): string {
+      return this.properties.visible && this.properties.studentId > 0
+        ? String(this.properties.studentId)
+        : "";
     },
 
-    schedulePoll(sheetId: number, attempt = 0) {
-      this.clearPollTimer();
-      if (!this.properties.visible || attempt >= 15) {
+    schedulePoll(sheetId: number) {
+      const studentId = this.properties.studentId;
+      if (!studentId || !this.properties.visible) {
         return;
       }
-      const studentId = this.properties.studentId;
-      const self = this as unknown as { _pollTimer?: number };
-      self._pollTimer = setTimeout(() => {
-        if (this.properties.visible && this.properties.studentId === studentId) {
-          this.loadSheetDetail(sheetId, { silent: true, attempt: attempt + 1 });
+      getComponentAsyncController(this).poll({
+        getContextKey: () => this.contextKey(),
+        tick: () => ApiClient.fetchStaffPracticeSheet(studentId, sheetId),
+        shouldContinue: ({ practice_sheet }) =>
+          practice_sheet.status === "queued" || practice_sheet.status === "generating",
+        onTick: ({ practice_sheet }) => {
+          this.setData({ sheet: practice_sheet });
+        },
+        onComplete: () => {
+          this.triggerEvent("updated");
+        },
+        onTimeout: () => {
+          this.setData({
+            noticeMessage: "巩固练习卷仍在后台排版中，请稍后点击“刷新状态”查看最新进度。"
+          });
         }
-      }, 1500) as unknown as number;
+      });
     },
 
-    async loadSheetDetail(
-      sheetId: number,
-      options: { silent?: boolean; attempt?: number } = {}
-    ) {
+    async loadSheetDetail(sheetId: number) {
       const studentId = this.properties.studentId;
       if (!studentId || !sheetId) {
         return;
       }
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      if (!options.silent) {
-        this.setData({ loading: true, errorMessage: "" });
-      }
-
-      try {
-        const { practice_sheet } = await ApiClient.fetchStaffPracticeSheet(studentId, sheetId);
-        if (!guard.isCurrent(token) || !this.properties.visible) {
-          return;
-        }
-        this.setData({ sheet: practice_sheet });
-        if (practice_sheet.status === "queued" || practice_sheet.status === "generating") {
-          this.schedulePoll(practice_sheet.id, options.attempt || 0);
-        } else {
-          this.clearPollTimer();
-          this.triggerEvent("updated");
-        }
-      } catch (error) {
-        if (!guard.isCurrent(token)) {
-          return;
-        }
-        this.setData({
-          errorMessage: formatApiError(error, "加载巩固练习卷详情失败，请稍后重试")
-        });
-      } finally {
-        if (guard.isCurrent(token)) {
-          this.setData({ loading: false });
-        }
-      }
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () => this.setData({ loading: true, errorMessage: "" }),
+        task: () => ApiClient.fetchStaffPracticeSheet(studentId, sheetId),
+        onSuccess: ({ practice_sheet }) => {
+          this.setData({ sheet: practice_sheet });
+          if (practice_sheet.status === "queued" || practice_sheet.status === "generating") {
+            this.schedulePoll(practice_sheet.id);
+          } else {
+            this.triggerEvent("updated");
+          }
+        },
+        onError: (error) => {
+          this.setData({
+            errorMessage: formatApiError(error, "加载巩固练习卷详情失败，请稍后重试")
+          });
+        },
+        onFinally: () => this.setData({ loading: false })
+      });
     },
 
     onPickQuestionCount(event: WechatMiniprogram.BaseEvent) {
@@ -148,24 +142,27 @@ Component({
       action: () => Promise<{ practice_sheet: PracticeSheetItem }>,
       messages: { ready: string; pending: string; fallbackError: string }
     ) {
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const { practice_sheet } = await action();
-        this.setData({
-          sheet: practice_sheet,
-          noticeMessage: practice_sheet.status === "ready" ? messages.ready : messages.pending
-        });
-        this.triggerEvent("updated");
-        if (practice_sheet.status === "queued" || practice_sheet.status === "generating") {
-          this.schedulePoll(practice_sheet.id, 0);
-        }
-      } catch (error) {
-        this.setData({
-          errorMessage: formatApiError(error, messages.fallbackError)
-        });
-      } finally {
-        this.setData({ busy: false });
-      }
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () => this.setData({ busy: true, errorMessage: "", noticeMessage: "" }),
+        task: action,
+        onSuccess: ({ practice_sheet }) => {
+          this.setData({
+            sheet: practice_sheet,
+            noticeMessage: practice_sheet.status === "ready" ? messages.ready : messages.pending
+          });
+          this.triggerEvent("updated");
+          if (practice_sheet.status === "queued" || practice_sheet.status === "generating") {
+            this.schedulePoll(practice_sheet.id);
+          }
+        },
+        onError: (error) => {
+          this.setData({
+            errorMessage: formatApiError(error, messages.fallbackError)
+          });
+        },
+        onFinally: () => this.setData({ busy: false })
+      });
     },
 
     async onGenerateSheet() {
@@ -227,51 +224,63 @@ Component({
         return;
       }
 
-      this.setData({ downloadingPdf: true, errorMessage: "", noticeMessage: "" });
-      try {
-        // Refresh detail before download to ensure a fresh 15-minute private signed PDF URL.
-        const { practice_sheet } = await ApiClient.fetchStaffPracticeSheet(studentId, sheet.id);
-        this.setData({ sheet: practice_sheet });
-        const signedUrl = practice_sheet.pdf_file?.signed_url;
-        if (!signedUrl) {
-          this.setData({ errorMessage: "当前巩固练习卷尚未生成可下载的 A4 PDF 文件" });
-          return;
-        }
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () => this.setData({ downloadingPdf: true, errorMessage: "", noticeMessage: "" }),
+        task: async () => {
+          // Refresh detail before download to ensure a fresh 15-minute private signed PDF URL.
+          const { practice_sheet } = await ApiClient.fetchStaffPracticeSheet(studentId, sheet.id);
+          const signedUrl = practice_sheet.pdf_file?.signed_url;
+          if (!signedUrl) {
+            return { practice_sheet, opened: false };
+          }
 
-        const tempFilePath = await new Promise<string>((resolve, reject) => {
-          wx.downloadFile({
-            url: signedUrl,
-            success: (res) => {
-              if (res.statusCode >= 200 && res.statusCode < 300 && res.tempFilePath) {
-                resolve(res.tempFilePath);
-              } else {
-                reject(new Error(`下载 PDF 失败（状态码 ${res.statusCode}）`));
-              }
-            },
-            fail: (err) => reject(new Error(err.errMsg || "下载 PDF 文件失败"))
+          const tempFilePath = await new Promise<string>((resolve, reject) => {
+            wx.downloadFile({
+              url: signedUrl,
+              success: (res) => {
+                if (res.statusCode >= 200 && res.statusCode < 300 && res.tempFilePath) {
+                  resolve(res.tempFilePath);
+                } else {
+                  reject(new Error(`下载 PDF 失败（状态码 ${res.statusCode}）`));
+                }
+              },
+              fail: (err) => reject(new Error(err.errMsg || "下载 PDF 文件失败"))
+            });
           });
-        });
 
-        await new Promise<void>((resolve, reject) => {
-          wx.openDocument({
-            filePath: tempFilePath,
-            fileType: "pdf",
-            showMenu: true,
-            success: () => resolve(),
-            fail: (err) => reject(new Error(err.errMsg || "微信文档预览打开失败"))
+          await new Promise<void>((resolve, reject) => {
+            wx.openDocument({
+              filePath: tempFilePath,
+              fileType: "pdf",
+              showMenu: true,
+              success: () => resolve(),
+              fail: (err) => reject(new Error(err.errMsg || "微信文档预览打开失败"))
+            });
           });
-        });
 
-        this.setData({
-          noticeMessage: "已在微信文档中打开 A4 PDF，可点击右上角菜单直接隔空打印或转发打印。"
-        });
-      } catch (error) {
-        this.setData({
-          errorMessage: error instanceof Error ? error.message : "打开 A4 PDF 失败，请稍后重试"
-        });
-      } finally {
-        this.setData({ downloadingPdf: false });
-      }
+          return { practice_sheet, opened: true };
+        },
+        onSuccess: ({ practice_sheet, opened }) => {
+          if (!opened) {
+            this.setData({
+              sheet: practice_sheet,
+              errorMessage: "当前巩固练习卷尚未生成可下载的 A4 PDF 文件"
+            });
+            return;
+          }
+          this.setData({
+            sheet: practice_sheet,
+            noticeMessage: "已在微信文档中打开 A4 PDF，可点击右上角菜单直接隔空打印或转发打印。"
+          });
+        },
+        onError: (error) => {
+          this.setData({
+            errorMessage: error instanceof Error ? error.message : "打开 A4 PDF 失败，请稍后重试"
+          });
+        },
+        onFinally: () => this.setData({ downloadingPdf: false })
+      });
     },
 
     async onBatchMaster() {
@@ -281,25 +290,28 @@ Component({
         return;
       }
 
-      this.setData({ mastering: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const res = await ApiClient.batchMasterPracticeSheet(studentId, sheet.id);
-        this.setData({
-          sheet: res.practice_sheet,
-          noticeMessage: `已将本卷关联的 ${res.mastered_count} 道错题记录批量更新为“巩固已通关”。`
-        });
-        this.triggerEvent("mastered", { masteredCount: res.mastered_count });
-      } catch (error) {
-        this.setData({
-          errorMessage: formatApiError(error, "批量标记已通关失败，请稍后重试")
-        });
-      } finally {
-        this.setData({ mastering: false });
-      }
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () => this.setData({ mastering: true, errorMessage: "", noticeMessage: "" }),
+        task: () => ApiClient.batchMasterPracticeSheet(studentId, sheet.id),
+        onSuccess: (res) => {
+          this.setData({
+            sheet: res.practice_sheet,
+            noticeMessage: `已将本卷关联的 ${res.mastered_count} 道错题记录批量更新为“巩固已通关”。`
+          });
+          this.triggerEvent("mastered", { masteredCount: res.mastered_count });
+        },
+        onError: (error) => {
+          this.setData({
+            errorMessage: formatApiError(error, "批量标记已通关失败，请稍后重试")
+          });
+        },
+        onFinally: () => this.setData({ mastering: false })
+      });
     },
 
     onClose() {
-      this.clearPollTimer();
+      getComponentAsyncController(this).dispose();
       this.triggerEvent("close");
     },
 

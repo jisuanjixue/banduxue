@@ -5,7 +5,7 @@ import {
   HandwritingSampleItem
 } from "../../types/growth-report";
 import { getTodayIsoDate } from "../../utils/date";
-import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
+import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 Component({
   properties: {
@@ -42,61 +42,51 @@ Component({
   observers: {
     "visible, studentId"(visible: boolean, studentId: number) {
       if (visible && studentId > 0) {
-        this.setData({ noticeMessage: "", errorMessage: "", swapPickerVisible: false });
+        this.setData({ noticeMessage: "", errorMessage: "", swapPickerVisible: false, busy: false });
         this.loadReports(studentId);
       } else if (!visible) {
-        this.clearPollTimer();
-        getComponentRequestGuard(this).invalidate();
+        getComponentAsyncController(this).dispose();
+        this.setData({ busy: false, loading: false });
       }
     }
   },
 
   lifetimes: {
     detached() {
-      this.clearPollTimer();
-      getComponentRequestGuard(this).invalidate();
+      getComponentAsyncController(this).dispose();
     }
   },
 
   methods: {
-    clearPollTimer() {
-      const self = this as unknown as { _pollTimer?: number };
-      if (self._pollTimer) {
-        clearTimeout(self._pollTimer);
-        self._pollTimer = undefined;
-      }
+    contextKey(): string {
+      return this.properties.visible && this.properties.studentId > 0
+        ? String(this.properties.studentId)
+        : "";
     },
 
-    schedulePoll(reportId: number, attempt = 0) {
-      this.clearPollTimer();
-      if (!this.properties.visible || attempt >= 12) {
+    schedulePoll(reportId: number) {
+      const studentId = this.properties.studentId;
+      if (!studentId || !this.properties.visible) {
         return;
       }
-      const studentId = this.properties.studentId;
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      const self = this as unknown as { _pollTimer?: number };
-      self._pollTimer = setTimeout(async () => {
-        if (!guard.isCurrent(token) || !this.properties.visible || this.properties.studentId !== studentId) {
-          return;
-        }
-        try {
-          const detail = await ApiClient.fetchStaffGrowthReport(studentId, reportId);
-          if (!guard.isCurrent(token) || !this.properties.visible || this.properties.studentId !== studentId) {
-            return;
-          }
+      getComponentAsyncController(this).poll({
+        getContextKey: () => this.contextKey(),
+        tick: () => ApiClient.fetchStaffGrowthReport(studentId, reportId),
+        shouldContinue: (detail) => detail.growth_report.status === "ai_generating",
+        onTick: (detail) => {
           this.applyActiveReport(
             detail.growth_report,
             detail.handwriting_samples,
-            detail.student.lifecycle_status
+            detail.student.lifecycle_status,
+            { autoPoll: false }
           );
-          if (detail.growth_report.status === "ai_generating") {
-            this.schedulePoll(reportId, attempt + 1);
-          }
-        } catch (_err) {
-          // Ignore transient poll errors; user can tap manual actions
+        },
+        onTimeout: () => {
+          this.setData({
+            noticeMessage: "AI 仍在后台整理成长报告评语，可点击“重试 AI 总结”或“填入标准模板”继续。"
+          });
         }
-      }, 1500) as unknown as number;
+      });
     },
 
     async loadReports(studentId?: number, preferredReportId = 0) {
@@ -104,44 +94,40 @@ Component({
       if (!targetStudentId) {
         return;
       }
-      this.clearPollTimer();
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      this.setData({ loading: true, errorMessage: "" });
-      try {
-        const payload = await ApiClient.fetchStaffGrowthReports(targetStudentId);
-        if (!guard.isCurrent(token) || !this.properties.visible || this.properties.studentId !== targetStudentId) {
-          return;
-        }
-        const list = payload.growth_reports || [];
-        const chosen = list.find((r) => r.id === preferredReportId) || list[0] || null;
-        this.setData({
-          reports: list,
-          handwritingSamples: payload.handwriting_samples || [],
-          isNonInCare: payload.student.lifecycle_status !== "in_care"
-        });
-        if (chosen) {
-          this.applyActiveReport(chosen, payload.handwriting_samples || [], payload.student.lifecycle_status);
-        } else {
-          this.setData({ activeReport: null, aiSummary: "", aiAdvice: "", isReadonly: false });
-        }
-      } catch (error) {
-        if (!guard.isCurrent(token) || this.properties.studentId !== targetStudentId) {
-          return;
-        }
-        this.setData({ errorMessage: formatApiError(error, "加载学员成长报告失败") });
-      } finally {
-        if (guard.isCurrent(token)) {
-          this.setData({ loading: false });
-        }
-      }
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () => this.setData({ loading: true, errorMessage: "" }),
+        task: () => ApiClient.fetchStaffGrowthReports(targetStudentId),
+        onSuccess: (payload) => {
+          const list = payload.growth_reports || [];
+          const chosen = list.find((r) => r.id === preferredReportId) || list[0] || null;
+          this.setData({
+            reports: list,
+            handwritingSamples: payload.handwriting_samples || [],
+            isNonInCare: payload.student.lifecycle_status !== "in_care"
+          });
+          if (chosen) {
+            this.applyActiveReport(
+              chosen,
+              payload.handwriting_samples || [],
+              payload.student.lifecycle_status
+            );
+          } else {
+            this.setData({ activeReport: null, aiSummary: "", aiAdvice: "", isReadonly: false });
+          }
+        },
+        onError: (error) => {
+          this.setData({ errorMessage: formatApiError(error, "加载学员成长报告失败") });
+        },
+        onFinally: () => this.setData({ loading: false })
+      });
     },
 
     applyActiveReport(
       report: GrowthReportItem,
       samples: HandwritingSampleItem[],
       lifecycleStatus?: string,
-      options?: { preserveText?: boolean }
+      options?: { preserveText?: boolean; autoPoll?: boolean }
     ) {
       const nonInCare = lifecycleStatus ? lifecycleStatus !== "in_care" : this.data.isNonInCare;
       const isReadonly = report.status === "sent" || nonInCare;
@@ -160,9 +146,24 @@ Component({
         nextData.aiAdvice = report.ai_advice || "";
       }
       this.setData(nextData);
-      if (report.status === "ai_generating") {
-        this.schedulePoll(report.id, 0);
+      if (options?.autoPoll !== false && report.status === "ai_generating") {
+        this.schedulePoll(report.id);
       }
+    },
+
+    async runBusyAction<T>(
+      task: () => Promise<T>,
+      onSuccess: (result: T) => void,
+      fallbackError: string
+    ) {
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () => this.setData({ busy: true, errorMessage: "", noticeMessage: "" }),
+        task,
+        onSuccess,
+        onError: (error) => this.setData({ errorMessage: formatApiError(error, fallbackError) }),
+        onFinally: () => this.setData({ busy: false })
+      });
     },
 
     onSelectReport(event: WechatMiniprogram.BaseEvent) {
@@ -171,8 +172,7 @@ Component({
       if (!target) {
         return;
       }
-      this.clearPollTimer();
-      getComponentRequestGuard(this).invalidate();
+      getComponentAsyncController(this).stopPolling();
       this.setData({ swapPickerVisible: false, noticeMessage: "", errorMessage: "" });
       this.applyActiveReport(target, this.data.handwritingSamples);
     },
@@ -183,35 +183,23 @@ Component({
       if (!studentId || this.data.busy || this.data.isNonInCare) {
         return;
       }
-      this.clearPollTimer();
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const res = await ApiClient.createStaffGrowthReport(studentId, {
-          period_type: periodType,
-          reference_date: getTodayIsoDate()
-        });
-        if (!guard.isCurrent(token) || !this.properties.visible || this.properties.studentId !== studentId) {
-          return;
-        }
-        this.applyActiveReport(res.growth_report, res.handwriting_samples, res.student.lifecycle_status);
-        this.setData({
-          noticeMessage:
-            res.growth_report.status === "ready_for_review"
-              ? `已生成${res.growth_report.period_label}草稿，请核对书写对比样本与评语后人工确认发送。`
-              : res.growth_report.ai_fallback_message || "正在汇总成长报告评语..."
-        });
-      } catch (error) {
-        if (!guard.isCurrent(token) || this.properties.studentId !== studentId) {
-          return;
-        }
-        this.setData({ errorMessage: formatApiError(error, "生成成长报告草稿失败") });
-      } finally {
-        if (guard.isCurrent(token)) {
-          this.setData({ busy: false });
-        }
-      }
+      await this.runBusyAction(
+        () =>
+          ApiClient.createStaffGrowthReport(studentId, {
+            period_type: periodType,
+            reference_date: getTodayIsoDate()
+          }),
+        (res) => {
+          this.applyActiveReport(res.growth_report, res.handwriting_samples, res.student.lifecycle_status);
+          this.setData({
+            noticeMessage:
+              res.growth_report.status === "ready_for_review"
+                ? `已生成${res.growth_report.period_label}草稿，请核对书写对比样本与评语后人工确认发送。`
+                : res.growth_report.ai_fallback_message || "正在汇总成长报告评语..."
+          });
+        },
+        "生成成长报告草稿失败"
+      );
     },
 
     async onRetryAi() {
@@ -220,27 +208,14 @@ Component({
       if (!rep || !studentId || this.data.busy || this.data.isReadonly) {
         return;
       }
-      this.clearPollTimer();
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const res = await ApiClient.retryStaffGrowthReport(studentId, rep.id);
-        if (!guard.isCurrent(token) || !this.properties.visible || this.properties.studentId !== studentId) {
-          return;
-        }
-        this.applyActiveReport(res.growth_report, res.handwriting_samples, res.student.lifecycle_status);
-        this.setData({ noticeMessage: "已重新生成成长报告评语草稿。" });
-      } catch (error) {
-        if (!guard.isCurrent(token) || this.properties.studentId !== studentId) {
-          return;
-        }
-        this.setData({ errorMessage: formatApiError(error, "重试 AI 总结失败") });
-      } finally {
-        if (guard.isCurrent(token)) {
-          this.setData({ busy: false });
-        }
-      }
+      await this.runBusyAction(
+        () => ApiClient.retryStaffGrowthReport(studentId, rep.id),
+        (res) => {
+          this.applyActiveReport(res.growth_report, res.handwriting_samples, res.student.lifecycle_status);
+          this.setData({ noticeMessage: "已重新生成成长报告评语草稿。" });
+        },
+        "重试 AI 总结失败"
+      );
     },
 
     async onApplyTemplate() {
@@ -249,27 +224,14 @@ Component({
       if (!rep || !studentId || this.data.busy || this.data.isReadonly) {
         return;
       }
-      this.clearPollTimer();
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const res = await ApiClient.applyStaffGrowthReportTemplate(studentId, rep.id);
-        if (!guard.isCurrent(token) || !this.properties.visible || this.properties.studentId !== studentId) {
-          return;
-        }
-        this.applyActiveReport(res.growth_report, res.handwriting_samples, res.student.lifecycle_status);
-        this.setData({ noticeMessage: "已填入标准阶段成长评语模板，可微调后发送。" });
-      } catch (error) {
-        if (!guard.isCurrent(token) || this.properties.studentId !== studentId) {
-          return;
-        }
-        this.setData({ errorMessage: formatApiError(error, "填入标准模板失败") });
-      } finally {
-        if (guard.isCurrent(token)) {
-          this.setData({ busy: false });
-        }
-      }
+      await this.runBusyAction(
+        () => ApiClient.applyStaffGrowthReportTemplate(studentId, rep.id),
+        (res) => {
+          this.applyActiveReport(res.growth_report, res.handwriting_samples, res.student.lifecycle_status);
+          this.setData({ noticeMessage: "已填入标准阶段成长评语模板，可微调后发送。" });
+        },
+        "填入标准模板失败"
+      );
     },
 
     onToggleSwapPicker() {
@@ -309,39 +271,26 @@ Component({
           ? { early_handwriting_photo_id: photoId }
           : { latest_handwriting_photo_id: photoId };
 
-      this.clearPollTimer();
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const res = await ApiClient.updateStaffGrowthReport(studentId, rep.id, payload);
-        if (!guard.isCurrent(token) || !this.properties.visible || this.properties.studentId !== studentId) {
-          return;
-        }
-        // Preserve any unsaved manual edits in the summary/advice textareas
-        this.applyActiveReport(
-          res.growth_report,
-          res.handwriting_samples,
-          res.student.lifecycle_status,
-          { preserveText: true }
-        );
-        this.setData({
-          swapPickerVisible: false,
-          noticeMessage:
-            targetSlot === "early"
-              ? "已更新左侧“入托初期基准”书写样本照片。"
-              : "已更新右侧“最新工整样本”书写样本照片。"
-        });
-      } catch (error) {
-        if (!guard.isCurrent(token) || this.properties.studentId !== studentId) {
-          return;
-        }
-        this.setData({ errorMessage: formatApiError(error, "替换书写样本失败") });
-      } finally {
-        if (guard.isCurrent(token)) {
-          this.setData({ busy: false });
-        }
-      }
+      await this.runBusyAction(
+        () => ApiClient.updateStaffGrowthReport(studentId, rep.id, payload),
+        (res) => {
+          // Preserve any unsaved manual edits in the summary/advice textareas
+          this.applyActiveReport(
+            res.growth_report,
+            res.handwriting_samples,
+            res.student.lifecycle_status,
+            { preserveText: true }
+          );
+          this.setData({
+            swapPickerVisible: false,
+            noticeMessage:
+              targetSlot === "early"
+                ? "已更新左侧“入托初期基准”书写样本照片。"
+                : "已更新右侧“最新工整样本”书写样本照片。"
+          });
+        },
+        "替换书写样本失败"
+      );
     },
 
     onTextInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
@@ -365,33 +314,21 @@ Component({
         return;
       }
 
-      this.clearPollTimer();
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const res = await ApiClient.confirmSendStaffGrowthReport(studentId, rep.id, {
-          ai_summary: summary,
-          ai_advice: advice
-        });
-        if (!guard.isCurrent(token) || !this.properties.visible || this.properties.studentId !== studentId) {
-          return;
-        }
-        this.applyActiveReport(res.growth_report, res.handwriting_samples, res.student.lifecycle_status);
-        this.setData({
-          noticeMessage: "成长报告已人工确认发送！微信服务号模板消息已推往全体已绑定家长。"
-        });
-        this.triggerEvent("updated");
-      } catch (error) {
-        if (!guard.isCurrent(token) || this.properties.studentId !== studentId) {
-          return;
-        }
-        this.setData({ errorMessage: formatApiError(error, "确认发送成长报告失败") });
-      } finally {
-        if (guard.isCurrent(token)) {
-          this.setData({ busy: false });
-        }
-      }
+      await this.runBusyAction(
+        () =>
+          ApiClient.confirmSendStaffGrowthReport(studentId, rep.id, {
+            ai_summary: summary,
+            ai_advice: advice
+          }),
+        (res) => {
+          this.applyActiveReport(res.growth_report, res.handwriting_samples, res.student.lifecycle_status);
+          this.setData({
+            noticeMessage: "成长报告已人工确认发送！微信服务号模板消息已推往全体已绑定家长。"
+          });
+          this.triggerEvent("updated");
+        },
+        "确认发送成长报告失败"
+      );
     },
 
     onPreviewSamples(event: WechatMiniprogram.BaseEvent) {
@@ -407,8 +344,7 @@ Component({
     },
 
     onClose() {
-      this.clearPollTimer();
-      getComponentRequestGuard(this).invalidate();
+      getComponentAsyncController(this).dispose();
       this.triggerEvent("close");
     },
 

@@ -4,7 +4,8 @@ import {
   MistakeRecordItem,
   MistakeStatus,
   MistakeSubject,
-  MistakeSummary
+  MistakeSummary,
+  StaffMistakesPayload
 } from "../../types/mistake";
 import { PracticeSheetItem } from "../../types/practice-sheet";
 import { StudentItem } from "../../types/student";
@@ -16,7 +17,11 @@ import {
   MISTAKE_SUBJECT_FILTER_OPTIONS,
   previewSinglePhoto
 } from "../../utils/mistakes";
-import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
+import {
+  formatApiError,
+  getComponentAsyncController,
+  getComponentRequestGuard
+} from "../../utils/request-guard";
 
 interface MistakeCardView extends MistakeRecordItem {
   selected: boolean;
@@ -86,22 +91,54 @@ Component({
       this.bootstrapStudents();
     },
     detached() {
-      this.clearPollTimer();
-      getComponentRequestGuard(this).invalidate();
+      getComponentRequestGuard(this, "_bootstrapGuard").invalidate();
+      getComponentAsyncController(this).dispose();
     }
   },
 
   methods: {
-    clearPollTimer() {
-      const self = this as unknown as { _pollTimer?: number };
-      if (self._pollTimer) {
-        clearTimeout(self._pollTimer);
-        self._pollTimer = undefined;
+    studentContextKey(): string {
+      return this.data.selectedStudentId > 0 ? String(this.data.selectedStudentId) : "";
+    },
+
+    hasInFlightExtractions(extractions: MistakeExtractionItem[]): boolean {
+      return (extractions || []).some(
+        (ext) => ext.status === "queued" || ext.status === "processing"
+      );
+    },
+
+    applyMistakesPayload(payload: StaffMistakesPayload, practiceSheets?: PracticeSheetItem[]) {
+      const selectedMap: Record<number, boolean> = { ...this.data.selectedIdsMap };
+      // Auto-unselect any visible mistake that has transitioned to `mastered` while preserving off-filter selections.
+      for (const item of payload.mistakes || []) {
+        if (item.status === "mastered" && selectedMap[item.id]) {
+          delete selectedMap[item.id];
+        }
       }
+      const views: MistakeCardView[] = (payload.mistakes || []).map((item) => ({
+        ...item,
+        selected: item.status !== "mastered" && Boolean(selectedMap[item.id])
+      }));
+      const selectedMistakeIds = Object.keys(selectedMap)
+        .filter((key) => Boolean(selectedMap[Number(key)]))
+        .map((key) => Number(key));
+
+      const patch: Record<string, unknown> = {
+        summary: payload.summary,
+        activeExtractions: payload.active_extractions || [],
+        mistakes: views,
+        selectedIdsMap: selectedMap,
+        selectedMistakeIds,
+        selectedCount: selectedMistakeIds.length
+      };
+      if (practiceSheets !== undefined) {
+        patch.practiceSheets = practiceSheets;
+      }
+      this.setData(patch);
     },
 
     async bootstrapStudents() {
-      const guard = getComponentRequestGuard(this);
+      const guard = getComponentRequestGuard(this, "_bootstrapGuard");
       const token = guard.next();
       this.setData({ loadingStudents: true, errorMessage: "" });
 
@@ -120,6 +157,7 @@ Component({
         if (chosen) {
           this.loadStudentMistakes(chosen.id);
         } else {
+          getComponentAsyncController(this).dispose();
           this.setData({
             mistakes: [],
             activeExtractions: [],
@@ -148,77 +186,55 @@ Component({
       if (!targetId) {
         return;
       }
-      this.clearPollTimer();
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      if (!options.silent) {
-        this.setData({ loadingMistakes: true, errorMessage: "" });
-      }
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.studentContextKey(),
+        onStart: () => {
+          if (!options.silent) {
+            this.setData({ loadingMistakes: true, errorMessage: "" });
+          }
+        },
+        task: () =>
+          Promise.all([
+            ApiClient.fetchStaffStudentMistakes(targetId, {
+              subject: this.data.selectedSubject || undefined,
+              status: this.data.selectedStatus || undefined
+            }),
+            ApiClient.fetchStaffPracticeSheets(targetId)
+          ]),
+        onSuccess: ([payload, sheetsPayload]) => {
+          this.applyMistakesPayload(payload, sheetsPayload.practice_sheets || []);
+          if (this.hasInFlightExtractions(payload.active_extractions || [])) {
+            this.scheduleExtractionPoll(targetId);
+          }
+        },
+        onError: (error) => {
+          this.setData({
+            errorMessage: formatApiError(error, "加载学员错题本失败，请稍后重试")
+          });
+        },
+        onFinally: () => this.setData({ loadingMistakes: false })
+      });
+    },
 
-      try {
-        const [payload, sheetsPayload] = await Promise.all([
-          ApiClient.fetchStaffStudentMistakes(targetId, {
+    scheduleExtractionPoll(studentId: number) {
+      // Bounded silent polling fetches ONLY mistakes/extractions—skipping redundant practice sheet reloads.
+      getComponentAsyncController(this).poll({
+        getContextKey: () => this.studentContextKey(),
+        tick: () =>
+          ApiClient.fetchStaffStudentMistakes(studentId, {
             subject: this.data.selectedSubject || undefined,
             status: this.data.selectedStatus || undefined
           }),
-          ApiClient.fetchStaffPracticeSheets(targetId)
-        ]);
-        if (!guard.isCurrent(token) || this.data.selectedStudentId !== targetId) {
-          return;
+        shouldContinue: (payload) => this.hasInFlightExtractions(payload.active_extractions || []),
+        onTick: (payload) => {
+          this.applyMistakesPayload(payload);
+        },
+        onTimeout: () => {
+          this.setData({
+            noticeMessage: "AI 错题识题仍在后台排队处理，可稍后点击切换或手动刷新查看最新结果。"
+          });
         }
-        const selectedMap: Record<number, boolean> = { ...this.data.selectedIdsMap };
-        // Auto-unselect any visible mistake that has transitioned to `mastered` while preserving off-filter selections.
-        for (const item of payload.mistakes || []) {
-          if (item.status === "mastered" && selectedMap[item.id]) {
-            delete selectedMap[item.id];
-          }
-        }
-        const views: MistakeCardView[] = (payload.mistakes || []).map((item) => ({
-          ...item,
-          selected: item.status !== "mastered" && Boolean(selectedMap[item.id])
-        }));
-        const selectedMistakeIds = Object.keys(selectedMap)
-          .filter((key) => Boolean(selectedMap[Number(key)]))
-          .map((key) => Number(key));
-
-        this.setData({
-          summary: payload.summary,
-          activeExtractions: payload.active_extractions || [],
-          practiceSheets: sheetsPayload.practice_sheets || [],
-          mistakes: views,
-          selectedIdsMap: selectedMap,
-          selectedMistakeIds,
-          selectedCount: selectedMistakeIds.length
-        });
-
-        const hasInFlight = (payload.active_extractions || []).some(
-          (ext) => ext.status === "queued" || ext.status === "processing"
-        );
-        if (hasInFlight) {
-          this.schedulePoll(targetId);
-        }
-      } catch (error) {
-        if (!guard.isCurrent(token)) {
-          return;
-        }
-        this.setData({
-          errorMessage: formatApiError(error, "加载学员错题本失败，请稍后重试")
-        });
-      } finally {
-        if (guard.isCurrent(token)) {
-          this.setData({ loadingMistakes: false });
-        }
-      }
-    },
-
-    schedulePoll(studentId: number) {
-      this.clearPollTimer();
-      const self = this as unknown as { _pollTimer?: number };
-      self._pollTimer = setTimeout(() => {
-        if (this.data.selectedStudentId === studentId) {
-          this.loadStudentMistakes(studentId, { silent: true });
-        }
-      }, 1500) as unknown as number;
+      });
     },
 
     onSelectStudent(event: WechatMiniprogram.BaseEvent) {
@@ -226,6 +242,7 @@ Component({
       if (!id || id === this.data.selectedStudentId) {
         return;
       }
+      getComponentAsyncController(this).stopPolling();
       const chosen = this.data.students.find((s) => s.id === id) || null;
       this.setData({
         selectedStudentId: id,
@@ -305,35 +322,45 @@ Component({
         sizeType: ["compressed"],
         success: async (res) => {
           const tempFilePath = res.tempFiles?.[0]?.tempFilePath;
-          if (!tempFilePath) {
+          if (!tempFilePath || this.data.selectedStudentId !== studentId) {
             return;
           }
-          this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-          try {
-            const result = await ApiClient.uploadMistakeExtractionPhoto(studentId, {
-              filePath: tempFilePath,
-              recorded_date: getTodayIsoDate()
-            });
-            const ext = result.extraction;
-            if (ext.status === "succeeded") {
-              this.setData({
-                noticeMessage: `AI 已从照片自动切分并入库 ${ext.extracted_count} 道错题记录。`
+          await getComponentAsyncController(this).run({
+            getContextKey: () => this.studentContextKey(),
+            onStart: () => this.setData({ busy: true, errorMessage: "", noticeMessage: "" }),
+            task: async () => {
+              const result = await ApiClient.uploadMistakeExtractionPhoto(studentId, {
+                filePath: tempFilePath,
+                recorded_date: getTodayIsoDate()
               });
-            } else if (ext.status === "queued" || ext.status === "processing") {
-              this.setData({ noticeMessage: "含错题作业原图已加密上传，后台 AI 正在切分识题..." });
-            } else {
-              this.setData({
-                noticeMessage: ext.error_message || "未识别出有效错题，可一键重试或手动补录。"
+              const fresh = await ApiClient.fetchStaffStudentMistakes(studentId, {
+                subject: this.data.selectedSubject || undefined,
+                status: this.data.selectedStatus || undefined
               });
-            }
-            await this.loadStudentMistakes(studentId, { silent: true });
-          } catch (error) {
-            this.setData({
-              errorMessage: formatApiError(error, "上传作业原图失败，请重试")
-            });
-          } finally {
-            this.setData({ busy: false });
-          }
+              return { extraction: result.extraction, fresh };
+            },
+            onSuccess: ({ extraction, fresh }) => {
+              this.applyMistakesPayload(fresh);
+              if (extraction.status === "succeeded") {
+                this.setData({
+                  noticeMessage: `AI 已从照片自动切分并入库 ${extraction.extracted_count} 道错题记录。`
+                });
+              } else if (extraction.status === "queued" || extraction.status === "processing") {
+                this.setData({ noticeMessage: "含错题作业原图已加密上传，后台 AI 正在切分识题..." });
+              } else {
+                this.setData({
+                  noticeMessage: extraction.error_message || "未识别出有效错题，可一键重试或手动补录。"
+                });
+              }
+              if (this.hasInFlightExtractions(fresh.active_extractions || [])) {
+                this.scheduleExtractionPoll(studentId);
+              }
+            },
+            onError: (error) => {
+              this.setData({ errorMessage: formatApiError(error, "上传作业原图失败，请重试") });
+            },
+            onFinally: () => this.setData({ busy: false })
+          });
         }
       });
     },
@@ -345,24 +372,36 @@ Component({
         return;
       }
 
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const result = await ApiClient.retryMistakeExtraction(studentId, extractionId);
-        const ext = result.extraction;
-        this.setData({
-          noticeMessage:
-            ext.status === "succeeded"
-              ? `重试识别成功，已自动切分并入库 ${ext.extracted_count} 道错题记录。`
-              : ext.error_message || "已重新提交 AI 视觉识题，请稍候查看结果。"
-        });
-        await this.loadStudentMistakes(studentId, { silent: true });
-      } catch (error) {
-        this.setData({
-          errorMessage: formatApiError(error, "重试识别失败，请改为手动补录")
-        });
-      } finally {
-        this.setData({ busy: false });
-      }
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.studentContextKey(),
+        onStart: () => this.setData({ busy: true, errorMessage: "", noticeMessage: "" }),
+        task: async () => {
+          const result = await ApiClient.retryMistakeExtraction(studentId, extractionId);
+          const fresh = await ApiClient.fetchStaffStudentMistakes(studentId, {
+            subject: this.data.selectedSubject || undefined,
+            status: this.data.selectedStatus || undefined
+          });
+          return { extraction: result.extraction, fresh };
+        },
+        onSuccess: ({ extraction, fresh }) => {
+          this.applyMistakesPayload(fresh);
+          this.setData({
+            noticeMessage:
+              extraction.status === "succeeded"
+                ? `重试识别成功，已自动切分并入库 ${extraction.extracted_count} 道错题记录。`
+                : extraction.error_message || "已重新提交 AI 视觉识题，请稍候查看结果。"
+          });
+          if (this.hasInFlightExtractions(fresh.active_extractions || [])) {
+            this.scheduleExtractionPoll(studentId);
+          }
+        },
+        onError: (error) => {
+          this.setData({
+            errorMessage: formatApiError(error, "重试识别失败，请改为手动补录")
+          });
+        },
+        onFinally: () => this.setData({ busy: false })
+      });
     },
 
     async onAdvanceStatus(event: WechatMiniprogram.BaseEvent) {
@@ -373,20 +412,30 @@ Component({
         return;
       }
 
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const { mistake } = await ApiClient.updateStaffMistakeStatus(studentId, mistakeId, nextStatus);
-        this.setData({
-          noticeMessage: `已将该错题状态更新为“${mistake.status_label}”。`
-        });
-        await this.loadStudentMistakes(studentId, { silent: true });
-      } catch (error) {
-        this.setData({
-          errorMessage: formatApiError(error, "更新错题状态失败，请重试")
-        });
-      } finally {
-        this.setData({ busy: false });
-      }
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.studentContextKey(),
+        onStart: () => this.setData({ busy: true, errorMessage: "", noticeMessage: "" }),
+        task: async () => {
+          const { mistake } = await ApiClient.updateStaffMistakeStatus(studentId, mistakeId, nextStatus);
+          const fresh = await ApiClient.fetchStaffStudentMistakes(studentId, {
+            subject: this.data.selectedSubject || undefined,
+            status: this.data.selectedStatus || undefined
+          });
+          return { mistake, fresh };
+        },
+        onSuccess: ({ mistake, fresh }) => {
+          this.applyMistakesPayload(fresh);
+          this.setData({
+            noticeMessage: `已将该错题状态更新为“${mistake.status_label}”。`
+          });
+        },
+        onError: (error) => {
+          this.setData({
+            errorMessage: formatApiError(error, "更新错题状态失败，请重试")
+          });
+        },
+        onFinally: () => this.setData({ busy: false })
+      });
     },
 
     onOpenManualCreate(event: WechatMiniprogram.BaseEvent) {
@@ -492,51 +541,66 @@ Component({
         return;
       }
 
-      this.setData({
-        busy: true,
-        summaryError: "",
-        tagsError: "",
-        causeError: "",
-        formError: "",
-        errorMessage: "",
-        noticeMessage: ""
+      const mode = this.data.editorMode;
+      const editingMistakeId = this.data.editingMistakeId;
+      const editingExtractionId = this.data.editingExtractionId;
+      const formSubject = this.data.formSubject;
+      const formStatus = this.data.formStatus;
+
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.studentContextKey(),
+        onStart: () =>
+          this.setData({
+            busy: true,
+            summaryError: "",
+            tagsError: "",
+            causeError: "",
+            formError: "",
+            errorMessage: "",
+            noticeMessage: ""
+          }),
+        task: async () => {
+          if (mode === "create") {
+            await ApiClient.createManualMistake(studentId, {
+              subject: formSubject,
+              question_summary: summary,
+              knowledge_tags: tags,
+              cause_diagnosis: cause,
+              // Preserve the original photo's recorded_date when falling back from a prior-day extraction.
+              recorded_date: editingExtractionId ? undefined : getTodayIsoDate(),
+              mistake_extraction_id: editingExtractionId || undefined
+            });
+          } else {
+            await ApiClient.updateStaffMistake(studentId, editingMistakeId, {
+              subject: formSubject,
+              question_summary: summary,
+              knowledge_tags: tags,
+              cause_diagnosis: cause,
+              status: formStatus
+            });
+          }
+          return ApiClient.fetchStaffStudentMistakes(studentId, {
+            subject: this.data.selectedSubject || undefined,
+            status: this.data.selectedStatus || undefined
+          });
+        },
+        onSuccess: (fresh) => {
+          this.applyMistakesPayload(fresh);
+          this.setData({
+            editorVisible: false,
+            noticeMessage:
+              mode === "create"
+                ? "已手动补录错题记录并归入该学员个人错题本。"
+                : "已保存错题记录修正内容与最新掌握状态。"
+          });
+        },
+        onError: (error) => {
+          this.setData({
+            formError: formatApiError(error, "保存错题记录失败，请检查内容后重试")
+          });
+        },
+        onFinally: () => this.setData({ busy: false })
       });
-      try {
-        if (this.data.editorMode === "create") {
-          await ApiClient.createManualMistake(studentId, {
-            subject: this.data.formSubject,
-            question_summary: summary,
-            knowledge_tags: tags,
-            cause_diagnosis: cause,
-            // Preserve the original photo's recorded_date when falling back from a prior-day extraction.
-            recorded_date: this.data.editingExtractionId ? undefined : getTodayIsoDate(),
-            mistake_extraction_id: this.data.editingExtractionId || undefined
-          });
-          this.setData({
-            editorVisible: false,
-            noticeMessage: "已手动补录错题记录并归入该学员个人错题本。"
-          });
-        } else {
-          await ApiClient.updateStaffMistake(studentId, this.data.editingMistakeId, {
-            subject: this.data.formSubject,
-            question_summary: summary,
-            knowledge_tags: tags,
-            cause_diagnosis: cause,
-            status: this.data.formStatus
-          });
-          this.setData({
-            editorVisible: false,
-            noticeMessage: "已保存错题记录修正内容与最新掌握状态。"
-          });
-        }
-        await this.loadStudentMistakes(studentId, { silent: true });
-      } catch (error) {
-        this.setData({
-          formError: formatApiError(error, "保存错题记录失败，请检查内容后重试")
-        });
-      } finally {
-        this.setData({ busy: false });
-      }
     },
 
     onPreviewPhoto(event: WechatMiniprogram.BaseEvent) {

@@ -4,7 +4,8 @@
   "private": true,
   "description": "伴读学微信小程序客户端（Variant A 原生 WXML/WXSS/TypeScript）",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:utils": "node --test tests/request-guard.test.mjs"
   },
   "devDependencies": {
     "miniprogram-api-typings": "^4.1.0",

@@ -423,8 +423,8 @@ module DailyReports
           attendance_summary: {
             status: daily_state.status,
             status_label: daily_state.status_label,
-            arrived_time_label: Attendance::DailyState.format_time_label(attendance_record&.arrived_at),
-            departed_time_label: Attendance::DailyState.format_time_label(attendance_record&.departed_at)
+            arrived_time_label: Display::Formatting.time_hhmm(attendance_record&.arrived_at),
+            departed_time_label: Display::Formatting.time_hhmm(attendance_record&.departed_at)
           },
           homework_summary: ctx[:homework_summary],
           daily_report: DailyReports::Serializers.staff_report(

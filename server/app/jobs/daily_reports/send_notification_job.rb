@@ -17,7 +17,7 @@ module DailyReports
 
       template_id = ENV.fetch("WECHAT_TEMPLATE_DAILY_REPORT", DEFAULT_TEMPLATE_ID)
       page = "pages/workspace/index?tab=daily&student_id=#{student.id}&date=#{report.report_date.iso8601}"
-      sender_name = Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师") || "辅导老师"
+      sender_name = Display::Formatting.user_name(report.sent_by_user, fallback: "辅导老师") || "辅导老师"
 
       data = {
         student_name: student.nickname,

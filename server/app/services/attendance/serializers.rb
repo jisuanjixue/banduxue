@@ -14,9 +14,9 @@ module Attendance
         reason: leave.reason,
         status: leave.status,
         requested_by_user_id: leave.requested_by_user_id,
-        requested_by_name: Attendance::DailyState.user_name(leave.requested_by_user, fallback: "家长"),
+        requested_by_name: Display::Formatting.user_name(leave.requested_by_user, fallback: "家长"),
         cancelled_by_user_id: leave.cancelled_by_user_id,
-        cancelled_by_name: Attendance::DailyState.user_name(leave.cancelled_by_user, fallback: "家长"),
+        cancelled_by_name: Display::Formatting.user_name(leave.cancelled_by_user, fallback: "家长"),
         cancelled_at: leave.cancelled_at&.iso8601,
         created_at: leave.created_at.iso8601
       }
@@ -25,14 +25,9 @@ module Attendance
     def parent_summary(daily_state)
       student = daily_state.student
       record = daily_state.attendance_record
-      student_base = Students::Serializer.call(student, today: daily_state.today)
 
       {
-        student: student_base.slice(
-          :id, :full_name, :nickname, :grade, :campus_id, :campus_name,
-          :school_class_name, :care_group_id, :care_group_name,
-          :lifecycle_status, :lifecycle_label, :care_expires_on
-        ),
+        student: Students::Serializer.brief(student, today: daily_state.today),
         attendance_date: daily_state.date.iso8601,
         status: daily_state.status,
         status_label: daily_state.status_label,
@@ -41,14 +36,14 @@ module Attendance
         leave_request: leave_request(daily_state.active_leave),
         attendance: {
           arrived_at: record&.arrived_at&.iso8601,
-          arrived_time_label: Attendance::DailyState.format_time_label(record&.arrived_at),
+          arrived_time_label: Display::Formatting.time_hhmm(record&.arrived_at),
           arrived_by_user_id: record&.arrived_by_user_id,
-          arrived_by_name: Attendance::DailyState.user_name(record&.arrived_by_user, fallback: "辅导老师"),
+          arrived_by_name: Display::Formatting.user_name(record&.arrived_by_user, fallback: "辅导老师"),
           arrived_is_cross_group: record&.arrived_is_cross_group || false,
           departed_at: record&.departed_at&.iso8601,
-          departed_time_label: Attendance::DailyState.format_time_label(record&.departed_at),
+          departed_time_label: Display::Formatting.time_hhmm(record&.departed_at),
           departed_by_user_id: record&.departed_by_user_id,
-          departed_by_name: Attendance::DailyState.user_name(record&.departed_by_user, fallback: "辅导老师"),
+          departed_by_name: Display::Formatting.user_name(record&.departed_by_user, fallback: "辅导老师"),
           departed_is_cross_group: record&.departed_is_cross_group || false
         },
         timeline: build_timeline(daily_state)
@@ -66,9 +61,9 @@ module Attendance
           key: "leave_submitted",
           title: "家长已提交在线请假",
           occurred_at: leave.created_at,
-          time_label: Attendance::DailyState.format_time_label(leave.created_at),
+          time_label: Display::Formatting.time_hhmm(leave.created_at),
           detail: "请假说明：#{leave.reason}",
-          actor_name: Attendance::DailyState.user_name(leave.requested_by_user, fallback: "家长"),
+          actor_name: Display::Formatting.user_name(leave.requested_by_user, fallback: "家长"),
           tone: "gray"
         }
 
@@ -78,9 +73,9 @@ module Attendance
             key: "leave_cancelled",
             title: "家长已取消请假",
             occurred_at: leave.cancelled_at,
-            time_label: Attendance::DailyState.format_time_label(leave.cancelled_at),
+            time_label: Display::Formatting.time_hhmm(leave.cancelled_at),
             detail: "恢复当日晚托接校安排",
-            actor_name: Attendance::DailyState.user_name(leave.cancelled_by_user, fallback: "家长"),
+            actor_name: Display::Formatting.user_name(leave.cancelled_by_user, fallback: "家长"),
             tone: "amber"
           }
         end
@@ -118,14 +113,14 @@ module Attendance
     end
 
     def build_attendance_event(id:, key:, title:, action_verb:, occurred_at:, operator_user:, is_cross_group:, campus_name:)
-      operator_name = Attendance::DailyState.user_name(operator_user, fallback: "辅导老师") || "辅导老师"
+      operator_name = Display::Formatting.user_name(operator_user, fallback: "辅导老师") || "辅导老师"
       cover_note = is_cross_group ? "（同校区跨组协同代管）" : ""
       {
         id: id,
         key: key,
         title: title,
         occurred_at: occurred_at,
-        time_label: Attendance::DailyState.format_time_label(occurred_at),
+        time_label: Display::Formatting.time_hhmm(occurred_at),
         detail: "#{campus_name} · #{operator_name}#{action_verb}#{cover_note}",
         actor_name: operator_name,
         tone: "green"
@@ -153,25 +148,25 @@ module Attendance
         daily_report_status_label: DailyReport.status_label_for(daily_report&.status),
         daily_report_read: daily_report&.parent_read? || false,
         daily_report_first_read_by_label: daily_report&.first_read_by_label,
-        daily_report_first_read_time_label: Attendance::DailyState.format_time_label(daily_report&.first_read_at),
+        daily_report_first_read_time_label: Display::Formatting.time_hhmm(daily_report&.first_read_at),
         daily_report_reaction: daily_report&.parent_reaction,
         daily_report_reacted_by_label: daily_report&.parent_reacted_by_label,
         pinned_next_day_note: pinned_next_day_note,
         leave_request_id: active_leave&.id,
         leave_reason: active_leave&.reason,
-        leave_requested_by_name: Attendance::DailyState.user_name(active_leave&.requested_by_user, fallback: "家长"),
+        leave_requested_by_name: Display::Formatting.user_name(active_leave&.requested_by_user, fallback: "家长"),
         arrived_at: record&.arrived_at&.iso8601,
-        arrived_time_label: Attendance::DailyState.format_time_label(record&.arrived_at),
+        arrived_time_label: Display::Formatting.time_hhmm(record&.arrived_at),
         arrived_by_user_id: record&.arrived_by_user_id,
-        arrived_by_name: Attendance::DailyState.user_name(record&.arrived_by_user, fallback: "辅导老师"),
+        arrived_by_name: Display::Formatting.user_name(record&.arrived_by_user, fallback: "辅导老师"),
         arrived_is_cross_group: record&.arrived_is_cross_group || false,
         departed_at: record&.departed_at&.iso8601,
-        departed_time_label: Attendance::DailyState.format_time_label(record&.departed_at),
+        departed_time_label: Display::Formatting.time_hhmm(record&.departed_at),
         departed_by_user_id: record&.departed_by_user_id,
-        departed_by_name: Attendance::DailyState.user_name(record&.departed_by_user, fallback: "辅导老师"),
+        departed_by_name: Display::Formatting.user_name(record&.departed_by_user, fallback: "辅导老师"),
         departed_is_cross_group: record&.departed_is_cross_group || false,
         operator_user_id: record&.operator_user_id,
-        operator_name: Attendance::DailyState.user_name(record&.operator_user, fallback: "辅导老师"),
+        operator_name: Display::Formatting.user_name(record&.operator_user, fallback: "辅导老师"),
         share_card: build_share_card(daily_state)
       )
     end
@@ -183,16 +178,16 @@ module Attendance
 
       case daily_state.status
       when Attendance::DailyState::STATUS_DEPARTED
-        time_str = Attendance::DailyState.format_time_label(record&.departed_at)
-        operator = Attendance::DailyState.user_name(record&.departed_by_user, fallback: "辅导老师") || "辅导老师"
+        time_str = Display::Formatting.time_hhmm(record&.departed_at)
+        operator = Display::Formatting.user_name(record&.departed_by_user, fallback: "辅导老师") || "辅导老师"
         {
           title: "【安全离校通知】#{student.nickname}已于 #{time_str} 安全离校签退",
           summary: "#{student.campus.name} · 签退确认人：#{operator}",
           path: path
         }
       when Attendance::DailyState::STATUS_ARRIVED
-        time_str = Attendance::DailyState.format_time_label(record&.arrived_at)
-        operator = Attendance::DailyState.user_name(record&.arrived_by_user, fallback: "辅导老师") || "辅导老师"
+        time_str = Display::Formatting.time_hhmm(record&.arrived_at)
+        operator = Display::Formatting.user_name(record&.arrived_by_user, fallback: "辅导老师") || "辅导老师"
         {
           title: "【安全到校通知】#{student.nickname}已于 #{time_str} 安全到达#{student.campus.name}",
           summary: "#{student.care_group.name} · 签到确认人：#{operator}",

@@ -245,7 +245,7 @@ module DailyReports
         relation = binding&.relation_label.to_s.strip
         return "#{student.nickname}#{relation}" if relation.present?
 
-        Attendance::DailyState.user_name(user, fallback: "家长") || "家长"
+        Display::Formatting.user_name(user, fallback: "家长") || "家长"
       end
 
       def record_first_read_if_needed!(report:, student:, binding:, actor:)

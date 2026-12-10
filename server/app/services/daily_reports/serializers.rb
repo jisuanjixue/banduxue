@@ -35,7 +35,7 @@ module DailyReports
         homework_summary_snapshot: report&.homework_summary_snapshot || {},
         photos: report ? report.daily_report_photos.map { |p| photo(p) } : [],
         max_photos: DailyReport::MAX_PHOTOS,
-        sent_by_name: Attendance::DailyState.user_name(report&.sent_by_user, fallback: "辅导老师"),
+        sent_by_name: Display::Formatting.user_name(report&.sent_by_user, fallback: "辅导老师"),
         sent_at: report&.sent_at&.iso8601
       }.merge(parent_feedback_fields(report))
     end
@@ -57,7 +57,7 @@ module DailyReports
         ai_advice: report.ai_advice.to_s,
         homework_summary_snapshot: report.homework_summary_snapshot || {},
         photos: report.daily_report_photos.map { |p| photo(p) },
-        sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师"),
+        sent_by_name: Display::Formatting.user_name(report.sent_by_user, fallback: "辅导老师"),
         sent_at: report.sent_at&.iso8601
       }.merge(parent_feedback_fields(report))
     end
@@ -66,7 +66,7 @@ module DailyReports
       {
         parent_read: report&.parent_read? || false,
         first_read_at: report&.first_read_at&.iso8601,
-        first_read_time_label: Attendance::DailyState.format_time_label(report&.first_read_at),
+        first_read_time_label: Display::Formatting.time_hhmm(report&.first_read_at),
         first_read_by_label: report&.first_read_by_label,
         parent_reaction: report&.parent_reaction,
         parent_reacted_at: report&.parent_reacted_at&.iso8601,
@@ -77,7 +77,7 @@ module DailyReports
         next_day_note_submitted_at: report&.next_day_note_submitted_at&.iso8601,
         next_day_note_acknowledged: report&.next_day_note_acknowledged? || false,
         next_day_note_acknowledged_at: report&.next_day_note_acknowledged_at&.iso8601,
-        next_day_note_acknowledged_by_name: Attendance::DailyState.user_name(
+        next_day_note_acknowledged_by_name: Display::Formatting.user_name(
           report&.next_day_note_acknowledged_by_user,
           fallback: "辅导老师"
         )
@@ -95,7 +95,7 @@ module DailyReports
         submitted_at: report.next_day_note_submitted_at&.iso8601,
         acknowledged: report.next_day_note_acknowledged?,
         acknowledged_at: report.next_day_note_acknowledged_at&.iso8601,
-        acknowledged_by_name: Attendance::DailyState.user_name(
+        acknowledged_by_name: Display::Formatting.user_name(
           report.next_day_note_acknowledged_by_user,
           fallback: "辅导老师"
         )
@@ -111,7 +111,7 @@ module DailyReports
         ai_highlight: report.ai_highlight.to_s,
         photo_count: report.daily_report_photos.size,
         sent_at: report.sent_at&.iso8601,
-        sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师")
+        sent_by_name: Display::Formatting.user_name(report.sent_by_user, fallback: "辅导老师")
       }
     end
 
@@ -132,21 +132,7 @@ module DailyReports
     end
 
     def student_brief(student)
-      today = Date.current
-      {
-        id: student.id,
-        full_name: student.full_name,
-        nickname: student.nickname,
-        grade: student.grade,
-        campus_id: student.campus_id,
-        campus_name: student.campus.name,
-        campus_contact_phone: student.campus.contact_phone,
-        school_class_name: student.school_class.full_name,
-        care_group_name: student.care_group.name,
-        lifecycle_status: student.effective_lifecycle_status(today: today),
-        lifecycle_label: student.lifecycle_label(today: today),
-        care_expires_on: student.care_expires_on.iso8601
-      }
+      Students::Serializer.brief(student, today: Date.current, include_contact_phone: true)
     end
 
     def expired_readonly_notice(student)

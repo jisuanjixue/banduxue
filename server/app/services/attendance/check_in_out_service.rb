@@ -121,17 +121,29 @@ module Attendance
         )
       end
 
-      # Reload operators cleanly for serialization.
-      updated_items = updated_pairs.map do |student, record, active_leave|
-        reloaded = AttendanceRecord.includes(:arrived_by_user, :departed_by_user, :operator_user).find(record.id)
-        daily_state = Attendance::DailyState.new(
-          student: student,
-          date: target_date,
-          today: today,
-          attendance_record: reloaded,
-          active_leave: active_leave
+      # Batch-load daily states, reports, and pinned next-day notes with zero N+1 queries.
+      updated_students = updated_pairs.map(&:first)
+      updated_student_ids = updated_students.map(&:id)
+      states_by_student = Attendance::DailyState.load_batch(
+        students: updated_students,
+        date: target_date,
+        today: today,
+        include_leave_actors: true
+      )
+      reports_by_student = DailyReport
+        .where(student_id: updated_student_ids, report_date: target_date)
+        .index_by(&:student_id)
+      pinned_notes_by_student = DailyReports::ParentEngagement.pinned_notes_for_students(
+        student_ids: updated_student_ids,
+        target_date: target_date
+      )
+
+      updated_items = updated_students.map do |student|
+        Attendance::Serializers.tutor_roster_item(
+          states_by_student.fetch(student.id),
+          daily_report: reports_by_student[student.id],
+          pinned_next_day_note: pinned_notes_by_student[student.id]
         )
-        Attendance::Serializers.tutor_roster_item(daily_state)
       end
 
       {

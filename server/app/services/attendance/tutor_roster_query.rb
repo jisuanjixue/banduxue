@@ -32,15 +32,12 @@ module Attendance
         .to_a
 
       student_ids = students.map(&:id)
-      records_by_student = AttendanceRecord
-        .includes(:arrived_by_user, :departed_by_user, :operator_user)
-        .where(student_id: student_ids, attendance_date: target_date)
-        .index_by(&:student_id)
-      leaves_by_student = LeaveRequest
-        .active
-        .includes(:requested_by_user)
-        .where(student_id: student_ids, attendance_date: target_date)
-        .index_by(&:student_id)
+      daily_states_by_student = Attendance::DailyState.load_batch(
+        students: students,
+        date: target_date,
+        today: today,
+        include_leave_actors: true
+      )
       reports_by_student = DailyReport
         .where(student_id: student_ids, report_date: target_date)
         .index_by(&:student_id)
@@ -49,15 +46,7 @@ module Attendance
         target_date: target_date
       )
 
-      daily_states = students.map do |student|
-        Attendance::DailyState.new(
-          student: student,
-          date: target_date,
-          today: today,
-          attendance_record: records_by_student[student.id],
-          active_leave: leaves_by_student[student.id]
-        )
-      end
+      daily_states = students.map { |student| daily_states_by_student.fetch(student.id) }
 
       items = daily_states.map do |state|
         Attendance::Serializers.tutor_roster_item(
@@ -76,7 +65,7 @@ module Attendance
         attendance_date: target_date.iso8601,
         current_operator: {
           id: user.id,
-          display_name: Attendance::DailyState.user_name(user, fallback: "辅导老师")
+          display_name: Display::Formatting.user_name(user, fallback: "辅导老师")
         },
         selected_care_group: {
           id: selected_group.id,
@@ -96,13 +85,7 @@ module Attendance
             is_own_group: scope.own_care_group?(group.id)
           }
         end,
-        summary: {
-          total_in_care: daily_states.size,
-          pending_count: daily_states.count { |s| s.status == Attendance::DailyState::STATUS_PENDING },
-          leave_count: daily_states.count { |s| s.status == Attendance::DailyState::STATUS_LEAVE },
-          arrived_count: daily_states.count { |s| s.status == Attendance::DailyState::STATUS_ARRIVED },
-          departed_count: daily_states.count { |s| s.status == Attendance::DailyState::STATUS_DEPARTED }
-        },
+        summary: Attendance::DailyState.summarize(daily_states),
         expiring_soon_students: expiring_students,
         items: items
       }
@@ -121,7 +104,7 @@ module Attendance
         attendance_date: date.iso8601,
         current_operator: {
           id: user.id,
-          display_name: Attendance::DailyState.user_name(user, fallback: "辅导老师")
+          display_name: Display::Formatting.user_name(user, fallback: "辅导老师")
         },
         selected_care_group: nil,
         available_care_groups: [],

@@ -290,17 +290,10 @@ module Homework
 
         {
           homework_date: homework_date.iso8601,
-          student: {
-            id: student.id,
-            full_name: student.full_name,
-            nickname: student.nickname,
-            grade: student.grade,
-            lifecycle_status: student.effective_lifecycle_status(today: Date.current),
-            school_class_id: student.school_class_id,
-            school_class_name: student.school_class.full_name,
-            care_group_id: student.care_group_id,
-            care_group_name: student.care_group.name
-          },
+          student: Students::Serializer.brief(student, today: Date.current).slice(
+            :id, :full_name, :nickname, :grade, :lifecycle_status,
+            :school_class_name, :care_group_id, :care_group_name
+          ).merge(school_class_id: student.school_class_id),
           synced_active: active_sync,
           school_homework_list_id: list&.id,
           pinned_next_day_note: active_sync ? DailyReports::ParentEngagement.pinned_note_for_student(

@@ -46,38 +46,29 @@ module Manager
       care_groups_by_id = care_groups.index_by(&:id)
 
       selected_group = resolve_record!(care_groups, @raw_care_group_id, "所选晚托组不存在或不属于当前校区")
-      tutors_by_group = load_responsible_tutors(care_groups)
+      tutors_by_group = CareGroup.responsible_tutors_by_group_id(care_groups)
 
       cohort_students = load_cohort_students(campus: selected_campus)
       student_ids = cohort_students.map(&:id)
 
-      records_by_student = AttendanceRecord
-        .includes(:arrived_by_user, :departed_by_user)
-        .where(student_id: student_ids, attendance_date: @target_date)
-        .index_by(&:student_id)
-      leaves_by_student = LeaveRequest
-        .active
-        .where(student_id: student_ids, attendance_date: @target_date)
-        .index_by(&:student_id)
+      states_by_student = Attendance::DailyState.load_batch(
+        students: cohort_students,
+        date: @target_date,
+        today: @today
+      )
       reports_by_student = DailyReport
         .includes(:operator_user, :sent_by_user)
         .where(student_id: student_ids, report_date: @target_date)
         .index_by(&:student_id)
 
       all_entries = cohort_students.filter_map do |student|
-        record = records_by_student[student.id]
+        state = states_by_student.fetch(student.id)
+        record = state.attendance_record
         report = reports_by_student[student.id]
         effective_campus_id = historical_date? ? (record&.campus_id || report&.campus_id || student.campus_id) : student.campus_id
         next if selected_campus && effective_campus_id != selected_campus.id
 
         effective_group_id = historical_date? ? (record&.care_group_id || report&.care_group_id || student.care_group_id) : student.care_group_id
-        state = Attendance::DailyState.new(
-          student: student,
-          date: @target_date,
-          today: @today,
-          attendance_record: record,
-          active_leave: leaves_by_student[student.id]
-        )
 
         Entry.new(
           student: student,
@@ -176,57 +167,11 @@ module Manager
         .to_a
     end
 
-    def load_responsible_tutors(care_groups)
-      campus_ids = care_groups.map(&:campus_id).uniq
-      active_assignments = TutorAssignment
-        .active
-        .includes(:user)
-        .where(campus_id: campus_ids)
-        .ordered
-        .to_a
-
-      assignments_by_group = active_assignments.group_by(&:care_group_id)
-      assignments_by_campus_user = active_assignments.index_by { |a| [ a.campus_id, a.user_id ] }
-
-      care_groups.each_with_object({}) do |group, map|
-        tutors = []
-        seen_user_ids = {}
-
-        if group.lead_tutor_user.present?
-          seen_user_ids[group.lead_tutor_user_id] = true
-          lead_assignment = assignments_by_campus_user[[ group.campus_id, group.lead_tutor_user_id ]]
-          lead_name = lead_assignment&.tutor_name.presence ||
-            Attendance::DailyState.user_name(group.lead_tutor_user, fallback: "辅导老师")
-          tutors << {
-            id: group.lead_tutor_user_id,
-            display_name: lead_name,
-            is_lead: true
-          }
-        end
-
-        assignments_by_group.fetch(group.id, []).each do |assignment|
-          next if assignment.user_id.present? && seen_user_ids[assignment.user_id]
-
-          seen_user_ids[assignment.user_id] = true if assignment.user_id.present?
-          name = assignment.tutor_name.presence ||
-            Attendance::DailyState.user_name(assignment.user, fallback: "辅导老师")
-          tutors << {
-            id: assignment.user_id,
-            display_name: name,
-            is_lead: false
-          }
-        end
-
-        map[group.id] = tutors
-      end
-    end
-
     def build_summary(entries)
-      total_in_care = entries.size
-      pending_count = entries.count { |e| e.state.status == Attendance::DailyState::STATUS_PENDING }
-      leave_count = entries.count { |e| e.state.status == Attendance::DailyState::STATUS_LEAVE }
-      in_campus_count = entries.count { |e| e.state.status == Attendance::DailyState::STATUS_ARRIVED }
-      departed_count = entries.count { |e| e.state.status == Attendance::DailyState::STATUS_DEPARTED }
+      attendance_tally = Attendance::DailyState.summarize(entries.map(&:state))
+      total_in_care = attendance_tally[:total_in_care]
+      in_campus_count = attendance_tally[:arrived_count]
+      departed_count = attendance_tally[:departed_count]
       arrived_count = in_campus_count + departed_count
 
       sent_entries = entries.select { |e| e.report&.sent? }
@@ -238,8 +183,8 @@ module Manager
 
       {
         total_in_care: total_in_care,
-        pending_count: pending_count,
-        leave_count: leave_count,
+        pending_count: attendance_tally[:pending_count],
+        leave_count: attendance_tally[:leave_count],
         arrived_count: arrived_count,
         in_campus_count: in_campus_count,
         departed_count: departed_count,
@@ -267,7 +212,7 @@ module Manager
           campus_id: group.campus_id,
           campus_name: group.campus.name,
           responsible_tutors: tutors,
-          responsible_tutor_names_label: tutor_names_label(tutors),
+          responsible_tutor_names_label: CareGroup.format_tutor_names(tutors),
           total_in_care: stats[:total_in_care],
           arrived_count: stats[:arrived_count],
           leave_count: stats[:leave_count],
@@ -315,13 +260,13 @@ module Manager
         student_common_fields(entry, care_groups_by_id: care_groups_by_id, tutors_by_group: tutors_by_group).merge(
           attendance_status: entry.state.status,
           attendance_status_label: entry.state.status_label,
-          arrived_at_label: Attendance::DailyState.format_time_label(record&.arrived_at),
-          departed_at_label: Attendance::DailyState.format_time_label(record&.departed_at),
+          arrived_at_label: Display::Formatting.time_hhmm(record&.arrived_at),
+          departed_at_label: Display::Formatting.time_hhmm(record&.departed_at),
           daily_report_id: report&.id,
           daily_report_status: report&.status,
           daily_report_status_label: DailyReport.status_label_for(report&.status),
           ai_fallback: report&.ai_fallback? || false,
-          operator_name: report ? Attendance::DailyState.user_name(report.operator_user, fallback: "辅导老师") : nil,
+          operator_name: report ? Display::Formatting.user_name(report.operator_user, fallback: "辅导老师") : nil,
           can_proxy_send: entry.student.in_care_on?(today: @today)
         )
       end
@@ -340,8 +285,8 @@ module Manager
         student_common_fields(entry, care_groups_by_id: care_groups_by_id, tutors_by_group: tutors_by_group).merge(
           daily_report_id: report.id,
           sent_at: report.sent_at&.iso8601,
-          sent_at_label: Attendance::DailyState.format_time_label(report.sent_at),
-          sent_by_name: Attendance::DailyState.user_name(report.sent_by_user, fallback: "辅导老师"),
+          sent_at_label: Display::Formatting.time_hhmm(report.sent_at),
+          sent_by_name: Display::Formatting.user_name(report.sent_by_user, fallback: "辅导老师"),
           bound_parent_count: bound_count,
           has_bound_parents: bound_count > 0
         )
@@ -352,26 +297,17 @@ module Manager
       student = entry.student
       group = care_groups_by_id[entry.care_group_id] || student.care_group
       tutors = tutors_by_group.fetch(entry.care_group_id, [])
+      brief = Students::Serializer.brief(student, today: @today)
 
-      {
-        student_id: student.id,
-        full_name: student.full_name,
-        nickname: student.nickname,
-        grade: student.grade,
+      brief.slice(:full_name, :nickname, :grade, :school_class_name).merge(
+        student_id: brief[:id],
         campus_id: group.campus_id,
         campus_name: group.campus.name,
         care_group_id: group.id,
         care_group_name: group.name,
-        school_class_name: student.school_class.full_name,
         responsible_tutors: tutors,
-        responsible_tutor_names_label: tutor_names_label(tutors)
-      }
-    end
-
-    def tutor_names_label(tutors)
-      return "暂未指派老师" if tutors.empty?
-
-      tutors.map { |t| t[:display_name] }.join("、")
+        responsible_tutor_names_label: CareGroup.format_tutor_names(tutors)
+      )
     end
 
     def percent(numerator, denominator)

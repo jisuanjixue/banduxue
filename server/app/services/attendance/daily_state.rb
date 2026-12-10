@@ -1,28 +1,13 @@
 module Attendance
   # Deep domain value/query module owning the 4-state daily attendance state machine,
-  # leave submission/cancellation eligibility, and display helpers for times & actors.
-  # Replaces the shallow ParentSummaryQuery wrapper and pulls domain logic out of Serializers.
+  # leave submission/cancellation eligibility, zero-N+1 batch loading, and summary counts.
   class DailyState
-    DISPLAY_TIME_ZONE = "Asia/Shanghai"
-
     STATUS_PENDING = AttendanceRecord::PENDING
     STATUS_LEAVE = "leave"
     STATUS_ARRIVED = AttendanceRecord::ARRIVED
     STATUS_DEPARTED = AttendanceRecord::DEPARTED
 
     attr_reader :student, :date, :today, :attendance_record, :leave_requests, :active_leave
-
-    def self.format_time_label(time)
-      return nil if time.nil?
-
-      time.in_time_zone(DISPLAY_TIME_ZONE).strftime("%H:%M")
-    end
-
-    def self.user_name(user, fallback:)
-      return nil if user.nil?
-
-      user.display_name.presence || fallback
-    end
 
     def self.load(student:, date:, today: Date.current)
       attendance_record = student.attendance_records
@@ -41,6 +26,44 @@ module Attendance
         attendance_record: attendance_record,
         leave_requests: leave_requests
       )
+    end
+
+    # Zero-N+1 batch loader returning a Hash[student_id => Attendance::DailyState].
+    def self.load_batch(students:, date:, today: Date.current, include_leave_actors: false)
+      student_list = Array(students)
+      return {} if student_list.empty?
+
+      student_ids = student_list.map(&:id)
+      records_by_student = AttendanceRecord
+        .includes(:arrived_by_user, :departed_by_user, :operator_user)
+        .where(student_id: student_ids, attendance_date: date)
+        .index_by(&:student_id)
+
+      leaves_scope = LeaveRequest.active.where(student_id: student_ids, attendance_date: date)
+      leaves_scope = leaves_scope.includes(:requested_by_user) if include_leave_actors
+      leaves_by_student = leaves_scope.index_by(&:student_id)
+
+      student_list.each_with_object({}) do |student, map|
+        map[student.id] = new(
+          student: student,
+          date: date,
+          today: today,
+          attendance_record: records_by_student[student.id],
+          active_leave: leaves_by_student[student.id]
+        )
+      end
+    end
+
+    # Canonical 4-state attendance tally shared by Tutor roster and Manager supervision views.
+    def self.summarize(states)
+      list = Array(states)
+      {
+        total_in_care: list.size,
+        pending_count: list.count { |s| s.status == STATUS_PENDING },
+        leave_count: list.count { |s| s.status == STATUS_LEAVE },
+        arrived_count: list.count { |s| s.status == STATUS_ARRIVED },
+        departed_count: list.count { |s| s.status == STATUS_DEPARTED }
+      }
     end
 
     def initialize(student:, date:, attendance_record: nil, leave_requests: nil, active_leave: nil, today: Date.current)

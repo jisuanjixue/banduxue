@@ -23,7 +23,7 @@ module DailyReports
 
       arrived_text =
         if attendance_record&.arrived_at.present?
-          "#{Attendance::DailyState.format_time_label(attendance_record.arrived_at)} 安全到校，"
+          "#{Display::Formatting.time_hhmm(attendance_record.arrived_at)} 安全到校，"
         else
           ""
         end
@@ -52,7 +52,7 @@ module DailyReports
           "中高年级（3–6年级）重点关注：分科作业完成效率、错因诊断与当场订正情况、薄弱知识点巩固，语气专业温和。"
         end
 
-      arrived_label = Attendance::DailyState.format_time_label(attendance_record&.arrived_at) || "已到校"
+      arrived_label = Display::Formatting.time_hhmm(attendance_record&.arrived_at) || "已到校"
       completed = homework_summary[:completed_count].to_i
       total = homework_summary[:total_count].to_i
       duration = homework_summary[:total_duration_minutes].to_i

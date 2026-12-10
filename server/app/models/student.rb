@@ -56,7 +56,7 @@ class Student < ApplicationRecord
     in_care(today: today).where(care_expires_on: today..(today + EXPIRING_SOON_WINDOW_DAYS.days))
   }
   scope :active_on_historical_date, ->(date) {
-    end_of_target_day = date.in_time_zone(Attendance::DailyState::DISPLAY_TIME_ZONE).end_of_day
+    end_of_target_day = Display::Formatting.end_of_day(date)
     where.not(lifecycle_status: ARCHIVED)
       .where("care_expires_on >= ?", date)
       .where("created_at <= ?", end_of_target_day)

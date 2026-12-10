@@ -57,12 +57,18 @@ Component({
       this.loadLanding();
     },
     detached() {
+      getComponentAsyncController(this, "_landingController").dispose();
       getComponentAsyncController(this).dispose();
     }
   },
 
   observers: {
     "refreshNonce, referralCode, referralScene"() {
+      // Never interrupt an active phone-auth or photo-upload mutation when wx.chooseMedia
+      // triggers Page.onShow -> guestRefreshNonce increment.
+      if (this.data.busy || this.data.authorizing) {
+        return;
+      }
       this.loadLanding();
     }
   },
@@ -74,8 +80,9 @@ Component({
 
     buildReferralInput(): ReferralAttributionInput | null {
       const pending = SessionService.getPendingReferral();
-      const referralCode = this.properties.referralCode || pending?.referral_code || "";
-      const scene = this.properties.referralScene || pending?.scene || "";
+      // Always prioritize the FIRST captured pending referral over later launch params.
+      const referralCode = pending?.referral_code || this.properties.referralCode || "";
+      const scene = pending?.scene || this.properties.referralScene || "";
       if (!referralCode && !scene && !pending?.referrer_parent_id) {
         return null;
       }
@@ -87,17 +94,18 @@ Component({
       };
     },
 
-    hasInFlightDiagnosis(list: GuestDiagnosisItem[]): boolean {
-      return (list || []).some((d) => d.status === "queued" || d.status === "processing");
-    },
-
     async loadLanding() {
       const referral = this.buildReferralInput();
-      await getComponentAsyncController(this).run({
+      await getComponentAsyncController(this, "_landingController").run({
         getContextKey: () => this.contextKey(),
         onStart: () => this.setData({ loading: true, errorMessage: "" }),
         task: () => ApiClient.fetchGuestLanding(referral || undefined),
         onSuccess: (payload) => {
+          // If the server rejected a pending referral as invalid/archived, clear it so a later
+          // valid referral link can still be captured cleanly.
+          if (!payload.authenticated && referral && !payload.referrer) {
+            SessionService.clearPendingReferral();
+          }
           this.setData({
             authenticated: payload.authenticated,
             phoneMasked: payload.phone_masked || "",
@@ -146,7 +154,17 @@ Component({
             this.setData({
               noticeMessage: "AI 错题薄弱点诊断已完成，下滑查看错因分析与家庭陪伴建议。"
             });
+          } else if (diagnosis.status === "failed") {
+            this.setData({
+              noticeMessage: "",
+              errorMessage: diagnosis.error_message || "AI 诊断未能完成，请更换清晰照片重试。"
+            });
           }
+        },
+        onError: (error) => {
+          this.setData({
+            errorMessage: formatApiError(error, "获取诊断结果失败，请稍后刷新查看")
+          });
         },
         onTimeout: () => {
           this.setData({
@@ -182,14 +200,15 @@ Component({
         return;
       }
       const referral = this.buildReferralInput();
+      let shouldRefreshWorkspace = false;
       await getComponentAsyncController(this).run({
         getContextKey: () => this.contextKey(),
         onStart: () => this.setData({ authorizing: true, errorMessage: "", noticeMessage: "" }),
         task: () => SessionService.loginWithPhoneCode(phoneCode, referral),
         onSuccess: (session) => {
+          shouldRefreshWorkspace = true;
           if (session.user.active_role !== "guest") {
             wx.showToast({ title: `欢迎回来，已进入${session.user.active_role_label}`, icon: "none" });
-            this.triggerEvent("sessionchanged");
             return;
           }
           this.setData({
@@ -197,14 +216,17 @@ Component({
             phoneMasked: session.user.masked_phone,
             noticeMessage: "手机号授权成功！现在可以拍照上传孩子错题，立即免费体验 AI 薄弱点诊断。"
           });
-          this.triggerEvent("sessionchanged");
-          this.loadLanding();
         },
         onError: (error) => {
           this.setData({ errorMessage: formatApiError(error, "手机号授权失败，请稍后重试") });
         },
         onFinally: () => this.setData({ authorizing: false })
       });
+
+      // Notify parent workspace AFTER authorizing is reset to false so guestRefreshNonce triggers one clean loadLanding().
+      if (shouldRefreshWorkspace) {
+        this.triggerEvent("sessionchanged");
+      }
     },
 
     onUploadDiagnosisPhoto() {
@@ -259,7 +281,7 @@ Component({
                   diagnosis.status === "succeeded"
                     ? `AI 错题诊断完成！当前剩余免费体验 ${lead.remaining_quota}/${lead.diagnosis_quota_limit} 次。`
                     : diagnosis.status === "failed"
-                      ? diagnosis.error_message || "诊断未能完成，本次未扣减免费次数，请更换清晰照片重试。"
+                      ? diagnosis.error_message || "诊断未能完成，请更换清晰照片重试。"
                       : "错题照片已加密上传，AI 正在为您分析薄弱知识点与错因..."
               });
               if (diagnosis.status === "queued" || diagnosis.status === "processing") {
@@ -292,8 +314,9 @@ Component({
     onFocusTrialPassGuide() {
       this.setData({
         trialGuideHighlighted: true,
-        noticeMessage: "欢迎领取下方线下《试托体验卡》，带孩子到校区实地体验晚托习惯辅导与错题巩固。"
+        noticeMessage: "欢迎领取线下《试托体验卡》，带孩子到校区实地体验晚托习惯辅导与错题巩固。"
       });
+      wx.pageScrollTo({ selector: "#ge-trial-pass-card", duration: 300 });
     },
 
     onOpenStaffLogin() {

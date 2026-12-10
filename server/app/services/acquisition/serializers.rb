@@ -9,11 +9,8 @@ module Acquisition
 
       {
         referral_code: resolved[:referral_code],
-        parent_user_id: resolved[:parent_user].id,
-        student_id: resolved[:student].id,
         student_nickname: resolved[:student].nickname,
         relation_label: resolved[:relation_label],
-        campus_id: resolved[:campus]&.id,
         campus_name: resolved[:campus]&.name,
         referrer_display_name: resolved[:referrer_display_name],
         endorsement_label: resolved[:endorsement_label]
@@ -31,11 +28,8 @@ module Acquisition
 
       {
         referral_code: lead.referral_code.presence || (student ? ReferralResolver.encode(parent_user_id: lead.referrer_parent_user_id, student_id: student.id) : nil),
-        parent_user_id: lead.referrer_parent_user_id,
-        student_id: lead.referrer_student_id,
         student_nickname: nickname,
         relation_label: relation,
-        campus_id: campus&.id,
         campus_name: campus&.name,
         referrer_display_name: display_label,
         endorsement_label: "同班家长推荐 · #{display_label}邀您体验"
@@ -49,7 +43,14 @@ module Acquisition
       student = lead.referrer_student
       campus = lead.referrer_campus || student&.campus
       relation = lead.referrer_relation_label.presence || "家长"
-      parent_name = Display::Formatting.user_name(parent, fallback: "#{student&.nickname}#{relation}")
+      student_relation_label = student ? "#{student.nickname}#{relation}" : relation
+      parent_name = Display::Formatting.user_name(parent, fallback: student_relation_label)
+      display_label =
+        if student.nil? || parent_name == student_relation_label
+          parent_name
+        else
+          "#{parent_name}（#{student_relation_label}）"
+        end
 
       {
         parent_user_id: lead.referrer_parent_user_id,
@@ -59,7 +60,7 @@ module Acquisition
         student_nickname: student&.nickname,
         campus_id: campus&.id,
         campus_name: campus&.name,
-        display_label: student ? "#{parent_name}（#{student.nickname}#{relation}）" : parent_name
+        display_label: display_label
       }
     end
 

@@ -56,6 +56,7 @@ export const SessionService = {
   clear(): void {
     wx.removeStorageSync(TOKEN_STORAGE_KEY);
     wx.removeStorageSync(SESSION_STORAGE_KEY);
+    wx.removeStorageSync(PENDING_REFERRAL_KEY);
   },
 
   isAuthenticated(): boolean {
@@ -67,9 +68,42 @@ export const SessionService = {
     return session ? session.user.active_role : "guest";
   },
 
+  extractReferralFromQuery(
+    query?: Record<string, string | undefined> | null
+  ): ReferralAttributionInput | null {
+    if (!query) {
+      return null;
+    }
+    const rawRef = String(query.ref || query.referral_code || "").trim();
+    let rawScene = "";
+    if (query.scene) {
+      try {
+        rawScene = decodeURIComponent(String(query.scene)).trim();
+      } catch {
+        rawScene = String(query.scene).trim();
+      }
+    }
+    const refParentId = Number(query.referrer_parent_id || 0);
+    const refStudentId = Number(query.referrer_student_id || 0);
+
+    if (!rawRef && !rawScene && !(refParentId > 0 && refStudentId > 0)) {
+      return null;
+    }
+    return {
+      referral_code: rawRef || undefined,
+      scene: rawScene || undefined,
+      referrer_parent_id: refParentId > 0 ? refParentId : undefined,
+      referrer_student_id: refStudentId > 0 ? refStudentId : undefined
+    };
+  },
+
   getPendingReferral(): ReferralAttributionInput | null {
     const raw = wx.getStorageSync(PENDING_REFERRAL_KEY) as ReferralAttributionInput | "";
     return raw && typeof raw === "object" ? raw : null;
+  },
+
+  clearPendingReferral(): void {
+    wx.removeStorageSync(PENDING_REFERRAL_KEY);
   },
 
   // Locks the FIRST valid referral launch parameter locally until authenticated so
@@ -95,6 +129,8 @@ export const SessionService = {
     const referral = explicitReferral || this.getPendingReferral();
     const session = await ApiClient.loginWithWechatPhone(loginCode, phoneCode, referral);
     this.saveSession(session);
+    // Clear local pending referral once server has processed/locked attribution to prevent cross-account leakage.
+    this.clearPendingReferral();
     return session;
   },
 

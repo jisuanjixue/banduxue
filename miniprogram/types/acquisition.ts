@@ -9,11 +9,8 @@ export interface ReferralAttributionInput {
 
 export interface GuestReferrerBanner {
   referral_code: string | null;
-  parent_user_id: number;
-  student_id: number | null;
   student_nickname: string;
   relation_label: string;
-  campus_id: number | null;
   campus_name: string | null;
   referrer_display_name: string;
   endorsement_label: string;

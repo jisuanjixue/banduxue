@@ -3,6 +3,7 @@
 # valid bound-parent referral attribution so subsequent logins cannot overwrite it.
 class GuestLead < ApplicationRecord
   FREE_DIAGNOSIS_QUOTA = 2
+  MAX_TOTAL_DIAGNOSIS_ATTEMPTS = 5
 
   belongs_to :user, optional: true
   belongs_to :referrer_parent_user, class_name: "User", optional: true
@@ -29,8 +30,8 @@ class GuestLead < ApplicationRecord
     includes(
       :user,
       :referrer_parent_user,
-      :referrer_student,
       :referrer_campus,
+      referrer_student: :campus,
       guest_diagnoses: { media_asset: { file_attachment: :blob } }
     )
   }

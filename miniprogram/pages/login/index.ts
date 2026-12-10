@@ -14,7 +14,11 @@ Page({
     enableDevMockLogin: ENV_CONFIG.enableDevMockLogin
   },
 
-  onLoad() {
+  onLoad(options?: Record<string, string | undefined>) {
+    const referral = SessionService.extractReferralFromQuery(options);
+    if (referral) {
+      SessionService.captureReferralIfAbsent(referral);
+    }
     if (SessionService.isAuthenticated()) {
       wx.reLaunch({ url: "/pages/workspace/index" });
     }

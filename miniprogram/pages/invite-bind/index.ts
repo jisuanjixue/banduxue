@@ -110,6 +110,8 @@ Page({
   async loginAndAccept(phoneCode: string, relation: string) {
     this.setData({ submitting: true, errorMessage: "" });
     try {
+      // 受邀家庭成员绑定流程不属于老带新潜客转介绍，登录前清空可能残留的推荐归因
+      SessionService.clearPendingReferral();
       await SessionService.loginWithPhoneCode(phoneCode);
       this.setData({ isAuthenticated: true });
       await this.acceptInvitation(relation);

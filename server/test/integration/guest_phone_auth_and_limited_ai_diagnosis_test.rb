@@ -16,6 +16,11 @@ class GuestPhoneAuthAndLimitedAiDiagnosisTest < ActionDispatch::IntegrationTest
     assert_equal 2, json_body["remaining_quota"]
     assert_equal "同班家长推荐 · 乐乐妈妈邀您体验", json_body.dig("referrer", "endorsement_label")
     assert_equal "乐乐", json_body.dig("referrer", "student_nickname")
+    assert_equal ref_code, json_body.dig("referrer", "referral_code")
+    # Public/guest banner MUST NOT leak internal DB IDs, legal name, or full school class
+    assert_nil json_body.dig("referrer", "parent_user_id")
+    assert_nil json_body.dig("referrer", "student_id")
+    assert_nil json_body.dig("referrer", "campus_id")
     assert_nil json_body.dig("referrer", "student_full_name")
     assert_nil json_body.dig("referrer", "school_class_name")
 
@@ -45,7 +50,7 @@ class GuestPhoneAuthAndLimitedAiDiagnosisTest < ActionDispatch::IntegrationTest
     assert_equal 2, json_body["remaining_quota"]
     assert_equal 0, json_body["used_count"]
     assert_equal false, json_body["quota_exhausted"]
-    assert_equal fixture[:mom].id, json_body.dig("referrer", "parent_user_id")
+    assert_equal ref_code, json_body.dig("referrer", "referral_code")
     assert_equal "同班家长推荐 · 乐乐妈妈邀您体验", json_body.dig("referrer", "endorsement_label")
 
     # 4) First free AI diagnosis succeeds, stores private photo, returns weak points/cause/guidance, remaining 1/2
@@ -96,8 +101,17 @@ class GuestPhoneAuthAndLimitedAiDiagnosisTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal 1, json_body["used_count"]
     assert_equal 1, json_body["remaining_quota"]
-    assert_equal fixture[:mom].id, json_body.dig("referrer", "parent_user_id")
+    assert_equal ref_code, json_body.dig("referrer", "referral_code")
     assert_equal "乐乐", json_body.dig("referrer", "student_nickname")
+
+    # Guest index & own show endpoints return 200 OK
+    get "/api/v1/guest/diagnoses", headers: auth_headers(device2_token)
+    assert_response :ok
+    assert_equal 1, json_body["diagnoses"].size
+
+    get "/api/v1/guest/diagnoses/#{diag1['id']}", headers: auth_headers(device2_token)
+    assert_response :ok
+    assert_equal diag1["id"], json_body.dig("diagnosis", "id")
 
     # 6) Second free AI diagnosis succeeds -> remaining 0/2
     post "/api/v1/guest/diagnoses",
@@ -145,8 +159,17 @@ class GuestPhoneAuthAndLimitedAiDiagnosisTest < ActionDispatch::IntegrationTest
     assert lead_row["last_diagnosed_at"].present?
     assert_equal "老家长推荐", lead_row["referral_source_label"]
     assert_equal "乐乐妈妈", lead_row.dig("referrer", "parent_name")
+    assert_equal "乐乐妈妈", lead_row.dig("referrer", "display_label")
     assert_equal "乐乐", lead_row.dig("referrer", "student_nickname")
     assert_equal 2, lead_row["recent_diagnoses"].size
+
+    # Manager filters: referral_type=referred and diagnosed_only=true
+    get "/api/v1/manager/guest_leads",
+      params: { referral_type: "referred", diagnosed_only: "true" },
+      headers: auth_headers(fixture[:manager_token])
+    assert_response :ok
+    assert_equal 1, json_body["guest_leads"].size
+    assert_equal "13911112222", json_body.dig("guest_leads", 0, "phone_number")
   end
 
   test "enforces content moderation, AI timeout quota refund, organic direct visits, and strict role/privacy isolation" do
@@ -183,7 +206,19 @@ class GuestPhoneAuthAndLimitedAiDiagnosisTest < ActionDispatch::IntegrationTest
     assert_equal 0, json_body.dig("lead", "diagnosis_used_count")
     assert_equal 2, json_body.dig("lead", "remaining_quota")
 
-    # 4) Unsafe AI text output is blocked by ContentModerationGuard and never leaks unsafe text
+    # 4) Malformed/empty AI JSON preserves user-friendly InvalidResponseError message & refunds quota
+    AiGateway.adapter.reset_simulations!
+    AiGateway.adapter.stub_response(:analyze_study_images, { mistake_summary: "", cause_analysis: "" })
+    post "/api/v1/guest/diagnoses",
+      params: { file: uploaded_png("guest_blurry.png"), child_grade: 2 },
+      headers: auth_headers(organic_token)
+    assert_response :created
+    assert_equal "failed", json_body.dig("diagnosis", "status")
+    assert_equal "ai_error", json_body.dig("diagnosis", "error_code")
+    assert_includes json_body.dig("diagnosis", "error_message"), "未能识别出清晰的错题薄弱点"
+    assert_equal 0, json_body.dig("lead", "diagnosis_used_count")
+
+    # 5) Unsafe AI text output is blocked by ContentModerationGuard and does NOT refund quota (anti-abuse)
     AiGateway.adapter.reset_simulations!
     post "/api/v1/guest/diagnoses",
       params: { file: uploaded_png("risky_text_output.png"), child_grade: 2 },
@@ -192,8 +227,9 @@ class GuestPhoneAuthAndLimitedAiDiagnosisTest < ActionDispatch::IntegrationTest
     assert_equal "failed", json_body.dig("diagnosis", "status")
     assert_equal "content_safety", json_body.dig("diagnosis", "error_code")
     assert_nil json_body.dig("diagnosis", "mistake_summary")
+    assert_equal 1, json_body.dig("lead", "diagnosis_used_count")
 
-    # 5) Valid diagnosis succeeds & media privacy strictly blocks other guests/tutors/parents
+    # 6) Valid diagnosis succeeds -> uses 2nd quota slot; media privacy blocks other guests/tutors/parents
     post "/api/v1/guest/diagnoses",
       params: { file: uploaded_png("guest_clean.png"), child_grade: 2 },
       headers: auth_headers(organic_token)
@@ -201,7 +237,25 @@ class GuestPhoneAuthAndLimitedAiDiagnosisTest < ActionDispatch::IntegrationTest
     diag_id = json_body.dig("diagnosis", "id")
     media_asset_id = json_body.dig("diagnosis", "source_photo", "media_asset_id")
     assert_equal "succeeded", json_body.dig("diagnosis", "status")
-    assert_equal 1, json_body.dig("lead", "diagnosis_used_count")
+    assert_equal 2, json_body.dig("lead", "diagnosis_used_count")
+
+    # Non-guest roles (e.g., Tutor / Parent) are forbidden from /api/v1/guest/diagnoses
+    get "/api/v1/guest/diagnoses", headers: auth_headers(fixture[:tutor_token])
+    assert_response :forbidden
+
+    # Scene param & explicit referrer_parent_id+referrer_student_id resolve validly; archived student ignored
+    get "/api/v1/guest/landing", params: { scene: "rp#{fixture[:mom].id}s#{fixture[:stu_lele].id}" }
+    assert_response :ok
+    assert_equal "同班家长推荐 · 乐乐妈妈邀您体验", json_body.dig("referrer", "endorsement_label")
+
+    get "/api/v1/guest/landing", params: { referrer_parent_id: fixture[:mom].id, referrer_student_id: fixture[:stu_lele].id }
+    assert_response :ok
+    assert_equal "乐乐", json_body.dig("referrer", "student_nickname")
+
+    fixture[:stu_duoduo].update!(lifecycle_status: Student::ARCHIVED, archived_at: Time.current)
+    get "/api/v1/guest/landing", params: { ref: "rp#{fixture[:other_mom].id}s#{fixture[:stu_duoduo].id}" }
+    assert_response :ok
+    assert_nil json_body["referrer"]
 
     # Guest can sign own diagnosis photo, Manager can sign it, Tutor & another Guest CANNOT
     get "/api/v1/media_assets/#{media_asset_id}/signed_url", headers: auth_headers(organic_token)

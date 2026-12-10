@@ -34,9 +34,20 @@ App<BanduxueAppOption>({
       this.globalData.capsuleRightOffset = 96;
     }
 
-    const launchingInvitePage = options?.path === "pages/invite-bind/index";
-    if (!launchingInvitePage && !SessionService.isAuthenticated()) {
-      wx.reLaunch({ url: "/pages/login/index" });
+    const referral = SessionService.extractReferralFromQuery(options?.query);
+    if (referral) {
+      SessionService.captureReferralIfAbsent(referral);
+    }
+
+    // Default entry `pages/workspace/index` renders the Variant A Guest Experience Page directly
+    // for unauthenticated external visitors, and `pages/invite-bind/index` handles family invites.
+    const launchPath = options?.path || "pages/workspace/index";
+    const allowsUnauthenticatedEntry =
+      launchPath === "pages/workspace/index" ||
+      launchPath === "pages/invite-bind/index" ||
+      launchPath === "pages/login/index";
+    if (!allowsUnauthenticatedEntry && !SessionService.isAuthenticated()) {
+      wx.reLaunch({ url: "/pages/workspace/index" });
     }
   }
 });

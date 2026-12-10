@@ -51,21 +51,13 @@ Page({
     const tab = (options?.tab || "").trim();
     const studentId = Number(options?.student_id || 0);
     const dateStr = (options?.date || "").trim();
-    const rawRef = (options?.ref || options?.referral_code || "").trim();
-    const rawScene = options?.scene ? decodeURIComponent(options.scene).trim() : "";
-    const refParentId = Number(options?.referrer_parent_id || 0);
-    const refStudentId = Number(options?.referrer_student_id || 0);
+    const referral = SessionService.extractReferralFromQuery(options);
 
-    if (rawRef || rawScene || (refParentId > 0 && refStudentId > 0)) {
-      SessionService.captureReferralIfAbsent({
-        referral_code: rawRef || undefined,
-        scene: rawScene || undefined,
-        referrer_parent_id: refParentId > 0 ? refParentId : undefined,
-        referrer_student_id: refStudentId > 0 ? refStudentId : undefined
-      });
+    if (referral) {
+      SessionService.captureReferralIfAbsent(referral);
       this.setData({
-        guestReferralCode: rawRef,
-        guestReferralScene: rawScene
+        guestReferralCode: referral.referral_code || "",
+        guestReferralScene: referral.scene || ""
       });
     }
 

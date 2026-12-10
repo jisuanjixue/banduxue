@@ -116,6 +116,26 @@
     </view>
   </view>
 
+  <!-- 配额归零时紧贴主卡下方直接衔接线下《试托体验卡》领取引导，避免被长诊断卡片遮挡 -->
+  <view
+    wx:if="{{quotaExhausted}}"
+    id="ge-trial-pass-card"
+    class="card ge-trial-card {{trialGuideHighlighted ? 'ge-trial-card-active' : ''}}"
+  >
+    <view class="card-header">
+      <view>
+        <text class="card-title">线下《试托体验卡》预约通道</text>
+        <text class="card-sub">
+          {{referrer ? '已为您自动锁定 ' + referrer.referrer_display_name + ' 的老家长推荐权益' : '实地体验晚托作业陪伴、错题整理与每日学情反馈'}}
+        </text>
+      </view>
+      <text class="tag tag-amber">到店体验</text>
+    </view>
+    <text class="ge-trial-copy">
+      您的授权手机号与诊断关注点已同步至校区店长工作台，到店即可领取电子《试托体验卡》实地体验晚托作业辅导与习惯养成服务。
+    </text>
+  </view>
+
   <!-- AI 诊断结果卡片流 -->
   <view wx:for="{{diagnoses}}" wx:key="id" class="card ge-result-card">
     <view class="card-header">
@@ -183,8 +203,12 @@
     </block>
   </view>
 
-  <!-- 底部衔接区：线下《试托体验卡》领取引导（工单 16 将直接挂载在线领卡表单） -->
-  <view class="card ge-trial-card {{trialGuideHighlighted ? 'ge-trial-card-active' : ''}}">
+  <!-- 配额未耗尽时位于诊断结果下方衔接的线下《试托体验卡》预约引导 -->
+  <view
+    wx:if="{{!quotaExhausted}}"
+    id="ge-trial-pass-card"
+    class="card ge-trial-card {{trialGuideHighlighted ? 'ge-trial-card-active' : ''}}"
+  >
     <view class="card-header">
       <view>
         <text class="card-title">线下《试托体验卡》预约通道</text>
@@ -195,7 +219,7 @@
       <text class="tag tag-amber">到店体验</text>
     </view>
     <text class="ge-trial-copy">
-      {{authenticated ? '您的授权手机号与诊断关注点已同步至校区店长工作台；完整电子《试托体验卡》一键领卡与到店核销将在下一阶段直接开启。' : '授权手机号体验免费 AI 诊断后，即可直接预约领取线下《试托体验卡》。'}}
+      {{authenticated ? '您的授权手机号与诊断关注点已同步至校区店长工作台，随时欢迎预约到店实地体验晚托作业辅导与错题整理。' : '授权手机号体验免费 AI 诊断后，即可直接预约领取线下《试托体验卡》。'}}
     </text>
   </view>
 

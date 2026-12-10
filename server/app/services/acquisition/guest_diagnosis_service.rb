@@ -15,13 +15,7 @@ module Acquisition
         )
 
         if user.present?
-          lead = record_guest_authorization!(
-            user: user,
-            referral_code: referral_code,
-            scene: scene,
-            referrer_parent_id: referrer_parent_id,
-            referrer_student_id: referrer_student_id
-          )
+          lead = upsert_lead_record!(user: user, resolved_ref: incoming_ref)
           reloaded_lead = GuestLead.with_associations.find(lead.id)
           diagnoses = reloaded_lead.guest_diagnoses.sort_by { |d| [ d.created_at || Time.at(0), d.id ] }.reverse
 
@@ -78,10 +72,11 @@ module Acquisition
 
       def guest_show(user:, diagnosis_id:)
         lead = record_guest_authorization!(user: user)
-        diagnosis = lead.guest_diagnoses.with_associations.find(diagnosis_id)
+        reloaded_lead = GuestLead.with_associations.find(lead.id)
+        diagnosis = reloaded_lead.guest_diagnoses.with_associations.find(diagnosis_id)
 
         {
-          lead: Acquisition::Serializers.guest_lead_for_guest(lead.reload),
+          lead: Acquisition::Serializers.guest_lead_for_guest(reloaded_lead),
           diagnosis: Acquisition::Serializers.guest_diagnosis(diagnosis)
         }
       end
@@ -104,8 +99,8 @@ module Acquisition
           referrer_student_id: referrer_student_id
         )
 
-        # Fast-fail BEFORE image moderation or AI gateway calls when free quota is already exhausted.
-        raise_quota_exhausted!(lead) if lead.quota_exhausted?
+        # Fast-fail BEFORE image moderation or AI gateway calls when free quota or total attempts are exhausted.
+        ensure_diagnosis_quota_available!(lead)
 
         if uploaded_file.blank?
           raise DomainError.new(code: "missing_file", message: "请先拍摄或上传包含孩子错题/试卷的清晰照片")
@@ -127,7 +122,7 @@ module Acquisition
         begin
           ActiveRecord::Base.transaction do
             locked_lead = GuestLead.lock.find(lead.id)
-            raise_quota_exhausted!(locked_lead) if locked_lead.quota_exhausted?
+            ensure_diagnosis_quota_available!(locked_lead)
 
             locked_lead.update!(diagnosis_used_count: locked_lead.diagnosis_used_count + 1)
             diagnosis = locked_lead.guest_diagnoses.create!(
@@ -141,8 +136,8 @@ module Acquisition
               child_grade: parsed_grade
             )
           end
-        rescue DomainError
-          # Clean up orphaned private MediaAsset if a concurrent device exhausted the quota mid-upload.
+        rescue StandardError
+          # Clean up orphaned private MediaAsset on any failure before diagnosis commit.
           asset.destroy if asset.persisted? && !GuestDiagnosis.exists?(media_asset_id: asset.id)
           raise
         end
@@ -328,6 +323,12 @@ module Acquisition
         updates[:first_referred_at] = now
       end
 
+      def ensure_diagnosis_quota_available!(lead)
+        if lead.quota_exhausted? || lead.guest_diagnoses.count >= GuestLead::MAX_TOTAL_DIAGNOSIS_ATTEMPTS
+          raise_quota_exhausted!(lead)
+        end
+      end
+
       def raise_quota_exhausted!(lead)
         raise DomainError.new(
           code: "guest_diagnosis_quota_exhausted",
@@ -375,7 +376,7 @@ module Acquisition
         raw_subject = hash[:subject].to_s.strip
         subject = MistakeRecord::SUBJECTS.include?(raw_subject) ? raw_subject : "数学"
 
-        est_grade = hash[:estimated_grade].to_i
+        est_grade = hash[:estimated_grade].to_s.to_i
         child_grade = fallback_grade || (est_grade.between?(1, 6) ? est_grade : nil)
 
         points = Array(hash[:weak_knowledge_points])
@@ -400,9 +401,15 @@ module Acquisition
         when :timeout
           [ "ai_timeout", "AI 诊断响应超过 #{AiGateway.timeout_seconds} 秒超时，本次未扣减免费配额，请重新拍照或稍后再试。", true ]
         when :content_safety
-          [ "content_safety", "#{error.message}，请更换清晰规范的作业错题照片重试。", true ]
+          [ "content_safety", "#{error.message}，请更换清晰规范的作业错题照片重试。", false ]
         else
-          [ "ai_error", "AI 错题诊断服务暂时繁忙，本次未扣减免费配额，请稍后重试。", true ]
+          msg =
+            if error.is_a?(AiGateway::InvalidResponseError) && error.message.present?
+              "#{error.message}，本次未扣减免费配额。"
+            else
+              "AI 错题诊断服务暂时繁忙，本次未扣减免费配额，请稍后重试。"
+            end
+          [ "ai_error", msg, true ]
         end
       end
 

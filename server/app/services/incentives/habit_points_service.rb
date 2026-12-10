@@ -20,9 +20,9 @@ module Incentives
 
       # Called atomically INSIDE DailyReports::Publishing.confirm_send!'s locked transaction.
       # Guarantees idempotency per DailyReport via both explicit check and partial unique DB index.
-      def award_for_daily_report!(student:, daily_report:, rule_ids:, actor:)
-        rules = normalize_and_validate_rules!(campus: student.campus, raw_ids: rule_ids)
-        if rules.empty?
+      def award_for_daily_report!(student:, daily_report:, actor:, rule_ids: nil, rules: nil)
+        resolved_rules = rules.nil? ? normalize_and_validate_rules!(campus: student.campus, raw_ids: rule_ids) : Array(rules)
+        if resolved_rules.empty?
           return {
             awarded_points: 0,
             balance_after: student.habit_points_balance,
@@ -44,7 +44,7 @@ module Incentives
           }
         end
 
-        total_delta = rules.sum(&:points)
+        total_delta = resolved_rules.sum(&:points)
         new_balance = student.habit_points_balance + total_delta
         new_total_earned = student.habit_points_total_earned + total_delta
 
@@ -53,10 +53,10 @@ module Incentives
           habit_points_total_earned: new_total_earned
         )
 
-        rules_snapshot = rules.map do |r|
+        rules_snapshot = resolved_rules.map do |r|
           { rule_id: r.id, label: r.label, points: r.points }
         end
-        labels_text = rules.map { |r| "#{r.label}+#{r.points}" }.join("、")
+        labels_text = resolved_rules.map { |r| "#{r.label}+#{r.points}" }.join("、")
         title = "每日学情日报达标（#{labels_text}）".slice(0, 140)
 
         ledger = HabitPointLedger.create!(
@@ -91,7 +91,7 @@ module Incentives
       end
 
       def staff_summary(access:, student_id:)
-        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
+        student = access.load_staff_student!(student_id)
         build_summary_payload(student: student, include_readonly_notice: false)
       end
 
@@ -101,7 +101,7 @@ module Incentives
       end
 
       def redeem_offline!(access:, actor:, student_id:, points:, reward_name:)
-        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
+        student = access.load_staff_student!(student_id)
         if student.effective_lifecycle_status(today: Date.current) == Student::ARCHIVED
           raise DomainError.new(
             code: "student_archived",
@@ -109,7 +109,11 @@ module Incentives
           )
         end
 
-        deduct_points = parse_positive_integer!(points)
+        deduct_points = Incentives::CampusConfigManager.parse_positive_integer!(
+          points,
+          code: "invalid_redeem_points",
+          message: "核销扣减分值须为大于 0 的整数"
+        )
         cleaned_reward = reward_name.to_s.strip
         if cleaned_reward.empty? || cleaned_reward.length > 80
           raise DomainError.new(
@@ -155,7 +159,7 @@ module Incentives
       private
 
       def build_summary_payload(student:, include_readonly_notice:)
-        ledgers = student.habit_point_ledgers.with_associations.recent_first.limit(50)
+        ledgers = student.habit_point_ledgers.with_associations.recent_first
         payload = {
           student: Students::Serializer.brief(student, today: Date.current, include_contact_phone: true),
           balance: student.habit_points_balance,
@@ -167,15 +171,6 @@ module Incentives
           payload[:readonly_expired_notice] = Incentives::Serializers.expired_readonly_notice(student)
         end
         payload
-      end
-
-      def parse_positive_integer!(raw)
-        parsed = raw.is_a?(Integer) ? raw : Integer(raw.to_s.strip, 10)
-        raise DomainError.new(code: "invalid_redeem_points", message: "核销扣减分值须为大于 0 的整数") unless parsed.positive?
-
-        parsed
-      rescue ArgumentError, TypeError
-        raise DomainError.new(code: "invalid_redeem_points", message: "核销扣减分值须为大于 0 的整数")
       end
 
       def unlock_eligible_badges!(student:, ledger:)

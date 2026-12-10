@@ -192,7 +192,7 @@ Component({
         ) {
           return;
         }
-        this.applyWorkspace(payload);
+        this.applyWorkspace(payload, { initialLoad: true });
         if (payload.daily_report.status === "ai_generating" || this.hasInFlightMistakeExtraction(payload)) {
           this.schedulePollIfGenerating(payload.daily_report.status);
         }
@@ -210,14 +210,20 @@ Component({
       }
     },
 
-    applyWorkspace(payload: StaffDailyReportPayload, options: { preserveDraftText?: boolean } = {}) {
+    applyWorkspace(
+      payload: StaffDailyReportPayload,
+      options: { preserveDraftText?: boolean; initialLoad?: boolean } = {}
+    ) {
       const rep = payload.daily_report;
       const nonInCare = payload.student.lifecycle_status !== "in_care";
       const isReadonly = rep.status === "sent" || nonInCare;
       const rules = payload.available_habit_rules || [];
-      const currentSelectedIds = options.preserveDraftText
-        ? this.data.selectedHabitRuleIds
-        : rep.selected_habit_rule_ids || [];
+      // Preserve in-drawer habit tag selections across AI generation, template apply, and polling
+      // unless this is the initial load or the report has transitioned to sent.
+      const useServerSelection = Boolean(options.initialLoad) || rep.status === "sent";
+      const currentSelectedIds = useServerSelection
+        ? rep.selected_habit_rule_ids || []
+        : this.data.selectedHabitRuleIds;
       const selectedSet = new Set(currentSelectedIds);
       const habitRulesView = rules.map((r) => ({
         ...r,
@@ -508,7 +514,7 @@ Component({
           ai_advice: advice,
           habit_rule_ids: this.data.selectedHabitRuleIds
         });
-        this.applyWorkspace(payload);
+        this.applyWorkspace(payload, { initialLoad: true });
         const award = payload.habit_award;
         const badgeNames = (award?.newly_unlocked_badges || []).map((b) => `“${b.name}”`).join("、");
         let notice = "已人工确认发送！微信服务号模板消息已异步推往全体已绑定家长。";

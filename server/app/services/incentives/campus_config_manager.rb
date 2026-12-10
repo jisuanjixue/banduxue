@@ -117,8 +117,6 @@ module Incentives
         { deleted_id: badge.id }
       end
 
-      private
-
       def parse_positive_integer!(raw, code:, message:)
         parsed = raw.is_a?(Integer) ? raw : Integer(raw.to_s.strip, 10)
         raise DomainError.new(code: code, message: message) unless parsed.positive?
@@ -127,6 +125,8 @@ module Incentives
       rescue ArgumentError, TypeError
         raise DomainError.new(code: code, message: message)
       end
+
+      private
 
       def cast_bool(val)
         ActiveModel::Type::Boolean.new.cast(val) == true

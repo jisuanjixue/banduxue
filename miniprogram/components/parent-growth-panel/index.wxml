@@ -43,7 +43,7 @@
       <view wx:if="{{badges.length > 0}}" class="pg-badge-grid">
         <view
           wx:for="{{badges}}"
-          wx:key="name"
+          wx:key="key"
           class="pg-badge-card {{item.unlocked ? 'pg-badge-unlocked' : 'pg-badge-locked'}}"
         >
           <view class="pg-badge-top">
@@ -56,7 +56,7 @@
               <text class="pg-badge-name">{{item.name}}</text>
             </view>
             <text class="tag {{item.unlocked ? 'tag-green' : 'tag-gray'}} num">
-              {{item.unlocked ? '已点亮' : '差' + item.remaining_points + '分'}}
+              {{item.unlocked ? '已点亮' : (item.remaining_points > 0 ? '差' + item.remaining_points + '分' : '待下次加分点亮')}}
             </text>
           </view>
           <text class="pg-badge-desc num">

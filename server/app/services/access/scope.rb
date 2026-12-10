@@ -238,6 +238,12 @@ module Access
       end
     end
 
+    def load_staff_student!(student_id, message: "辅导老师仅可为所属校区学员执行该操作")
+      student = Student.includes(:campus, :school_class, :care_group).find(student_id)
+      authorize_staff_student!(student, message: message)
+      student
+    end
+
     def authorize_parent_student_binding!(student_id)
       unless parent? && user.present?
         raise Access::DeniedError.new(

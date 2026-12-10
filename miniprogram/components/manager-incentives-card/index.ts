@@ -36,6 +36,10 @@ Component({
     badgeIconKey: "award" as IconName,
     badgePoints: "50",
     badgeDesc: "",
+    ruleLabelError: "",
+    rulePointsError: "",
+    badgeNameError: "",
+    badgePointsError: "",
     fieldError: ""
   },
 
@@ -96,6 +100,8 @@ Component({
         editingId: 0,
         ruleLabel: "",
         rulePoints: "3",
+        ruleLabelError: "",
+        rulePointsError: "",
         fieldError: ""
       });
     },
@@ -111,6 +117,8 @@ Component({
         editingId: item.id,
         ruleLabel: item.label,
         rulePoints: String(item.points),
+        ruleLabelError: "",
+        rulePointsError: "",
         fieldError: ""
       });
     },
@@ -159,6 +167,8 @@ Component({
         badgeIconKey: "award",
         badgePoints: "50",
         badgeDesc: "",
+        badgeNameError: "",
+        badgePointsError: "",
         fieldError: ""
       });
     },
@@ -176,6 +186,8 @@ Component({
         badgeIconKey: item.icon_key,
         badgePoints: String(item.required_total_points),
         badgeDesc: item.description,
+        badgeNameError: "",
+        badgePointsError: "",
         fieldError: ""
       });
     },
@@ -221,7 +233,12 @@ Component({
       if (!field) {
         return;
       }
-      this.setData({ [field]: event.detail?.value || "", fieldError: "" });
+      const patch: Record<string, unknown> = { [field]: event.detail?.value || "", fieldError: "" };
+      if (field === "ruleLabel") patch.ruleLabelError = "";
+      if (field === "rulePoints") patch.rulePointsError = "";
+      if (field === "badgeName") patch.badgeNameError = "";
+      if (field === "badgePoints") patch.badgePointsError = "";
+      this.setData(patch);
     },
 
     onPickBadgeIcon(event: WechatMiniprogram.BaseEvent) {
@@ -237,16 +254,17 @@ Component({
       if (this.data.modalType === "rule") {
         const label = this.data.ruleLabel.trim();
         const points = Number(this.data.rulePoints.trim());
-        if (!label) {
-          this.setData({ fieldError: "请填写习惯积分快捷标签名称" });
-          return;
-        }
-        if (!Number.isInteger(points) || points < 1 || points > 100) {
-          this.setData({ fieldError: "单次分值须为 1 至 100 的整数" });
+        const ruleLabelError = label ? "" : "请填写习惯积分快捷标签名称";
+        const rulePointsError =
+          Number.isInteger(points) && points >= 1 && points <= 100
+            ? ""
+            : "单次分值须为 1 至 100 的整数";
+        if (ruleLabelError || rulePointsError) {
+          this.setData({ ruleLabelError, rulePointsError, fieldError: "" });
           return;
         }
 
-        this.setData({ busy: true, fieldError: "" });
+        this.setData({ busy: true, ruleLabelError: "", rulePointsError: "", fieldError: "" });
         try {
           if (this.data.editingId > 0) {
             await ApiClient.updateCampusHabitRule(this.properties.campusId, this.data.editingId, {
@@ -267,16 +285,17 @@ Component({
         const name = this.data.badgeName.trim();
         const requiredPoints = Number(this.data.badgePoints.trim());
         const description = this.data.badgeDesc.trim();
-        if (!name) {
-          this.setData({ fieldError: "请填写荣誉勋章名称" });
-          return;
-        }
-        if (!Number.isInteger(requiredPoints) || requiredPoints < 1) {
-          this.setData({ fieldError: "解锁所需累计正积分须为大于 0 的整数" });
+        const badgeNameError = name ? "" : "请填写荣誉勋章名称";
+        const badgePointsError =
+          Number.isInteger(requiredPoints) && requiredPoints >= 1
+            ? ""
+            : "解锁所需累计正积分须为大于 0 的整数";
+        if (badgeNameError || badgePointsError) {
+          this.setData({ badgeNameError, badgePointsError, fieldError: "" });
           return;
         }
 
-        this.setData({ busy: true, fieldError: "" });
+        this.setData({ busy: true, badgeNameError: "", badgePointsError: "", fieldError: "" });
         try {
           if (this.data.editingId > 0) {
             await ApiClient.updateCampusHonorBadge(this.properties.campusId, this.data.editingId, {

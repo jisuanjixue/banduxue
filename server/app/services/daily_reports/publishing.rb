@@ -355,7 +355,7 @@ module DailyReports
           habit_award = Incentives::HabitPointsService.award_for_daily_report!(
             student: student,
             daily_report: report,
-            rule_ids: validated_rules.map(&:id),
+            rules: validated_rules,
             actor: actor
           )
         end

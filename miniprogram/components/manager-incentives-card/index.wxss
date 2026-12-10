@@ -159,3 +159,11 @@
 .mi-save-btn {
   margin-top: 22rpx;
 }
+
+.mi-field-error {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--coral-ink);
+}

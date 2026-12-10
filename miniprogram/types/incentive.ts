@@ -44,6 +44,7 @@ export interface HabitAwardResult {
 }
 
 export interface BadgeWallItem {
+  key: string;
   honor_badge_id: number | null;
   student_badge_id: number | null;
   name: string;

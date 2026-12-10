@@ -57,6 +57,7 @@ module Incentives
         unlocked = unlocked_record.present?
         remaining = unlocked ? 0 : [ badge.required_total_points - total_earned, 0 ].max
         {
+          key: "badge-#{badge.id}",
           honor_badge_id: badge.id,
           student_badge_id: unlocked_record&.id,
           name: badge.name,
@@ -75,6 +76,7 @@ module Incentives
         next if sb.honor_badge_id.present? && active_ids.include?(sb.honor_badge_id)
 
         items << {
+          key: "unlocked-#{sb.id}",
           honor_badge_id: sb.honor_badge_id,
           student_badge_id: sb.id,
           name: sb.badge_name_snapshot,

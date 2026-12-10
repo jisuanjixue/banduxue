@@ -126,7 +126,7 @@ class HabitPointsBadgesAndRedemptionTest < ActionDispatch::IntegrationTest
         report_date: today,
         ai_highlight: "今日专注完成作业，字迹工整！",
         ai_detail: "数学竖式全对，语文听写一次过关。",
-        ai_advice: "回家多鼓励孩子自主整理书包。",
+        ai_advice: "回家多鼓励学员自主整理书包。",
         habit_rule_ids: [ r1.id, r2.id ]
       },
       headers: auth_headers(fixture[:tutor_a_token]),

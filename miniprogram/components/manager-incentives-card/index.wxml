@@ -160,6 +160,7 @@
             placeholder="例如：高效按时完成作业"
             bindinput="onFieldInput"
           />
+          <text wx:if="{{ruleLabelError}}" class="mi-field-error">{{ruleLabelError}}</text>
 
           <text class="field-label mi-gap">单次加分分值（1–100）</text>
           <input
@@ -171,6 +172,7 @@
             placeholder="例如：5"
             bindinput="onFieldInput"
           />
+          <text wx:if="{{rulePointsError}}" class="mi-field-error">{{rulePointsError}}</text>
         </block>
 
         <block wx:else>
@@ -183,6 +185,7 @@
             placeholder="例如：高效专注小达人"
             bindinput="onFieldInput"
           />
+          <text wx:if="{{badgeNameError}}" class="mi-field-error">{{badgeNameError}}</text>
 
           <text class="field-label mi-gap">勋章图标标识</text>
           <view class="mi-icon-grid">
@@ -209,6 +212,7 @@
             placeholder="例如：50"
             bindinput="onFieldInput"
           />
+          <text wx:if="{{badgePointsError}}" class="mi-field-error">{{badgePointsError}}</text>
 
           <text class="field-label mi-gap">勋章说明（选填）</text>
           <input

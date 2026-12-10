@@ -33,7 +33,7 @@ module DailyReports
         ai_fallback_message: report&.ai_fallback_message,
         used_standard_template: report&.used_standard_template || false,
         homework_summary_snapshot: report&.homework_summary_snapshot || {},
-        photos: report ? report.daily_report_photos.map { |p| photo(p) } : [],
+        photos: report ? report.daily_report_photos.map { |p| photo(p, include_extraction: true) } : [],
         max_photos: DailyReport::MAX_PHOTOS,
         sent_by_name: Display::Formatting.user_name(report&.sent_by_user, fallback: "辅导老师"),
         sent_at: report&.sent_at&.iso8601
@@ -115,10 +115,10 @@ module DailyReports
       }
     end
 
-    def photo(photo_record)
+    def photo(photo_record, include_extraction: false)
       asset = photo_record.media_asset
       signed = asset&.file&.attached? ? asset.issue_signed_url : nil
-      {
+      payload = {
         id: photo_record.id,
         media_asset_id: photo_record.media_asset_id,
         is_handwriting_sample: photo_record.is_handwriting_sample,
@@ -129,6 +129,10 @@ module DailyReports
         expires_in_seconds: signed&.dig(:expires_in_seconds),
         expires_at: signed&.dig(:expires_at)
       }
+      if include_extraction
+        payload[:mistake_extraction] = Mistakes::Serializers.extraction(photo_record.mistake_extraction, include_photo: false)
+      end
+      payload
     end
 
     def student_brief(student)

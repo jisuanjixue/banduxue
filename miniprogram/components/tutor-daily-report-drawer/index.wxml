@@ -128,6 +128,12 @@
                     <text>含错题</text>
                   </view>
                 </view>
+                <text
+                  wx:if="{{item.contains_mistake && item.mistake_extraction}}"
+                  class="card-sub num"
+                >
+                  {{item.mistake_extraction.status === 'succeeded' ? 'AI 已自动切分入库 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.can_retry ? '错题识题未完成，可在“错题巩固”重试或手动补录' : '后台 AI 正在自动切分错题...')}}
+                </text>
                 <view
                   wx:if="{{!isReadonly}}"
                   class="photo-remove-btn"

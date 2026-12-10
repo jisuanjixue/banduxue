@@ -1,0 +1,357 @@
+<!-- Variant A 老师端 Tab 3：错题巩固（AI 一图多错题切分、重试/手动补录、编辑与三态流转） -->
+<view class="tm-shell">
+  <!-- 顶部在托学员横向切换胶囊栏 -->
+  <view wx:if="{{students.length > 0}}" class="card tm-student-bar-card">
+    <text class="field-label">选择学员查看或采集个人错题本</text>
+    <scroll-view class="tm-student-scroll" scroll-x="true">
+      <view class="tm-student-track">
+        <view
+          wx:for="{{students}}"
+          wx:key="id"
+          class="tm-student-pill {{selectedStudentId === item.id ? 'tm-student-pill-active' : ''}}"
+          hover-class="btn-hover"
+          data-id="{{item.id}}"
+          bindtap="onSelectStudent"
+        >
+          <text class="num">{{item.nickname}} · {{item.grade}}年级</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view wx:elif="{{!loadingStudents}}" class="card">
+    <text class="card-title">当前校区暂无在托学员</text>
+    <text class="card-sub">请先由店长在“学员续期”中建档在托学员。</text>
+  </view>
+
+  <!-- 学员错题本顶栏卡（拍照一图切分 + 手动补录 + 巩固卷勾选统计） -->
+  <view wx:if="{{selectedStudent}}" class="card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">
+          {{selectedStudent.full_name}}（{{selectedStudent.grade}}年级）· AI 个人错题本
+        </text>
+        <text class="card-sub">
+          拍 1 张带红叉作业照，自动切分多道错题、知识点标签与错因
+        </text>
+      </view>
+      <text class="tag tag-green num">{{summary.total_count}} 道</text>
+    </view>
+
+    <view class="tm-kpi-strip">
+      <view class="tm-kpi-cell tm-kpi-red">
+        <text class="tm-kpi-num num">{{summary.pending_count}}</text>
+        <text class="tm-kpi-label">待订正</text>
+      </view>
+      <view class="tm-kpi-cell tm-kpi-amber">
+        <text class="tm-kpi-num num">{{summary.corrected_count}}</text>
+        <text class="tm-kpi-label">当场已订正</text>
+      </view>
+      <view class="tm-kpi-cell tm-kpi-green">
+        <text class="tm-kpi-num num">{{summary.mastered_count}}</text>
+        <text class="tm-kpi-label">巩固已通关</text>
+      </view>
+    </view>
+
+    <view class="tm-action-grid">
+      <button
+        class="btn btn-primary"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        bindtap="onUploadMistakePhoto"
+      >
+        <svg-icon name="camera" color="#FFFFFF" size="30" />
+        <text>拍含错题照 · AI 切分</text>
+      </button>
+      <button
+        class="btn btn-secondary"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        bindtap="onOpenManualCreate"
+      >
+        <svg-icon name="plus" color="#146C54" size="30" />
+        <text>手动补录错题</text>
+      </button>
+    </view>
+
+    <button
+      class="btn btn-secondary btn-block tm-sheet-btn"
+      hover-class="btn-hover"
+      bindtap="onPracticeSheetHint"
+    >
+      <svg-icon name="printer" color="#146C54" size="30" />
+      <text class="num">巩固练习卷待选（已勾选 {{selectedCount}} 题）</text>
+    </button>
+
+    <view wx:if="{{noticeMessage}}" class="inline-notice">
+      <text>{{noticeMessage}}</text>
+    </view>
+    <view wx:if="{{errorMessage}}" class="inline-error">
+      <text>{{errorMessage}}</text>
+    </view>
+  </view>
+
+  <!-- 识题中 / 超时失败 / 未识别出有效错题的兜底处理卡片 -->
+  <view wx:for="{{activeExtractions}}" wx:key="id" class="card tm-extraction-card">
+    <view class="card-header">
+      <view class="tm-ext-head">
+        <image
+          wx:if="{{item.photo && item.photo.signed_url}}"
+          class="tm-ext-thumb"
+          src="{{item.photo.signed_url}}"
+          mode="aspectFill"
+          data-url="{{item.photo.signed_url}}"
+          bindtap="onPreviewPhoto"
+        />
+        <view>
+          <text class="card-title">{{item.status_label}}</text>
+          <text class="card-sub num">{{item.recorded_date}} 上传原图</text>
+        </view>
+      </view>
+      <text class="tag {{item.can_retry ? 'tag-red' : 'tag-amber'}}">
+        {{item.can_retry ? '需处理' : '识别中'}}
+      </text>
+    </view>
+
+    <text wx:if="{{item.error_message}}" class="tm-ext-msg">{{item.error_message}}</text>
+
+    <view wx:if="{{item.can_retry}}" class="tm-action-grid">
+      <button
+        class="btn btn-secondary"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        data-id="{{item.id}}"
+        bindtap="onRetryExtraction"
+      >
+        <svg-icon name="refresh" color="#146C54" size="28" />
+        <text>一键重试识别</text>
+      </button>
+      <button
+        class="btn btn-amber"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        data-extraction-id="{{item.id}}"
+        data-photo-url="{{item.photo ? item.photo.signed_url : ''}}"
+        bindtap="onOpenManualCreate"
+      >
+        <svg-icon name="plus" color="#78350F" size="28" />
+        <text>基于此图手动补录</text>
+      </button>
+    </view>
+  </view>
+
+  <!-- 学科与掌握状态快捷筛选 -->
+  <view wx:if="{{selectedStudent}}" class="card tm-filter-card">
+    <view class="tm-subject-grid">
+      <view
+        wx:for="{{subjectFilterOptions}}"
+        wx:key="key"
+        class="tm-filter-pill {{selectedSubject === item.key ? 'tm-filter-pill-active' : ''}}"
+        hover-class="btn-hover"
+        data-key="{{item.key}}"
+        bindtap="onSelectSubjectFilter"
+      >
+        <text>{{item.label}}</text>
+      </view>
+    </view>
+    <view class="tm-status-filter-row">
+      <view
+        wx:for="{{statusOptions}}"
+        wx:key="key"
+        class="tm-status-pill {{selectedStatus === item.key ? 'tm-status-pill-active' : ''}}"
+        hover-class="btn-hover"
+        data-key="{{item.key}}"
+        bindtap="onSelectStatusFilter"
+      >
+        <text>{{item.label}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 错题记录卡片流（严格按 Variant A 原型落标） -->
+  <view wx:if="{{loadingMistakes && mistakes.length === 0}}" class="card">
+    <text class="card-sub">正在加载学员个人错题本...</text>
+  </view>
+
+  <view wx:elif="{{selectedStudent && !loadingMistakes && mistakes.length === 0}}" class="card">
+    <text class="card-sub">当前筛选条件下暂无错题记录，可点击上方拍照自动切分或手动补录。</text>
+  </view>
+
+  <view wx:for="{{mistakes}}" wx:key="id" class="card tm-mistake-card">
+    <view class="tm-card-top">
+      <view
+        class="tm-check-hit"
+        hover-class="btn-hover"
+        data-id="{{item.id}}"
+        bindtap="onToggleSelectMistake"
+      >
+        <view class="tm-checkbox {{item.selected ? 'tm-checkbox-checked' : ''}}">
+          <svg-icon wx:if="{{item.selected}}" name="check" color="#FFFFFF" size="26" />
+        </view>
+        <text class="tm-card-title num">【{{item.subject}}】{{item.recorded_date}} 采集</text>
+      </view>
+
+      <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
+        {{item.status_label}}
+      </text>
+    </view>
+
+    <text class="tm-summary">{{item.question_summary}}</text>
+
+    <text class="tm-cause">AI 错因诊断：{{item.cause_diagnosis}}</text>
+
+    <view class="tm-tags-wrap">
+      <text wx:for="{{item.knowledge_tags}}" wx:for-item="tg" wx:key="*this" class="tag tag-gray">
+        {{tg}}
+      </text>
+    </view>
+
+    <view wx:if="{{item.source_photo && item.source_photo.signed_url}}" class="tm-photo-strip">
+      <image
+        class="tm-photo-thumb"
+        src="{{item.source_photo.signed_url}}"
+        mode="aspectFill"
+        data-url="{{item.source_photo.signed_url}}"
+        bindtap="onPreviewPhoto"
+      />
+      <view
+        class="tm-photo-link"
+        hover-class="btn-hover"
+        data-url="{{item.source_photo.signed_url}}"
+        bindtap="onPreviewPhoto"
+      >
+        <svg-icon name="camera" color="#146C54" size="28" />
+        <text>查看原错题照片（{{item.source_label}}）</text>
+      </view>
+    </view>
+
+    <text class="tm-audit num">
+      状态更新：{{item.status_updated_time_label || '--:--'}} · {{item.status_updated_by_name}}
+    </text>
+
+    <view class="tm-card-actions">
+      <button
+        class="btn btn-secondary tm-advance-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        data-id="{{item.id}}"
+        data-next-status="{{item.next_status}}"
+        bindtap="onAdvanceStatus"
+      >
+        <text>{{item.next_status_label}}</text>
+      </button>
+      <button
+        class="btn btn-secondary tm-edit-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        data-id="{{item.id}}"
+        bindtap="onOpenEditMistake"
+      >
+        <text>编辑修正</text>
+      </button>
+    </view>
+  </view>
+
+  <!-- 错题详情编辑 / 手动补录底部抽屉 -->
+  <view wx:if="{{editorVisible}}" class="tm-modal-backdrop" bindtap="onCloseEditor">
+    <view class="tm-modal-sheet" catchtap="onStopPropagation">
+      <view class="tm-modal-header">
+        <text class="card-title">{{editorMode === 'create' ? '手动补录错题记录' : '编辑修正错题与状态'}}</text>
+        <view class="tm-modal-close" hover-class="btn-hover" bindtap="onCloseEditor">
+          <svg-icon name="close" color="#43574E" size="36" />
+        </view>
+      </view>
+
+      <scroll-view class="tm-modal-body" scroll-y="true">
+        <view wx:if="{{editingPhotoUrl}}" class="tm-modal-photo">
+          <image
+            class="tm-ext-thumb"
+            src="{{editingPhotoUrl}}"
+            mode="aspectFill"
+            data-url="{{editingPhotoUrl}}"
+            bindtap="onPreviewPhoto"
+          />
+          <text class="card-sub">已自动关联原错题私有照片，点击缩略图可放大对照</text>
+        </view>
+
+        <text class="field-label">学科</text>
+        <view class="tm-edit-pill-row">
+          <view
+            wx:for="{{subjectEditOptions}}"
+            wx:key="*this"
+            class="tm-filter-pill {{formSubject === item ? 'tm-filter-pill-active' : ''}}"
+            hover-class="btn-hover"
+            data-subject="{{item}}"
+            bindtap="onPickFormSubject"
+          >
+            <text>{{item}}</text>
+          </view>
+        </view>
+
+        <text class="field-label tm-field-gap">题干摘要</text>
+        <textarea
+          class="tm-textarea"
+          value="{{formSummary}}"
+          maxlength="600"
+          auto-height="true"
+          data-field="formSummary"
+          placeholder="例如：38 × 26 竖式计算中十位漏加进位 4，错算为 948"
+          bindinput="onFormInput"
+        />
+
+        <text class="field-label tm-field-gap">小学知识点标签（多个标签用逗号分隔）</text>
+        <input
+          class="input-box"
+          value="{{formTagsText}}"
+          maxlength="160"
+          data-field="formTagsText"
+          placeholder="例如：三年级数学，两位数乘两位数，连续进位乘法"
+          bindinput="onFormInput"
+        />
+
+        <text class="field-label tm-field-gap">错因诊断说明</text>
+        <textarea
+          class="tm-textarea"
+          value="{{formCause}}"
+          maxlength="500"
+          auto-height="true"
+          data-field="formCause"
+          placeholder="例如：进位数字未标记导致漏加，已引导画横线标注"
+          bindinput="onFormInput"
+        />
+
+        <block wx:if="{{editorMode === 'edit'}}">
+          <text class="field-label tm-field-gap">当前掌握状态</text>
+          <view class="tm-edit-pill-row">
+            <view
+              wx:for="{{statusEditOptions}}"
+              wx:key="key"
+              class="tm-filter-pill {{formStatus === item.key ? 'tm-filter-pill-active' : ''}}"
+              hover-class="btn-hover"
+              data-status="{{item.key}}"
+              bindtap="onPickFormStatus"
+            >
+              <text>{{item.label}}</text>
+            </view>
+          </view>
+        </block>
+
+        <view wx:if="{{formError}}" class="inline-error">
+          <text>{{formError}}</text>
+        </view>
+      </scroll-view>
+
+      <view class="tm-modal-footer">
+        <button
+          class="btn btn-primary btn-block"
+          hover-class="btn-hover"
+          disabled="{{busy}}"
+          bindtap="onSubmitEditor"
+        >
+          <svg-icon name="check" color="#FFFFFF" size="30" />
+          <text>{{editorMode === 'create' ? '确认补录到个人错题本' : '保存错题修正'}}</text>
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

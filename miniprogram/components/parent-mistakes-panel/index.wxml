@@ -1,0 +1,147 @@
+<!-- Variant A 家长端 Tab 2：个人错题档案（支持在托与已到期只读期筛选翻阅） -->
+<view class="pm-shell">
+  <!-- 已到期学员温情留存只读提示卡 -->
+  <view wx:if="{{readonlyExpiredNotice}}" class="card pm-expired-card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">{{readonlyExpiredNotice.title}}</text>
+        <text class="card-sub">{{readonlyExpiredNotice.message}}</text>
+      </view>
+      <text class="tag tag-amber">历史只读</text>
+    </view>
+    <button
+      wx:if="{{readonlyExpiredNotice.contact_phone}}"
+      class="btn btn-amber btn-block"
+      hover-class="btn-hover"
+      bindtap="onCallCampus"
+    >
+      <svg-icon name="shield" color="#78350F" size="30" />
+      <text class="num">联系 {{readonlyExpiredNotice.campus_name}}（{{readonlyExpiredNotice.contact_phone}}）</text>
+    </button>
+  </view>
+
+  <!-- 顶部学科快捷筛选胶囊组（全部 / 数学 / 语文 / 英语）与掌握概览 -->
+  <view class="card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">
+          {{studentNickname ? studentNickname + '（' + studentGrade + '年级）· 个人错题档案' : '个人错题档案'}}
+        </text>
+        <text class="card-sub num">
+          累计 {{summary.total_count}} 道 · 待订正 {{summary.pending_count}} · 当场已订正 {{summary.corrected_count}} · 已通关 {{summary.mastered_count}}
+        </text>
+      </view>
+      <text class="tag tag-green">只读档案</text>
+    </view>
+
+    <view class="pm-filter-row">
+      <view
+        wx:for="{{subjectOptions}}"
+        wx:key="key"
+        class="pm-pill {{selectedSubject === item.key ? 'pm-pill-active' : ''}}"
+        hover-class="btn-hover"
+        data-key="{{item.key}}"
+        bindtap="onSelectSubject"
+      >
+        <text>{{item.label}}</text>
+      </view>
+    </view>
+
+    <view class="pm-status-row">
+      <view
+        wx:for="{{statusOptions}}"
+        wx:key="key"
+        class="pm-status-chip {{selectedStatus === item.key ? 'pm-status-chip-active' : ''}}"
+        hover-class="btn-hover"
+        data-key="{{item.key}}"
+        bindtap="onSelectStatus"
+      >
+        <text>{{item.label}}</text>
+      </view>
+    </view>
+
+    <scroll-view wx:if="{{availableTags.length > 0}}" class="pm-tags-scroll" scroll-x="true">
+      <view class="pm-tags-track">
+        <view
+          class="pm-tag-chip {{selectedTag === '' ? 'pm-tag-chip-active' : ''}}"
+          hover-class="btn-hover"
+          data-tag=""
+          bindtap="onSelectTag"
+        >
+          <text>全部知识点</text>
+        </view>
+        <view
+          wx:for="{{availableTags}}"
+          wx:key="*this"
+          class="pm-tag-chip {{selectedTag === item ? 'pm-tag-chip-active' : ''}}"
+          hover-class="btn-hover"
+          data-tag="{{item}}"
+          bindtap="onSelectTag"
+        >
+          <text>{{item}}</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="inline-error">
+    <text>{{errorMessage}}</text>
+  </view>
+
+  <view wx:if="{{loading && mistakes.length === 0}}" class="card">
+    <text class="card-sub">正在加载学员个人错题档案...</text>
+  </view>
+
+  <view wx:elif="{{!loading && mistakes.length === 0}}" class="card">
+    <view class="pm-empty">
+      <svg-icon name="bookOpen" color="#5F746A" size="48" />
+      <text class="card-sub">当前筛选条件下暂无错题记录。</text>
+    </view>
+  </view>
+
+  <!-- 只读错题卡片流 -->
+  <view wx:for="{{mistakes}}" wx:key="id" class="card pm-mistake-card">
+    <view class="card-header">
+      <text class="pm-card-heading num">【{{item.subject}}】{{item.recorded_date}}</text>
+      <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
+        {{item.status_label}}
+      </text>
+    </view>
+
+    <text class="pm-summary">{{item.question_summary}}</text>
+
+    <view class="pm-cause-box">
+      <text class="pm-cause-label">错因解析：</text>
+      <text class="pm-cause-text">{{item.cause_diagnosis}}</text>
+    </view>
+
+    <view class="pm-tag-list">
+      <text wx:for="{{item.knowledge_tags}}" wx:for-item="tagText" wx:key="*this" class="tag tag-gray">
+        {{tagText}}
+      </text>
+    </view>
+
+    <view wx:if="{{item.source_photo && item.source_photo.signed_url}}" class="pm-photo-row">
+      <image
+        class="pm-photo-thumb"
+        src="{{item.source_photo.signed_url}}"
+        mode="aspectFill"
+        data-url="{{item.source_photo.signed_url}}"
+        bindtap="onPreviewPhoto"
+      />
+      <view
+        class="pm-photo-btn"
+        hover-class="btn-hover"
+        data-url="{{item.source_photo.signed_url}}"
+        bindtap="onPreviewPhoto"
+      >
+        <svg-icon name="camera" color="#146C54" size="28" />
+        <text>点击放大查看原错题照片（私有加密）</text>
+      </view>
+    </view>
+
+    <view class="pm-audit-line num">
+      <text>状态更新：{{item.status_updated_time_label || '--:--'}} · {{item.status_updated_by_name}}</text>
+    </view>
+  </view>
+</view>

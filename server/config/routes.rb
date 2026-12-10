@@ -78,6 +78,16 @@ Rails.application.routes.draw do
             post :apply_template
             post :confirm_send
           end
+          resources :mistake_extractions, only: [ :create ], controller: "mistake_extractions" do
+            member do
+              post :retry
+            end
+          end
+          resources :mistakes, only: [ :index, :create, :update ], controller: "mistakes" do
+            member do
+              patch :status, action: :update_status
+            end
+          end
         end
       end
 
@@ -97,6 +107,7 @@ Rails.application.routes.draw do
               put :next_day_note
             end
           end
+          resources :mistakes, only: [ :index, :show ], controller: "mistakes"
         end
       end
 

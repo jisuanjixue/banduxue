@@ -56,6 +56,8 @@ class AiGateway
       case task.to_sym
       when :extract_homework_list
         build_homework_list_response(filename: first_filename, context: context)
+      when :extract_mistakes
+        build_mistakes_response(filename: first_filename, context: context)
       else
         {
           items: [],
@@ -172,6 +174,82 @@ class AiGateway
       {
         items: items,
         raw_summary: "已从作业通知图中识别出 #{items.size} 条分科作业",
+        model: "fake/Qwen2.5-VL",
+        adapter: adapter_name
+      }
+    end
+
+    def build_mistakes_response(filename:, context:)
+      lower = filename.to_s.downcase
+      if lower.include?("risky_text")
+        return {
+          mistakes: [
+            {
+              subject: "数学",
+              question_summary: "违规代写保过广告题目",
+              knowledge_tags: [ "违规标签" ],
+              cause_diagnosis: "包含违规代写广告内容"
+            }
+          ],
+          raw_summary: "模拟识别到不合规错题文本",
+          model: "fake/Qwen2.5-VL",
+          adapter: adapter_name
+        }
+      end
+
+      if lower.include?("empty") || lower.include?("blur")
+        return {
+          mistakes: [],
+          raw_summary: "照片字迹较模糊，未能切分出有效错题",
+          model: "fake/Qwen2.5-VL",
+          adapter: adapter_name
+        }
+      end
+
+      grade = context[:grade].to_i
+      mistakes =
+        if grade.between?(1, 2)
+          [
+            {
+              subject: "数学",
+              question_summary: "口算题 17 + 8 错写成 24（正确答案 25），个位满十进位遗漏。",
+              knowledge_tags: [ "#{grade}年级数学", "20以内进位加法", "口算进位" ],
+              cause_diagnosis: "计算习惯：个位 7+8=15 进位时漏加十位 1"
+            },
+            {
+              subject: "语文",
+              question_summary: "看拼音写词语中“晴天”的“晴”误写成“目”字旁的“睛”。",
+              knowledge_tags: [ "#{grade}年级语文", "形近字辨析", "偏旁部首" ],
+              cause_diagnosis: "字形混淆：日字旁与目字旁含义区分不够牢固"
+            }
+          ]
+        else
+          grade_label = grade.positive? ? "#{grade}年级" : "三年级"
+          [
+            {
+              subject: "数学",
+              question_summary: "38 × 26 竖式计算中，十位 3 × 6 = 18 忘记加上个位进上来的 4，算成 948（正确 988）。",
+              knowledge_tags: [ "#{grade_label}数学", "两位数乘两位数", "连续进位乘法" ],
+              cause_diagnosis: "计算习惯：进位小数字未标记导致十位漏加进位"
+            },
+            {
+              subject: "数学",
+              question_summary: "长方形菜地一面靠墙围篱笆，长 12 米宽 8 米，至少需要多少米篱笆？误套用 (12 + 8) × 2 = 40 米。",
+              knowledge_tags: [ "#{grade_label}数学", "长方形周长变式", "审题画图" ],
+              cause_diagnosis: "审题漏条件：忽略“一面靠墙”与“至少（长边靠墙）”关键信息"
+            },
+            {
+              subject: "语文",
+              question_summary: "古诗默写“孤帆远影碧空尽”中“孤”字右半边“瓜”误写成“爪”。",
+              knowledge_tags: [ "#{grade_label}语文", "古诗易错字", "形近字辨析" ],
+              cause_diagnosis: "字形混淆：“瓜”与“爪”笔画漏点导致写错"
+            }
+          ]
+        end
+
+      {
+        mistakes: mistakes,
+        raw_summary: "已从单张作业照自动切分出 #{mistakes.size} 道独立错题",
         model: "fake/Qwen2.5-VL",
         adapter: adapter_name
       }

@@ -32,19 +32,24 @@ module DailyReports
           student_id: student.id
         )
 
+        created_photo = nil
         ActiveRecord::Base.transaction do
           report.lock!
           ensure_not_sent!(report)
           ensure_photo_quota!(report)
 
           next_pos = (report.daily_report_photos.maximum(:position) || 0) + 1
-          report.daily_report_photos.create!(
+          created_photo = report.daily_report_photos.create!(
             media_asset: asset,
             is_handwriting_sample: cast_bool(is_handwriting_sample),
             contains_mistake: cast_bool(contains_mistake),
             position: next_pos
           )
           report.update!(operator_user: actor)
+        end
+
+        if created_photo&.contains_mistake?
+          Mistakes::Extractor.enqueue_from_daily_report_photo!(daily_report_photo: created_photo, actor: actor)
         end
 
         build_staff_payload(student: student, report_date: report_date, report: reload_report(report.id))
@@ -63,6 +68,10 @@ module DailyReports
         attrs[:contains_mistake] = cast_bool(contains_mistake) unless contains_mistake.nil?
         photo.update!(attrs) if attrs.any?
         report.update!(operator_user: actor)
+
+        if attrs[:contains_mistake] == true
+          Mistakes::Extractor.enqueue_from_daily_report_photo!(daily_report_photo: photo, actor: actor)
+        end
 
         build_staff_payload(student: student, report_date: report.report_date, report: reload_report(report.id))
       end

@@ -91,6 +91,12 @@
       refreshNonce="{{parentRefreshNonce}}"
     />
 
+    <parent-mistakes-panel
+      wx:elif="{{activeRole === 'parent' && activeTab === 'mistakes' && selectedParentStudentId}}"
+      studentId="{{selectedParentStudentId}}"
+      refreshNonce="{{parentRefreshNonce}}"
+    />
+
     <parent-family-panel
       wx:elif="{{activeRole === 'parent' && activeTab === 'family' && selectedParentStudentId}}"
       studentId="{{selectedParentStudentId}}"
@@ -110,6 +116,11 @@
 
     <tutor-homework-panel
       wx:elif="{{activeRole === 'tutor' && activeTab === 'homework'}}"
+      refreshNonce="{{tutorRefreshNonce}}"
+    />
+
+    <tutor-mistakes-panel
+      wx:elif="{{activeRole === 'tutor' && activeTab === 'mistakes'}}"
       refreshNonce="{{tutorRefreshNonce}}"
     />
 

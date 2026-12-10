@@ -1,5 +1,6 @@
 import { ParentAttendancePayload } from "./attendance";
 import { StudentHomeworkSummary } from "./homework";
+import { MistakeExtractionItem } from "./mistake";
 
 export type DailyReportStatus =
   | "collecting"
@@ -20,6 +21,7 @@ export interface DailyReportPhotoItem {
   signed_url: string | null;
   expires_in_seconds: number | null;
   expires_at: string | null;
+  mistake_extraction?: MistakeExtractionItem | null;
 }
 
 export interface PinnedNextDayNote {

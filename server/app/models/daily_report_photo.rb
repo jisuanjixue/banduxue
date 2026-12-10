@@ -3,6 +3,8 @@
 class DailyReportPhoto < ApplicationRecord
   belongs_to :daily_report
   belongs_to :media_asset
+  has_one :mistake_extraction, dependent: :nullify
+  has_many :mistake_records, dependent: :nullify
 
   validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :media_asset_id, uniqueness: {

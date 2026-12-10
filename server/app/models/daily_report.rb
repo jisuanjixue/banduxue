@@ -44,6 +44,8 @@ class DailyReport < ApplicationRecord
   belongs_to :next_day_note_by_user, class_name: "User", optional: true
   belongs_to :next_day_note_acknowledged_by_user, class_name: "User", optional: true
   has_many :daily_report_photos, -> { order(position: :asc, id: :asc) }, dependent: :destroy
+  has_many :mistake_extractions, dependent: :nullify
+  has_many :mistake_records, dependent: :nullify
 
   validates :report_date, presence: true
   validates :grade_band, inclusion: { in: GRADE_BANDS }
@@ -64,7 +66,8 @@ class DailyReport < ApplicationRecord
   scope :with_publishing_associations, -> {
     includes(
       :operator_user, :sent_by_user, :voice_media_asset,
-      :next_day_note_acknowledged_by_user, daily_report_photos: :media_asset
+      :next_day_note_acknowledged_by_user,
+      daily_report_photos: [ :media_asset, :mistake_extraction ]
     )
   }
   scope :with_engagement_associations, -> {

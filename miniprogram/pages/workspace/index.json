@@ -9,7 +9,9 @@
     "parent-child-switcher": "../../components/parent-child-switcher/index",
     "parent-family-panel": "../../components/parent-family-panel/index",
     "parent-daily-panel": "../../components/parent-daily-panel/index",
+    "parent-mistakes-panel": "../../components/parent-mistakes-panel/index",
     "tutor-roster-panel": "../../components/tutor-roster-panel/index",
-    "tutor-homework-panel": "../../components/tutor-homework-panel/index"
+    "tutor-homework-panel": "../../components/tutor-homework-panel/index",
+    "tutor-mistakes-panel": "../../components/tutor-mistakes-panel/index"
   }
 }

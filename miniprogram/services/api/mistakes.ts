@@ -1,0 +1,110 @@
+import {
+  MistakeExtractionActionPayload,
+  MistakeRecordItem,
+  MistakeStatus,
+  MistakeSubject,
+  ParentMistakesPayload,
+  StaffMistakesPayload
+} from "../../types/mistake";
+import { buildQueryString, requestJson, uploadFileJson } from "../http";
+
+export const mistakesApi = {
+  fetchStaffStudentMistakes(
+    studentId: number,
+    filters: { subject?: string; status?: string; knowledge_tag?: string } = {}
+  ): Promise<StaffMistakesPayload> {
+    const query = buildQueryString(filters as Record<string, unknown>);
+    return requestJson<StaffMistakesPayload>({
+      method: "GET",
+      path: `/staff/students/${studentId}/mistakes${query}`
+    });
+  },
+
+  uploadMistakeExtractionPhoto(
+    studentId: number,
+    params: { filePath: string; recorded_date?: string }
+  ): Promise<MistakeExtractionActionPayload> {
+    const formData: Record<string, string> = {};
+    if (params.recorded_date) {
+      formData.recorded_date = params.recorded_date;
+    }
+    return uploadFileJson<MistakeExtractionActionPayload>({
+      path: `/staff/students/${studentId}/mistake_extractions`,
+      filePath: params.filePath,
+      name: "file",
+      formData
+    });
+  },
+
+  retryMistakeExtraction(
+    studentId: number,
+    extractionId: number
+  ): Promise<MistakeExtractionActionPayload> {
+    return requestJson<MistakeExtractionActionPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/mistake_extractions/${extractionId}/retry`
+    });
+  },
+
+  createManualMistake(
+    studentId: number,
+    payload: {
+      subject: MistakeSubject;
+      question_summary: string;
+      knowledge_tags: string[];
+      cause_diagnosis: string;
+      recorded_date?: string;
+      mistake_extraction_id?: number;
+      source_media_asset_id?: number;
+    }
+  ): Promise<{ mistake: MistakeRecordItem }> {
+    return requestJson<{ mistake: MistakeRecordItem }>({
+      method: "POST",
+      path: `/staff/students/${studentId}/mistakes`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  updateStaffMistake(
+    studentId: number,
+    mistakeId: number,
+    payload: {
+      subject?: MistakeSubject;
+      question_summary?: string;
+      knowledge_tags?: string[];
+      cause_diagnosis?: string;
+      status?: MistakeStatus;
+    }
+  ): Promise<{ mistake: MistakeRecordItem }> {
+    return requestJson<{ mistake: MistakeRecordItem }>({
+      method: "POST",
+      overrideMethod: "PATCH",
+      path: `/staff/students/${studentId}/mistakes/${mistakeId}`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  updateStaffMistakeStatus(
+    studentId: number,
+    mistakeId: number,
+    status: MistakeStatus
+  ): Promise<{ mistake: MistakeRecordItem }> {
+    return requestJson<{ mistake: MistakeRecordItem }>({
+      method: "POST",
+      overrideMethod: "PATCH",
+      path: `/staff/students/${studentId}/mistakes/${mistakeId}/status`,
+      data: { status }
+    });
+  },
+
+  fetchParentStudentMistakes(
+    studentId: number,
+    filters: { subject?: string; status?: string; knowledge_tag?: string } = {}
+  ): Promise<ParentMistakesPayload> {
+    const query = buildQueryString(filters as Record<string, unknown>);
+    return requestJson<ParentMistakesPayload>({
+      method: "GET",
+      path: `/parent/students/${studentId}/mistakes${query}`
+    });
+  }
+};

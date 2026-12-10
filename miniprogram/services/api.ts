@@ -1,6 +1,7 @@
 import { attendanceHomeworkApi } from "./api/attendance-homework";
 import { authOrgApi } from "./api/auth-org";
 import { dailyReportsSupervisionApi } from "./api/daily-reports-supervision";
+import { growthReportsApi } from "./api/growth-reports";
 import { incentivesApi } from "./api/incentives";
 import { mistakesApi } from "./api/mistakes";
 import { practiceSheetsApi } from "./api/practice-sheets";
@@ -16,5 +17,6 @@ export const ApiClient = {
   ...dailyReportsSupervisionApi,
   ...mistakesApi,
   ...practiceSheetsApi,
-  ...incentivesApi
+  ...incentivesApi,
+  ...growthReportsApi
 };

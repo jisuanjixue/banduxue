@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_103000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -151,6 +151,44 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.index ["student_id", "report_date"], name: "idx_daily_reports_student_date", unique: true
     t.index ["student_id"], name: "index_daily_reports_on_student_id"
     t.index ["voice_media_asset_id"], name: "index_daily_reports_on_voice_media_asset_id"
+  end
+
+  create_table "growth_reports", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.string "period_type", limit: 20, null: false
+    t.date "period_start_on", null: false
+    t.date "period_end_on", null: false
+    t.string "status", limit: 30, default: "ai_generating", null: false
+    t.string "title", limit: 120, null: false
+    t.jsonb "stats_snapshot", default: {}, null: false
+    t.bigint "early_handwriting_photo_id"
+    t.bigint "early_handwriting_media_asset_id"
+    t.date "early_handwriting_date"
+    t.bigint "latest_handwriting_photo_id"
+    t.bigint "latest_handwriting_media_asset_id"
+    t.date "latest_handwriting_date"
+    t.text "ai_summary"
+    t.text "ai_advice"
+    t.string "ai_fallback_reason", limit: 30
+    t.string "ai_fallback_message", limit: 200
+    t.boolean "used_standard_template", default: false, null: false
+    t.bigint "operator_user_id"
+    t.bigint "sent_by_user_id"
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "period_type", "status"], name: "idx_growth_reports_campus_period_status"
+    t.index ["campus_id"], name: "index_growth_reports_on_campus_id"
+    t.index ["early_handwriting_media_asset_id"], name: "index_growth_reports_on_early_handwriting_media_asset_id"
+    t.index ["early_handwriting_photo_id"], name: "index_growth_reports_on_early_handwriting_photo_id"
+    t.index ["latest_handwriting_media_asset_id"], name: "index_growth_reports_on_latest_handwriting_media_asset_id"
+    t.index ["latest_handwriting_photo_id"], name: "index_growth_reports_on_latest_handwriting_photo_id"
+    t.index ["operator_user_id"], name: "index_growth_reports_on_operator_user_id"
+    t.index ["sent_by_user_id"], name: "index_growth_reports_on_sent_by_user_id"
+    t.index ["student_id", "period_type", "period_start_on", "period_end_on"], name: "idx_growth_reports_unique_student_period", unique: true
+    t.index ["student_id", "status", "period_end_on"], name: "idx_growth_reports_student_status_end"
+    t.index ["student_id"], name: "index_growth_reports_on_student_id"
   end
 
   create_table "habit_point_ledgers", force: :cascade do |t|
@@ -543,6 +581,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
   add_foreign_key "daily_reports", "users", column: "operator_user_id"
   add_foreign_key "daily_reports", "users", column: "parent_reacted_by_user_id"
   add_foreign_key "daily_reports", "users", column: "sent_by_user_id"
+  add_foreign_key "growth_reports", "campuses"
+  add_foreign_key "growth_reports", "daily_report_photos", column: "early_handwriting_photo_id", on_delete: :nullify
+  add_foreign_key "growth_reports", "daily_report_photos", column: "latest_handwriting_photo_id", on_delete: :nullify
+  add_foreign_key "growth_reports", "media_assets", column: "early_handwriting_media_asset_id", on_delete: :nullify
+  add_foreign_key "growth_reports", "media_assets", column: "latest_handwriting_media_asset_id", on_delete: :nullify
+  add_foreign_key "growth_reports", "students"
+  add_foreign_key "growth_reports", "users", column: "operator_user_id"
+  add_foreign_key "growth_reports", "users", column: "sent_by_user_id"
   add_foreign_key "habit_point_ledgers", "campuses"
   add_foreign_key "habit_point_ledgers", "daily_reports", on_delete: :nullify
   add_foreign_key "habit_point_ledgers", "students"

@@ -79,6 +79,8 @@ class AiGateway
         return build_daily_report_response(nickname: nickname, context: context)
       when :practice_sheet_variants
         return build_practice_sheet_response(nickname: nickname, context: context)
+      when :growth_report
+        return build_growth_report_response(nickname: nickname, context: context)
       end
 
       summary = "#{nickname}今日晚托整体表现稳健，已按计划推进各项作业与习惯巩固。"
@@ -207,6 +209,36 @@ class AiGateway
           }
         end
       end
+    end
+
+    def build_growth_report_response(nickname:, context:)
+      period_label = context[:period_type].to_s == GrowthReport::PERIOD_MONTHLY ? "本月" : "本周"
+      attendance_days = context[:attendance_days].to_i
+      avg_minutes = context[:avg_daily_duration_minutes].to_i
+      prev_minutes = context[:previous_avg_daily_duration_minutes]
+      mastered = context[:mastered_mistakes_count].to_i
+      earned_points = context[:earned_habit_points].to_i
+
+      efficiency_note =
+        if prev_minutes.to_i.positive? && avg_minutes.positive? && avg_minutes < prev_minutes.to_i
+          "日均作业耗时由 #{prev_minutes} 分钟稳步缩短至 #{avg_minutes} 分钟，专注效率明显提升"
+        elsif avg_minutes.positive?
+          "日均作业耗时稳定在 #{avg_minutes} 分钟左右，晚托节奏愈发从容"
+        else
+          "晚托作业配合度持续提升，学习习惯正在稳步扎根"
+        end
+
+      data = {
+        summary: "#{period_label}#{nickname}共到校晚托 #{attendance_days} 天，#{efficiency_note}；累计攻克并巩固通关错题 #{mastered} 道，收获正向习惯积分 +#{earned_points} 分，字迹工整度与自主检查习惯肉眼可见地进步！",
+        advice: "下阶段建议在家继续保持“先复习错题本、再限时完成作业”的小仪式，多夸奖#{nickname}书写工整与主动订正的细节，家校携手把好习惯巩固成长期优势。"
+      }
+
+      {
+        content: JSON.generate(data),
+        data: data,
+        model: "fake/Qwen2.5-72B",
+        adapter: adapter_name
+      }
     end
 
     def record_call(method_name, payload)

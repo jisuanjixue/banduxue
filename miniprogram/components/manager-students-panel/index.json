@@ -4,6 +4,7 @@
   "usingComponents": {
     "svg-icon": "../svg-icon/index",
     "expiring-alert-banner": "../expiring-alert-banner/index",
-    "staff-redeem-points-modal": "../staff-redeem-points-modal/index"
+    "staff-redeem-points-modal": "../staff-redeem-points-modal/index",
+    "staff-growth-report-drawer": "../staff-growth-report-drawer/index"
   }
 }

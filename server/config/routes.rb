@@ -99,6 +99,13 @@ Rails.application.routes.draw do
           resource :habit_points, only: [ :show ], controller: "habit_points" do
             post :redeem
           end
+          resources :growth_reports, only: [ :index, :show, :create, :update ], controller: "growth_reports" do
+            member do
+              post :retry
+              post :apply_template
+              post :confirm_send
+            end
+          end
         end
       end
 
@@ -120,6 +127,7 @@ Rails.application.routes.draw do
           end
           resources :mistakes, only: [ :index, :show ], controller: "mistakes"
           resource :habit_points, only: [ :show ], controller: "habit_points"
+          resources :growth_reports, only: [ :index, :show ], controller: "growth_reports"
         end
       end
 

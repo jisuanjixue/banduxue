@@ -1,4 +1,4 @@
-<!-- Variant A 家长端 Tab 3：成长积分（上半区预留周/月成长报告，下半区为习惯积分存折、双列勋章进度网格与红绿分色流水） -->
+<!-- Variant A 家长端 Tab 3：成长积分（上半区周/月成长报告与田字格书写样本前后并排对比主卡，下半区习惯积分存折、双列勋章进度网格与红绿分色流水） -->
 <view class="pg-shell">
   <!-- 已到期学员温情留存只读提示卡 -->
   <view wx:if="{{readonlyExpiredNotice}}" class="card pg-expired-card">
@@ -20,7 +20,184 @@
     </button>
   </view>
 
-  <!-- 习惯积分存折与荣誉勋章墙主卡 -->
+  <!-- 上半区：周/月成长报告与书写样本前后并排对比主卡 -->
+  <view class="card pg-report-card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">
+          {{activeGrowthReport ? activeGrowthReport.title : '周/月成长报告 · 书写样本对比'}}
+        </text>
+        <text wx:if="{{activeGrowthReport}}" class="card-sub num">
+          {{activeGrowthReport.period_label}} · {{activeGrowthReport.period_start_on}} 至 {{activeGrowthReport.period_end_on}}
+        </text>
+        <text wx:else class="card-sub">
+          每周五与每月底汇总出勤、作业效率、错题攻克与书写进步前后对比
+        </text>
+      </view>
+      <text wx:if="{{activeGrowthReport}}" class="tag tag-green">已推送</text>
+    </view>
+
+    <!-- 多份历史周/月报告切换条 -->
+    <scroll-view wx:if="{{growthReports.length > 1}}" scroll-x class="pg-gr-tabs-scroll">
+      <view class="pg-gr-tabs-track">
+        <view
+          wx:for="{{growthReports}}"
+          wx:key="id"
+          class="pg-gr-tab-pill num {{activeGrowthReport && activeGrowthReport.id === item.id ? 'pg-gr-tab-pill-active' : ''}}"
+          hover-class="btn-hover"
+          data-id="{{item.id}}"
+          bindtap="onSelectGrowthReport"
+        >
+          <text>{{item.period_label}} {{item.period_end_on}}</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view wx:if="{{loading && !activeGrowthReport}}" class="pg-empty">
+      <text class="card-sub">正在加载学员周/月成长报告与书写样本对比...</text>
+    </view>
+
+    <view wx:elif="{{!activeGrowthReport}}" class="pg-empty-mini">
+      <text class="card-sub">
+        暂未收到辅导老师确认推送的周度或月度成长报告，老师审核确认后将第一时间同步至此。
+      </text>
+    </view>
+
+    <block wx:else>
+      <!-- 左右双栏等宽田字格背景框：入托初期基准样本 vs 最新工整样本 -->
+      <view class="hw-compare">
+        <view
+          class="hw-box"
+          hover-class="btn-hover"
+          data-url="{{activeGrowthReport.early_handwriting.signed_url}}"
+          bindtap="onPreviewHandwritingSamples"
+        >
+          <text class="hw-date num">
+            入托初期基准 · {{activeGrowthReport.early_handwriting && activeGrowthReport.early_handwriting.report_date ? activeGrowthReport.early_handwriting.report_date : '待采集'}}
+          </text>
+          <view class="hw-grid-paper">
+            <image
+              wx:if="{{activeGrowthReport.early_handwriting && activeGrowthReport.early_handwriting.signed_url}}"
+              class="hw-img"
+              src="{{activeGrowthReport.early_handwriting.signed_url}}"
+              mode="aspectFit"
+            />
+            <text wx:else class="hw-placeholder">暂未选定基准样本</text>
+          </view>
+        </view>
+
+        <view
+          class="hw-box hw-box-latest"
+          hover-class="btn-hover"
+          data-url="{{activeGrowthReport.latest_handwriting.signed_url}}"
+          bindtap="onPreviewHandwritingSamples"
+        >
+          <text class="hw-date hw-date-green num">
+            最新工整样本 · {{activeGrowthReport.latest_handwriting && activeGrowthReport.latest_handwriting.report_date ? activeGrowthReport.latest_handwriting.report_date : '待采集'}}
+          </text>
+          <view class="hw-grid-paper">
+            <image
+              wx:if="{{activeGrowthReport.latest_handwriting && activeGrowthReport.latest_handwriting.signed_url}}"
+              class="hw-img"
+              src="{{activeGrowthReport.latest_handwriting.signed_url}}"
+              mode="aspectFit"
+            />
+            <text wx:else class="hw-placeholder">暂未选定最新样本</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 核心效率与错题攻克摘要条 -->
+      <view class="pg-gr-kpi-grid">
+        <view class="pg-gr-kpi-cell">
+          <text class="pg-gr-kpi-val num">{{activeGrowthReport.stats_snapshot.attendance_days}} 天</text>
+          <text class="pg-gr-kpi-lbl">周期出勤</text>
+        </view>
+        <view class="pg-gr-kpi-cell">
+          <text class="pg-gr-kpi-val num">{{activeGrowthReport.stats_snapshot.avg_daily_duration_minutes}} 分</text>
+          <text class="pg-gr-kpi-lbl">日均耗时</text>
+        </view>
+        <view class="pg-gr-kpi-cell">
+          <text class="pg-gr-kpi-val pg-gr-kpi-green num">
+            {{activeGrowthReport.stats_snapshot.mastered_mistakes_count}}/{{activeGrowthReport.stats_snapshot.new_mistakes_count}}
+          </text>
+          <text class="pg-gr-kpi-lbl">攻克/新增错题</text>
+        </view>
+        <view class="pg-gr-kpi-cell">
+          <text class="pg-gr-kpi-val pg-gr-kpi-amber num">+{{activeGrowthReport.stats_snapshot.earned_habit_points}}</text>
+          <text class="pg-gr-kpi-lbl">周期积分</text>
+        </view>
+      </view>
+
+      <!-- 日均作业耗时变化可视化条 -->
+      <view wx:if="{{durationBars.length > 0}}" class="pg-gr-trend-box">
+        <view class="pg-gr-trend-head">
+          <text class="pg-gr-section-label">日均作业完成耗时变化趋势</text>
+          <text
+            wx:if="{{activeGrowthReport.stats_snapshot.duration_delta_minutes !== null}}"
+            class="tag {{activeGrowthReport.stats_snapshot.duration_delta_minutes <= 0 ? 'tag-green' : 'tag-amber'}} num"
+          >
+            较上周期 {{activeGrowthReport.stats_snapshot.duration_delta_minutes <= 0 ? '提速 ' + (-activeGrowthReport.stats_snapshot.duration_delta_minutes) + ' 分钟' : '多用 ' + activeGrowthReport.stats_snapshot.duration_delta_minutes + ' 分钟'}}
+          </text>
+        </view>
+        <view class="pg-gr-bar-list">
+          <view wx:for="{{durationBars}}" wx:key="dateLabel" class="pg-gr-bar-row">
+            <text class="pg-gr-bar-date num">{{item.dateLabel}}</text>
+            <view class="pg-gr-bar-track">
+              <view class="pg-gr-bar-fill" style="width: {{item.widthPercent}}%;" />
+            </view>
+            <text class="pg-gr-bar-val num">{{item.minutes}}分</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 周期新解锁荣誉勋章 -->
+      <view
+        wx:if="{{activeGrowthReport.stats_snapshot.unlocked_badges.length > 0}}"
+        class="pg-gr-unlocked-row"
+      >
+        <text class="pg-gr-section-label">本周期新点亮荣誉勋章</text>
+        <view class="pg-gr-unlocked-tags">
+          <view
+            wx:for="{{activeGrowthReport.stats_snapshot.unlocked_badges}}"
+            wx:key="student_badge_id"
+            class="pg-gr-unlocked-pill"
+          >
+            <svg-icon name="{{item.icon_key}}" color="#146C54" size="26" />
+            <text>{{item.name}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 阶段进步评语与下阶段陪伴建议 -->
+      <view class="pg-gr-summary-box">
+        <view class="pg-gr-summary-head">
+          <svg-icon name="sparkles" color="#146C54" size="28" />
+          <text class="pg-gr-section-label">老师审核寄语与阶段进步总结</text>
+        </view>
+        <text class="pg-gr-summary-text">{{activeGrowthReport.ai_summary}}</text>
+        <text wx:if="{{activeGrowthReport.ai_advice}}" class="pg-gr-advice-text">
+          下阶段建议：{{activeGrowthReport.ai_advice}}
+        </text>
+      </view>
+
+      <!-- 主行动按钮：生成字迹进步海报 -->
+      <button
+        class="btn btn-primary btn-block pg-gr-poster-btn"
+        hover-class="btn-hover"
+        bindtap="onGeneratePoster"
+      >
+        <svg-icon name="share" color="#FFFFFF" size="30" />
+        <text>生成字迹进步海报</text>
+      </button>
+
+      <view wx:if="{{posterHint}}" class="inline-notice pg-gr-hint">
+        <text>{{posterHint}}</text>
+      </view>
+    </block>
+  </view>
+
+  <!-- 下半区：习惯积分存折与荣誉勋章墙主卡 -->
   <view class="card">
     <view class="card-header">
       <view>

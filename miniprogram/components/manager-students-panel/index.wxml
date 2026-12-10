@@ -160,6 +160,18 @@
         </button>
 
         <button
+          wx:if="{{item.lifecycle_status !== 'archived'}}"
+          class="btn btn-secondary action-btn"
+          hover-class="btn-hover"
+          data-id="{{item.id}}"
+          data-name="{{item.nickname}}"
+          bindtap="onOpenGrowthDrawer"
+        >
+          <svg-icon name="sparkles" color="#146C54" size="28" />
+          <text>成长报告</text>
+        </button>
+
+        <button
           class="btn btn-secondary action-btn"
           hover-class="btn-hover"
           data-id="{{item.id}}"
@@ -330,5 +342,14 @@
     studentName="{{redeemStudentName}}"
     bind:close="onCloseRedeemModal"
     bind:redeemed="onRedeemedPoints"
+  />
+
+  <!-- Variant A 周/月成长报告审核与书写样本对比抽屉 -->
+  <staff-growth-report-drawer
+    visible="{{growthDrawerVisible}}"
+    studentId="{{growthStudentId}}"
+    studentName="{{growthStudentName}}"
+    bind:close="onCloseGrowthDrawer"
+    bind:updated="onGrowthDrawerUpdated"
   />
 </view>

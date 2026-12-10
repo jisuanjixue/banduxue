@@ -49,6 +49,9 @@ Component({
     redeemModalVisible: false,
     redeemStudentId: 0,
     redeemStudentName: "",
+    growthDrawerVisible: false,
+    growthStudentId: 0,
+    growthStudentName: "",
     noticeMessage: "",
     errorMessage: ""
   },
@@ -381,6 +384,27 @@ Component({
     },
 
     onRedeemedPoints() {
+      this.loadRoster(this.data.selectedCareGroup?.id);
+    },
+
+    onOpenGrowthDrawer(event: WechatMiniprogram.BaseEvent) {
+      const studentId = Number(event.currentTarget.dataset.id || 0);
+      const name = String(event.currentTarget.dataset.name || "");
+      if (!studentId) {
+        return;
+      }
+      this.setData({
+        growthStudentId: studentId,
+        growthStudentName: name,
+        growthDrawerVisible: true
+      });
+    },
+
+    onCloseGrowthDrawer() {
+      this.setData({ growthDrawerVisible: false });
+    },
+
+    onGrowthDrawerUpdated() {
       this.loadRoster(this.data.selectedCareGroup?.id);
     },
 

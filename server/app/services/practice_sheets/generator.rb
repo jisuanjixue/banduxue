@@ -1,12 +1,12 @@
-require "stringio"
-
 module PracticeSheets
   # Deep domain module owning PracticeSheet creation, async AI variant-question generation,
   # private A4 PDF rendering/storage, retry, and atomic batch mastery transitions.
   class Generator
+    IN_CARE_REQUIRED_MESSAGE = "该学员当前未处于在托状态，暂不可生成或验收巩固练习卷"
+
     class << self
       def index(access:, student_id:)
-        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
+        student = access.load_staff_student!(student_id)
         sheets = student.practice_sheets.with_associations.recent_first.limit(20).to_a
 
         all_mistake_ids = sheets.flat_map { |s| Array(s.source_mistake_ids).map(&:to_i) }.uniq
@@ -22,7 +22,7 @@ module PracticeSheets
       end
 
       def show(access:, student_id:, sheet_id:)
-        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
+        student = access.load_staff_student!(student_id)
         sheet = student.practice_sheets.with_associations.find(sheet_id)
 
         {
@@ -32,8 +32,11 @@ module PracticeSheets
       end
 
       def create_and_enqueue!(access:, actor:, student_id:, mistake_ids:, question_count: nil, practice_date: Date.current)
-        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_student_in_care!(student)
+        student = access.load_staff_student!(
+          student_id,
+          require_in_care: true,
+          in_care_message: IN_CARE_REQUIRED_MESSAGE
+        )
 
         normalized_ids = normalize_and_validate_mistake_ids!(student: student, raw_ids: mistake_ids)
         resolved_count = normalize_and_validate_question_count!(question_count)
@@ -56,8 +59,11 @@ module PracticeSheets
       end
 
       def retry!(access:, actor:, student_id:, sheet_id:)
-        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_student_in_care!(student)
+        student = access.load_staff_student!(
+          student_id,
+          require_in_care: true,
+          in_care_message: IN_CARE_REQUIRED_MESSAGE
+        )
 
         sheet = student.practice_sheets.find(sheet_id)
         unless sheet.can_retry?
@@ -82,8 +88,11 @@ module PracticeSheets
 
       # Atomically marks ALL MistakeRecords associated with a ready PracticeSheet as `mastered` (巩固已通关).
       def batch_master!(access:, actor:, student_id:, sheet_id:)
-        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_student_in_care!(student)
+        student = access.load_staff_student!(
+          student_id,
+          require_in_care: true,
+          in_care_message: IN_CARE_REQUIRED_MESSAGE
+        )
 
         sheet = student.practice_sheets.find(sheet_id)
         unless sheet.ready?
@@ -192,16 +201,12 @@ module PracticeSheets
           },
           on_commit: ->(locked, parsed_questions, pdf_bytes, _source_mistakes) {
             student = locked.student
-            asset = MediaAsset.create!(
-              uploaded_by: locked.created_by_user,
+            asset = Media::PrivateMediaUploader.store_generated!(
               owner_user: locked.created_by_user,
               student: student,
               campus_id: student.campus_id,
               category: "practice_sheet",
-              moderation_status: "approved"
-            )
-            asset.file.attach(
-              io: StringIO.new(pdf_bytes),
+              bytes: pdf_bytes,
               filename: "banduxue_practice_sheet_#{locked.id}_#{locked.practice_date.iso8601}.pdf",
               content_type: "application/pdf"
             )
@@ -241,13 +246,6 @@ module PracticeSheets
           error_code: code.to_s.slice(0, 40),
           error_message: message.to_s.slice(0, 200),
           completed_at: Time.current
-        )
-      end
-
-      def ensure_student_in_care!(student)
-        Mistakes::Book.ensure_in_care!(
-          student: student,
-          message: "该学员当前未处于在托状态，暂不可生成或验收巩固练习卷"
         )
       end
 

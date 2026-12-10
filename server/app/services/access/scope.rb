@@ -238,10 +238,26 @@ module Access
       end
     end
 
-    def load_staff_student!(student_id, message: "辅导老师仅可为所属校区学员执行该操作")
+    def load_staff_student!(
+      student_id,
+      message: "辅导老师仅可为所属校区学员执行该操作",
+      require_in_care: false,
+      in_care_message: nil,
+      today: Date.current
+    )
       student = Student.includes(:campus, :school_class, :care_group).find(student_id)
       authorize_staff_student!(student, message: message)
+      ensure_student_in_care!(student, today: today, message: in_care_message) if require_in_care
       student
+    end
+
+    def ensure_student_in_care!(student, today: Date.current, message: nil)
+      return true if student.in_care_on?(today: today)
+
+      raise DomainError.new(
+        code: "student_not_in_care",
+        message: message.presence || "该学员当前未处于在托状态，暂不可执行该操作"
+      )
     end
 
     def authorize_parent_student_binding!(student_id)

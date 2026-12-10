@@ -93,15 +93,10 @@ module Incentives
     end
 
     def expired_readonly_notice(student)
-      return nil unless student.effective_lifecycle_status(today: Date.current) == Student::EXPIRED
-
-      {
-        title: "温情留存只读模式",
-        message: "#{student.nickname}的托管周期已于 #{student.care_expires_on.iso8601} 结束。您仍可随时查看过往习惯积分明细与已点亮荣誉勋章墙，如需续期恢复每日记录，请联系#{student.campus.name}（#{student.campus.contact_phone}）。",
-        campus_name: student.campus.name,
-        contact_phone: student.campus.contact_phone,
-        care_expires_on: student.care_expires_on.iso8601
-      }
+      Students::Serializer.expired_readonly_notice(
+        student,
+        archive_label: "过往全部周度/月度成长报告、书写对比、荣誉勋章墙与习惯积分流水"
+      )
     end
 
     def format_ledger_time(timestamp)

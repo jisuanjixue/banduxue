@@ -7,33 +7,20 @@ module GrowthReports
     def handwriting_sample(photo_record)
       return nil if photo_record.nil?
 
-      asset = photo_record.media_asset
-      signed = asset&.file&.attached? ? asset.issue_signed_url : nil
-      {
+      MediaAsset.signed_envelope(photo_record.media_asset, media_asset_id: photo_record.media_asset_id).merge(
         photo_id: photo_record.id,
-        media_asset_id: photo_record.media_asset_id,
         daily_report_id: photo_record.daily_report_id,
-        report_date: photo_record.daily_report&.report_date&.iso8601,
-        storage_public: ActiveStorage::Blob.service.public?,
-        signed_url: signed&.dig(:signed_url),
-        expires_in_seconds: signed&.dig(:expires_in_seconds),
-        expires_at: signed&.dig(:expires_at)
-      }
+        report_date: photo_record.daily_report&.report_date&.iso8601
+      )
     end
 
     def handwriting_slot(photo_id:, asset:, sample_date:)
       return nil if asset.nil? && photo_id.nil?
 
-      signed = asset&.file&.attached? ? asset.issue_signed_url : nil
-      {
+      MediaAsset.signed_envelope(asset).merge(
         photo_id: photo_id,
-        media_asset_id: asset&.id,
-        report_date: sample_date&.iso8601,
-        storage_public: ActiveStorage::Blob.service.public?,
-        signed_url: signed&.dig(:signed_url),
-        expires_in_seconds: signed&.dig(:expires_in_seconds),
-        expires_at: signed&.dig(:expires_at)
-      }
+        report_date: sample_date&.iso8601
+      )
     end
 
     def growth_report(report)
@@ -73,15 +60,10 @@ module GrowthReports
     end
 
     def expired_readonly_notice(student)
-      return nil unless student.effective_lifecycle_status(today: Date.current) == Student::EXPIRED
-
-      {
-        title: "温情留存只读模式",
-        message: "#{student.nickname}的托管周期已于 #{student.care_expires_on.iso8601} 结束。您仍可随时翻阅过往全部周度/月度成长报告与书写对比档案，如需续期恢复每日记录，请联系#{student.campus.name}（#{student.campus.contact_phone}）。",
-        campus_name: student.campus.name,
-        contact_phone: student.campus.contact_phone,
-        care_expires_on: student.care_expires_on.iso8601
-      }
+      Students::Serializer.expired_readonly_notice(
+        student,
+        archive_label: "过往全部周度/月度成长报告、书写对比、荣誉勋章墙与习惯积分流水"
+      )
     end
   end
 end

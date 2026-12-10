@@ -4,6 +4,8 @@ module Homework
   # personalized add-on tasks, stopwatch tracking, and real-time summary aggregation
   # consumed by both same-campus Tutors and Ticket 08 DailyReports.
   class StudentTaskManager
+    IN_CARE_REQUIRED_MESSAGE = "该学员当前未处于在托状态，暂不可新建或更新作业辅导记录"
+
     class << self
       def fetch(access:, student_id:, homework_date: Date.current)
         student = load_and_authorize_student!(access: access, student_id: student_id)
@@ -20,8 +22,7 @@ module Homework
       end
 
       def add_custom_task!(access:, actor:, student_id:, homework_date:, subject:, title:, estimated_minutes: 15)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         Security::ContentModerationGuard.verify_texts!(values: [ subject, title ], user: actor)
         minutes = parse_integer_in_range!(
@@ -55,8 +56,7 @@ module Homework
       end
 
       def remove_custom_task!(access:, student_id:, task_id:)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
         task = student.student_homework_tasks.find(task_id)
 
         unless task.custom?
@@ -72,8 +72,7 @@ module Homework
       end
 
       def update_progress!(access:, actor:, student_id:, homework_date:, task_id: nil, homework_item_id: nil, status: nil, duration_minutes: nil, exempt: nil)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         task = nil
         ActiveRecord::Base.transaction do
@@ -97,8 +96,7 @@ module Homework
       end
 
       def start_timer!(access:, actor:, student_id:, homework_date:, task_id: nil, homework_item_id: nil)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         now = Time.current
         task = nil
@@ -141,8 +139,7 @@ module Homework
       end
 
       def stop_timer!(access:, actor:, student_id:, homework_date:, task_id: nil, homework_item_id: nil, mark_completed: false)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         now = Time.current
         task = nil
@@ -188,21 +185,6 @@ module Homework
         student = Student.includes(:campus, :school_class, :care_group).find(student_id)
         access.authorize_student!(student)
         student
-      end
-
-      def load_and_authorize_staff_student!(access:, student_id:)
-        student = Student.includes(:campus, :school_class, :care_group).find(student_id)
-        access.authorize_staff_student!(student)
-        student
-      end
-
-      def ensure_in_care!(student:)
-        return if student.in_care_on?(today: Date.current)
-
-        raise DomainError.new(
-          code: "student_not_in_care",
-          message: "该学员当前未处于在托状态，暂不可新建或更新作业辅导记录"
-        )
       end
 
       def board_with_task(student:, homework_date:, task_id:, extra: {})

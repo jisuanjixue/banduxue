@@ -6,6 +6,8 @@ module GrowthReports
   # - Strict human-in-the-loop confirm_send! gate + WeChat Service Account template push
   # - Bound-parent read-only views (including expired students)
   class Publishing
+    IN_CARE_REQUIRED_MESSAGE = "该学员当前未处于在托状态，暂不可生成或发送新的成长报告"
+
     class << self
       def staff_index(access:, student_id:)
         student = access.load_staff_student!(student_id)
@@ -32,8 +34,7 @@ module GrowthReports
       end
 
       def generate_draft!(access:, actor:, student_id:, period_type: GrowthReport::PERIOD_WEEKLY, reference_date: Date.current, period_start_on: nil, period_end_on: nil)
-        student = access.load_staff_student!(student_id)
-        ensure_in_care!(student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         type, start_on, end_on = GrowthReports::Aggregator.resolve_period(
           period_type: period_type,
@@ -170,8 +171,7 @@ module GrowthReports
       end
 
       def retry_ai!(access:, actor:, student_id:, report_id:)
-        student = access.load_staff_student!(student_id)
-        ensure_in_care!(student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         report = nil
         ActiveRecord::Base.transaction do
@@ -191,8 +191,7 @@ module GrowthReports
       end
 
       def apply_standard_template!(access:, actor:, student_id:, report_id:)
-        student = access.load_staff_student!(student_id)
-        ensure_in_care!(student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         report = nil
         ActiveRecord::Base.transaction do
@@ -221,8 +220,7 @@ module GrowthReports
       end
 
       def update_draft!(access:, actor:, student_id:, report_id:, attributes:)
-        student = access.load_staff_student!(student_id)
-        ensure_in_care!(student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         report = student.growth_reports.find(report_id)
         ensure_not_sent!(report)
@@ -248,8 +246,7 @@ module GrowthReports
       end
 
       def confirm_send!(access:, actor:, student_id:, report_id:, attributes: {})
-        student = access.load_staff_student!(student_id)
-        ensure_in_care!(student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         report = student.growth_reports.find(report_id)
         ensure_not_sent!(report)
@@ -513,15 +510,6 @@ module GrowthReports
 
       def reload_report(report_id)
         GrowthReport.with_associations.find(report_id)
-      end
-
-      def ensure_in_care!(student)
-        return if student.in_care_on?(today: Date.current)
-
-        raise DomainError.new(
-          code: "student_not_in_care",
-          message: "该学员当前未处于在托状态，暂不可生成或发送新的成长报告"
-        )
       end
 
       def ensure_not_sent!(report)

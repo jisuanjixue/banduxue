@@ -38,5 +38,18 @@ module Students
       payload[:campus_contact_phone] = student.campus.contact_phone if include_contact_phone
       payload
     end
+
+    # Canonical warm read-only retention banner for expired students across Parent endpoints.
+    def expired_readonly_notice(student, archive_label:, today: Date.current)
+      return nil unless student.effective_lifecycle_status(today: today) == Student::EXPIRED
+
+      {
+        title: "温情留存只读模式",
+        message: "#{student.nickname}的托管周期已于 #{student.care_expires_on.iso8601} 结束。您仍可随时翻阅#{archive_label}，如需续期恢复每日记录，请联系#{student.campus.name}（#{student.campus.contact_phone}）。",
+        campus_name: student.campus.name,
+        contact_phone: student.campus.contact_phone,
+        care_expires_on: student.care_expires_on.iso8601
+      }
+    end
   end
 end

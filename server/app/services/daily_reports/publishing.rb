@@ -5,16 +5,17 @@ module DailyReports
   # - Grade-band AI draft execution under a shared 15s hard deadline + ai_fallback & standard template
   # - Strict human-in-the-loop confirm_send! gate (zero parent visibility or push before `sent`)
   class Publishing
+    IN_CARE_REQUIRED_MESSAGE = "该学员当前未处于在托状态，暂不可采集或发送新的每日学情日报"
+
     class << self
       def staff_workspace(access:, student_id:, report_date: Date.current)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
+        student = access.load_staff_student!(student_id)
         report = DailyReport.with_publishing_associations.find_by(student_id: student.id, report_date: report_date)
         build_staff_payload(student: student, report_date: report_date, report: report)
       end
 
       def add_photo!(access:, actor:, student_id:, report_date:, uploaded_file:, is_handwriting_sample: false, contains_mistake: false)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
         if uploaded_file.blank?
           raise DomainError.new(code: "missing_file", message: "请先选择或拍摄学员作业照片")
         end
@@ -54,8 +55,7 @@ module DailyReports
       end
 
       def update_photo!(access:, actor:, student_id:, photo_id:, is_handwriting_sample: nil, contains_mistake: nil)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         photo = find_student_photo!(student: student, photo_id: photo_id)
         report = photo.daily_report
@@ -77,8 +77,7 @@ module DailyReports
       end
 
       def remove_photo!(access:, actor:, student_id:, photo_id:)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         photo = find_student_photo!(student: student, photo_id: photo_id)
         report = photo.daily_report
@@ -103,8 +102,7 @@ module DailyReports
       end
 
       def attach_voice!(access:, actor:, student_id:, report_date:, uploaded_file:)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
         if uploaded_file.blank?
           raise DomainError.new(code: "missing_file", message: "请先按住录制口语点评语音")
         end
@@ -123,8 +121,7 @@ module DailyReports
       end
 
       def enqueue_generate!(access:, actor:, student_id:, report_date:, tutor_notes: nil)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         if !tutor_notes.nil? && tutor_notes.to_s.strip.present?
           Security::ContentModerationGuard.verify_text!(content: tutor_notes, user: actor)
@@ -240,8 +237,7 @@ module DailyReports
       end
 
       def apply_standard_template!(access:, actor:, student_id:, report_date:)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         report = find_or_create_editable_report!(student: student, report_date: report_date, actor: actor)
         context = load_daily_context(student: student, report_date: report_date)
@@ -271,8 +267,7 @@ module DailyReports
       end
 
       def update_draft!(access:, actor:, student_id:, report_date:, tutor_notes: nil, ai_highlight: nil, ai_detail: nil, ai_advice: nil, habit_rule_ids: nil)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         Security::ContentModerationGuard.verify_texts!(
           values: [ tutor_notes, ai_highlight, ai_detail, ai_advice ],
@@ -315,8 +310,7 @@ module DailyReports
       end
 
       def confirm_send!(access:, actor:, student_id:, report_date:, ai_highlight: nil, ai_detail: nil, ai_advice: nil, habit_rule_ids: nil)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         report = find_or_create_editable_report!(student: student, report_date: report_date, actor: actor)
         candidate_highlight = (ai_highlight.nil? ? report.ai_highlight : ai_highlight).to_s.strip
@@ -400,21 +394,6 @@ module DailyReports
       end
 
       private
-
-      def load_and_authorize_staff_student!(access:, student_id:)
-        student = Student.includes(:campus, :school_class, :care_group).find(student_id)
-        access.authorize_staff_student!(student)
-        student
-      end
-
-      def ensure_in_care!(student:)
-        return if student.in_care_on?(today: Date.current)
-
-        raise DomainError.new(
-          code: "student_not_in_care",
-          message: "该学员当前未处于在托状态，暂不可采集或发送新的每日学情日报"
-        )
-      end
 
       def ensure_not_sent!(report)
         return unless report.sent?

@@ -2,9 +2,11 @@ module Mistakes
   # Deep domain module owning the Staff and Parent Mistake Book queries, filtering,
   # manual creation, tutor field corrections, and 3-stage mastery status transitions.
   class Book
+    IN_CARE_REQUIRED_MESSAGE = "该学员当前未处于在托状态，暂不可新增或修改错题记录"
+
     class << self
       def staff_index(access:, student_id:, subject: nil, status: nil, knowledge_tag: nil)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
+        student = access.load_staff_student!(student_id)
         base_scope = student.mistake_records.with_associations
         filtered = apply_filters(base_scope, subject: subject, status: status, knowledge_tag: knowledge_tag)
 
@@ -36,8 +38,7 @@ module Mistakes
         mistake_extraction_id: nil,
         source_media_asset_id: nil
       )
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         sanitized_tags = MistakeRecord.sanitize_tags(knowledge_tags)
         Security::ContentModerationGuard.verify_texts!(
@@ -106,8 +107,7 @@ module Mistakes
       end
 
       def update!(access:, actor:, student_id:, mistake_id:, attributes:)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         record = student.mistake_records.find(mistake_id)
         updates = {}
@@ -147,8 +147,7 @@ module Mistakes
       end
 
       def update_status!(access:, actor:, student_id:, mistake_id:, status:)
-        student = load_and_authorize_staff_student!(access: access, student_id: student_id)
-        ensure_in_care!(student: student)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         record = student.mistake_records.find(mistake_id)
         updates = { updated_by_user: actor }
@@ -157,21 +156,6 @@ module Mistakes
 
         reloaded = MistakeRecord.with_associations.find(record.id)
         { mistake: Mistakes::Serializers.mistake(reloaded) }
-      end
-
-      def load_and_authorize_staff_student!(access:, student_id:)
-        student = Student.includes(:campus, :school_class, :care_group).find(student_id)
-        access.authorize_staff_student!(student)
-        student
-      end
-
-      def ensure_in_care!(student:, message: "该学员当前未处于在托状态，暂不可新增或修改错题记录")
-        return if student.in_care_on?(today: Date.current)
-
-        raise DomainError.new(
-          code: "student_not_in_care",
-          message: message
-        )
       end
 
       def parent_index(access:, student_id:, subject: nil, status: nil, knowledge_tag: nil)

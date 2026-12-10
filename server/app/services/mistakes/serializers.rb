@@ -4,16 +4,7 @@ module Mistakes
     module_function
 
     def photo_asset(asset)
-      return nil unless asset&.file&.attached?
-
-      signed = asset.issue_signed_url
-      {
-        media_asset_id: asset.id,
-        storage_public: ActiveStorage::Blob.service.public?,
-        signed_url: signed[:signed_url],
-        expires_in_seconds: signed[:expires_in_seconds],
-        expires_at: signed[:expires_at]
-      }
+      asset&.signed_payload
     end
 
     def extraction(record, include_photo: true)
@@ -95,15 +86,10 @@ module Mistakes
     end
 
     def expired_readonly_notice(student)
-      return nil unless student.effective_lifecycle_status(today: Date.current) == Student::EXPIRED
-
-      {
-        title: "温情留存只读模式",
-        message: "#{student.nickname}的托管周期已于 #{student.care_expires_on.iso8601} 结束。您仍可随时翻阅过往个人错题本、含错题作业原图与错因解析，如需续期恢复每日记录，请联系#{student.campus.name}（#{student.campus.contact_phone}）。",
-        campus_name: student.campus.name,
-        contact_phone: student.campus.contact_phone,
-        care_expires_on: student.care_expires_on.iso8601
-      }
+      Students::Serializer.expired_readonly_notice(
+        student,
+        archive_label: "过往个人错题本、含错题作业原图与错因解析"
+      )
     end
   end
 end

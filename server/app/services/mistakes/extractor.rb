@@ -41,8 +41,11 @@ module Mistakes
 
       # Standalone mistake photo upload on the Tutor Mistake Book tab.
       def upload_and_enqueue!(access:, actor:, student_id:, uploaded_file:, recorded_date: Date.current)
-        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
-        Mistakes::Book.ensure_in_care!(student: student)
+        student = access.load_staff_student!(
+          student_id,
+          require_in_care: true,
+          in_care_message: Mistakes::Book::IN_CARE_REQUIRED_MESSAGE
+        )
         if uploaded_file.blank?
           raise DomainError.new(code: "missing_file", message: "请先拍摄或选择包含错题的作业照片")
         end
@@ -70,8 +73,11 @@ module Mistakes
 
       # Retries a failed or empty AI vision extraction against the same private photo.
       def retry!(access:, actor:, student_id:, extraction_id:)
-        student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
-        Mistakes::Book.ensure_in_care!(student: student)
+        student = access.load_staff_student!(
+          student_id,
+          require_in_care: true,
+          in_care_message: Mistakes::Book::IN_CARE_REQUIRED_MESSAGE
+        )
 
         extraction = student.mistake_extractions.find(extraction_id)
         unless extraction.can_retry?

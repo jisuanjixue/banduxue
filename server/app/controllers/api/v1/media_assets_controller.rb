@@ -29,7 +29,7 @@ module Api
             student_id: asset.student_id,
             campus_id: asset.campus_id,
             moderation_status: asset.moderation_status,
-            storage_public: ActiveStorage::Blob.service.public?,
+            storage_public: MediaAsset.storage_public?,
             filename: asset.file.filename.to_s,
             content_type: asset.file.content_type
           }
@@ -48,14 +48,10 @@ module Api
 
         current_access.authorize_media!(asset)
 
-        signed = asset.issue_signed_url
-        render json: {
-          media_asset_id: asset.id,
-          storage_public: ActiveStorage::Blob.service.public?,
-          signed_url: signed[:signed_url],
-          expires_in_seconds: signed[:expires_in_seconds],
-          expires_at: signed[:expires_at]
-        }, status: :ok
+        payload = asset.signed_payload
+        raise ActiveRecord::RecordNotFound, "媒体文件不存在" if payload.nil?
+
+        render json: payload, status: :ok
       end
     end
   end

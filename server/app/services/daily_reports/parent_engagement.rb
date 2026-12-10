@@ -69,7 +69,7 @@ module DailyReports
 
       def react_as_parent!(access:, actor:, student_id:, report_id:, reaction:)
         student, binding_record = access.authorize_parent_student_binding!(student_id)
-        ensure_in_care!(student: student)
+        access.ensure_student_in_care!(student, message: "该学员当前未处于在托状态，历史每日学情日报仅支持只读浏览")
         report = find_parent_sent_report!(student: student, report_id: report_id)
 
         cleaned = reaction.to_s.strip
@@ -103,7 +103,7 @@ module DailyReports
 
       def save_next_day_note!(access:, actor:, student_id:, report_id:, next_day_note:)
         student, binding_record = access.authorize_parent_student_binding!(student_id)
-        ensure_in_care!(student: student)
+        access.ensure_student_in_care!(student, message: "该学员当前未处于在托状态，历史每日学情日报仅支持只读浏览")
         report = find_parent_sent_report!(student: student, report_id: report_id)
 
         unless latest_sent_report?(student: student, report: report)
@@ -224,15 +224,6 @@ module DailyReports
       end
 
       private
-
-      def ensure_in_care!(student:)
-        return if student.in_care_on?(today: Date.current)
-
-        raise DomainError.new(
-          code: "student_not_in_care",
-          message: "该学员当前未处于在托状态，历史每日学情日报仅支持只读浏览"
-        )
-      end
 
       def latest_sent_report?(student:, report:)
         !DailyReport.sent

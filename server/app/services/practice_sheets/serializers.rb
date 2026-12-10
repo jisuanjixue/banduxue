@@ -5,19 +5,7 @@ module PracticeSheets
     module_function
 
     def pdf_file(asset)
-      return nil unless asset&.file&.attached?
-
-      signed = asset.issue_signed_url
-      {
-        media_asset_id: asset.id,
-        filename: asset.file.filename.to_s,
-        byte_size: asset.file.byte_size,
-        content_type: asset.file.content_type.presence || "application/pdf",
-        storage_public: ActiveStorage::Blob.service.public?,
-        signed_url: signed[:signed_url],
-        expires_in_seconds: signed[:expires_in_seconds],
-        expires_at: signed[:expires_at]
-      }
+      asset&.signed_payload(include_file_meta: true, default_content_type: "application/pdf")
     end
 
     def practice_sheet(sheet, source_mistakes: nil)

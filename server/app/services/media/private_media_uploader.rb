@@ -47,6 +47,30 @@ module Media
       end
     end
 
+    # Stores server-generated private files (such as A4 PDF PracticeSheets) through the
+    # same private-bucket invariant and transactional attachment path as user uploads.
+    def self.store_generated!(owner_user:, student:, campus_id:, category:, bytes:, filename:, content_type:)
+      raise "Storage must not be public" if ActiveStorage::Blob.service.public?
+      raise ArgumentError, "generated private file bytes cannot be empty" if bytes.to_s.b.empty?
+
+      ActiveRecord::Base.transaction do
+        asset = MediaAsset.create!(
+          uploaded_by: owner_user,
+          owner_user: owner_user,
+          student: student,
+          campus_id: campus_id || student&.campus_id,
+          category: category,
+          moderation_status: "approved"
+        )
+        asset.file.attach(
+          io: StringIO.new(bytes.to_s.b),
+          filename: filename,
+          content_type: content_type
+        )
+        asset
+      end
+    end
+
     def self.read_and_validate_audio!(uploaded_file)
       bytes = Security::ContentModerationGuard.read_uploaded_bytes(uploaded_file)
 

@@ -8,10 +8,7 @@ module DailyReports
     def staff_report(report:, student:, report_date:)
       band = report ? report.grade_band : DailyReport.grade_band_for(student.grade)
       status = report ? report.status : DailyReport::STATUS_COLLECTING
-      voice_url =
-        if report&.voice_media_asset&.file&.attached?
-          report.voice_media_asset.issue_signed_url[:signed_url]
-        end
+      voice_url = report&.voice_media_asset&.signed_payload&.dig(:signed_url)
 
       {
         id: report&.id,
@@ -122,19 +119,12 @@ module DailyReports
     end
 
     def photo(photo_record, include_extraction: false)
-      asset = photo_record.media_asset
-      signed = asset&.file&.attached? ? asset.issue_signed_url : nil
-      payload = {
+      payload = MediaAsset.signed_envelope(photo_record.media_asset, media_asset_id: photo_record.media_asset_id).merge(
         id: photo_record.id,
-        media_asset_id: photo_record.media_asset_id,
         is_handwriting_sample: photo_record.is_handwriting_sample,
         contains_mistake: photo_record.contains_mistake,
-        position: photo_record.position,
-        storage_public: ActiveStorage::Blob.service.public?,
-        signed_url: signed&.dig(:signed_url),
-        expires_in_seconds: signed&.dig(:expires_in_seconds),
-        expires_at: signed&.dig(:expires_at)
-      }
+        position: photo_record.position
+      )
       if include_extraction
         payload[:mistake_extraction] = Mistakes::Serializers.extraction(photo_record.mistake_extraction, include_photo: false)
       end
@@ -146,15 +136,10 @@ module DailyReports
     end
 
     def expired_readonly_notice(student)
-      return nil unless student.effective_lifecycle_status(today: Date.current) == Student::EXPIRED
-
-      {
-        title: "温情留存只读模式",
-        message: "#{student.nickname}的托管周期已于 #{student.care_expires_on.iso8601} 结束。您仍可随时回看全部历史每日学情日报与成长档案，如需续期恢复每日记录，请联系#{student.campus.name}（#{student.campus.contact_phone}）。",
-        campus_name: student.campus.name,
-        contact_phone: student.campus.contact_phone,
-        care_expires_on: student.care_expires_on.iso8601
-      }
+      Students::Serializer.expired_readonly_notice(
+        student,
+        archive_label: "全部历史每日学情日报与成长档案"
+      )
     end
 
     def share_card(student:, report:)

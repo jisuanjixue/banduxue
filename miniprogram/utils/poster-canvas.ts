@@ -136,7 +136,7 @@ function drawGridPlaceholder(
   ctx.lineTo(x + w, y + Math.round(h / 2));
   ctx.stroke();
 
-  ctx.fillStyle = "#5F746A";
+  ctx.fillStyle = "#4D6258";
   ctx.font = "18px sans-serif";
   ctx.fillText(label, x + 24, y + Math.round(h / 2) + 6);
 }
@@ -210,7 +210,7 @@ export async function drawPrivacyProgressPoster(
   const headlineLines = wrapTextLines(ctx, poster.headline, 496, 1);
   ctx.fillText(headlineLines[0] || `${poster.student_nickname} 同学进步打卡`, 32, 114);
 
-  ctx.fillStyle = "#D8F3E9";
+  ctx.fillStyle = "#E3F3ED";
   ctx.font = "20px sans-serif";
   ctx.fillText(`${poster.grade_label} · 隐私脱敏保护中（不展示真名与日校班级）`, 32, 162);
 
@@ -274,7 +274,7 @@ export async function drawPrivacyProgressPoster(
     const earlyDate = poster.handwriting_comparison?.early?.report_date || "入托初期";
     const latestDate = poster.handwriting_comparison?.latest?.report_date || "最新样本";
 
-    ctx.fillStyle = "#5F746A";
+    ctx.fillStyle = "#4D6258";
     ctx.font = "17px sans-serif";
     ctx.fillText(`初期基准 · ${earlyDate}`, 48, 492);
     ctx.fillStyle = "#146C54";
@@ -332,7 +332,7 @@ export async function drawPrivacyProgressPoster(
     ctx.fillText(line, 48, 742 + idx * 28);
   });
 
-  ctx.fillStyle = "#5F746A";
+  ctx.fillStyle = "#4D6258";
   ctx.font = "16px sans-serif";
   ctx.fillText(`专属推荐码：${poster.qrcode.scene}`, 48, 796);
 

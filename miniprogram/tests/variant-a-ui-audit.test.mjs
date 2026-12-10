@@ -24,6 +24,13 @@ function walkFiles(dir, extensions) {
   return out;
 }
 
+function walkMiniprogramFiles(extensions) {
+  return [
+    ...walkFiles(path.join(MINIPROGRAM_ROOT, "pages"), extensions),
+    ...walkFiles(path.join(MINIPROGRAM_ROOT, "components"), extensions)
+  ];
+}
+
 function relativeToMiniprogram(filePath) {
   return path.relative(MINIPROGRAM_ROOT, filePath).split(path.sep).join("/");
 }
@@ -78,7 +85,8 @@ test("app.wxss defines all locked Variant A semantic color tokens with WCAG AA >
     ["--amber-warm", "--amber-soft"],
     ["--amber-ink", "--amber-soft"],
     ["--coral-mistake", "--surface"],
-    ["--coral-ink", "--coral-soft"]
+    ["--coral-ink", "--coral-soft"],
+    ["--coral-ink", "--surface-subtle"]
   ];
 
   for (const [fgKey, bgKey] of contrastChecks) {
@@ -91,17 +99,14 @@ test("app.wxss defines all locked Variant A semantic color tokens with WCAG AA >
     );
   }
 
-  // Global 375px horizontal overflow protection & tabular-nums utility
-  assert.match(appWxss, /\.page-shell\s*\{[^}]*overflow-x:\s*hidden;/s);
+  // Global 375px horizontal overflow protection (using clip to preserve position: sticky) & tabular-nums
+  assert.match(appWxss, /\.page-shell\s*\{[^}]*overflow-x:\s*clip;/s);
   assert.match(appWxss, /textarea[^\{]*\{[^}]*box-sizing:\s*border-box;/s);
   assert.match(appWxss, /\.num\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/s);
 });
 
 test("all component and page WXSS files consume semantic tokens, keep >= 22rpx readability, and enforce >= 88rpx touch targets", () => {
-  const wxssFiles = [
-    ...walkFiles(path.join(MINIPROGRAM_ROOT, "pages"), [".wxss"]),
-    ...walkFiles(path.join(MINIPROGRAM_ROOT, "components"), [".wxss"])
-  ];
+  const wxssFiles = walkMiniprogramFiles([".wxss"]);
   assert.ok(wxssFiles.length >= 25, "Expected all Mini Program pages and components to be audited");
 
   const hexViolations = [];
@@ -160,10 +165,9 @@ test("all components enable apply-shared styleIsolation and all modals/drawers c
     }
   }
 
-  const fixedOverlayFiles = [
-    ...walkFiles(path.join(MINIPROGRAM_ROOT, "pages"), [".wxss"]),
-    ...walkFiles(path.join(MINIPROGRAM_ROOT, "components"), [".wxss"])
-  ].filter((file) => /position:\s*fixed/.test(fs.readFileSync(file, "utf8")));
+  const fixedOverlayFiles = walkMiniprogramFiles([".wxss"]).filter((file) =>
+    /position:\s*fixed/.test(fs.readFileSync(file, "utf8"))
+  );
 
   for (const file of fixedOverlayFiles) {
     const rel = relativeToMiniprogram(file);
@@ -188,17 +192,19 @@ test("all components enable apply-shared styleIsolation and all modals/drawers c
   }
 });
 
-test("zero emojis in UI chrome and zero throwaway prototype or Variant B/C residuals in production tree", () => {
+test("zero emojis, zero stale off-token hexes, and zero throwaway prototype or Variant B/C residuals in production tree", () => {
   const uiFiles = [
-    ...walkFiles(path.join(MINIPROGRAM_ROOT, "pages"), [".wxml", ".ts"]),
-    ...walkFiles(path.join(MINIPROGRAM_ROOT, "components"), [".wxml", ".ts"])
+    ...walkMiniprogramFiles([".wxml", ".ts"]),
+    ...walkFiles(path.join(MINIPROGRAM_ROOT, "utils"), [".ts"])
   ];
 
   const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   const leakRe = /Ticket\s*\d|工单\s*\d|Variant\s+[BC]|prototypes\/miniprogram-ui/i;
+  const staleHexRe = /#5F746A|#D8F3E9/i;
 
   const emojiHits = [];
   const leakHits = [];
+  const staleHexHits = [];
 
   for (const file of uiFiles) {
     const rel = relativeToMiniprogram(file);
@@ -210,11 +216,15 @@ test("zero emojis in UI chrome and zero throwaway prototype or Variant B/C resid
       if (leakRe.test(line)) {
         leakHits.push(`${rel}:${idx + 1}: ${line.trim()}`);
       }
+      if (staleHexRe.test(line)) {
+        staleHexHits.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      }
     });
   }
 
   assert.deepEqual(emojiHits, [], `Emojis found in UI chrome:\n${emojiHits.join("\n")}`);
   assert.deepEqual(leakHits, [], `Prototype/ticket leaks found:\n${leakHits.join("\n")}`);
+  assert.deepEqual(staleHexHits, [], `Stale off-token hexes found:\n${staleHexHits.join("\n")}`);
 
   // Confirm throwaway static prototype directory has been archived off the production branch
   assert.equal(

@@ -21,32 +21,35 @@
     </view>
 
     <!-- 快捷按码/扫码核销栏 -->
-    <view class="ml-verify-row">
-      <input
-        class="ml-verify-input num"
-        type="text"
-        maxlength="20"
-        placeholder="输入电子核销码（如 TP8K3M9Q）"
-        value="{{verifyCodeInput}}"
-        bindinput="onVerifyCodeInput"
-      />
-      <button
-        class="btn btn-primary ml-verify-btn"
-        hover-class="btn-hover"
-        disabled="{{passActionBusy}}"
-        bindtap="onRedeemByCodeTap"
-      >
-        <text>按码核销</text>
-      </button>
-      <button
-        class="btn btn-secondary ml-scan-btn"
-        hover-class="btn-hover"
-        disabled="{{passActionBusy}}"
-        bindtap="onScanVerifyCode"
-      >
-        <svg-icon name="camera" color="#146C54" size="28" />
-        <text>扫码</text>
-      </button>
+    <view class="ml-verify-block">
+      <text class="field-label">快捷按码 / 扫码到店核销</text>
+      <view class="ml-verify-row">
+        <input
+          class="ml-verify-input num"
+          type="text"
+          maxlength="20"
+          placeholder="输入电子核销码（如 TP8K3M9Q）"
+          value="{{verifyCodeInput}}"
+          bindinput="onVerifyCodeInput"
+        />
+        <button
+          class="btn btn-primary ml-verify-btn"
+          hover-class="btn-hover"
+          disabled="{{passActionBusy}}"
+          bindtap="onRedeemByCodeTap"
+        >
+          <text>按码核销</text>
+        </button>
+        <button
+          class="btn btn-secondary ml-scan-btn"
+          hover-class="btn-hover"
+          disabled="{{passActionBusy}}"
+          bindtap="onScanVerifyCode"
+        >
+          <svg-icon name="camera" color="#146C54" size="28" />
+          <text>扫码</text>
+        </button>
+      </view>
     </view>
 
     <!-- 4 宫格试托转化 KPI -->

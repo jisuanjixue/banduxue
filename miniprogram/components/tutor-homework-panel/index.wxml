@@ -71,7 +71,7 @@
           bindtap="onDeleteItem"
           aria-label="删除作业条目"
         >
-          <svg-icon name="close" color="#5F746A" size="30" />
+          <svg-icon name="close" color="#4D6258" size="30" />
         </view>
       </view>
     </view>

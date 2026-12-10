@@ -94,7 +94,7 @@
 
   <view wx:elif="{{!loading && mistakes.length === 0}}" class="card">
     <view class="pm-empty">
-      <svg-icon name="bookOpen" color="#5F746A" size="48" />
+      <svg-icon name="bookOpen" color="#4D6258" size="48" />
       <text class="card-sub">当前筛选条件下暂无错题记录。</text>
     </view>
   </view>

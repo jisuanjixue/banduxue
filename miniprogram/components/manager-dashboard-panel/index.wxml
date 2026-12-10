@@ -76,7 +76,7 @@
       >
         <svg-icon
           name="chevronRight"
-          color="{{selectedDate >= todayDate ? '#5F746A' : '#16231D'}}"
+          color="{{selectedDate >= todayDate ? '#4D6258' : '#16231D'}}"
           size="32"
         />
       </view>

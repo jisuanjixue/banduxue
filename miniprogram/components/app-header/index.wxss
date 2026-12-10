@@ -33,7 +33,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8rpx;
-  min-height: 88rpx;
+  min-height: 44px;
+  height: 44px;
   padding: 0 24rpx;
   border-radius: var(--radius-pill, 999rpx);
   border: 2rpx solid var(--border-subtle, #D5E0D9);

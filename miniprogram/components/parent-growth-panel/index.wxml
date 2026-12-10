@@ -223,7 +223,7 @@
             <view class="pg-badge-name-row">
               <svg-icon
                 name="{{item.icon_key}}"
-                color="{{item.unlocked ? '#146C54' : '#5F746A'}}"
+                color="{{item.unlocked ? '#146C54' : '#4D6258'}}"
                 size="32"
               />
               <text class="pg-badge-name">{{item.name}}</text>

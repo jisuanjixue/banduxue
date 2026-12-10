@@ -29,7 +29,7 @@
       >
         <view class="picker-chip">
           <text class="picker-chip-text">{{campusFilterLabels[filterCampusIndex]}}</text>
-          <svg-icon name="chevronRight" color="#5F746A" size="28" />
+          <svg-icon name="chevronRight" color="#4D6258" size="28" />
         </view>
       </picker>
 
@@ -41,7 +41,7 @@
       >
         <view class="picker-chip">
           <text class="picker-chip-text">{{groupFilterLabels[filterGroupIndex]}}</text>
-          <svg-icon name="chevronRight" color="#5F746A" size="28" />
+          <svg-icon name="chevronRight" color="#4D6258" size="28" />
         </view>
       </picker>
 
@@ -53,7 +53,7 @@
       >
         <view class="picker-chip">
           <text class="picker-chip-text">{{classFilterLabels[filterClassIndex]}}</text>
-          <svg-icon name="chevronRight" color="#5F746A" size="28" />
+          <svg-icon name="chevronRight" color="#4D6258" size="28" />
         </view>
       </picker>
     </view>
@@ -243,7 +243,7 @@
           >
             <view class="picker-box">
               <text>{{formCampusLabels[studentForm.campusIndex] || '请选择校区'}}</text>
-              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+              <svg-icon name="chevronRight" color="#4D6258" size="32" />
             </view>
           </picker>
         </view>
@@ -258,7 +258,7 @@
           >
             <view class="picker-box">
               <text>{{gradeLabels[studentForm.gradeIndex]}}</text>
-              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+              <svg-icon name="chevronRight" color="#4D6258" size="32" />
             </view>
           </picker>
         </view>
@@ -273,7 +273,7 @@
           >
             <view class="picker-box">
               <text>{{formClassLabels[studentForm.classIndex] || '请先在校区组织中创建日校班级'}}</text>
-              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+              <svg-icon name="chevronRight" color="#4D6258" size="32" />
             </view>
           </picker>
           <text wx:if="{{fieldErrors.school_class_id}}" class="field-error">{{fieldErrors.school_class_id}}</text>
@@ -289,7 +289,7 @@
           >
             <view class="picker-box">
               <text>{{formGroupLabels[studentForm.groupIndex] || '请先在校区组织中创建晚托组'}}</text>
-              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+              <svg-icon name="chevronRight" color="#4D6258" size="32" />
             </view>
           </picker>
           <text wx:if="{{fieldErrors.care_group_id}}" class="field-error">{{fieldErrors.care_group_id}}</text>
@@ -304,7 +304,7 @@
           >
             <view class="picker-box num">
               <text>{{studentForm.care_expires_on || '请选择到期日期'}}</text>
-              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+              <svg-icon name="chevronRight" color="#4D6258" size="32" />
             </view>
           </picker>
           <text wx:if="{{fieldErrors.care_expires_on}}" class="field-error">{{fieldErrors.care_expires_on}}</text>

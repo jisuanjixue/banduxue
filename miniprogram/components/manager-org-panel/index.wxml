@@ -263,7 +263,7 @@
           >
             <view class="picker-box">
               <text>{{campusStatusLabels[campusForm.statusIndex]}}</text>
-              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+              <svg-icon name="chevronRight" color="#4D6258" size="32" />
             </view>
           </picker>
         </view>
@@ -293,7 +293,7 @@
           >
             <view class="picker-box">
               <text>{{gradeLabels[schoolClassForm.gradeIndex]}}</text>
-              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+              <svg-icon name="chevronRight" color="#4D6258" size="32" />
             </view>
           </picker>
         </view>
@@ -347,7 +347,7 @@
           >
             <view class="picker-box">
               <text>{{leadTutorLabels[careGroupForm.leadTutorIndex]}}</text>
-              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+              <svg-icon name="chevronRight" color="#4D6258" size="32" />
             </view>
           </picker>
         </view>
@@ -391,7 +391,7 @@
           >
             <view class="picker-box">
               <text>{{campusPickerLabels[tutorForm.campusIndex]}}</text>
-              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+              <svg-icon name="chevronRight" color="#4D6258" size="32" />
             </view>
           </picker>
         </view>
@@ -405,7 +405,7 @@
           >
             <view class="picker-box">
               <text>{{tutorGroupPickerLabels[tutorForm.careGroupIndex]}}</text>
-              <svg-icon name="chevronRight" color="#5F746A" size="32" />
+              <svg-icon name="chevronRight" color="#4D6258" size="32" />
             </view>
           </picker>
         </view>

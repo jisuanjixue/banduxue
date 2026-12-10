@@ -45,7 +45,7 @@
           </view>
           <svg-icon
             name="{{item.role === user.active_role ? 'check' : 'chevronRight'}}"
-            color="{{item.role === user.active_role ? '#146C54' : '#5F746A'}}"
+            color="{{item.role === user.active_role ? '#146C54' : '#4D6258'}}"
             size="34"
           />
         </view>

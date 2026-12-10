@@ -318,7 +318,7 @@
       </block>
 
       <view wx:else class="report-pending-box">
-        <svg-icon name="fileText" color="#5F746A" size="34" />
+        <svg-icon name="fileText" color="#4D6258" size="34" />
         <text class="report-pending-copy">
           {{selectedDate}} 暂无已发布的每日学情日报。辅导老师完成晚托辅导并人工确认发送后，系统将第一时间为您推送微信提醒。
         </text>
@@ -353,7 +353,7 @@
       </view>
 
       <view wx:if="{{summary.timeline.length === 0}}" class="timeline-empty">
-        <svg-icon name="shield" color="#5F746A" size="36" />
+        <svg-icon name="shield" color="#4D6258" size="36" />
         <text class="timeline-empty-text">
           当前日期暂无到离校或请假动态。辅导老师确认学员安全到校或离校签退后，系统将实时更新并通过微信通知全体已绑定家长。
         </text>

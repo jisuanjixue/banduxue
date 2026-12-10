@@ -285,6 +285,7 @@
 
 .gr-sample-option {
   width: 148rpx;
+  min-height: 88rpx;
   padding: 8rpx;
   border-radius: var(--radius-sm);
   border: 2rpx solid var(--border-strong);

@@ -57,7 +57,7 @@ scroll-view {
   background-color: var(--paper-bg);
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .page-content {

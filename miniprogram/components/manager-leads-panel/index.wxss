@@ -207,7 +207,7 @@
 }
 
 .ml-kpi-red {
-  color: var(--coral-mistake);
+  color: var(--coral-ink);
 }
 
 .ml-kpi-lbl {

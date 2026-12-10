@@ -218,7 +218,7 @@
         data-id="{{item.id}}"
         bindtap="onToggleSelectMistake"
       >
-        <view class="tm-checkbox {{item.selected ? 'tm-checkbox-checked' : ''}}">
+        <view class="tm-checkbox {{item.selected ? 'tm-checkbox-checked' : (item.status === 'mastered' ? 'tm-checkbox-disabled' : '')}}">
           <svg-icon wx:if="{{item.selected}}" name="check" color="#FFFFFF" size="26" />
         </view>
         <text class="tm-card-title num">【{{item.subject}}】{{item.recorded_date}} 采集</text>

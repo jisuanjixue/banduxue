@@ -165,12 +165,12 @@ module Mistakes
         student
       end
 
-      def ensure_in_care!(student:)
+      def ensure_in_care!(student:, message: "该学员当前未处于在托状态，暂不可新增或修改错题记录")
         return if student.in_care_on?(today: Date.current)
 
         raise DomainError.new(
           code: "student_not_in_care",
-          message: "该学员当前未处于在托状态，暂不可新增或修改错题记录"
+          message: message
         )
       end
 

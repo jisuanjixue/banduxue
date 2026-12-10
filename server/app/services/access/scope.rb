@@ -145,7 +145,7 @@ module Access
           media_asset.uploaded_by_id == user.id || media_asset.owner_user_id == user.id
         end
       elsif parent?
-        return false if media_asset.category == "voice_comment"
+        return false if %w[voice_comment practice_sheet].include?(media_asset.category)
 
         if media_asset.student_id.present?
           return false unless bound_student_ids.include?(media_asset.student_id)

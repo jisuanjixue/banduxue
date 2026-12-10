@@ -34,7 +34,7 @@ module PracticeSheets
 
       def create_and_enqueue!(access:, actor:, student_id:, mistake_ids:, question_count: nil, practice_date: Date.current)
         student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
-        Mistakes::Book.ensure_in_care!(student: student)
+        ensure_student_in_care!(student)
 
         normalized_ids = normalize_and_validate_mistake_ids!(student: student, raw_ids: mistake_ids)
         resolved_count = normalize_and_validate_question_count!(question_count)
@@ -58,7 +58,7 @@ module PracticeSheets
 
       def retry!(access:, actor:, student_id:, sheet_id:)
         student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
-        Mistakes::Book.ensure_in_care!(student: student)
+        ensure_student_in_care!(student)
 
         sheet = student.practice_sheets.find(sheet_id)
         unless sheet.can_retry?
@@ -84,7 +84,7 @@ module PracticeSheets
       # Atomically marks ALL MistakeRecords associated with a ready PracticeSheet as `mastered` (巩固已通关).
       def batch_master!(access:, actor:, student_id:, sheet_id:)
         student = Mistakes::Book.load_and_authorize_staff_student!(access: access, student_id: student_id)
-        Mistakes::Book.ensure_in_care!(student: student)
+        ensure_student_in_care!(student)
 
         sheet = student.practice_sheets.find(sheet_id)
         unless sheet.ready?
@@ -162,8 +162,8 @@ module PracticeSheets
         end
 
         parsed_questions = parse_variant_questions(ai_result, expected_count: sheet.question_count, source_mistakes: source_mistakes)
-        if parsed_questions.size < PracticeSheet::MIN_QUESTION_COUNT
-          raise AiGateway::InvalidResponseError, "AI 返回的同类变式题数量不足，请点击重试"
+        if parsed_questions.size < sheet.question_count
+          raise AiGateway::InvalidResponseError, "AI 返回的有效同类变式题数量不足 #{sheet.question_count} 道，请点击重试"
         end
 
         texts_to_check = parsed_questions.flat_map { |q| [ q[:knowledge_tag], q[:prompt], q[:answer], q[:explanation] ] }
@@ -250,8 +250,15 @@ module PracticeSheets
         end
       end
 
+      def ensure_student_in_care!(student)
+        Mistakes::Book.ensure_in_care!(
+          student: student,
+          message: "该学员当前未处于在托状态，暂不可生成或验收巩固练习卷"
+        )
+      end
+
       def normalize_and_validate_mistake_ids!(student:, raw_ids:)
-        ids = Array(raw_ids).map(&:to_i).select(&:positive?).uniq
+        ids = PracticeSheet.normalize_mistake_ids(raw_ids)
         if ids.size < PracticeSheet::MIN_MISTAKES || ids.size > PracticeSheet::MAX_MISTAKES
           raise DomainError.new(
             code: "invalid_mistake_selection",
@@ -259,11 +266,18 @@ module PracticeSheets
           )
         end
 
-        found_ids = student.mistake_records.where(id: ids).pluck(:id)
-        if found_ids.size != ids.size
+        found = student.mistake_records.where(id: ids).pluck(:id, :status)
+        if found.size != ids.size
           raise DomainError.new(
             code: "invalid_mistake_selection",
             message: "所选错题记录不存在或不属于当前学员，请刷新错题本后重新勾选"
+          )
+        end
+
+        if found.any? { |_id, st| !PracticeSheet::SELECTABLE_MISTAKE_STATUSES.include?(st) }
+          raise DomainError.new(
+            code: "invalid_mistake_selection",
+            message: "仅支持勾选“待订正”或“当场已订正”的薄弱错题记录生成巩固练习卷"
           )
         end
 
@@ -293,27 +307,33 @@ module PracticeSheets
         raw_list = data[:questions] || data["questions"] || []
         return [] unless raw_list.is_a?(Array)
 
-        raw_list.first(expected_count).each_with_index.filter_map do |entry, idx|
+        valid_entries = raw_list.filter_map do |entry|
           next unless entry.is_a?(Hash)
 
-          fallback_source = source_mistakes[idx % source_mistakes.size]
-          subject = MistakeRecord.normalize_subject(entry[:subject] || entry["subject"]) || fallback_source.subject
-          tag = (entry[:knowledge_tag] || entry["knowledge_tag"]).to_s.strip.slice(0, 40)
-          tag = Array(fallback_source.knowledge_tags).last.presence || "#{fallback_source.grade}年级#{subject}" if tag.empty?
-          prompt = (entry[:prompt] || entry["prompt"] || entry[:question] || entry["question"]).to_s.strip.slice(0, 500)
-          answer = (entry[:answer] || entry["answer"]).to_s.strip.slice(0, 300)
-          explanation = (entry[:explanation] || entry["explanation"]).to_s.strip.slice(0, 400)
+          raw = entry.transform_keys(&:to_s)
+          prompt = (raw["prompt"] || raw["question"]).to_s.strip.slice(0, 500)
+          answer = raw["answer"].to_s.strip.slice(0, 300)
           next if prompt.empty? || answer.empty?
 
+          raw.merge("prompt" => prompt, "answer" => answer)
+        end
+
+        valid_entries.first(expected_count).each_with_index.map do |raw, idx|
+          fallback_source = source_mistakes[idx % source_mistakes.size]
+          subject = MistakeRecord.normalize_subject(raw["subject"]) || fallback_source.subject
+          tag = raw["knowledge_tag"].to_s.strip.slice(0, 40)
+          tag = Array(fallback_source.knowledge_tags).last.presence || "#{fallback_source.grade}年级#{subject}" if tag.empty?
+          explanation = raw["explanation"].to_s.strip.slice(0, 400)
           explanation = "请结合原错题知识点核对关键步骤。" if explanation.empty?
+
           {
             index: idx + 1,
             subject: subject,
             knowledge_tag: tag,
-            prompt: prompt,
-            answer: answer,
+            prompt: raw["prompt"],
+            answer: raw["answer"],
             explanation: explanation,
-            source_mistake_id: (entry[:source_mistake_id] || entry["source_mistake_id"] || fallback_source.id).to_i
+            source_mistake_id: (raw["source_mistake_id"] || fallback_source.id).to_i
           }
         end
       end

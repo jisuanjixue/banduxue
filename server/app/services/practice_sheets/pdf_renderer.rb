@@ -23,8 +23,25 @@ module PracticeSheets
 
     class MissingFontError < StandardError; end
 
+    VariantQuestion = Data.define(:index, :subject, :knowledge_tag, :prompt, :answer, :explanation) do
+      def self.from_hash(entry, fallback_index:)
+        raw = entry.is_a?(Hash) ? entry.transform_keys(&:to_s) : {}
+        new(
+          index: raw["index"].presence || fallback_index,
+          subject: raw["subject"].to_s,
+          knowledge_tag: raw["knowledge_tag"].to_s,
+          prompt: raw["prompt"].to_s,
+          answer: raw["answer"].to_s,
+          explanation: raw["explanation"].to_s
+        )
+      end
+    end
+
     def self.render(practice_sheet:, student:, questions:)
       font_path = resolve_cjk_font_path!
+      typed_questions = Array(questions).each_with_index.map do |entry, idx|
+        VariantQuestion.from_hash(entry, fallback_index: idx + 1)
+      end
 
       pdf = Prawn::Document.new(
         page_size: "A4",
@@ -44,9 +61,9 @@ module PracticeSheets
       )
       pdf.font(CJK_FONT_NAME)
 
-      render_exam_header(pdf: pdf, practice_sheet: practice_sheet, student: student)
-      render_questions_section(pdf: pdf, practice_sheet: practice_sheet, questions: questions)
-      render_answer_key_page(pdf: pdf, practice_sheet: practice_sheet, student: student, questions: questions)
+      render_sheet_header(pdf: pdf, practice_sheet: practice_sheet, student: student)
+      render_questions_section(pdf: pdf, questions: typed_questions)
+      render_answer_key_page(pdf: pdf, practice_sheet: practice_sheet, student: student, questions: typed_questions)
       render_page_footers(pdf: pdf, student: student)
 
       pdf.render
@@ -61,7 +78,7 @@ module PracticeSheets
       raise MissingFontError, "未找到可用的中文 TrueType 字体文件，请配置 PDF_CJK_FONT_PATH 环境变量"
     end
 
-    def self.render_exam_header(pdf:, practice_sheet:, student:)
+    def self.render_sheet_header(pdf:, practice_sheet:, student:)
       pdf.fill_color FOREST_PRIMARY
       pdf.text "伴读学 · 一对一靶向巩固练习卷（A4 打印版）", size: 16, align: :center
       pdf.move_down 6
@@ -78,7 +95,7 @@ module PracticeSheets
                size: 9.5, align: :center
       pdf.move_down 8
 
-      # Double thick-line exam paper header rule
+      # Double thick-line practice sheet header rule
       y = pdf.cursor
       pdf.stroke_color INK_STRONG
       pdf.line_width = 1.8
@@ -92,23 +109,18 @@ module PracticeSheets
                size: 9.5
       pdf.move_down 10
     end
-    private_class_method :render_exam_header
+    private_class_method :render_sheet_header
 
-    def self.render_questions_section(pdf:, practice_sheet:, questions:)
-      questions.each_with_index do |q, idx|
+    def self.render_questions_section(pdf:, questions:)
+      questions.each do |q|
         pdf.start_new_page if pdf.cursor < 130
 
-        num = q[:index] || q["index"] || (idx + 1)
-        subject = (q[:subject] || q["subject"]).to_s
-        tag = (q[:knowledge_tag] || q["knowledge_tag"]).to_s
-        prompt = (q[:prompt] || q["prompt"]).to_s
-
         pdf.fill_color FOREST_PRIMARY
-        pdf.text "#{num}.【#{subject} · #{tag}】", size: 10.5
+        pdf.text "#{q.index}.【#{q.subject} · #{q.knowledge_tag}】", size: 10.5
         pdf.move_down 3
 
         pdf.fill_color INK_STRONG
-        pdf.text prompt, size: 10.5, leading: 5
+        pdf.text q.prompt, size: 10.5, leading: 5
         pdf.move_down 14
 
         # Two clean ruled workspace lines for elementary-school handwritten solutions
@@ -139,24 +151,19 @@ module PracticeSheets
       pdf.move_down 4
 
       pdf.fill_color INK_SECONDARY
-      pdf.text "对应试卷：#{practice_sheet.title}  |  学员：#{student.full_name}（#{student.nickname}）  |  日期：#{practice_sheet.practice_date.iso8601}",
+      pdf.text "对应巩固练习卷：#{practice_sheet.title}  |  学员：#{student.full_name}（#{student.nickname}）  |  日期：#{practice_sheet.practice_date.iso8601}",
                size: 9.5, align: :center
       pdf.move_down 14
 
-      questions.each_with_index do |q, idx|
+      questions.each do |q|
         pdf.start_new_page if pdf.cursor < 85
 
-        num = q[:index] || q["index"] || (idx + 1)
-        subject = (q[:subject] || q["subject"]).to_s
-        answer = (q[:answer] || q["answer"]).to_s
-        explanation = (q[:explanation] || q["explanation"]).to_s
-
         pdf.fill_color INK_STRONG
-        pdf.text "#{num}. 【#{subject}】参考答案：#{answer}", size: 10, leading: 3
+        pdf.text "#{q.index}. 【#{q.subject}】参考答案：#{q.answer}", size: 10, leading: 3
         pdf.move_down 2
 
         pdf.fill_color INK_SECONDARY
-        pdf.text "   解题解析：#{explanation}", size: 9.5, leading: 3
+        pdf.text "   解题解析：#{q.explanation}", size: 9.5, leading: 3
         pdf.move_down 10
       end
     end

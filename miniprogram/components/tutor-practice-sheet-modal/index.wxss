@@ -42,7 +42,7 @@
 .ps-body {
   flex: 1;
   max-height: 66vh;
-  padding: 20rpx 28rpx;
+  padding: 20rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 

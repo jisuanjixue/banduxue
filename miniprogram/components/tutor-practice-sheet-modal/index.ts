@@ -144,6 +144,30 @@ Component({
       this.setData({ questionCount: count, errorMessage: "" });
     },
 
+    async runSheetAction(
+      action: () => Promise<{ practice_sheet: PracticeSheetItem }>,
+      messages: { ready: string; pending: string; fallbackError: string }
+    ) {
+      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
+      try {
+        const { practice_sheet } = await action();
+        this.setData({
+          sheet: practice_sheet,
+          noticeMessage: practice_sheet.status === "ready" ? messages.ready : messages.pending
+        });
+        this.triggerEvent("updated");
+        if (practice_sheet.status === "queued" || practice_sheet.status === "generating") {
+          this.schedulePoll(practice_sheet.id, 0);
+        }
+      } catch (error) {
+        this.setData({
+          errorMessage: formatApiError(error, messages.fallbackError)
+        });
+      } finally {
+        this.setData({ busy: false });
+      }
+    },
+
     async onGenerateSheet() {
       const studentId = this.properties.studentId;
       const mistakeIds = (this.properties.selectedMistakeIds || [])
@@ -153,35 +177,23 @@ Component({
         return;
       }
       if (mistakeIds.length < 1 || mistakeIds.length > 10) {
-        this.setData({ errorMessage: "请先在错题本勾选 1 至 10 条错题记录后再生成巩固练习卷" });
+        this.setData({ errorMessage: "请先在错题本勾选 1 至 10 条薄弱错题记录后再生成巩固练习卷" });
         return;
       }
 
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const { practice_sheet } = await ApiClient.createStaffPracticeSheet(studentId, {
-          mistake_ids: mistakeIds,
-          question_count: this.data.questionCount,
-          practice_date: getTodayIsoDate()
-        });
-        this.setData({
-          sheet: practice_sheet,
-          noticeMessage:
-            practice_sheet.status === "ready"
-              ? "AI 变式题与 A4 巩固练习卷已生成，可直接打开微信打印。"
-              : "已提交后台生成变式题与 A4 PDF，正在自动刷新进度..."
-        });
-        this.triggerEvent("updated");
-        if (practice_sheet.status === "queued" || practice_sheet.status === "generating") {
-          this.schedulePoll(practice_sheet.id, 0);
+      await this.runSheetAction(
+        () =>
+          ApiClient.createStaffPracticeSheet(studentId, {
+            mistake_ids: mistakeIds,
+            question_count: this.data.questionCount,
+            practice_date: getTodayIsoDate()
+          }),
+        {
+          ready: "AI 变式题与 A4 巩固练习卷已生成，可直接打开微信打印。",
+          pending: "已提交后台生成变式题与 A4 PDF，正在自动刷新进度...",
+          fallbackError: "生成巩固练习卷失败，请稍后重试"
         }
-      } catch (error) {
-        this.setData({
-          errorMessage: formatApiError(error, "生成巩固练习卷失败，请稍后重试")
-        });
-      } finally {
-        this.setData({ busy: false });
-      }
+      );
     },
 
     async onRetrySheet() {
@@ -191,27 +203,14 @@ Component({
         return;
       }
 
-      this.setData({ busy: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const { practice_sheet } = await ApiClient.retryStaffPracticeSheet(studentId, sheetId);
-        this.setData({
-          sheet: practice_sheet,
-          noticeMessage:
-            practice_sheet.status === "ready"
-              ? "重试成功，A4 巩固练习卷已重新排版就绪。"
-              : "已重新发起生成，正在自动刷新状态..."
-        });
-        this.triggerEvent("updated");
-        if (practice_sheet.status === "queued" || practice_sheet.status === "generating") {
-          this.schedulePoll(practice_sheet.id, 0);
+      await this.runSheetAction(
+        () => ApiClient.retryStaffPracticeSheet(studentId, sheetId),
+        {
+          ready: "重试成功，A4 巩固练习卷已重新排版就绪。",
+          pending: "已重新发起生成，正在自动刷新状态...",
+          fallbackError: "重试生成失败，请稍后重试"
         }
-      } catch (error) {
-        this.setData({
-          errorMessage: formatApiError(error, "重试生成失败，请稍后重试")
-        });
-      } finally {
-        this.setData({ busy: false });
-      }
+      );
     },
 
     onManualRefresh() {

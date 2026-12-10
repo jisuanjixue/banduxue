@@ -166,18 +166,27 @@ Component({
         if (!guard.isCurrent(token) || this.data.selectedStudentId !== targetId) {
           return;
         }
-        const selectedMap = this.data.selectedIdsMap;
+        const selectedMap: Record<number, boolean> = { ...this.data.selectedIdsMap };
+        // Auto-unselect any visible mistake that has transitioned to `mastered` while preserving off-filter selections.
+        for (const item of payload.mistakes || []) {
+          if (item.status === "mastered" && selectedMap[item.id]) {
+            delete selectedMap[item.id];
+          }
+        }
         const views: MistakeCardView[] = (payload.mistakes || []).map((item) => ({
           ...item,
-          selected: Boolean(selectedMap[item.id])
+          selected: item.status !== "mastered" && Boolean(selectedMap[item.id])
         }));
-        const selectedMistakeIds = views.filter((m) => m.selected).map((m) => m.id);
+        const selectedMistakeIds = Object.keys(selectedMap)
+          .filter((key) => Boolean(selectedMap[Number(key)]))
+          .map((key) => Number(key));
 
         this.setData({
           summary: payload.summary,
           activeExtractions: payload.active_extractions || [],
           practiceSheets: sheetsPayload.practice_sheets || [],
           mistakes: views,
+          selectedIdsMap: selectedMap,
           selectedMistakeIds,
           selectedCount: selectedMistakeIds.length
         });
@@ -256,17 +265,31 @@ Component({
       if (!id) {
         return;
       }
+      const target = this.data.mistakes.find((item) => item.id === id);
+      if (target && target.status === "mastered") {
+        this.setData({
+          noticeMessage: "该错题已处于“巩固已通关”状态，仅“待订正”或“当场已订正”的薄弱错题可勾选导出巩固卷。"
+        });
+        return;
+      }
       const nextMap: Record<number, boolean> = { ...this.data.selectedIdsMap };
-      nextMap[id] = !nextMap[id];
+      if (nextMap[id]) {
+        delete nextMap[id];
+      } else {
+        nextMap[id] = true;
+      }
       const nextMistakes = this.data.mistakes.map((item) =>
-        item.id === id ? { ...item, selected: nextMap[id] } : item
+        item.id === id ? { ...item, selected: Boolean(nextMap[id]) } : item
       );
-      const selectedMistakeIds = nextMistakes.filter((item) => item.selected).map((item) => item.id);
+      const selectedMistakeIds = Object.keys(nextMap)
+        .filter((key) => Boolean(nextMap[Number(key)]))
+        .map((key) => Number(key));
       this.setData({
         selectedIdsMap: nextMap,
         mistakes: nextMistakes,
         selectedMistakeIds,
-        selectedCount: selectedMistakeIds.length
+        selectedCount: selectedMistakeIds.length,
+        errorMessage: ""
       });
     },
 

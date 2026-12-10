@@ -1,8 +1,6 @@
 require "test_helper"
 
 class PracticeSheetsAndBatchMasteryTest < ActionDispatch::IntegrationTest
-  VALID_PNG = WechatGateway::FakeAdapter::MINIMAL_PNG_BYTES
-
   test "tutor selects 1..10 mistakes and 5..10 question count to generate variant questions and a valid multi-page A4 PDF with Chinese font and separate answer key stored privately" do
     fixture = setup_practice_sheet_fixture
     today = Date.current.iso8601
@@ -110,10 +108,15 @@ class PracticeSheetsAndBatchMasteryTest < ActionDispatch::IntegrationTest
     assert_equal 8, json_body.dig("practice_sheet", "question_count")
     assert_equal 8, json_body.dig("practice_sheet", "questions").size
 
-    # 6) Private PDF media privacy: cross-campus Tutor B and unrelated Parent cannot sign the PDF asset
+    # 6) Private PDF media privacy: cross-campus Tutor B, bound Parent (teacher answer key!), and unrelated Parent cannot sign the PDF asset
     pdf_asset_id = sheet["pdf_media_asset_id"]
     get "/api/v1/media_assets/#{pdf_asset_id}/signed_url",
       headers: auth_headers(fixture[:tutor_b_token])
+    assert_response :forbidden
+    assert_equal "media_access_denied", json_body["code"]
+
+    get "/api/v1/media_assets/#{pdf_asset_id}/signed_url",
+      headers: auth_headers(fixture[:mom_token])
     assert_response :forbidden
     assert_equal "media_access_denied", json_body["code"]
 
@@ -212,6 +215,34 @@ class PracticeSheetsAndBatchMasteryTest < ActionDispatch::IntegrationTest
     assert_equal "王店长", by_id.dig(m1.id, "status_updated_by_name")
     assert_equal "mastered", by_id.dig(m2.id, "status")
     assert_equal "pending_correction", by_id.dig(m3.id, "status")
+
+    # Already-mastered mistakes cannot be selected to generate a new PracticeSheet
+    post "/api/v1/staff/students/#{fixture[:stu_grade3].id}/practice_sheets",
+      params: { mistake_ids: [ m1.id ] },
+      headers: auth_headers(fixture[:tutor_a_token]),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "invalid_mistake_selection", json_body["code"]
+
+    # Short AI response (< requested question_count) transitions cleanly to failed instead of mismatching count
+    AiGateway.adapter.stub_response(
+      :compose_educational_content,
+      {
+        content: "{}",
+        data: {
+          questions: (1..5).map do |i|
+            { index: i, subject: "语文", knowledge_tag: "古诗", prompt: "题目 #{i}", answer: "答案 #{i}", explanation: "解析" }
+          end
+        }
+      }
+    )
+    post "/api/v1/staff/students/#{fixture[:stu_grade3].id}/practice_sheets",
+      params: { mistake_ids: [ m3.id ], question_count: 8, practice_date: today },
+      headers: auth_headers(fixture[:tutor_a_token]),
+      as: :json
+    assert_response :created
+    assert_equal "failed", json_body.dig("practice_sheet", "status")
+    AiGateway.adapter.reset_simulations!
 
     # 5) Cross-campus Tutor B and Parent are strictly forbidden
     get "/api/v1/staff/students/#{fixture[:stu_grade3].id}/practice_sheets",

@@ -257,6 +257,12 @@
   border-color: var(--forest-primary);
 }
 
+.tm-checkbox-disabled {
+  background-color: var(--surface-subtle);
+  border-color: var(--border-subtle);
+  opacity: 0.6;
+}
+
 .tm-card-title {
   font-size: 28rpx;
   font-weight: 700;

@@ -7,6 +7,10 @@ class PracticeSheet < ApplicationRecord
   DEFAULT_QUESTION_COUNT = 6
   MIN_QUESTION_COUNT = 5
   MAX_QUESTION_COUNT = 10
+  SELECTABLE_MISTAKE_STATUSES = [
+    MistakeRecord::STATUS_PENDING,
+    MistakeRecord::STATUS_CORRECTED
+  ].freeze
 
   STATUS_QUEUED = "queued"
   STATUS_GENERATING = "generating"
@@ -42,6 +46,10 @@ class PracticeSheet < ApplicationRecord
     includes(:created_by_user, :mastered_by_user, :pdf_media_asset)
   }
 
+  def self.normalize_mistake_ids(raw_ids)
+    Array(raw_ids).map(&:to_i).select(&:positive?).uniq
+  end
+
   def status_label
     STATUS_LABELS.fetch(status.to_s, status.to_s)
   end
@@ -65,7 +73,7 @@ class PracticeSheet < ApplicationRecord
   private
 
   def validate_source_mistake_ids
-    ids = Array(source_mistake_ids).map(&:to_i).select(&:positive?).uniq
+    ids = self.class.normalize_mistake_ids(source_mistake_ids)
     if ids.size < MIN_MISTAKES || ids.size > MAX_MISTAKES
       errors.add(:source_mistake_ids, "请勾选 #{MIN_MISTAKES} 至 #{MAX_MISTAKES} 条错题记录生成巩固练习卷")
     end

@@ -12,11 +12,6 @@ module DailyReports
       return if report.nil? || !report.sent?
 
       student = report.student
-      parents = student.bound_parents.order(:id).to_a
-      return if parents.empty?
-
-      template_id = ENV.fetch("WECHAT_TEMPLATE_DAILY_REPORT", DEFAULT_TEMPLATE_ID)
-      page = "pages/workspace/index?tab=daily&student_id=#{student.id}&date=#{report.report_date.iso8601}"
       sender_name = Display::Formatting.user_name(report.sent_by_user, fallback: "辅导老师") || "辅导老师"
 
       data = {
@@ -28,24 +23,19 @@ module DailyReports
         remark: "点击查看今日高清作业照与完整学情总结"
       }
 
-      parents.each do |parent|
-        openid = parent.wechat_openid.to_s.strip
-        next if openid.empty?
-
-        begin
-          WechatGateway.send_template_message(
-            openid: openid,
-            template_id: template_id,
-            data: data,
-            page: page
-          )
-        rescue WechatGateway::Error => e
-          Rails.logger.warn(
-            "[DailyReports::SendNotificationJob] failed for parent_id=#{parent.id} " \
-            "daily_report_id=#{report.id}: #{e.message}"
-          )
-        end
-      end
+      page = Notifications::ParentNotifier.workspace_path(
+        tab: "daily",
+        student_id: student.id,
+        date: report.report_date
+      )
+      Notifications::ParentNotifier.deliver_template!(
+        student: student,
+        template_env_key: "WECHAT_TEMPLATE_DAILY_REPORT",
+        default_template_id: DEFAULT_TEMPLATE_ID,
+        data: data,
+        page: page,
+        context_label: "daily_report_id=#{report.id}"
+      )
     end
   end
 end

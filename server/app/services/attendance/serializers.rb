@@ -174,7 +174,12 @@ module Attendance
     def build_share_card(daily_state)
       student = daily_state.student
       record = daily_state.attendance_record
-      path = "/pages/workspace/index?tab=daily&student_id=#{student.id}&date=#{daily_state.date.iso8601}"
+      path = Notifications::ParentNotifier.workspace_path(
+        tab: "daily",
+        student_id: student.id,
+        date: daily_state.date,
+        leading_slash: true
+      )
 
       case daily_state.status
       when Attendance::DailyState::STATUS_DEPARTED

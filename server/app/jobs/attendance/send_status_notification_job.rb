@@ -36,33 +36,22 @@ module Attendance
       return if record.nil?
 
       student = record.student
-      parents = student.bound_parents.order(:id).to_a
-      return if parents.empty?
-
       payload = build_template_payload(record: record, event_type: event_type.to_s)
       return if payload.nil?
 
-      template_id = ENV.fetch("WECHAT_TEMPLATE_ATTENDANCE", DEFAULT_TEMPLATE_ID)
-      page = "pages/workspace/index?tab=daily&student_id=#{student.id}&date=#{record.attendance_date.iso8601}"
-
-      parents.each do |parent|
-        openid = parent.wechat_openid.to_s.strip
-        next if openid.empty?
-
-        begin
-          WechatGateway.send_template_message(
-            openid: openid,
-            template_id: template_id,
-            data: payload,
-            page: page
-          )
-        rescue WechatGateway::Error => e
-          Rails.logger.warn(
-            "[Attendance::SendStatusNotificationJob] failed to notify parent_id=#{parent.id} " \
-            "for attendance_record_id=#{record.id}: #{e.message}"
-          )
-        end
-      end
+      page = Notifications::ParentNotifier.workspace_path(
+        tab: "daily",
+        student_id: student.id,
+        date: record.attendance_date
+      )
+      Notifications::ParentNotifier.deliver_template!(
+        student: student,
+        template_env_key: "WECHAT_TEMPLATE_ATTENDANCE",
+        default_template_id: DEFAULT_TEMPLATE_ID,
+        data: payload,
+        page: page,
+        context_label: "attendance_record_id=#{record.id}"
+      )
     end
 
     private

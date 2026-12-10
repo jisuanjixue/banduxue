@@ -151,7 +151,12 @@ module DailyReports
       {
         title: "【每日学情日报】#{student.nickname} #{report.report_date.iso8601} 晚托学习与习惯反馈",
         summary: report.ai_highlight.to_s.slice(0, 60),
-        path: "/pages/workspace/index?tab=daily&student_id=#{student.id}&date=#{report.report_date.iso8601}"
+        path: Notifications::ParentNotifier.workspace_path(
+          tab: "daily",
+          student_id: student.id,
+          date: report.report_date,
+          leading_slash: true
+        )
       }
     end
   end

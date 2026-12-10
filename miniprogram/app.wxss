@@ -14,12 +14,14 @@ page {
   --amber-warm: #B45309;
   --amber-soft: #FEF3C7;
   --amber-ink: #78350F;
+  --amber-border: #F59E0B;
   --coral-mistake: #C83E37;
   --coral-soft: #FEECEB;
   --coral-ink: #8C221C;
+  --coral-border: #F2B8B5;
   --ink-strong: #16231D;
   --ink-secondary: #43574E;
-  --ink-muted: #5F746A;
+  --ink-muted: #4D6258;
   --border-subtle: #D5E0D9;
   --border-strong: #B8C9BF;
 
@@ -39,7 +41,10 @@ page {
 view,
 text,
 button,
-input {
+input,
+textarea,
+picker,
+scroll-view {
   box-sizing: border-box;
 }
 
@@ -52,6 +57,7 @@ input {
   background-color: var(--paper-bg);
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 }
 
 .page-content {
@@ -154,7 +160,7 @@ input {
 
 .btn-primary {
   background-color: var(--forest-primary);
-  color: #FFFFFF;
+  color: var(--surface);
 }
 
 .btn-secondary {
@@ -166,13 +172,13 @@ input {
 .btn-amber {
   background-color: var(--amber-soft);
   color: var(--amber-ink);
-  border-color: #F59E0B;
+  border-color: var(--amber-border);
 }
 
 .btn-danger {
   background-color: var(--coral-soft);
   color: var(--coral-ink);
-  border-color: #F2B8B5;
+  border-color: var(--coral-border);
 }
 
 .btn-block {

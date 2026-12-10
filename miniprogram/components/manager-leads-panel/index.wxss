@@ -100,6 +100,8 @@
 
 .ml-modal-sheet {
   width: 100%;
+  max-height: 84vh;
+  overflow-y: auto;
   background-color: var(--surface);
   border-top-left-radius: var(--radius-lg);
   border-top-right-radius: var(--radius-lg);
@@ -209,7 +211,7 @@
 }
 
 .ml-kpi-lbl {
-  font-size: 21rpx;
+  font-size: 22rpx;
   color: var(--ink-secondary);
 }
 

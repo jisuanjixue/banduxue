@@ -1,0 +1,225 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const MINIPROGRAM_ROOT = path.resolve(TESTS_DIR, "..");
+const REPO_ROOT = path.resolve(MINIPROGRAM_ROOT, "..");
+
+function walkFiles(dir, extensions) {
+  const out = [];
+  if (!fs.existsSync(dir)) {
+    return out;
+  }
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...walkFiles(full, extensions));
+    } else if (extensions.some((ext) => full.endsWith(ext))) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function relativeToMiniprogram(filePath) {
+  return path.relative(MINIPROGRAM_ROOT, filePath).split(path.sep).join("/");
+}
+
+function hexToRelativeLuminance(hex) {
+  const clean = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((offset) => {
+    const channel = parseInt(clean.slice(offset, offset + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(fgHex, bgHex) {
+  const l1 = hexToRelativeLuminance(fgHex);
+  const l2 = hexToRelativeLuminance(bgHex);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+test("app.wxss defines all locked Variant A semantic color tokens with WCAG AA >= 4.5:1 contrast", () => {
+  const appWxss = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "app.wxss"), "utf8");
+
+  const tokens = {};
+  for (const match of appWxss.matchAll(/(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6});/g)) {
+    tokens[match[1]] = match[2].toUpperCase();
+  }
+
+  assert.equal(tokens["--paper-bg"], "#F4F7F4");
+  assert.equal(tokens["--surface"], "#FFFFFF");
+  assert.equal(tokens["--forest-primary"], "#146C54");
+  assert.equal(tokens["--forest-soft"], "#E3F3ED");
+  assert.equal(tokens["--amber-warm"], "#B45309");
+  assert.equal(tokens["--amber-soft"], "#FEF3C7");
+  assert.equal(tokens["--coral-mistake"], "#C83E37");
+  assert.equal(tokens["--coral-soft"], "#FEECEB");
+  assert.equal(tokens["--ink-strong"], "#16231D");
+  assert.equal(tokens["--ink-secondary"], "#43574E");
+
+  const contrastChecks = [
+    ["--ink-strong", "--surface"],
+    ["--ink-strong", "--paper-bg"],
+    ["--ink-secondary", "--surface"],
+    ["--ink-secondary", "--paper-bg"],
+    ["--ink-secondary", "--surface-subtle"],
+    ["--ink-muted", "--surface"],
+    ["--ink-muted", "--paper-bg"],
+    ["--ink-muted", "--surface-subtle"],
+    ["--forest-primary", "--surface"],
+    ["--forest-primary", "--forest-soft"],
+    ["--surface", "--forest-primary"],
+    ["--amber-warm", "--surface"],
+    ["--amber-warm", "--amber-soft"],
+    ["--amber-ink", "--amber-soft"],
+    ["--coral-mistake", "--surface"],
+    ["--coral-ink", "--coral-soft"]
+  ];
+
+  for (const [fgKey, bgKey] of contrastChecks) {
+    assert.ok(tokens[fgKey], `Missing token ${fgKey}`);
+    assert.ok(tokens[bgKey], `Missing token ${bgKey}`);
+    const ratio = contrastRatio(tokens[fgKey], tokens[bgKey]);
+    assert.ok(
+      ratio >= 4.5,
+      `Contrast ${fgKey} (${tokens[fgKey]}) on ${bgKey} (${tokens[bgKey]}) = ${ratio.toFixed(2)}:1 (< 4.5:1)`
+    );
+  }
+
+  // Global 375px horizontal overflow protection & tabular-nums utility
+  assert.match(appWxss, /\.page-shell\s*\{[^}]*overflow-x:\s*hidden;/s);
+  assert.match(appWxss, /textarea[^\{]*\{[^}]*box-sizing:\s*border-box;/s);
+  assert.match(appWxss, /\.num\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/s);
+});
+
+test("all component and page WXSS files consume semantic tokens, keep >= 22rpx readability, and enforce >= 88rpx touch targets", () => {
+  const wxssFiles = [
+    ...walkFiles(path.join(MINIPROGRAM_ROOT, "pages"), [".wxss"]),
+    ...walkFiles(path.join(MINIPROGRAM_ROOT, "components"), [".wxss"])
+  ];
+  assert.ok(wxssFiles.length >= 25, "Expected all Mini Program pages and components to be audited");
+
+  const hexViolations = [];
+  const smallFontViolations = [];
+  const smallTouchViolations = [];
+  const layoutShiftViolations = [];
+
+  for (const file of wxssFiles) {
+    const rel = relativeToMiniprogram(file);
+    const content = fs.readFileSync(file, "utf8");
+    const lines = content.split("\n");
+
+    lines.forEach((line, idx) => {
+      const stripped = line.replace(/var\([^)]*\)/g, "").replace(/\/\*.*?\*\//g, "");
+      if (/#[0-9a-fA-F]{3,8}\b/.test(stripped)) {
+        hexViolations.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      }
+      const fontMatch = line.match(/font-size:\s*(\d+)rpx/);
+      if (fontMatch && Number(fontMatch[1]) < 22) {
+        smallFontViolations.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      }
+      if (/transform:|100vw/.test(stripped)) {
+        layoutShiftViolations.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      }
+    });
+
+    for (const block of content.split("}")) {
+      const [selRaw, body] = block.split("{");
+      if (!body) continue;
+      const selector = selRaw.trim().split("\n").pop()?.trim() || "";
+      if (/(btn|pill|tab|close|chip|action|item|toggle|remove|copy|call|pick|filter|preset)/i.test(selector)) {
+        const hMatch = body.match(/(?:min-)?height:\s*(\d+)rpx/);
+        if (hMatch && Number(hMatch[1]) < 88) {
+          smallTouchViolations.push(`${rel} :: ${selector} -> ${hMatch[0]}`);
+        }
+      }
+    }
+  }
+
+  assert.deepEqual(hexViolations, [], `Stray hardcoded hex colors:\n${hexViolations.join("\n")}`);
+  assert.deepEqual(smallFontViolations, [], `Sub-22rpx text drift:\n${smallFontViolations.join("\n")}`);
+  assert.deepEqual(smallTouchViolations, [], `Touch targets under 88rpx:\n${smallTouchViolations.join("\n")}`);
+  assert.deepEqual(layoutShiftViolations, [], `Disallowed transform/100vw rules:\n${layoutShiftViolations.join("\n")}`);
+});
+
+test("all components enable apply-shared styleIsolation and all modals/drawers clear TabBar & WeChat capsule with safe-area padding", () => {
+  const componentJsonFiles = walkFiles(path.join(MINIPROGRAM_ROOT, "components"), [".json"]);
+  for (const file of componentJsonFiles) {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (parsed.component) {
+      assert.equal(
+        parsed.styleIsolation,
+        "apply-shared",
+        `${relativeToMiniprogram(file)} must declare styleIsolation: "apply-shared"`
+      );
+    }
+  }
+
+  const fixedOverlayFiles = [
+    ...walkFiles(path.join(MINIPROGRAM_ROOT, "pages"), [".wxss"]),
+    ...walkFiles(path.join(MINIPROGRAM_ROOT, "components"), [".wxss"])
+  ].filter((file) => /position:\s*fixed/.test(fs.readFileSync(file, "utf8")));
+
+  for (const file of fixedOverlayFiles) {
+    const rel = relativeToMiniprogram(file);
+    if (rel === "components/app-header/index.wxss" || rel === "components/role-tabbar/index.wxss") {
+      continue;
+    }
+    const content = fs.readFileSync(file, "utf8");
+    const zIndexes = [...content.matchAll(/z-index:\s*(\d+)/g)].map((m) => Number(m[1]));
+    const maxZ = Math.max(0, ...zIndexes);
+    assert.ok(maxZ >= 200, `${rel} fixed modal/drawer z-index (${maxZ}) must be >= 200 to clear role-tabbar (100)`);
+    assert.ok(
+      content.includes("safe-area-inset-bottom"),
+      `${rel} fixed modal/drawer must apply env(safe-area-inset-bottom)`
+    );
+
+    for (const match of content.matchAll(/max-height:\s*(\d+)vh/g)) {
+      assert.ok(
+        Number(match[1]) <= 84,
+        `${rel} modal/drawer max-height ${match[1]}vh exceeds 84vh WeChat capsule clearance cap`
+      );
+    }
+  }
+});
+
+test("zero emojis in UI chrome and zero throwaway prototype or Variant B/C residuals in production tree", () => {
+  const uiFiles = [
+    ...walkFiles(path.join(MINIPROGRAM_ROOT, "pages"), [".wxml", ".ts"]),
+    ...walkFiles(path.join(MINIPROGRAM_ROOT, "components"), [".wxml", ".ts"])
+  ];
+
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const leakRe = /Ticket\s*\d|工单\s*\d|Variant\s+[BC]|prototypes\/miniprogram-ui/i;
+
+  const emojiHits = [];
+  const leakHits = [];
+
+  for (const file of uiFiles) {
+    const rel = relativeToMiniprogram(file);
+    const lines = fs.readFileSync(file, "utf8").split("\n");
+    lines.forEach((line, idx) => {
+      if (emojiRe.test(line)) {
+        emojiHits.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      }
+      if (leakRe.test(line)) {
+        leakHits.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      }
+    });
+  }
+
+  assert.deepEqual(emojiHits, [], `Emojis found in UI chrome:\n${emojiHits.join("\n")}`);
+  assert.deepEqual(leakHits, [], `Prototype/ticket leaks found:\n${leakHits.join("\n")}`);
+
+  // Confirm throwaway static prototype directory has been archived off the production branch
+  assert.equal(
+    fs.existsSync(path.join(REPO_ROOT, "prototypes", "miniprogram-ui")),
+    false,
+    "prototypes/miniprogram-ui must be archived to branch prototype/miniprogram-ui and removed from main"
+  );
+});

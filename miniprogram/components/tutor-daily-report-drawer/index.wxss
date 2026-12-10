@@ -13,7 +13,7 @@
 
 .drawer-sheet {
   width: 100%;
-  max-height: 92vh;
+  max-height: 84vh;
   background-color: var(--surface);
   border-top-left-radius: var(--radius-lg);
   border-top-right-radius: var(--radius-lg);

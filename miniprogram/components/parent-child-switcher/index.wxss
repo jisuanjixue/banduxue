@@ -46,7 +46,7 @@
 
 .child-pill.is-active .child-pill-name,
 .child-pill.is-active .child-pill-meta {
-  color: #FFFFFF;
+  color: var(--surface);
 }
 
 .expired-banner {

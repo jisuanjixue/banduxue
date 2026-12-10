@@ -12,7 +12,7 @@
 
 .gr-sheet {
   width: 100%;
-  max-height: 90vh;
+  max-height: 84vh;
   background-color: var(--surface);
   border-top-left-radius: var(--radius-lg);
   border-top-right-radius: var(--radius-lg);
@@ -131,7 +131,7 @@
 }
 
 .gr-kpi-lbl {
-  font-size: 21rpx;
+  font-size: 22rpx;
   color: var(--ink-secondary);
 }
 
@@ -302,7 +302,7 @@
 }
 
 .gr-sample-used-tag {
-  font-size: 20rpx;
+  font-size: 22rpx;
   color: var(--ink-muted);
 }
 

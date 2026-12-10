@@ -139,7 +139,7 @@
 }
 
 .pg-gr-kpi-lbl {
-  font-size: 21rpx;
+  font-size: 22rpx;
   color: var(--ink-secondary);
 }
 

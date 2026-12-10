@@ -4,9 +4,9 @@ Single source of truth for all WeChat Native Mini Program pages across Tickets `
 
 ## Reference prototype & verdict
 
-- **Approved layout**: **Variant A — 经典底部 Tab 流水线** (validated in `prototypes/miniprogram-ui/index.html?variant=A`).
+- **Approved layout**: **Variant A — 经典底部 Tab 流水线** (validated in the archived static prototype on branch `prototype/miniprogram-ui`).
 - **Why Variant A**: matches WeChat muscle memory for tutors working one-handed during evening rush hour and for parents/grandparents reading daily progress, while separating core workflows cleanly across fixed bottom tabs.
-- **Prototype boundary**: treat `prototypes/miniprogram-ui/` as a visual and interaction reference only; implement production screens idiomatically in native WXML / WXSS / TypeScript, and archive the throwaway prototype in Ticket `18`.
+- **Prototype boundary**: the throwaway static prototype (`prototypes/miniprogram-ui/`) has been archived to branch `prototype/miniprogram-ui` and removed from `main` in Ticket `18`; production screens live exclusively in native WXML / WXSS / TypeScript under `miniprogram/`.
 
 ## Role navigation map (4-Tab structure)
 

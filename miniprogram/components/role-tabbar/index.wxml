@@ -9,7 +9,7 @@
   >
     <svg-icon
       name="{{item.icon}}"
-      color="{{item.key === activeTab ? '#146C54' : '#5F746A'}}"
+      color="{{item.key === activeTab ? '#146C54' : '#4D6258'}}"
       size="40"
     />
     <text class="tabbar-label">{{item.label}}</text>

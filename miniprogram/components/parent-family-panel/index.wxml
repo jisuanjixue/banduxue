@@ -94,13 +94,13 @@
       <text>邀请同班好朋友免费试托（转发微信卡片）</text>
     </button>
     <button
-      wx:if="{{studentId}}"
+      wx:if="{{canShareReferral && referralShareCard}}"
       class="btn btn-primary btn-block"
       hover-class="btn-hover"
       bindtap="onOpenReferralPoster"
     >
       <svg-icon name="sparkles" color="#FFFFFF" size="30" />
-      <text>生成晒娃推荐码海报（隐私脱敏 Canvas）</text>
+      <text>生成晒娃推荐码海报（隐私脱敏）</text>
     </button>
     <view wx:if="{{!canShareReferral && !referralLoading}}" class="co-parent-note">
       <text>当前学员不在托，历史转介绍记录保留可查；续期恢复在托后即可继续分享邀请卡片。</text>

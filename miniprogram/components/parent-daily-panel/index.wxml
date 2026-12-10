@@ -59,14 +59,16 @@
           <svg-icon name="refresh" color="#146C54" size="28" />
           <text>刷新</text>
         </button>
+      </view>
 
+      <view class="leave-action-row">
         <button
-          class="btn btn-amber refresh-btn"
+          class="btn btn-amber btn-block"
           hover-class="btn-hover"
           bindtap="onOpenDailyPoster"
         >
-          <svg-icon name="share" color="#78350F" size="26" />
-          <text>晒进步海报</text>
+          <svg-icon name="share" color="#78350F" size="28" />
+          <text>晒进步海报（隐私脱敏）</text>
         </button>
       </view>
 

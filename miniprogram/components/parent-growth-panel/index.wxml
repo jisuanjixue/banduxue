@@ -243,6 +243,7 @@
       </view>
 
       <button
+        wx:if="{{hasUnlockedBadge}}"
         class="btn btn-amber btn-block"
         hover-class="btn-hover"
         bindtap="onGenerateBadgePoster"

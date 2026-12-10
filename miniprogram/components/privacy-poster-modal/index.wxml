@@ -64,21 +64,21 @@
       <button
         class="btn btn-primary btn-block"
         hover-class="btn-hover"
-        disabled="{{saving || !canvasReady}}"
+        disabled="{{saving || sharing || !canvasReady}}"
         bindtap="onSaveToAlbum"
       >
         <svg-icon name="camera" color="#FFFFFF" size="30" />
-        <text>{{saving ? '正在保存至系统相册...' : '保存到相册（发朋友圈晒进步）'}}</text>
+        <text>{{saving ? '正在保存至系统相册...' : '保存到系统相册'}}</text>
       </button>
 
       <button
         class="btn btn-amber btn-block"
         hover-class="btn-hover"
-        disabled="{{!poster}}"
+        disabled="{{sharing || saving || !canvasReady || !poster}}"
         bindtap="onSharePosterCard"
       >
         <svg-icon name="share" color="#78350F" size="30" />
-        <text>转发给微信好友（带专属推荐码）</text>
+        <text>{{sharing ? '正在准备分享海报...' : '转发给微信好友（带专属推荐码）'}}</text>
       </button>
     </view>
   </view>

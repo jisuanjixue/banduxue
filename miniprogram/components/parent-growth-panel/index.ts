@@ -54,9 +54,9 @@ Component({
     balance: 0,
     totalEarned: 0,
     badges: [] as BadgeWallItem[],
+    hasUnlockedBadge: false,
     ledgers: [] as HabitPointLedgerItem[],
-    readonlyExpiredNotice: null as ReadonlyExpiredNotice | null,
-    posterHint: ""
+    readonlyExpiredNotice: null as ReadonlyExpiredNotice | null
   },
 
   observers: {
@@ -77,7 +77,7 @@ Component({
     async loadGrowthData(studentId: number) {
       const guard = getComponentRequestGuard(this);
       const token = guard.next();
-      this.setData({ loading: true, errorMessage: "", posterHint: "" });
+      this.setData({ loading: true, errorMessage: "" });
       try {
         const [reportsPayload, pointsPayload] = await Promise.all([
           ApiClient.fetchParentGrowthReports(studentId),
@@ -98,6 +98,7 @@ Component({
           balance: pointsPayload.balance,
           totalEarned: pointsPayload.total_earned,
           badges: pointsPayload.badges || [],
+          hasUnlockedBadge: (pointsPayload.badges || []).some((b) => b.unlocked),
           ledgers: pointsPayload.ledgers || [],
           readonlyExpiredNotice:
             pointsPayload.readonly_expired_notice || reportsPayload.readonly_expired_notice || null
@@ -124,8 +125,7 @@ Component({
       }
       this.setData({
         activeGrowthReport: found,
-        durationBars: buildDurationBars(found),
-        posterHint: ""
+        durationBars: buildDurationBars(found)
       });
     },
 

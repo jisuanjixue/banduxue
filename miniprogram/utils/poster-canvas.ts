@@ -238,18 +238,18 @@ export async function drawPrivacyProgressPoster(
     ctx.fillText(metric.label, colX, 360);
   });
 
-  // Badge pill summary strip inside metrics card
+  // Badge pill summary strip inside metrics card (clipped safely within 464px width)
   const badgeNames = (poster.unlocked_badges || [])
     .slice(0, 3)
     .map((b) => `「${b.name}」`)
     .join(" ");
   ctx.fillStyle = "#B45309";
   ctx.font = "18px sans-serif";
-  ctx.fillText(
-    badgeNames ? `已点亮勋章：${badgeNames}` : "坚持每日作业习惯 · 点滴进步看得见",
-    48,
-    394
-  );
+  const badgeStripText = badgeNames
+    ? `已点亮勋章：${badgeNames}`
+    : "坚持每日作业习惯 · 点滴进步看得见";
+  const badgeLines = wrapTextLines(ctx, badgeStripText, 464, 1);
+  ctx.fillText(badgeLines[0] || "", 48, 394);
 
   // 3) Handwriting comparison / sanitized excerpt card
   ctx.fillStyle = "#FFFFFF";
@@ -317,7 +317,13 @@ export async function drawPrivacyProgressPoster(
 
   ctx.fillStyle = "#16231D";
   ctx.font = "bold 21px sans-serif";
-  ctx.fillText(poster.qrcode.caption_title || "长按扫码 · 免费测一测孩子错题薄弱点", 48, 708);
+  const captionTitleLines = wrapTextLines(
+    ctx,
+    poster.qrcode.caption_title || "长按扫码 · 免费测一测孩子错题薄弱点",
+    336,
+    1
+  );
+  ctx.fillText(captionTitleLines[0] || "", 48, 708);
 
   ctx.fillStyle = "#B45309";
   ctx.font = "19px sans-serif";

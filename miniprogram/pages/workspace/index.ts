@@ -253,7 +253,8 @@ Page({
     if (sheet) {
       return {
         title: sheet.cardTitle,
-        path: sheet.sharePath
+        path: sheet.sharePath,
+        imageUrl: sheet.imageUrl
       };
     }
     return {

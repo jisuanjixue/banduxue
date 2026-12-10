@@ -102,15 +102,18 @@ module Acquisition
           handwriting_comparison: handwriting,
           teacher_excerpt: sanitize_minor_text(raw_excerpt, student: student),
           qrcode: qr_payload,
-          share_card: {
+          share_card: Acquisition::Serializers.parent_referral_share_card(
+            parent_user: parent_user,
+            student: student,
+            binding_record: binding_record
+          ).merge(
             referral_code: scene,
-            referrer_display_name: referrer_display_name,
             share_title: "#{referrer_display_name}晒出#{student.nickname}的晚托习惯进步海报，邀您免费体验 AI 错题诊断",
             share_subtitle: "隐私脱敏分享 · 扫码或点开卡片即可领取线下《试托体验卡》",
             share_path: share_path,
             button_text: "转发给微信好友",
             dev_preview_path: share_path
-          }
+          )
         }
       end
 
@@ -260,23 +263,43 @@ module Acquisition
       end
 
       def generate_and_store_qrcode!(parent_user:, student:, scene:, referrer_display_name:)
-        qr = WechatGateway.generate_unlimited_qrcode(
-          scene: scene,
-          page: QRCODE_PAGE_PATH,
-          width: QRCODE_WIDTH_PX
-        )
-        bytes = qr.fetch(:bytes).to_s.b
-        content_type = qr[:content_type].presence || "image/png"
+        expected_filename = "referral_qr_#{scene}.png"
 
-        asset = Media::PrivateMediaUploader.store_generated!(
-          owner_user: parent_user,
-          student: student,
-          campus_id: student.campus_id,
-          category: "referral_qrcode",
-          bytes: bytes,
-          filename: "referral_qr_#{scene}.png",
-          content_type: content_type
-        )
+        # Reuse cached private QR MediaAsset for the same deterministic (parent, student, scene)
+        # so repeated GETs and theme switches never bloat storage or hammer WechatGateway.
+        existing_asset = MediaAsset.includes(file_attachment: :blob)
+          .where(
+            owner_user_id: parent_user.id,
+            student_id: student.id,
+            campus_id: student.campus_id,
+            category: "referral_qrcode"
+          )
+          .order(id: :desc)
+          .find { |a| a.file.attached? && a.file.filename.to_s == expected_filename }
+
+        if existing_asset.present?
+          asset = existing_asset
+          bytes = asset.file.download.to_s.b
+          content_type = asset.file.content_type.presence || "image/png"
+        else
+          qr = WechatGateway.generate_unlimited_qrcode(
+            scene: scene,
+            page: QRCODE_PAGE_PATH,
+            width: QRCODE_WIDTH_PX
+          )
+          bytes = qr.fetch(:bytes).to_s.b
+          content_type = qr[:content_type].presence || "image/png"
+
+          asset = Media::PrivateMediaUploader.store_generated!(
+            owner_user: parent_user,
+            student: student,
+            campus_id: student.campus_id,
+            category: "referral_qrcode",
+            bytes: bytes,
+            filename: expected_filename,
+            content_type: content_type
+          )
+        end
 
         {
           scene: scene,
@@ -301,12 +324,20 @@ module Acquisition
 
         school_class = student.school_class
         if school_class.present?
-          chinese_grade = %w[一 二 三 四 五 六][school_class.grade.to_i - 1]
+          g = school_class.grade.to_i
+          c = school_class.class_number.to_i
+          chinese_grade = g.between?(1, 6) ? %w[一 二 三 四 五 六][g - 1] : nil
           patterns = [
             school_class.respond_to?(:display_name) ? school_class.display_name : nil,
-            school_class.school_name.present? && chinese_grade ? "#{school_class.school_name}#{chinese_grade}年级#{school_class.class_number}班" : nil,
-            chinese_grade ? "#{chinese_grade}年级#{school_class.class_number}班" : nil,
-            "#{school_class.grade}年级#{school_class.class_number}班",
+            school_class.school_name.present? && chinese_grade ? "#{school_class.school_name}#{chinese_grade}年级#{c}班" : nil,
+            chinese_grade ? "#{chinese_grade}年级#{c}班" : nil,
+            chinese_grade ? "#{chinese_grade}(#{c})班" : nil,
+            chinese_grade ? "#{chinese_grade}（#{c}）班" : nil,
+            g.between?(1, 6) ? "#{g}年级#{c}班" : nil,
+            g.between?(1, 6) ? "#{g}(#{c})班" : nil,
+            g.between?(1, 6) ? "#{g}（#{c}）班" : nil,
+            g.between?(1, 6) ? "#{g}-#{c}班" : nil,
+            g.between?(1, 6) ? "#{g}.#{c}班" : nil,
             school_class.school_name.presence
           ].compact.uniq.sort_by { |s| -s.length }
 

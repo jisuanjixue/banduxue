@@ -84,15 +84,18 @@ class PrivacyProgressPosterAndReferralQrcodeTest < ActionDispatch::IntegrationTe
     get "/api/v1/media_assets/#{qr_asset_id}/signed_url", headers: auth_headers(fixture[:dad_token])
     assert_response :forbidden
 
-    # 3) Bound parent fetches daily_report theme poster
+    # 3) Bound parent fetches daily_report theme poster (reuses cached QR asset without duplicate WechatGateway calls or DB bloat)
     get "/api/v1/parent/students/#{fixture[:stu_lele].id}/progress_poster",
       params: { theme: "daily_report", daily_report_id: fixture[:sent_daily_report].id },
       headers: auth_headers(fixture[:mom_token])
     assert_response :ok
     assert_equal "daily_report", json_body["theme"]
     assert_equal 3, json_body["metrics"].size
+    assert_equal qr_asset_id, json_body.dig("qrcode", "media_asset", "media_asset_id")
+    assert_equal 1, WechatGateway.adapter.generated_qrcodes.size
     assert_not_includes response.body, "陈乐乐"
     assert_not_includes response.body, "实验小学"
+    assert_not_includes response.body, "三(2)班"
 
     # 4) Bound parent fetches badge theme poster
     get "/api/v1/parent/students/#{fixture[:stu_lele].id}/progress_poster",

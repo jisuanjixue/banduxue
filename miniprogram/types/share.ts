@@ -11,6 +11,7 @@ export interface ShareSheetPayload {
   cardSubtitle: string;
   sharePath: string;
   buttonText: string;
+  imageUrl?: string;
   devPreviewPath?: string;
 }
 
@@ -46,13 +47,17 @@ export function buildDailyReportSharePayload(card: DailyReportShareCard): ShareS
   };
 }
 
-export function buildTrialPassReferralSharePayload(card: ParentReferralShareCard): ShareSheetPayload {
+export function buildTrialPassReferralSharePayload(
+  card: ParentReferralShareCard,
+  imageUrl?: string
+): ShareSheetPayload {
   return {
     sheetTitle: "邀请同班好朋友免费试托",
     cardTitle: card.share_title,
     cardSubtitle: card.share_subtitle,
     sharePath: card.share_path,
     buttonText: card.button_text,
+    imageUrl,
     devPreviewPath: card.dev_preview_path
   };
 }

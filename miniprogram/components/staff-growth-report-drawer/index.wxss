@@ -60,6 +60,7 @@
   width: 100%;
   white-space: nowrap;
   margin-bottom: 16rpx;
+  box-sizing: border-box;
 }
 
 .gr-tabs-track {
@@ -132,6 +133,27 @@
 .gr-kpi-lbl {
   font-size: 21rpx;
   color: var(--ink-secondary);
+}
+
+.gr-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 16rpx;
+}
+
+.gr-unlocked-pill {
+  padding: 6rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--forest-soft);
+  border: 2rpx solid var(--forest-primary);
+  color: var(--forest-primary);
+  font-size: 22rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
 }
 
 .gr-fallback-box {
@@ -253,6 +275,7 @@
 .gr-sample-scroll {
   width: 100%;
   white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .gr-sample-track {
@@ -270,6 +293,17 @@
   flex-direction: column;
   align-items: center;
   gap: 6rpx;
+  box-sizing: border-box;
+}
+
+.gr-sample-option-used {
+  opacity: 0.52;
+  border-style: dashed;
+}
+
+.gr-sample-used-tag {
+  font-size: 20rpx;
+  color: var(--ink-muted);
 }
 
 .gr-sample-thumb {

@@ -137,7 +137,7 @@
             wx:if="{{activeGrowthReport.stats_snapshot.duration_delta_minutes !== null}}"
             class="tag {{activeGrowthReport.stats_snapshot.duration_delta_minutes <= 0 ? 'tag-green' : 'tag-amber'}} num"
           >
-            较上周期 {{activeGrowthReport.stats_snapshot.duration_delta_minutes <= 0 ? '提速 ' + (-activeGrowthReport.stats_snapshot.duration_delta_minutes) + ' 分钟' : '多用 ' + activeGrowthReport.stats_snapshot.duration_delta_minutes + ' 分钟'}}
+            {{activeGrowthReport.stats_snapshot.duration_delta_minutes === 0 ? '较上周期 持平' : (activeGrowthReport.stats_snapshot.duration_delta_minutes < 0 ? '较上周期 提速 ' + (-activeGrowthReport.stats_snapshot.duration_delta_minutes) + ' 分钟' : '较上周期 多用 ' + activeGrowthReport.stats_snapshot.duration_delta_minutes + ' 分钟')}}
           </text>
         </view>
         <view class="pg-gr-bar-list">

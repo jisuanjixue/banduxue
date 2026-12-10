@@ -46,13 +46,15 @@ class GrowthReport < ApplicationRecord
   validates :ai_summary, length: { maximum: 1500 }, allow_nil: true
   validates :ai_advice, length: { maximum: 1000 }, allow_nil: true
   validate :validate_period_order
+  validate :validate_distinct_handwriting_samples
 
   scope :sent, -> { where(status: STATUS_SENT) }
   scope :recent_first, -> { order(period_end_on: :desc, id: :desc) }
   scope :with_associations, -> {
     includes(
       :campus, :operator_user, :sent_by_user,
-      :early_handwriting_media_asset, :latest_handwriting_media_asset
+      early_handwriting_media_asset: { file_attachment: :blob },
+      latest_handwriting_media_asset: { file_attachment: :blob }
     )
   }
 
@@ -87,6 +89,14 @@ class GrowthReport < ApplicationRecord
 
     if period_end_on < period_start_on
       errors.add(:period_end_on, "统计结束日期不能早于开始日期")
+    end
+  end
+
+  def validate_distinct_handwriting_samples
+    return if early_handwriting_photo_id.blank? || latest_handwriting_photo_id.blank?
+
+    if early_handwriting_photo_id == latest_handwriting_photo_id
+      errors.add(:latest_handwriting_photo_id, "前后对比不能选择同一张书写样本")
     end
   end
 end

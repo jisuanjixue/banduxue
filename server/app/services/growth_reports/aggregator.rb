@@ -15,16 +15,13 @@ module GrowthReports
         )
       end
 
-      if period_start_on.present? && period_end_on.present?
-        if period_end_on < period_start_on
-          raise DomainError.new(code: "invalid_period_range", message: "成长报告统计结束日期不能早于开始日期")
-        end
-        return [ type, period_start_on, period_end_on ]
-      end
-
       end_date = period_end_on || reference_date
       window_days = type == GrowthReport::PERIOD_MONTHLY ? 30 : 7
       start_date = period_start_on || (end_date - (window_days - 1).days)
+      if end_date < start_date
+        raise DomainError.new(code: "invalid_period_range", message: "成长报告统计结束日期不能早于开始日期")
+      end
+
       [ type, start_date, end_date ]
     end
 
@@ -49,10 +46,12 @@ module GrowthReports
       duration_delta = (prev_avg && avg_minutes.positive?) ? (avg_minutes - prev_avg) : nil
 
       new_mistakes_count = student.mistake_records
+        .parent_visible
         .where(recorded_date: period_start_on..period_end_on)
         .count
 
       mastered_mistakes_count = student.mistake_records
+        .parent_visible
         .where(status: MistakeRecord::STATUS_MASTERED)
         .where(status_updated_at: start_time..end_time)
         .count
@@ -93,23 +92,20 @@ module GrowthReports
     # can never leak to parents through GrowthReports.
     def sent_handwriting_samples(student:)
       DailyReportPhoto.joins(:daily_report)
-        .includes(:media_asset, :daily_report)
+        .includes(:daily_report, media_asset: { file_attachment: :blob })
         .where(daily_reports: { student_id: student.id, status: DailyReport::STATUS_SENT })
         .where(is_handwriting_sample: true)
         .order("daily_reports.report_date ASC, daily_report_photos.position ASC, daily_report_photos.id ASC")
         .to_a
     end
 
-    # Auto-pairs earliest baseline sample with the latest sample up to `period_end_on`.
+    # Auto-pairs earliest baseline sample with the latest sample strictly on or before `period_end_on`.
     def auto_pair_handwriting_samples(samples:, period_end_on:)
-      return [ nil, nil ] if samples.empty?
-      return [ nil, samples.first ] if samples.size == 1
-
       eligible = samples.select { |p| p.daily_report.report_date <= period_end_on }
-      pool = eligible.size >= 2 ? eligible : samples
-      early_sample = pool.first
-      latest_sample = pool.last
-      [ early_sample, latest_sample ]
+      return [ nil, nil ] if eligible.empty?
+      return [ nil, eligible.first ] if eligible.size == 1
+
+      [ eligible.first, eligible.last ]
     end
 
     def build_ai_prompt(student:, period_type:, period_start_on:, period_end_on:, stats:)

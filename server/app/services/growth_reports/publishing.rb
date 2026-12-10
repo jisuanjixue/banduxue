@@ -77,14 +77,18 @@ module GrowthReports
             period_end_on: end_on
           )
 
-          report = upsert_and_enqueue_draft!(
-            student: student,
-            period_type: type,
-            period_start_on: start_on,
-            period_end_on: end_on,
-            actor: nil
-          )
-          created_ids << report.id
+          begin
+            report = upsert_and_enqueue_draft!(
+              student: student,
+              period_type: type,
+              period_start_on: start_on,
+              period_end_on: end_on,
+              actor: nil
+            )
+            created_ids << report.id
+          rescue DomainError, ActiveRecord::RecordNotUnique => e
+            Rails.logger.warn("[GrowthReports::Publishing] batch skipped student_id=#{student.id}: #{e.message}")
+          end
         end
 
         { period_type: type, period_start_on: start_on.iso8601, period_end_on: end_on.iso8601, generated_count: created_ids.size }
@@ -92,11 +96,14 @@ module GrowthReports
 
       # Invoked by GrowthReports::GenerateDraftJob under Solid Queue.
       def execute_ai_draft!(growth_report_id:)
-        report = GrowthReport.includes(:student, :campus, :operator_user).find_by(id: growth_report_id)
+        report = GrowthReport.includes(
+          :campus, :operator_user, student: { care_group: :lead_tutor_user }
+        ).find_by(id: growth_report_id)
         return if report.nil? || report.status != GrowthReport::STATUS_AI_GENERATING
 
         student = report.student
         stats = (report.stats_snapshot || {}).deep_symbolize_keys
+        moderator = resolve_moderation_user(report)
 
         summary, advice = Timeout.timeout(AiGateway.timeout_seconds, AiGateway::TimeoutError) do
           prompt = GrowthReports::Aggregator.build_ai_prompt(
@@ -128,10 +135,14 @@ module GrowthReports
           parsed_advice = (data[:advice] || data["advice"]).to_s.strip
           raise AiGateway::InvalidResponseError, "AI 生成成长报告评语为空" if parsed_summary.empty?
 
-          Security::ContentModerationGuard.verify_texts!(
-            values: [ parsed_summary, parsed_advice ],
-            user: report.operator_user
-          )
+          # Only run WeChat msg_sec_check v2 when a real staff user with a valid WeChat openid
+          # is available; confirm_send! always enforces full moderation with the confirming actor.
+          if moderator.present?
+            Security::ContentModerationGuard.verify_texts!(
+              values: [ parsed_summary, parsed_advice ],
+              user: moderator
+            )
+          end
 
           [ parsed_summary, parsed_advice ]
         end
@@ -171,17 +182,20 @@ module GrowthReports
         student = access.load_staff_student!(student_id)
         ensure_in_care!(student)
 
-        report = student.growth_reports.find(report_id)
-        ensure_not_sent!(report)
+        report = nil
+        ActiveRecord::Base.transaction do
+          report = student.growth_reports.lock.find(report_id)
+          ensure_not_sent!(report)
 
-        report.update!(
-          status: GrowthReport::STATUS_AI_GENERATING,
-          ai_fallback_reason: nil,
-          ai_fallback_message: nil,
-          operator_user: actor
-        )
+          report.update!(
+            status: GrowthReport::STATUS_AI_GENERATING,
+            ai_fallback_reason: nil,
+            ai_fallback_message: nil,
+            operator_user: actor
+          )
+        end
+
         GrowthReports::GenerateDraftJob.perform_later(growth_report_id: report.id)
-
         staff_show(access: access, student_id: student.id, report_id: report.id)
       end
 
@@ -189,25 +203,28 @@ module GrowthReports
         student = access.load_staff_student!(student_id)
         ensure_in_care!(student)
 
-        report = student.growth_reports.find(report_id)
-        ensure_not_sent!(report)
+        report = nil
+        ActiveRecord::Base.transaction do
+          report = student.growth_reports.lock.find(report_id)
+          ensure_not_sent!(report)
 
-        stats = (report.stats_snapshot || {}).deep_symbolize_keys
-        template = GrowthReports::Aggregator.standard_template(
-          student: student,
-          period_type: report.period_type,
-          stats: stats
-        )
+          stats = (report.stats_snapshot || {}).deep_symbolize_keys
+          template = GrowthReports::Aggregator.standard_template(
+            student: student,
+            period_type: report.period_type,
+            stats: stats
+          )
 
-        report.update!(
-          status: GrowthReport::STATUS_READY_FOR_REVIEW,
-          ai_summary: template[:summary],
-          ai_advice: template[:advice],
-          used_standard_template: true,
-          ai_fallback_reason: nil,
-          ai_fallback_message: nil,
-          operator_user: actor
-        )
+          report.update!(
+            status: GrowthReport::STATUS_READY_FOR_REVIEW,
+            ai_summary: template[:summary],
+            ai_advice: template[:advice],
+            used_standard_template: true,
+            ai_fallback_reason: nil,
+            ai_fallback_message: nil,
+            operator_user: actor
+          )
+        end
 
         staff_show(access: access, student_id: student.id, report_id: report.id)
       end
@@ -219,11 +236,22 @@ module GrowthReports
         report = student.growth_reports.find(report_id)
         ensure_not_sent!(report)
 
-        updates = build_draft_updates!(student: student, actor: actor, attributes: attributes)
-        if report.status == GrowthReport::STATUS_AI_FALLBACK && updates[:ai_summary].present?
-          updates[:status] = GrowthReport::STATUS_READY_FOR_REVIEW
+        updates = build_draft_updates!(student: student, report: report, actor: actor, attributes: attributes)
+
+        ActiveRecord::Base.transaction do
+          locked = student.growth_reports.lock.find(report_id)
+          ensure_not_sent!(locked)
+          ensure_distinct_handwriting_slots!(report: locked, updates: updates)
+
+          if updates[:ai_summary].present? &&
+             [ GrowthReport::STATUS_AI_FALLBACK, GrowthReport::STATUS_AI_GENERATING ].include?(locked.status)
+            updates[:status] = GrowthReport::STATUS_READY_FOR_REVIEW
+            updates[:ai_fallback_reason] = nil
+            updates[:ai_fallback_message] = nil
+          end
+
+          locked.update!(updates)
         end
-        report.update!(updates)
 
         staff_show(access: access, student_id: student.id, report_id: report.id)
       end
@@ -235,21 +263,55 @@ module GrowthReports
         report = student.growth_reports.find(report_id)
         ensure_not_sent!(report)
 
-        updates = build_draft_updates!(student: student, actor: actor, attributes: attributes)
-        final_summary = (updates.key?(:ai_summary) ? updates[:ai_summary] : report.ai_summary).to_s.strip
-        final_advice = (updates.key?(:ai_advice) ? updates[:ai_advice] : report.ai_advice).to_s.strip
-        if final_summary.empty?
-          raise DomainError.new(
-            code: "incomplete_growth_report",
-            message: "发送前请先完善成长总结评语（可点击 AI 重试或套用标准评语模板）"
+        # Resolve handwriting samples & moderate text outside DB row lock to avoid holding
+        # locks across WeChat HTTP requests.
+        updates = build_draft_updates!(
+          student: student,
+          report: report,
+          actor: actor,
+          attributes: attributes,
+          moderate_texts: false
+        )
+        candidate_summary = (updates.key?(:ai_summary) ? updates[:ai_summary] : report.ai_summary).to_s.strip
+        candidate_advice = (updates.key?(:ai_advice) ? updates[:ai_advice] : report.ai_advice).to_s.strip
+        if candidate_summary.present? || candidate_advice.present?
+          Security::ContentModerationGuard.verify_texts!(
+            values: [ candidate_summary, candidate_advice ],
+            user: actor
           )
         end
 
+        locked = nil
         ActiveRecord::Base.transaction do
-          report.lock!
-          ensure_not_sent!(report)
+          locked = student.growth_reports.lock.find(report_id)
+          ensure_not_sent!(locked)
 
-          report.update!(
+          if locked.status == GrowthReport::STATUS_AI_GENERATING
+            raise DomainError.new(
+              code: "growth_report_still_generating",
+              message: "成长报告仍在 AI 生成中，请等待生成完成、改用标准模板或手动编辑后再确认发送"
+            )
+          end
+
+          ensure_distinct_handwriting_slots!(report: locked, updates: updates)
+
+          final_summary = (updates.key?(:ai_summary) ? updates[:ai_summary] : locked.ai_summary).to_s.strip
+          final_advice = (updates.key?(:ai_advice) ? updates[:ai_advice] : locked.ai_advice).to_s.strip
+          if final_summary.empty?
+            raise DomainError.new(
+              code: "incomplete_growth_report",
+              message: "发送前请先完善成长总结评语（可点击 AI 重试或套用标准评语模板）"
+            )
+          end
+
+          if final_summary != candidate_summary || final_advice != candidate_advice
+            Security::ContentModerationGuard.verify_texts!(
+              values: [ final_summary, final_advice ],
+              user: actor
+            )
+          end
+
+          locked.update!(
             updates.merge(
               status: GrowthReport::STATUS_SENT,
               ai_summary: final_summary,
@@ -263,8 +325,8 @@ module GrowthReports
           )
         end
 
-        GrowthReports::SendNotificationJob.perform_later(growth_report_id: report.id)
-        staff_show(access: access, student_id: student.id, report_id: report.id)
+        GrowthReports::SendNotificationJob.perform_later(growth_report_id: locked.id)
+        staff_show(access: access, student_id: student.id, report_id: locked.id)
       end
 
       def parent_index(access:, student_id:)
@@ -304,55 +366,74 @@ module GrowthReports
         )
 
         title = "#{student.nickname} · #{GrowthReport.period_label_for(period_type)}（#{period_start_on.strftime('%m-%d')}~#{period_end_on.strftime('%m-%d')}）"
+        draft_attrs = {
+          status: GrowthReport::STATUS_AI_GENERATING,
+          title: title,
+          stats_snapshot: stats,
+          early_handwriting_photo_id: early_sample&.id,
+          early_handwriting_media_asset_id: early_sample&.media_asset_id,
+          early_handwriting_date: early_sample&.daily_report&.report_date,
+          latest_handwriting_photo_id: latest_sample&.id,
+          latest_handwriting_media_asset_id: latest_sample&.media_asset_id,
+          latest_handwriting_date: latest_sample&.daily_report&.report_date,
+          ai_fallback_reason: nil,
+          ai_fallback_message: nil
+        }
 
-        report = GrowthReport.find_by(
-          student_id: student.id,
+        report = upsert_draft_record!(
+          student: student,
           period_type: period_type,
           period_start_on: period_start_on,
-          period_end_on: period_end_on
+          period_end_on: period_end_on,
+          draft_attrs: draft_attrs,
+          actor: actor
         )
-
-        if report.present?
-          ensure_not_sent!(report)
-          report.update!(
-            status: GrowthReport::STATUS_AI_GENERATING,
-            title: title,
-            stats_snapshot: stats,
-            early_handwriting_photo_id: early_sample&.id,
-            early_handwriting_media_asset_id: early_sample&.media_asset_id,
-            early_handwriting_date: early_sample&.daily_report&.report_date,
-            latest_handwriting_photo_id: latest_sample&.id,
-            latest_handwriting_media_asset_id: latest_sample&.media_asset_id,
-            latest_handwriting_date: latest_sample&.daily_report&.report_date,
-            ai_fallback_reason: nil,
-            ai_fallback_message: nil,
-            operator_user: actor || report.operator_user
-          )
-        else
-          report = GrowthReport.create!(
-            campus_id: student.campus_id,
-            student_id: student.id,
-            period_type: period_type,
-            period_start_on: period_start_on,
-            period_end_on: period_end_on,
-            status: GrowthReport::STATUS_AI_GENERATING,
-            title: title,
-            stats_snapshot: stats,
-            early_handwriting_photo_id: early_sample&.id,
-            early_handwriting_media_asset_id: early_sample&.media_asset_id,
-            early_handwriting_date: early_sample&.daily_report&.report_date,
-            latest_handwriting_photo_id: latest_sample&.id,
-            latest_handwriting_media_asset_id: latest_sample&.media_asset_id,
-            latest_handwriting_date: latest_sample&.daily_report&.report_date,
-            operator_user: actor
-          )
-        end
 
         GrowthReports::GenerateDraftJob.perform_later(growth_report_id: report.id)
         report
       end
 
-      def build_draft_updates!(student:, actor:, attributes:)
+      def upsert_draft_record!(student:, period_type:, period_start_on:, period_end_on:, draft_attrs:, actor:)
+        ActiveRecord::Base.transaction(requires_new: true) do
+          existing = GrowthReport.lock.find_by(
+            student_id: student.id,
+            period_type: period_type,
+            period_start_on: period_start_on,
+            period_end_on: period_end_on
+          )
+
+          if existing.present?
+            ensure_not_sent!(existing)
+            existing.update!(draft_attrs.merge(operator_user: actor || existing.operator_user))
+            existing
+          else
+            GrowthReport.create!(
+              draft_attrs.merge(
+                campus_id: student.campus_id,
+                student_id: student.id,
+                period_type: period_type,
+                period_start_on: period_start_on,
+                period_end_on: period_end_on,
+                operator_user: actor
+              )
+            )
+          end
+        end
+      rescue ActiveRecord::RecordNotUnique
+        ActiveRecord::Base.transaction(requires_new: true) do
+          existing = GrowthReport.lock.find_by!(
+            student_id: student.id,
+            period_type: period_type,
+            period_start_on: period_start_on,
+            period_end_on: period_end_on
+          )
+          ensure_not_sent!(existing)
+          existing.update!(draft_attrs.merge(operator_user: actor || existing.operator_user))
+          existing
+        end
+      end
+
+      def build_draft_updates!(student:, report:, actor:, attributes:, moderate_texts: true)
         updates = { operator_user: actor }
         texts_to_moderate = []
 
@@ -367,7 +448,9 @@ module GrowthReports
           texts_to_moderate << val
         end
 
-        Security::ContentModerationGuard.verify_texts!(values: texts_to_moderate, user: actor) if texts_to_moderate.any?
+        if moderate_texts && texts_to_moderate.any?
+          Security::ContentModerationGuard.verify_texts!(values: texts_to_moderate, user: actor)
+        end
 
         if attributes.key?(:early_handwriting_photo_id)
           sample = resolve_student_handwriting_sample!(student: student, photo_id: attributes[:early_handwriting_photo_id])
@@ -383,14 +466,26 @@ module GrowthReports
           updates[:latest_handwriting_date] = sample&.daily_report&.report_date
         end
 
+        ensure_distinct_handwriting_slots!(report: report, updates: updates)
         updates
+      end
+
+      def ensure_distinct_handwriting_slots!(report:, updates:)
+        early_id = updates.key?(:early_handwriting_photo_id) ? updates[:early_handwriting_photo_id] : report.early_handwriting_photo_id
+        latest_id = updates.key?(:latest_handwriting_photo_id) ? updates[:latest_handwriting_photo_id] : report.latest_handwriting_photo_id
+        return if early_id.blank? || latest_id.blank? || early_id != latest_id
+
+        raise DomainError.new(
+          code: "duplicate_handwriting_sample",
+          message: "前后对比不能选择同一张书写样本，请分别选择不同日期的样本"
+        )
       end
 
       def resolve_student_handwriting_sample!(student:, photo_id:)
         return nil if photo_id.blank?
 
         sample = DailyReportPhoto.joins(:daily_report)
-          .includes(:media_asset, :daily_report)
+          .includes(:daily_report, media_asset: { file_attachment: :blob })
           .where(daily_reports: { student_id: student.id, status: DailyReport::STATUS_SENT })
           .where(is_handwriting_sample: true)
           .find_by(id: photo_id)
@@ -403,6 +498,26 @@ module GrowthReports
         end
 
         sample
+      end
+
+      def resolve_moderation_user(report)
+        candidates = [
+          report.operator_user,
+          report.student&.care_group&.lead_tutor_user
+        ].compact
+        matched = candidates.find { |u| u.wechat_openid.present? }
+        return matched if matched.present?
+
+        campus_tutor = User.joins(:tutor_assignments)
+          .where(tutor_assignments: { campus_id: report.campus_id, active: true })
+          .where.not(wechat_openid: [ nil, "" ])
+          .first
+        return campus_tutor if campus_tutor.present?
+
+        User.joins(:user_roles)
+          .where(user_roles: { role: User::MANAGER, active: true })
+          .where.not(wechat_openid: [ nil, "" ])
+          .first
       end
 
       def reload_report(report_id)

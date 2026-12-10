@@ -34,7 +34,7 @@ module Security
 
       result = WechatGateway.check_text_safety(
         content: text,
-        openid: user ? (user.wechat_openid.presence || "user_#{user.id}") : "system_scheduler",
+        openid: user.wechat_openid.presence || "user_#{user.id}",
         scene: scene
       )
 

@@ -81,12 +81,35 @@
             <text class="gr-kpi-lbl">日均作业耗时</text>
           </view>
           <view class="gr-kpi-cell">
-            <text class="gr-kpi-val gr-kpi-green num">{{activeReport.stats_snapshot.mastered_mistakes_count || 0}} 道</text>
-            <text class="gr-kpi-lbl">巩固已通关</text>
+            <text class="gr-kpi-val gr-kpi-green num">
+              {{activeReport.stats_snapshot.mastered_mistakes_count || 0}}/{{activeReport.stats_snapshot.new_mistakes_count || 0}}
+            </text>
+            <text class="gr-kpi-lbl">攻克/新增错题</text>
           </view>
           <view class="gr-kpi-cell">
             <text class="gr-kpi-val gr-kpi-amber num">+{{activeReport.stats_snapshot.earned_habit_points || 0}}</text>
             <text class="gr-kpi-lbl">本周期积分</text>
+          </view>
+        </view>
+
+        <!-- 耗时变化与本周期新解锁勋章核对条 -->
+        <view
+          wx:if="{{activeReport.stats_snapshot.duration_delta_minutes !== null || activeReport.stats_snapshot.unlocked_badges.length > 0}}"
+          class="gr-meta-strip"
+        >
+          <text
+            wx:if="{{activeReport.stats_snapshot.duration_delta_minutes !== null}}"
+            class="tag {{activeReport.stats_snapshot.duration_delta_minutes <= 0 ? 'tag-green' : 'tag-amber'}} num"
+          >
+            {{activeReport.stats_snapshot.duration_delta_minutes === 0 ? '日均耗时较上周期持平' : (activeReport.stats_snapshot.duration_delta_minutes < 0 ? '较上周期提速 ' + (-activeReport.stats_snapshot.duration_delta_minutes) + ' 分钟' : '较上周期多用 ' + activeReport.stats_snapshot.duration_delta_minutes + ' 分钟')}}
+          </text>
+          <view
+            wx:for="{{activeReport.stats_snapshot.unlocked_badges}}"
+            wx:key="student_badge_id"
+            class="gr-unlocked-pill"
+          >
+            <svg-icon name="{{item.icon_key}}" color="#146C54" size="24" />
+            <text>新点亮：{{item.name}}</text>
           </view>
         </view>
 
@@ -181,13 +204,19 @@
                 <view
                   wx:for="{{handwritingSamples}}"
                   wx:key="photo_id"
-                  class="gr-sample-option"
+                  class="gr-sample-option {{((swapTargetSlot === 'early' && activeReport.latest_handwriting && activeReport.latest_handwriting.photo_id === item.photo_id) || (swapTargetSlot === 'latest' && activeReport.early_handwriting && activeReport.early_handwriting.photo_id === item.photo_id)) ? 'gr-sample-option-used' : ''}}"
                   hover-class="btn-hover"
                   data-photo-id="{{item.photo_id}}"
                   bindtap="onChooseHandwritingSample"
                 >
                   <image class="gr-sample-thumb" src="{{item.signed_url}}" mode="aspectFill" />
                   <text class="gr-sample-date num">{{item.report_date}}</text>
+                  <text
+                    wx:if="{{(swapTargetSlot === 'early' && activeReport.latest_handwriting && activeReport.latest_handwriting.photo_id === item.photo_id) || (swapTargetSlot === 'latest' && activeReport.early_handwriting && activeReport.early_handwriting.photo_id === item.photo_id)}}"
+                    class="gr-sample-used-tag"
+                  >
+                    已用于对侧
+                  </text>
                 </view>
               </view>
             </scroll-view>

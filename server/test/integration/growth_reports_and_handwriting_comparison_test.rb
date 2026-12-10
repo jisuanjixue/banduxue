@@ -171,6 +171,11 @@ class GrowthReportsAndHandwritingComparisonTest < ActionDispatch::IntegrationTes
     assert parent_rep.dig("early_handwriting", "signed_url").present?
     assert parent_rep.dig("latest_handwriting", "signed_url").present?
 
+    get "/api/v1/parent/students/#{stu.id}/growth_reports/#{report_id}",
+      headers: auth_headers(fixture[:mom_token])
+    assert_response :ok
+    assert_equal report_id, json_body.dig("growth_report", "id")
+
     get parent_rep.dig("latest_handwriting", "signed_url")
     assert_response :ok
     assert_equal VALID_PNG, response.body.b
@@ -202,6 +207,154 @@ class GrowthReportsAndHandwritingComparisonTest < ActionDispatch::IntegrationTes
     assert_equal 1, json_body["growth_reports"].size
     assert_equal "温情留存只读模式", json_body.dig("readonly_expired_notice", "title")
     assert_equal "南门总校", json_body.dig("readonly_expired_notice", "campus_name")
+  end
+
+  test "enforces strict edge cases: attendance & unsent mistake isolation, handwriting pairing/duplication guards, fallback manual recovery, manager confirm_send, and batch month-end idempotency" do
+    fixture = setup_growth_fixture
+    stu = fixture[:stu_grade3]
+    campus_a = fixture[:campus_a]
+    tutor_a = User.find_by!(phone_number: "13800009411")
+    today = Date.current
+
+    # Attendance edge cases: add 1 arrived (counted), 1 pending (excluded), and 1 leave (excluded)
+    AttendanceRecord.create!(
+      student: stu, campus: campus_a, care_group: stu.care_group,
+      attendance_date: today - 3.days, status: Attendance::DailyState::STATUS_ARRIVED,
+      arrived_at: (today - 3.days).in_time_zone(Display::Formatting::TIME_ZONE).change(hour: 16, min: 40),
+      operator_user: tutor_a
+    )
+    AttendanceRecord.create!(
+      student: stu, campus: campus_a, care_group: stu.care_group,
+      attendance_date: today - 5.days, status: Attendance::DailyState::STATUS_PENDING,
+      operator_user: tutor_a
+    )
+    LeaveRequest.create!(
+      student: stu, attendance_date: today - 1.day,
+      reason: "家中有事请假", requested_by_user: User.find_by!(phone_number: "13800009421")
+    )
+
+    # Unsent DailyReport mistake MUST be excluded from GrowthReport stats
+    unsent_daily = DailyReport.find_by!(student: stu, report_date: today + 1.day)
+    MistakeRecord.create!(
+      campus: campus_a, student: stu, daily_report: unsent_daily,
+      recorded_date: today, grade: 3, subject: "数学",
+      question_summary: "未发送日报草稿中的错题", knowledge_tags: [ "草稿错题" ],
+      cause_diagnosis: "待确认", status: MistakeRecord::STATUS_MASTERED,
+      status_updated_at: Time.current, status_updated_by_user: tutor_a,
+      source: MistakeRecord::SOURCE_AI_VISION, created_by_user: tutor_a, updated_by_user: tutor_a
+    )
+
+    # Inverted single-bound period_start_on (> reference_date) raises invalid_period_range
+    post "/api/v1/staff/students/#{stu.id}/growth_reports",
+      params: { period_type: "weekly", period_start_on: (today + 5.days).iso8601, reference_date: today.iso8601 },
+      headers: auth_headers(fixture[:manager_token]),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "invalid_period_range", json_body["code"]
+
+    # Historical period (ending today - 10d) only sees hw_early (1 sample <= period_end_on), NEVER leaks hw_mid/hw_latest
+    post "/api/v1/staff/students/#{stu.id}/growth_reports",
+      params: { period_type: "weekly", reference_date: (today - 10.days).iso8601 },
+      headers: auth_headers(fixture[:manager_token]),
+      as: :json
+    assert_response :created
+    hist_rep = json_body["growth_report"]
+    assert_nil hist_rep["early_handwriting"]
+    assert_equal fixture[:hw_early].id, hist_rep.dig("latest_handwriting", "photo_id")
+
+    # Student with 0 handwriting samples produces nil left & right cleanly
+    stu_no_hw = Student.create!(
+      campus: campus_a, school_class: stu.school_class, care_group: stu.care_group,
+      full_name: "林小航", nickname: "小航", grade: 3, care_expires_on: today + 25.days
+    )
+    other_stu_hw = create_handwriting_sample(
+      student: stu_no_hw, report_date: today - 2.days,
+      status: DailyReport::STATUS_SENT, operator: tutor_a, filename: "other_stu_hw.png"
+    )
+    stu_zero_hw = Student.create!(
+      campus: campus_a, school_class: stu.school_class, care_group: stu.care_group,
+      full_name: "赵小米", nickname: "小米", grade: 3, care_expires_on: today + 25.days
+    )
+    post "/api/v1/staff/students/#{stu_zero_hw.id}/growth_reports",
+      params: { period_type: "weekly", reference_date: today.iso8601 },
+      headers: auth_headers(fixture[:manager_token]),
+      as: :json
+    assert_response :created
+    assert_nil json_body.dig("growth_report", "early_handwriting")
+    assert_nil json_body.dig("growth_report", "latest_handwriting")
+
+    # Manager triggers current-week draft under timeout -> ai_fallback -> test blank confirm_send, manual edit recovery, duplicate & cross-student sample guards
+    AiGateway.adapter.simulate_timeout!(:compose_educational_content)
+    post "/api/v1/staff/students/#{stu.id}/growth_reports",
+      params: { period_type: "weekly", reference_date: today.iso8601 },
+      headers: auth_headers(fixture[:manager_token]),
+      as: :json
+    assert_response :created
+    rep_id = json_body.dig("growth_report", "id")
+    # 3 departed + 1 arrived = 4 (pending & leave excluded); unsent daily report mistake excluded (3 new, 2 mastered)
+    assert_equal 4, json_body.dig("growth_report", "stats_snapshot", "attendance_days")
+    assert_equal 3, json_body.dig("growth_report", "stats_snapshot", "new_mistakes_count")
+    assert_equal 2, json_body.dig("growth_report", "stats_snapshot", "mastered_mistakes_count")
+    assert_equal "ai_fallback", json_body.dig("growth_report", "status")
+
+    # Blank summary confirm_send rejected
+    post "/api/v1/staff/students/#{stu.id}/growth_reports/#{rep_id}/confirm_send",
+      headers: auth_headers(fixture[:manager_token]),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "incomplete_growth_report", json_body["code"]
+
+    # Swapping right slot to same photo as left slot rejected
+    patch "/api/v1/staff/students/#{stu.id}/growth_reports/#{rep_id}",
+      params: { latest_handwriting_photo_id: fixture[:hw_early].id },
+      headers: auth_headers(fixture[:manager_token]),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "duplicate_handwriting_sample", json_body["code"]
+
+    # Swapping right slot to another student's handwriting sample rejected
+    patch "/api/v1/staff/students/#{stu.id}/growth_reports/#{rep_id}",
+      params: { latest_handwriting_photo_id: other_stu_hw.id },
+      headers: auth_headers(fixture[:manager_token]),
+      as: :json
+    assert_response :unprocessable_entity
+    assert_equal "invalid_handwriting_sample", json_body["code"]
+
+    # Valid right-slot swap + manual text edit recovers from ai_fallback and clears fallback metadata
+    patch "/api/v1/staff/students/#{stu.id}/growth_reports/#{rep_id}",
+      params: {
+        latest_handwriting_photo_id: fixture[:hw_mid].id,
+        ai_summary: "店长人工润色：本周出勤稳定，书写工整进步显著。"
+      },
+      headers: auth_headers(fixture[:manager_token]),
+      as: :json
+    assert_response :ok
+    assert_equal "ready_for_review", json_body.dig("growth_report", "status")
+    assert_nil json_body.dig("growth_report", "ai_fallback_reason")
+    assert_nil json_body.dig("growth_report", "ai_fallback_message")
+    assert_equal fixture[:hw_mid].id, json_body.dig("growth_report", "latest_handwriting", "photo_id")
+
+    # Manager confirms send
+    post "/api/v1/staff/students/#{stu.id}/growth_reports/#{rep_id}/confirm_send",
+      headers: auth_headers(fixture[:manager_token]),
+      as: :json
+    assert_response :ok
+    assert_equal "sent", json_body.dig("growth_report", "status")
+    assert_equal "王店长", json_body.dig("growth_report", "sent_by_name")
+
+    # BatchGenerateJob month-end guard skips non-month-end day (Dec 28) when no explicit reference_date is passed,
+    # and repeat batch runs on same date are idempotent
+    AiGateway.adapter.reset_simulations!
+    travel_to Date.new(2026, 12, 28) do
+      before_count = GrowthReport.where(period_type: "monthly").count
+      GrowthReports::BatchGenerateJob.perform_now(period_type: "monthly")
+      assert_equal before_count, GrowthReport.where(period_type: "monthly").count
+    end
+
+    first_run = GrowthReports::Publishing.batch_generate_scheduled!(period_type: "monthly", reference_date: today)
+    assert first_run[:generated_count] >= 1
+    second_run = GrowthReports::Publishing.batch_generate_scheduled!(period_type: "monthly", reference_date: today)
+    assert_equal 0, second_run[:generated_count]
   end
 
   private

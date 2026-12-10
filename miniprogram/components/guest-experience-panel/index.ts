@@ -4,6 +4,8 @@ import { SessionService } from "../../services/session";
 import {
   GuestDiagnosisItem,
   GuestReferrerBanner,
+  GuestTrialPassItem,
+  OpenCampusOption,
   ReferralAttributionInput
 } from "../../types/acquisition";
 import { previewSinglePhoto } from "../../utils/mistakes";
@@ -14,6 +16,15 @@ const GRADE_OPTIONS = [1, 2, 3, 4, 5, 6];
 interface PhoneNumberEventDetail {
   code?: string;
   errMsg?: string;
+}
+
+function formatLocalIsoDate(offsetDays = 0): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 Component({
@@ -46,6 +57,22 @@ Component({
     diagnoses: [] as GuestDiagnosisItem[],
     gradeOptions: GRADE_OPTIONS,
     selectedGrade: 3,
+    // TrialPass claim & electronic voucher state
+    campuses: [] as OpenCampusOption[],
+    campusNames: [] as string[],
+    selectedCampusIndex: 0,
+    selectedCampusId: 0,
+    trialPasses: [] as GuestTrialPassItem[],
+    showClaimFormWhenHasPass: false,
+    passChildNickname: "",
+    passSchoolName: "",
+    passGrade: 3,
+    plannedVisitDate: formatLocalIsoDate(1),
+    minVisitDate: formatLocalIsoDate(0),
+    maxVisitDate: formatLocalIsoDate(60),
+    claimingPass: false,
+    passErrorMessage: "",
+    passNoticeMessage: "",
     trialGuideHighlighted: false,
     enableDevMockLogin: ENV_CONFIG.enableDevMockLogin,
     noticeMessage: "",
@@ -58,15 +85,16 @@ Component({
     },
     detached() {
       getComponentAsyncController(this, "_landingController").dispose();
+      getComponentAsyncController(this, "_trialPassController").dispose();
       getComponentAsyncController(this).dispose();
     }
   },
 
   observers: {
     "refreshNonce, referralCode, referralScene"() {
-      // Never interrupt an active phone-auth or photo-upload mutation when wx.chooseMedia
-      // triggers Page.onShow -> guestRefreshNonce increment.
-      if (this.data.busy || this.data.authorizing) {
+      // Never interrupt an active phone-auth, photo-upload, or TrialPass-claim mutation when
+      // wx.chooseMedia triggers Page.onShow -> guestRefreshNonce increment.
+      if (this.data.busy || this.data.authorizing || this.data.claimingPass) {
         return;
       }
       this.loadLanding();
@@ -106,6 +134,17 @@ Component({
           if (!payload.authenticated && referral && !payload.referrer) {
             SessionService.clearPendingReferral();
           }
+          const campuses = payload.campuses || [];
+          const campusNames = campuses.map((c) => c.name);
+          const preferredId =
+            this.data.selectedCampusId && campuses.some((c) => c.id === this.data.selectedCampusId)
+              ? this.data.selectedCampusId
+              : payload.default_campus_id || (campuses[0] ? campuses[0].id : 0);
+          const campusIdx = Math.max(
+            0,
+            campuses.findIndex((c) => c.id === preferredId)
+          );
+
           this.setData({
             authenticated: payload.authenticated,
             phoneMasked: payload.phone_masked || "",
@@ -114,7 +153,12 @@ Component({
             remainingQuota: payload.remaining_quota,
             quotaExhausted: payload.quota_exhausted,
             referrer: payload.referrer,
-            diagnoses: payload.diagnoses || []
+            diagnoses: payload.diagnoses || [],
+            campuses,
+            campusNames,
+            selectedCampusIndex: campusIdx,
+            selectedCampusId: campuses[campusIdx] ? campuses[campusIdx].id : 0,
+            trialPasses: payload.trial_passes || []
           });
           const pending = (payload.diagnoses || []).find(
             (d) => d.status === "queued" || d.status === "processing"
@@ -177,14 +221,136 @@ Component({
     onPickGrade(event: WechatMiniprogram.BaseEvent) {
       const grade = Number(event.currentTarget.dataset.grade || 3);
       if (grade >= 1 && grade <= 6) {
-        this.setData({ selectedGrade: grade });
+        this.setData({ selectedGrade: grade, passGrade: grade });
       }
+    },
+
+    onPickPassGrade(event: WechatMiniprogram.BaseEvent) {
+      const grade = Number(event.currentTarget.dataset.grade || 3);
+      if (grade >= 1 && grade <= 6) {
+        this.setData({ passGrade: grade, passErrorMessage: "" });
+      }
+    },
+
+    onPassNicknameInput(event: WechatMiniprogram.Input) {
+      this.setData({ passChildNickname: event.detail.value || "", passErrorMessage: "" });
+    },
+
+    onPassSchoolInput(event: WechatMiniprogram.Input) {
+      this.setData({ passSchoolName: event.detail.value || "", passErrorMessage: "" });
+    },
+
+    onPassCampusChange(event: WechatMiniprogram.PickerChange) {
+      const idx = Number(event.detail.value || 0);
+      const campus = this.data.campuses[idx];
+      if (campus) {
+        this.setData({
+          selectedCampusIndex: idx,
+          selectedCampusId: campus.id,
+          passErrorMessage: ""
+        });
+      }
+    },
+
+    onPassDateChange(event: WechatMiniprogram.PickerChange) {
+      this.setData({
+        plannedVisitDate: String(event.detail.value || this.data.plannedVisitDate),
+        passErrorMessage: ""
+      });
+    },
+
+    onToggleExtraClaimForm() {
+      this.setData({
+        showClaimFormWhenHasPass: !this.data.showClaimFormWhenHasPass,
+        passErrorMessage: "",
+        passNoticeMessage: ""
+      });
+    },
+
+    onCopyPassCode(event: WechatMiniprogram.BaseEvent) {
+      const code = String(event.currentTarget.dataset.code || "");
+      if (!code) {
+        return;
+      }
+      wx.setClipboardData({
+        data: code,
+        success: () => {
+          wx.showToast({ title: `核销码 ${code} 已复制`, icon: "none" });
+        }
+      });
+    },
+
+    async onClaimTrialPass() {
+      if (!this.data.authenticated) {
+        this.setData({ passErrorMessage: "请先一键授权微信手机号，再领取电子《试托体验卡》" });
+        return;
+      }
+      if (this.data.claimingPass) {
+        return;
+      }
+
+      const childNickname = this.data.passChildNickname.trim();
+      const schoolName = this.data.passSchoolName.trim();
+      const campusId = this.data.selectedCampusId;
+      const visitDate = this.data.plannedVisitDate.trim();
+
+      if (!childNickname) {
+        this.setData({ passErrorMessage: "请填写孩子小名或昵称" });
+        return;
+      }
+      if (!schoolName) {
+        this.setData({ passErrorMessage: "请填写孩子就读小学名称" });
+        return;
+      }
+      if (!campusId) {
+        this.setData({ passErrorMessage: "暂无可预约校区，请联系校区老师" });
+        return;
+      }
+
+      const referral = this.buildReferralInput();
+      await getComponentAsyncController(this, "_trialPassController").run({
+        getContextKey: () => this.contextKey(),
+        onStart: () =>
+          this.setData({ claimingPass: true, passErrorMessage: "", passNoticeMessage: "" }),
+        task: () =>
+          ApiClient.claimGuestTrialPass({
+            child_nickname: childNickname,
+            school_name: schoolName,
+            grade: this.data.passGrade,
+            campus_id: campusId,
+            planned_visit_date: visitDate,
+            referral_code: referral?.referral_code,
+            scene: referral?.scene,
+            referrer_parent_id: referral?.referrer_parent_id,
+            referrer_student_id: referral?.referrer_student_id
+          }),
+        onSuccess: ({ lead, trial_pass }) => {
+          const nextPasses = [
+            trial_pass,
+            ...this.data.trialPasses.filter((p) => p.id !== trial_pass.id)
+          ];
+          this.setData({
+            trialPasses: nextPasses,
+            referrer: lead.referrer || this.data.referrer,
+            showClaimFormWhenHasPass: false,
+            passChildNickname: "",
+            passNoticeMessage: `电子《试托体验卡》领取成功！核销码 ${trial_pass.code}，已实时同步校区店长。`
+          });
+          wx.showToast({ title: "《试托体验卡》领取成功", icon: "none" });
+        },
+        onError: (error) => {
+          this.setData({
+            passErrorMessage: formatApiError(error, "领取《试托体验卡》失败，请检查填写信息后重试")
+          });
+        },
+        onFinally: () => this.setData({ claimingPass: false })
+      });
     },
 
     async onGetPhoneNumber(event: WechatMiniprogram.CustomEvent<PhoneNumberEventDetail>) {
       const phoneCode = event.detail?.code;
       if (!phoneCode) {
-        this.setData({ errorMessage: "您取消了手机号授权，授权后即可免费体验 2 次 AI 错题诊断" });
+        this.setData({ errorMessage: "您取消了手机号授权，授权后即可体验免费 AI 诊断并领取试托卡" });
         return;
       }
       await this.authorizeGuestPhone(phoneCode);
@@ -203,7 +369,13 @@ Component({
       let shouldRefreshWorkspace = false;
       await getComponentAsyncController(this).run({
         getContextKey: () => this.contextKey(),
-        onStart: () => this.setData({ authorizing: true, errorMessage: "", noticeMessage: "" }),
+        onStart: () =>
+          this.setData({
+            authorizing: true,
+            errorMessage: "",
+            noticeMessage: "",
+            passErrorMessage: ""
+          }),
         task: () => SessionService.loginWithPhoneCode(phoneCode, referral),
         onSuccess: (session) => {
           shouldRefreshWorkspace = true;
@@ -214,7 +386,7 @@ Component({
           this.setData({
             authenticated: true,
             phoneMasked: session.user.masked_phone,
-            noticeMessage: "手机号授权成功！现在可以拍照上传孩子错题，立即免费体验 AI 薄弱点诊断。"
+            noticeMessage: "手机号授权成功！现在可以拍照免费体验 AI 诊断，或直接领取线下《试托体验卡》。"
           });
         },
         onError: (error) => {
@@ -314,7 +486,7 @@ Component({
     onFocusTrialPassGuide() {
       this.setData({
         trialGuideHighlighted: true,
-        noticeMessage: "欢迎领取线下《试托体验卡》，带孩子到校区实地体验晚托习惯辅导与错题巩固。"
+        noticeMessage: "请在下方填写孩子信息，一键领取带电子核销码的《试托体验卡》。"
       });
       wx.pageScrollTo({ selector: "#ge-trial-pass-card", duration: 300 });
     },

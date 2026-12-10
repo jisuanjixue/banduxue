@@ -1,10 +1,12 @@
-# Immutable HabitPoints ledger entry recording either:
+# Immutable HabitPoints ledger entry recording:
 # - `daily_report_award` (positive points atomically awarded on DailyReport human confirm_send)
+# - `referral_reward` (positive points awarded when a referred TrialPass converts to enrollment)
 # - `offline_redemption` (negative points deducted when redeeming physical rewards at the campus)
 class HabitPointLedger < ApplicationRecord
   TYPE_DAILY_REPORT_AWARD = "daily_report_award"
+  TYPE_REFERRAL_REWARD = "referral_reward"
   TYPE_OFFLINE_REDEMPTION = "offline_redemption"
-  ENTRY_TYPES = [ TYPE_DAILY_REPORT_AWARD, TYPE_OFFLINE_REDEMPTION ].freeze
+  ENTRY_TYPES = [ TYPE_DAILY_REPORT_AWARD, TYPE_REFERRAL_REWARD, TYPE_OFFLINE_REDEMPTION ].freeze
 
   belongs_to :campus
   belongs_to :student

@@ -24,11 +24,21 @@ Rails.application.routes.draw do
       namespace :guest do
         get "landing", to: "diagnoses#landing"
         resources :diagnoses, only: [ :index, :show, :create ]
+        resources :trial_passes, only: [ :index, :create ]
       end
 
       namespace :manager do
         resource :supervision_dashboard, only: [ :show ]
         resources :guest_leads, only: [ :index ]
+        resources :trial_passes, only: [ :index ] do
+          collection do
+            post :redeem_by_code
+          end
+          member do
+            post :redeem
+            post :convert
+          end
+        end
         resources :campuses, only: [ :index, :create, :update ] do
           resources :school_classes, only: [ :index, :create ]
           resources :care_groups, only: [ :index, :create ]
@@ -134,6 +144,7 @@ Rails.application.routes.draw do
           resources :mistakes, only: [ :index, :show ], controller: "mistakes"
           resource :habit_points, only: [ :show ], controller: "habit_points"
           resources :growth_reports, only: [ :index, :show ], controller: "growth_reports"
+          resources :referrals, only: [ :index ], controller: "referrals"
         end
       end
 

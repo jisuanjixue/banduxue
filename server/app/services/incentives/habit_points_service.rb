@@ -90,6 +90,45 @@ module Incentives
         }
       end
 
+      # Called atomically INSIDE Acquisition::TrialPassService.convert!'s locked transaction
+      # when a Manager awards bonus HabitPoints to the referring parent's Student.
+      def award_for_referral_reward!(student:, actor:, points:, title:)
+        delta = Incentives::CampusConfigManager.parse_positive_integer!(
+          points,
+          code: "invalid_reward_points",
+          message: "转介绍奖励习惯积分须为大于 0 的整数"
+        )
+
+        new_balance = student.habit_points_balance + delta
+        new_total_earned = student.habit_points_total_earned + delta
+
+        student.update!(
+          habit_points_balance: new_balance,
+          habit_points_total_earned: new_total_earned
+        )
+
+        ledger = HabitPointLedger.create!(
+          campus_id: student.campus_id,
+          student_id: student.id,
+          entry_type: HabitPointLedger::TYPE_REFERRAL_REWARD,
+          points_delta: delta,
+          balance_after: new_balance,
+          title: title.to_s.strip.slice(0, 140),
+          awarded_rules_snapshot: [ { label: "老带新好朋友奖励", points: delta } ],
+          operator_user: actor
+        )
+
+        newly_unlocked = unlock_eligible_badges!(student: student, ledger: ledger)
+
+        {
+          ledger: ledger,
+          awarded_points: delta,
+          balance_after: new_balance,
+          total_earned_after: new_total_earned,
+          newly_unlocked_badges: newly_unlocked
+        }
+      end
+
       def staff_summary(access:, student_id:)
         student = access.load_staff_student!(student_id)
         build_summary_payload(student: student, include_readonly_notice: false)

@@ -1,8 +1,16 @@
 import {
+  ClaimTrialPassInput,
+  ConvertTrialPassInput,
   GuestDiagnosisSubmitPayload,
   GuestLandingPayload,
+  GuestTrialPassClaimPayload,
+  GuestTrialPassesPayload,
   ManagerGuestLeadsPayload,
-  ReferralAttributionInput
+  ManagerTrialPassActionPayload,
+  ManagerTrialPassesPayload,
+  ParentReferralsPayload,
+  ReferralAttributionInput,
+  TrialPassStatus
 } from "../../types/acquisition";
 import { buildQueryString, requestJson, uploadFileJson } from "../http";
 
@@ -60,6 +68,66 @@ export const acquisitionApi = {
     return requestJson<ManagerGuestLeadsPayload>({
       method: "GET",
       path: `/manager/guest_leads${query}`
+    });
+  },
+
+  fetchGuestTrialPasses(): Promise<GuestTrialPassesPayload> {
+    return requestJson<GuestTrialPassesPayload>({
+      method: "GET",
+      path: "/guest/trial_passes"
+    });
+  },
+
+  claimGuestTrialPass(input: ClaimTrialPassInput): Promise<GuestTrialPassClaimPayload> {
+    return requestJson<GuestTrialPassClaimPayload>({
+      method: "POST",
+      path: "/guest/trial_passes",
+      data: input as unknown as Record<string, unknown>
+    });
+  },
+
+  fetchManagerTrialPasses(params?: {
+    status?: "all" | TrialPassStatus;
+    campus_id?: number;
+    query?: string;
+  }): Promise<ManagerTrialPassesPayload> {
+    const query = buildQueryString((params || {}) as Record<string, unknown>);
+    return requestJson<ManagerTrialPassesPayload>({
+      method: "GET",
+      path: `/manager/trial_passes${query}`
+    });
+  },
+
+  redeemTrialPass(trialPassId: number): Promise<ManagerTrialPassActionPayload> {
+    return requestJson<ManagerTrialPassActionPayload>({
+      method: "POST",
+      path: `/manager/trial_passes/${trialPassId}/redeem`
+    });
+  },
+
+  redeemTrialPassByCode(code: string): Promise<ManagerTrialPassActionPayload> {
+    return requestJson<ManagerTrialPassActionPayload>({
+      method: "POST",
+      path: "/manager/trial_passes/redeem_by_code",
+      data: { code }
+    });
+  },
+
+  convertTrialPass(
+    trialPassId: number,
+    input: ConvertTrialPassInput
+  ): Promise<ManagerTrialPassActionPayload> {
+    return requestJson<ManagerTrialPassActionPayload>({
+      method: "POST",
+      path: `/manager/trial_passes/${trialPassId}/convert`,
+      data: input as unknown as Record<string, unknown>
+    });
+  },
+
+  fetchParentReferrals(studentId: number): Promise<ParentReferralsPayload> {
+    return requestJson<ParentReferralsPayload>({
+      method: "GET",
+      path: `/parent/students/${studentId}/referrals`
     });
   }
 };

@@ -18,6 +18,10 @@ module Acquisition
           lead = upsert_lead_record!(user: user, resolved_ref: incoming_ref)
           reloaded_lead = GuestLead.with_associations.find(lead.id)
           diagnoses = reloaded_lead.guest_diagnoses.sort_by { |d| [ d.created_at || Time.at(0), d.id ] }.reverse
+          trial_passes = TrialPass.with_associations.where(guest_lead_id: reloaded_lead.id).recent_first.to_a
+          campus_info = Acquisition::TrialPassService.open_campuses_payload(
+            preferred_campus_id: reloaded_lead.referrer_campus_id || incoming_ref&.dig(:campus)&.id
+          )
 
           {
             authenticated: true,
@@ -29,9 +33,16 @@ module Acquisition
             referrer: Acquisition::Serializers.referrer_banner_from_lead(reloaded_lead) ||
               Acquisition::Serializers.referrer_banner_from_resolved(incoming_ref),
             lead: Acquisition::Serializers.guest_lead_for_guest(reloaded_lead),
-            diagnoses: diagnoses.map { |d| Acquisition::Serializers.guest_diagnosis(d) }
+            diagnoses: diagnoses.map { |d| Acquisition::Serializers.guest_diagnosis(d) },
+            campuses: campus_info[:campuses],
+            default_campus_id: campus_info[:default_campus_id],
+            trial_passes: trial_passes.map { |p| Acquisition::Serializers.trial_pass_for_guest(p) }
           }
         else
+          campus_info = Acquisition::TrialPassService.open_campuses_payload(
+            preferred_campus_id: incoming_ref&.dig(:campus)&.id
+          )
+
           {
             authenticated: false,
             phone_masked: nil,
@@ -41,7 +52,10 @@ module Acquisition
             quota_exhausted: false,
             referrer: Acquisition::Serializers.referrer_banner_from_resolved(incoming_ref),
             lead: nil,
-            diagnoses: []
+            diagnoses: [],
+            campuses: campus_info[:campuses],
+            default_campus_id: campus_info[:default_campus_id],
+            trial_passes: []
           }
         end
       end

@@ -121,6 +121,120 @@ module Acquisition
       }
     end
 
+    def open_campus(campus)
+      {
+        id: campus.id,
+        name: campus.name,
+        address: campus.address,
+        contact_phone: campus.contact_phone
+      }
+    end
+
+    def trial_pass_for_guest(pass)
+      {
+        id: pass.id,
+        code: pass.code,
+        status: pass.status,
+        status_label: pass.status_label,
+        child_nickname: pass.child_nickname,
+        school_name: pass.school_name,
+        grade: pass.grade,
+        grade_label: "#{pass.grade}年级",
+        campus_id: pass.campus_id,
+        campus_name: pass.campus&.name,
+        campus_address: pass.campus&.address,
+        campus_contact_phone: pass.campus&.contact_phone,
+        planned_visit_date: pass.planned_visit_date&.iso8601,
+        masked_phone: pass.masked_phone,
+        referrer: referrer_banner_from_lead(pass),
+        redeemed_at: pass.redeemed_at&.iso8601,
+        converted_at: pass.converted_at&.iso8601,
+        created_at: pass.created_at&.iso8601,
+        created_time_label: format_datetime(pass.created_at)
+      }
+    end
+
+    def trial_pass_for_manager(pass)
+      {
+        id: pass.id,
+        code: pass.code,
+        status: pass.status,
+        status_label: pass.status_label,
+        phone_number: pass.phone_number,
+        masked_phone: pass.masked_phone,
+        child_nickname: pass.child_nickname,
+        school_name: pass.school_name,
+        grade: pass.grade,
+        grade_label: "#{pass.grade}年级",
+        campus_id: pass.campus_id,
+        campus_name: pass.campus&.name,
+        planned_visit_date: pass.planned_visit_date&.iso8601,
+        referral_source_label: pass.referred? ? "老家长推荐" : "自然到访",
+        referrer: manager_referrer(pass),
+        redeemed_at: pass.redeemed_at&.iso8601,
+        redeemed_time_label: format_datetime(pass.redeemed_at),
+        redeemed_by_name: pass.redeemed_by_user ? Display::Formatting.user_name(pass.redeemed_by_user, fallback: "店长") : nil,
+        converted_at: pass.converted_at&.iso8601,
+        converted_time_label: format_datetime(pass.converted_at),
+        converted_by_name: pass.converted_by_user ? Display::Formatting.user_name(pass.converted_by_user, fallback: "店长") : nil,
+        reward_extend_days: pass.reward_extend_days,
+        reward_habit_points: pass.reward_habit_points,
+        reward_note: pass.reward_note,
+        reward_student_expires_on_after: pass.reward_student_expires_on_after&.iso8601,
+        created_at: pass.created_at&.iso8601,
+        created_time_label: format_datetime(pass.created_at)
+      }
+    end
+
+    def trial_pass_for_parent(pass)
+      progress_step =
+        case pass.status
+        when TrialPass::STATUS_CONVERTED then 3
+        when TrialPass::STATUS_REDEEMED then 2
+        else 1
+        end
+
+      # Strictly mask prospective parent's phone number on Parent views (middle 4 digits hidden).
+      {
+        id: pass.id,
+        code: pass.code,
+        status: pass.status,
+        status_label: pass.status_label,
+        progress_step: progress_step,
+        child_nickname: pass.child_nickname,
+        school_name: pass.school_name,
+        grade: pass.grade,
+        grade_label: "#{pass.grade}年级",
+        campus_name: pass.campus&.name,
+        masked_phone: pass.masked_phone,
+        planned_visit_date: pass.planned_visit_date&.iso8601,
+        redeemed_time_label: format_datetime(pass.redeemed_at),
+        converted_time_label: format_datetime(pass.converted_at),
+        reward_extend_days: pass.reward_extend_days,
+        reward_habit_points: pass.reward_habit_points,
+        reward_note: pass.reward_note,
+        reward_student_expires_on_after: pass.reward_student_expires_on_after&.iso8601,
+        created_time_label: format_datetime(pass.created_at)
+      }
+    end
+
+    def parent_referral_share_card(parent_user:, student:, binding_record:)
+      code = ReferralResolver.encode(parent_user_id: parent_user.id, student_id: student.id)
+      relation = binding_record.relation_label.presence || "家长"
+      display_label = "#{student.nickname}#{relation}"
+      share_path = "/pages/workspace/index?referral_code=#{code}"
+
+      {
+        referral_code: code,
+        referrer_display_name: display_label,
+        share_title: "#{display_label}邀您免费领取伴读学晚托《试托体验卡》+ 2 次 AI 错题诊断",
+        share_subtitle: "推荐校区：#{student.campus&.name || '伴读学晚托校区'} · 好朋友到店报名后可获托管顺延或习惯积分奖励",
+        share_path: share_path,
+        button_text: "一键转发微信邀请卡片",
+        dev_preview_path: share_path
+      }
+    end
+
     def format_datetime(timestamp)
       return "" if timestamp.nil?
 

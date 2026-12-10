@@ -7,6 +7,7 @@ class Campus < ApplicationRecord
   has_many :students, dependent: :destroy
   has_many :habit_point_rules, dependent: :destroy
   has_many :honor_badges, dependent: :destroy
+  has_many :trial_passes, dependent: :restrict_with_error
 
   before_validation :normalize_fields
 

@@ -11,6 +11,7 @@ class GuestLead < ApplicationRecord
   belongs_to :referrer_campus, class_name: "Campus", optional: true
 
   has_many :guest_diagnoses, dependent: :destroy
+  has_many :trial_passes, dependent: :destroy
 
   before_validation :normalize_phone_number
 

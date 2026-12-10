@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_133500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -566,6 +566,49 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_130000) do
     t.index ["school_class_id"], name: "index_students_on_school_class_id"
   end
 
+  create_table "trial_passes", force: :cascade do |t|
+    t.bigint "guest_lead_id", null: false
+    t.bigint "user_id", null: false
+    t.string "phone_number", limit: 20, null: false
+    t.bigint "campus_id", null: false
+    t.string "code", limit: 20, null: false
+    t.string "child_nickname", limit: 20, null: false
+    t.string "child_nickname_normalized", limit: 20, null: false
+    t.string "school_name", limit: 40, null: false
+    t.integer "grade", null: false
+    t.date "planned_visit_date", null: false
+    t.string "status", limit: 20, default: "issued", null: false
+    t.bigint "referrer_parent_user_id"
+    t.bigint "referrer_student_id"
+    t.bigint "referrer_campus_id"
+    t.string "referrer_relation_label", limit: 20
+    t.string "referral_code", limit: 32
+    t.datetime "redeemed_at"
+    t.bigint "redeemed_by_user_id"
+    t.datetime "converted_at"
+    t.bigint "converted_by_user_id"
+    t.integer "reward_extend_days", default: 0, null: false
+    t.integer "reward_habit_points", default: 0, null: false
+    t.string "reward_note", limit: 160
+    t.date "reward_student_expires_on_after"
+    t.bigint "reward_habit_point_ledger_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id"], name: "index_trial_passes_on_campus_id"
+    t.index ["code"], name: "index_trial_passes_on_code", unique: true
+    t.index ["converted_by_user_id"], name: "index_trial_passes_on_converted_by_user_id"
+    t.index ["guest_lead_id"], name: "index_trial_passes_on_guest_lead_id"
+    t.index ["phone_number", "child_nickname_normalized"], name: "index_trial_passes_unique_active_per_phone_and_child", unique: true, where: "((status)::text = 'issued'::text)"
+    t.index ["redeemed_by_user_id"], name: "index_trial_passes_on_redeemed_by_user_id"
+    t.index ["referrer_campus_id"], name: "index_trial_passes_on_referrer_campus_id"
+    t.index ["referrer_parent_user_id", "referrer_student_id", "created_at"], name: "index_trial_passes_on_referrer_and_created_at"
+    t.index ["referrer_parent_user_id"], name: "index_trial_passes_on_referrer_parent_user_id"
+    t.index ["referrer_student_id"], name: "index_trial_passes_on_referrer_student_id"
+    t.index ["reward_habit_point_ledger_id"], name: "index_trial_passes_on_reward_habit_point_ledger_id"
+    t.index ["status", "planned_visit_date"], name: "index_trial_passes_on_status_and_planned_visit_date"
+    t.index ["user_id"], name: "index_trial_passes_on_user_id"
+  end
+
   create_table "tutor_assignments", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.bigint "campus_id", null: false
@@ -714,6 +757,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_130000) do
   add_foreign_key "students", "campuses"
   add_foreign_key "students", "care_groups"
   add_foreign_key "students", "school_classes"
+  add_foreign_key "trial_passes", "campuses"
+  add_foreign_key "trial_passes", "campuses", column: "referrer_campus_id"
+  add_foreign_key "trial_passes", "guest_leads"
+  add_foreign_key "trial_passes", "habit_point_ledgers", column: "reward_habit_point_ledger_id"
+  add_foreign_key "trial_passes", "students", column: "referrer_student_id"
+  add_foreign_key "trial_passes", "users"
+  add_foreign_key "trial_passes", "users", column: "converted_by_user_id"
+  add_foreign_key "trial_passes", "users", column: "redeemed_by_user_id"
+  add_foreign_key "trial_passes", "users", column: "referrer_parent_user_id"
   add_foreign_key "tutor_assignments", "campuses"
   add_foreign_key "tutor_assignments", "care_groups"
   add_foreign_key "tutor_assignments", "users"

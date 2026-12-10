@@ -1,3 +1,4 @@
+import { ParentReferralShareCard } from "./acquisition";
 import { AttendanceShareCard } from "./attendance";
 import { DailyReportShareCard } from "./daily-report";
 import { ParentInvitationIssued } from "./family";
@@ -42,5 +43,16 @@ export function buildDailyReportSharePayload(card: DailyReportShareCard): ShareS
     cardSubtitle: card.summary,
     sharePath: card.path,
     buttonText: "一键转发给家长微信"
+  };
+}
+
+export function buildTrialPassReferralSharePayload(card: ParentReferralShareCard): ShareSheetPayload {
+  return {
+    sheetTitle: "邀请同班好朋友免费试托",
+    cardTitle: card.share_title,
+    cardSubtitle: card.share_subtitle,
+    sharePath: card.share_path,
+    buttonText: card.button_text,
+    devPreviewPath: card.dev_preview_path
   };
 }

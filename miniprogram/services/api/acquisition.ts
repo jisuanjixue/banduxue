@@ -9,6 +9,8 @@ import {
   ManagerTrialPassActionPayload,
   ManagerTrialPassesPayload,
   ParentReferralsPayload,
+  ProgressPosterPayload,
+  ProgressPosterTheme,
   ReferralAttributionInput,
   TrialPassStatus
 } from "../../types/acquisition";
@@ -128,6 +130,22 @@ export const acquisitionApi = {
     return requestJson<ParentReferralsPayload>({
       method: "GET",
       path: `/parent/students/${studentId}/referrals`
+    });
+  },
+
+  fetchParentProgressPoster(
+    studentId: number,
+    params?: {
+      theme?: ProgressPosterTheme;
+      daily_report_id?: number;
+      growth_report_id?: number;
+      student_badge_id?: number;
+    }
+  ): Promise<ProgressPosterPayload> {
+    const query = buildQueryString((params || {}) as Record<string, unknown>);
+    return requestJson<ProgressPosterPayload>({
+      method: "GET",
+      path: `/parent/students/${studentId}/progress_poster${query}`
     });
   }
 };

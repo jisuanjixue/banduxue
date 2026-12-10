@@ -81,6 +81,7 @@
       studentId="{{selectedParentStudentId}}"
       initialDate="{{deepLinkDate}}"
       refreshNonce="{{parentRefreshNonce}}"
+      bind:openposter="onOpenPosterModal"
     />
 
     <parent-mistakes-panel
@@ -93,6 +94,7 @@
       wx:elif="{{activeRole === 'parent' && activeTab === 'growth' && selectedParentStudentId}}"
       studentId="{{selectedParentStudentId}}"
       refreshNonce="{{parentRefreshNonce}}"
+      bind:openposter="onOpenPosterModal"
     />
 
     <parent-family-panel
@@ -100,6 +102,7 @@
       studentId="{{selectedParentStudentId}}"
       refreshNonce="{{parentRefreshNonce}}"
       bind:openshare="onOpenShareSheet"
+      bind:openposter="onOpenPosterModal"
     />
 
     <view wx:elif="{{activeRole === 'parent' && !selectedParentStudentId}}" class="card">
@@ -178,6 +181,18 @@
       </button>
     </view>
   </view>
+
+  <!-- 隐私脱敏晒娃进步海报 Canvas 2:3 弹窗（家长端今日学情/成长积分/家人与邀请统一复用） -->
+  <privacy-poster-modal
+    visible="{{posterModalVisible}}"
+    studentId="{{selectedParentStudentId}}"
+    initialTheme="{{posterModalTheme}}"
+    dailyReportId="{{posterDailyReportId}}"
+    growthReportId="{{posterGrowthReportId}}"
+    studentBadgeId="{{posterStudentBadgeId}}"
+    bind:close="onClosePosterModal"
+    bind:openshare="onOpenShareSheet"
+  />
 
   <role-tabbar
     tabs="{{tabs}}"

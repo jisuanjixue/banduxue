@@ -168,6 +168,13 @@ Component({
       this.loadAttendance(this.properties.studentId, dateStr);
     },
 
+    onOpenDailyPoster() {
+      this.triggerEvent("openposter", {
+        theme: "daily_report",
+        dailyReportId: this.data.dailyReport?.id || 0
+      });
+    },
+
     async onTapReaction(event: WechatMiniprogram.BaseEvent) {
       const reportId = this.data.dailyReport?.id;
       const reaction = String(event.currentTarget.dataset.reaction || "");

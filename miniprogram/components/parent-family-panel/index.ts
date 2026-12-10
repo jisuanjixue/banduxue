@@ -129,6 +129,12 @@ Component({
       });
     },
 
+    onOpenReferralPoster() {
+      this.triggerEvent("openposter", {
+        theme: "growth_report"
+      });
+    },
+
     async onGenerateFamilyInvite() {
       if (!this.data.studentId || this.data.issuing) {
         return;

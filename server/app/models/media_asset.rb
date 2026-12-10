@@ -1,5 +1,5 @@
 class MediaAsset < ApplicationRecord
-  CATEGORIES = %w[homework homework_notice voice_comment mistake handwriting_sample practice_sheet guest_diagnosis general].freeze
+  CATEGORIES = %w[homework homework_notice voice_comment mistake handwriting_sample practice_sheet guest_diagnosis referral_qrcode general].freeze
   DEFAULT_SIGNED_URL_TTL = 15.minutes
 
   belongs_to :uploaded_by, class_name: "User"

@@ -59,6 +59,15 @@
           <svg-icon name="refresh" color="#146C54" size="28" />
           <text>刷新</text>
         </button>
+
+        <button
+          class="btn btn-amber refresh-btn"
+          hover-class="btn-hover"
+          bindtap="onOpenDailyPoster"
+        >
+          <svg-icon name="share" color="#78350F" size="26" />
+          <text>晒进步海报</text>
+        </button>
       </view>
 
       <!-- 请假中提示与取消请假 -->
@@ -206,6 +215,15 @@
             <text class="report-block-text">{{dailyReport.ai_advice}}</text>
           </view>
         </view>
+
+        <button
+          class="btn btn-amber btn-block"
+          hover-class="btn-hover"
+          bindtap="onOpenDailyPoster"
+        >
+          <svg-icon name="share" color="#78350F" size="30" />
+          <text>生成今日学情进步海报（隐私脱敏）</text>
+        </button>
 
         <!-- 私有短时效签名作业照片画廊 -->
         <view wx:if="{{dailyReport.photos.length > 0}}" class="report-photo-grid">

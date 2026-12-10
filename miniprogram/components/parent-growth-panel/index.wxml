@@ -188,12 +188,8 @@
         bindtap="onGeneratePoster"
       >
         <svg-icon name="share" color="#FFFFFF" size="30" />
-        <text>生成字迹进步海报</text>
+        <text>生成字迹进步海报（隐私脱敏）</text>
       </button>
-
-      <view wx:if="{{posterHint}}" class="inline-notice pg-gr-hint">
-        <text>{{posterHint}}</text>
-      </view>
     </block>
   </view>
 
@@ -245,6 +241,15 @@
       <view wx:else class="pg-empty-mini">
         <text class="card-sub">校区暂未配置阶段荣誉勋章，敬请期待。</text>
       </view>
+
+      <button
+        class="btn btn-amber btn-block"
+        hover-class="btn-hover"
+        bindtap="onGenerateBadgePoster"
+      >
+        <svg-icon name="award" color="#78350F" size="30" />
+        <text>晒勋章进步海报（隐私脱敏）</text>
+      </button>
 
       <!-- 红绿分色等宽数字习惯积分流水明细 -->
       <view class="pg-ledger-block">

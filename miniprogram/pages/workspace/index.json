@@ -13,6 +13,7 @@
     "parent-daily-panel": "../../components/parent-daily-panel/index",
     "parent-mistakes-panel": "../../components/parent-mistakes-panel/index",
     "parent-growth-panel": "../../components/parent-growth-panel/index",
+    "privacy-poster-modal": "../../components/privacy-poster-modal/index",
     "tutor-roster-panel": "../../components/tutor-roster-panel/index",
     "tutor-homework-panel": "../../components/tutor-homework-panel/index",
     "tutor-mistakes-panel": "../../components/tutor-mistakes-panel/index"

@@ -265,3 +265,68 @@ export interface ParentReferralsPayload {
   summary: ParentReferralsSummary;
   referrals: ParentReferralItem[];
 }
+
+export type ProgressPosterTheme = "growth_report" | "daily_report" | "badge";
+
+export interface ProgressPosterMetric {
+  label: string;
+  value: string;
+  unit: string;
+}
+
+export interface ProgressPosterBadge {
+  student_badge_id: number;
+  name: string;
+  icon_key: string;
+  unlocked_on: string | null;
+}
+
+export interface ProgressPosterHandwritingSlot {
+  media_asset_id: number;
+  storage_public: boolean;
+  signed_url: string;
+  expires_in_seconds: number;
+  expires_at: string;
+  report_date: string | null;
+}
+
+export interface ProgressPosterQrcode {
+  scene: string;
+  page: string;
+  referral_code: string;
+  content_type: string;
+  data_uri: string;
+  media_asset: MistakePhotoAsset | null;
+  caption_title: string;
+  caption_subtitle: string;
+}
+
+export interface ProgressPosterPayload {
+  privacy_protected: boolean;
+  privacy_badge_text: string;
+  theme: ProgressPosterTheme;
+  theme_label: string;
+  student_nickname: string;
+  grade: number;
+  grade_label: string;
+  referrer_display_name: string;
+  headline: string;
+  highlight_tagline: string;
+  metrics: ProgressPosterMetric[];
+  unlocked_badges: ProgressPosterBadge[];
+  handwriting_comparison: {
+    available: boolean;
+    early: ProgressPosterHandwritingSlot | null;
+    latest: ProgressPosterHandwritingSlot | null;
+  };
+  teacher_excerpt: string;
+  qrcode: ProgressPosterQrcode;
+  share_card: ParentReferralShareCard;
+}
+
+export interface OpenPosterEventDetail {
+  theme?: ProgressPosterTheme;
+  dailyReportId?: number;
+  growthReportId?: number;
+  studentBadgeId?: number;
+}

@@ -146,13 +146,19 @@ Component({
 
     onGeneratePoster() {
       const report = this.data.activeGrowthReport;
-      if (!report) {
-        return;
-      }
-      this.triggerEvent("generateposter", { growthReportId: report.id });
-      this.setData({
-        posterHint:
-          "已选定当前周期成长报告与书写样本对；可点击上方田字格样本放大查验高清细节，隐私脱敏进步海报将在分享模块一键生成。"
+      this.triggerEvent("openposter", {
+        theme: "growth_report",
+        growthReportId: report ? report.id : 0
+      });
+    },
+
+    onGenerateBadgePoster() {
+      const latestUnlocked = [...this.data.badges]
+        .reverse()
+        .find((b) => b.unlocked && b.student_badge_id);
+      this.triggerEvent("openposter", {
+        theme: "badge",
+        studentBadgeId: latestUnlocked?.student_badge_id || 0
       });
     },
 

@@ -145,6 +145,7 @@ Rails.application.routes.draw do
           resource :habit_points, only: [ :show ], controller: "habit_points"
           resources :growth_reports, only: [ :index, :show ], controller: "growth_reports"
           resources :referrals, only: [ :index ], controller: "referrals"
+          resource :progress_poster, only: [ :show ], controller: "progress_posters"
         end
       end
 

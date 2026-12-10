@@ -146,6 +146,11 @@ module Access
         end
       elsif parent?
         return false if %w[voice_comment practice_sheet].include?(media_asset.category)
+        if media_asset.category == "referral_qrcode"
+          return media_asset.owner_user_id == user.id &&
+            media_asset.student_id.present? &&
+            bound_student_ids.include?(media_asset.student_id)
+        end
 
         if media_asset.student_id.present?
           return false unless bound_student_ids.include?(media_asset.student_id)

@@ -2,6 +2,7 @@ import { BanduxueAppOption } from "../../app";
 import { ENV_CONFIG } from "../../config/env";
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { SessionService } from "../../services/session";
+import { OpenPosterEventDetail, ProgressPosterTheme } from "../../types/acquisition";
 import { ParentStudentItem } from "../../types/family";
 import { SessionPayload, SessionUser, TabItem, UserRoleKey } from "../../types/session";
 import { ShareSheetPayload } from "../../types/share";
@@ -43,6 +44,11 @@ Page({
     parentRefreshNonce: 0,
     headerTotalHeight: 68,
     activeShareSheet: null as ShareSheetPayload | null,
+    posterModalVisible: false,
+    posterModalTheme: "growth_report" as ProgressPosterTheme,
+    posterDailyReportId: 0,
+    posterGrowthReportId: 0,
+    posterStudentBadgeId: 0,
     enableDevMockLogin: ENV_CONFIG.enableDevMockLogin,
     workspaceError: ""
   },
@@ -209,6 +215,24 @@ Page({
 
   onCloseShareSheet() {
     this.setData({ activeShareSheet: null });
+  },
+
+  onOpenPosterModal(event: WechatMiniprogram.CustomEvent<OpenPosterEventDetail>) {
+    if (!this.data.selectedParentStudentId) {
+      return;
+    }
+    const detail = event.detail || {};
+    this.setData({
+      posterModalVisible: true,
+      posterModalTheme: detail.theme || "growth_report",
+      posterDailyReportId: Number(detail.dailyReportId || 0),
+      posterGrowthReportId: Number(detail.growthReportId || 0),
+      posterStudentBadgeId: Number(detail.studentBadgeId || 0)
+    });
+  },
+
+  onClosePosterModal() {
+    this.setData({ posterModalVisible: false });
   },
 
   onStopPropagation() {

@@ -60,7 +60,7 @@ export interface HabitPointLedgerItem {
   id: number;
   student_id: number;
   daily_report_id: number | null;
-  entry_type: "daily_report_award" | "offline_redemption";
+  entry_type: "daily_report_award" | "referral_reward" | "offline_redemption";
   points_delta: number;
   balance_after: number;
   title: string;

@@ -75,7 +75,7 @@ Component({
   methods: {
     async loadFamilyMembers(studentId: number) {
       await getComponentAsyncController(this, "_familyController").run({
-        getContextKey: () => `family:${studentId}`,
+        getContextKey: () => `family:${this.data.studentId}`,
         onStart: () => this.setData({ loading: true, panelError: "" }),
         task: () => ApiClient.fetchFamilyMembers(studentId),
         onSuccess: (res) => {
@@ -98,7 +98,7 @@ Component({
 
     async loadReferrals(studentId: number) {
       await getComponentAsyncController(this, "_referralController").run({
-        getContextKey: () => `referrals:${studentId}`,
+        getContextKey: () => `referrals:${this.data.studentId}`,
         onStart: () => this.setData({ referralLoading: true, referralError: "" }),
         task: () => ApiClient.fetchParentReferrals(studentId),
         onSuccess: (res) => {

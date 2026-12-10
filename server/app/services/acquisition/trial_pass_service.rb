@@ -396,13 +396,10 @@ module Acquisition
       end
 
       def notify_referrer_on_conversion!(pass)
-        parent = pass.referrer_parent_user
-        openid = parent&.wechat_openid.to_s.strip
-        return if openid.empty?
-
-        WechatGateway.send_template_message(
-          openid: openid,
-          template_id: ENV.fetch("WECHAT_TEMPLATE_REFERRAL_REWARD", "tpl_referral_reward"),
+        Notifications::TemplateDelivery.deliver_to_users!(
+          users: [ pass.referrer_parent_user ],
+          template_env_key: "WECHAT_TEMPLATE_REFERRAL_REWARD",
+          default_template_id: "tpl_referral_reward",
           data: {
             thing1: "好朋友「#{pass.child_nickname}」已正式报名转化",
             thing2: (pass.reward_note.presence || "老带新转化奖励已发放").slice(0, 32),
@@ -411,11 +408,8 @@ module Acquisition
           page: Notifications::ParentNotifier.workspace_path(
             tab: "family",
             student_id: pass.referrer_student_id
-          )
-        )
-      rescue WechatGateway::Error => e
-        Rails.logger.warn(
-          "[Acquisition::TrialPassService] conversion notification failed for trial_pass_id=#{pass.id}: #{e.message}"
+          ),
+          context_label: "trial_pass_conversion:#{pass.id}"
         )
       end
 

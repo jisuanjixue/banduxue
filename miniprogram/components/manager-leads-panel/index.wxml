@@ -338,7 +338,7 @@
         </view>
 
         <view class="ml-modal-field">
-          <text class="field-label">为在读学员顺延托管天数</text>
+          <text class="field-label">为在读学员顺延托管天数（可点选或自定义 0–365 天）</text>
           <view class="ml-preset-row">
             <view
               wx:for="{{extendDayPresets}}"
@@ -351,11 +351,19 @@
               <text>{{item === 0 ? '不顺延' : '+' + item + '天'}}</text>
             </view>
           </view>
+          <input
+            class="ml-verify-input num"
+            type="number"
+            maxlength="3"
+            placeholder="自定义顺延天数（0–365）"
+            value="{{convertExtendDays}}"
+            bindinput="onCustomExtendDaysInput"
+          />
         </view>
 
         <view class="ml-modal-field">
-          <text class="field-label">同时赠送好朋友奖励习惯积分（可选）</text>
-          <view class="ml-preset-row">
+          <text class="field-label">同时赠送好朋友奖励习惯积分（可点选或自定义 0–500 分）</text>
+          <view class="ml-preset-row ml-preset-row-3">
             <view
               wx:for="{{bonusPointPresets}}"
               wx:key="*this"
@@ -367,6 +375,14 @@
               <text>{{item === 0 ? '不加分' : '+' + item + '分'}}</text>
             </view>
           </view>
+          <input
+            class="ml-verify-input num"
+            type="number"
+            maxlength="3"
+            placeholder="自定义奖励习惯积分（0–500）"
+            value="{{convertBonusPoints}}"
+            bindinput="onCustomBonusPointsInput"
+          />
         </view>
       </block>
 
@@ -382,7 +398,7 @@
           class="ml-verify-input"
           type="text"
           maxlength="160"
-          placeholder="例如：已交费报名秋季晚托，赠送顺延 7 天"
+          placeholder="例如：已确认报名秋季晚托，赠送顺延 7 天"
           value="{{convertRewardNote}}"
           bindinput="onConvertNoteInput"
         />

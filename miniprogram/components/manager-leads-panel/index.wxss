@@ -92,7 +92,7 @@
   right: 0;
   bottom: 0;
   background-color: rgba(22, 35, 29, 0.55);
-  z-index: 60;
+  z-index: 300;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -136,6 +136,10 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10rpx;
+}
+
+.ml-preset-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .ml-preset-pill {

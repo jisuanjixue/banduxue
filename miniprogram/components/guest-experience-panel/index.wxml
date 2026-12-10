@@ -11,7 +11,7 @@
           {{referrer ? '已锁定 ' + referrer.referrer_display_name + ' 推荐权益 · 预约到店免费体验晚托陪伴' : '填写孩子基础信息，免费领取电子核销码预约到店体验'}}
         </text>
       </view>
-      <text class="tag tag-amber">{{trialPasses.length > 0 ? '已领 ' + trialPasses.length + ' 张' : '免费预约'}}</text>
+      <text class="tag tag-amber num">{{trialPasses.length > 0 ? '已领 ' + trialPasses.length + ' 张' : '免费预约'}}</text>
     </view>
 
     <!-- 已领取的琥珀色电子凭证卡列表 -->
@@ -19,12 +19,20 @@
       <view wx:for="{{trialPasses}}" wx:key="id" class="ge-voucher-card">
         <view class="ge-voucher-top">
           <view class="ge-voucher-code-block">
-            <text class="ge-voucher-code-label">电子核销码（到店出示给店长核销）</text>
+            <text class="ge-voucher-code-label">电子核销码（到店出示给店长扫码或输码核销）</text>
             <text class="ge-voucher-code num">{{item.code}}</text>
           </view>
           <text class="tag {{item.status === 'converted' ? 'tag-green' : (item.status === 'redeemed' ? 'tag-green' : 'tag-amber')}}">
             {{item.status_label}}
           </text>
+        </view>
+
+        <view wx:if="{{item.barcode_uri}}" class="ge-barcode-wrap">
+          <image
+            class="ge-voucher-barcode"
+            src="{{item.barcode_uri}}"
+            mode="scaleToFill"
+          />
         </view>
 
         <view class="ge-voucher-meta">
@@ -148,7 +156,7 @@
         hover-class="btn-hover"
         open-type="getPhoneNumber"
         disabled="{{authorizing}}"
-        bindgetphonenumber="onGetPhoneNumber"
+        bindgetphonenumber="onGetPhoneNumberAndClaim"
       >
         <svg-icon name="award" color="#78350F" size="30" />
         <text>{{authorizing ? '正在授权...' : '微信一键授权手机号 · 立即免费领卡预约'}}</text>

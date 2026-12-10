@@ -190,7 +190,7 @@ Component({
         return;
       }
       await getComponentAsyncController(this, "_passActionController").run({
-        getContextKey: () => this.passesContextKey(),
+        getContextKey: () => "manager-pass-action",
         onStart: () =>
           this.setData({ passActionBusy: true, passErrorMessage: "", passNoticeMessage: "" }),
         task: () => ApiClient.redeemTrialPassByCode(code),
@@ -229,7 +229,7 @@ Component({
             return;
           }
           await getComponentAsyncController(this, "_passActionController").run({
-            getContextKey: () => this.passesContextKey(),
+            getContextKey: () => "manager-pass-action",
             onStart: () =>
               this.setData({ passActionBusy: true, passErrorMessage: "", passNoticeMessage: "" }),
             task: () => ApiClient.redeemTrialPass(passId),
@@ -283,9 +283,21 @@ Component({
       this.setData({ convertExtendDays: days, convertErrorMessage: "" });
     },
 
+    onCustomExtendDaysInput(event: WechatMiniprogram.Input) {
+      const raw = (event.detail.value || "").replace(/\D/g, "");
+      const parsed = raw ? Math.min(365, parseInt(raw, 10)) : 0;
+      this.setData({ convertExtendDays: parsed, convertErrorMessage: "" });
+    },
+
     onPickBonusPoints(event: WechatMiniprogram.BaseEvent) {
       const pts = Number(event.currentTarget.dataset.points ?? 0);
       this.setData({ convertBonusPoints: pts, convertErrorMessage: "" });
+    },
+
+    onCustomBonusPointsInput(event: WechatMiniprogram.Input) {
+      const raw = (event.detail.value || "").replace(/\D/g, "");
+      const parsed = raw ? Math.min(500, parseInt(raw, 10)) : 0;
+      this.setData({ convertBonusPoints: parsed, convertErrorMessage: "" });
     },
 
     onConvertNoteInput(event: WechatMiniprogram.Input) {
@@ -303,7 +315,7 @@ Component({
       const rewardNote = this.data.convertRewardNote.trim();
 
       await getComponentAsyncController(this, "_passActionController").run({
-        getContextKey: () => this.passesContextKey(),
+        getContextKey: () => "manager-pass-action",
         onStart: () => this.setData({ passActionBusy: true, convertErrorMessage: "" }),
         task: () =>
           ApiClient.convertTrialPass(target.id, {

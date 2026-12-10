@@ -11,33 +11,14 @@ module Notifications
         .order(:id)
         .to_a
 
-      result = { attempted: 0, delivered: 0, failed: 0 }
-      return result if managers.empty?
-
-      template_id = ENV.fetch(template_env_key, default_template_id)
-
-      managers.each do |manager|
-        openid = manager.wechat_openid.to_s.strip
-        next if openid.empty?
-
-        result[:attempted] += 1
-        begin
-          WechatGateway.send_template_message(
-            openid: openid,
-            template_id: template_id,
-            data: data,
-            page: page
-          )
-          result[:delivered] += 1
-        rescue WechatGateway::Error => e
-          result[:failed] += 1
-          Rails.logger.warn(
-            "[Notifications::ManagerNotifier] #{context_label} failed for manager_id=#{manager.id}: #{e.message}"
-          )
-        end
-      end
-
-      result
+      Notifications::TemplateDelivery.deliver_to_users!(
+        users: managers,
+        template_env_key: template_env_key,
+        default_template_id: default_template_id,
+        data: data,
+        page: page,
+        context_label: context_label
+      )
     end
   end
 end

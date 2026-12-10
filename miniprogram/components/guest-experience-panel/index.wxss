@@ -250,6 +250,20 @@
   color: var(--amber-warm);
 }
 
+.ge-barcode-wrap {
+  padding: 12rpx 16rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-subtle);
+  background-color: var(--surface);
+  box-sizing: border-box;
+}
+
+.ge-voucher-barcode {
+  width: 100%;
+  height: 92rpx;
+  display: block;
+}
+
 .ge-voucher-meta {
   display: flex;
   flex-direction: column;

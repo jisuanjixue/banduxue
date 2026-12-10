@@ -88,6 +88,7 @@ Rails.application.routes.draw do
         resources :students, only: [ :index, :show ] do
           resources :family_members, only: [ :index, :destroy ]
           post :family_invitations, to: "family_members#create_invitation"
+          resource :daily_overview, only: [ :show ], controller: "daily_overviews"
           resource :attendance, only: [ :show ], controller: "attendances"
           resources :leave_requests, only: [ :create, :destroy ]
           resources :daily_reports, only: [ :index, :show ] do

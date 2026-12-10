@@ -1,4 +1,5 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
+import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
 import {
   TutorAvailableCareGroup,
   TutorRosterItem,
@@ -66,18 +67,28 @@ Component({
 
   methods: {
     async loadRoster(careGroupId?: number) {
+      const guard = getComponentRequestGuard(this);
+      const token = guard.next();
       this.setData({ loading: true, errorMessage: "" });
       try {
         const payload = await ApiClient.fetchTutorAttendances(
           careGroupId ? { care_group_id: careGroupId } : {}
         );
+        if (!guard.isCurrent(token)) {
+          return;
+        }
         this.applyRosterPayload(payload);
       } catch (error) {
-        const message =
-          error instanceof ApiRequestError ? error.message : "加载今日出勤名单失败，请稍后重试";
-        this.setData({ errorMessage: message });
+        if (!guard.isCurrent(token)) {
+          return;
+        }
+        this.setData({
+          errorMessage: formatApiError(error, "加载今日出勤名单失败，请稍后重试")
+        });
       } finally {
-        this.setData({ loading: false });
+        if (guard.isCurrent(token)) {
+          this.setData({ loading: false });
+        }
       }
     },
 

@@ -2,6 +2,7 @@ import { ApiClient, ApiRequestError } from "../../services/api";
 import { DailyReportRecord, StaffDailyReportPayload } from "../../types/daily-report";
 import { buildDailyReportSharePayload } from "../../types/share";
 import { formatIsoDate } from "../../utils/date";
+import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
 
 Component({
   properties: {
@@ -56,6 +57,7 @@ Component({
         }
       } else if (!visible) {
         self._loadedKey = "";
+        getComponentRequestGuard(this).invalidate();
         this.cleanupRecorder(true);
         this.clearPollingTimer();
       }
@@ -81,18 +83,28 @@ Component({
         this.setData({ generating: false });
         return;
       }
+      const targetStudentId = this.properties.studentId;
+      const targetDate = this.effectiveDate();
+      const guard = getComponentRequestGuard(this);
+      const token = guard.next();
       this.setData({ generating: true });
       const self = this as unknown as { _pollTimer?: number };
       self._pollTimer = setTimeout(async () => {
-        if (!this.properties.visible || !this.properties.studentId) {
+        if (
+          !this.properties.visible ||
+          this.properties.studentId !== targetStudentId ||
+          this.effectiveDate() !== targetDate
+        ) {
           return;
         }
         try {
-          const fresh = await ApiClient.fetchStaffDailyReport(
-            this.properties.studentId,
-            this.effectiveDate()
-          );
-          if (!this.properties.visible) {
+          const fresh = await ApiClient.fetchStaffDailyReport(targetStudentId, targetDate);
+          if (
+            !guard.isCurrent(token) ||
+            !this.properties.visible ||
+            this.properties.studentId !== targetStudentId ||
+            this.effectiveDate() !== targetDate
+          ) {
             return;
           }
           this.applyWorkspace(fresh);
@@ -109,7 +121,9 @@ Component({
             this.triggerEvent("updated");
           }
         } catch (_err) {
-          this.setData({ generating: false });
+          if (guard.isCurrent(token)) {
+            this.setData({ generating: false });
+          }
         }
       }, 1500) as unknown as number;
     },
@@ -142,19 +156,35 @@ Component({
       if (!studentId) {
         return;
       }
+      const targetDate = this.effectiveDate();
+      const guard = getComponentRequestGuard(this);
+      const token = guard.next();
       this.setData({ loading: true, errorMessage: "", noticeMessage: "" });
       try {
-        const payload = await ApiClient.fetchStaffDailyReport(studentId, this.effectiveDate());
+        const payload = await ApiClient.fetchStaffDailyReport(studentId, targetDate);
+        if (
+          !guard.isCurrent(token) ||
+          !this.properties.visible ||
+          this.properties.studentId !== studentId ||
+          this.effectiveDate() !== targetDate
+        ) {
+          return;
+        }
         this.applyWorkspace(payload);
         if (payload.daily_report.status === "ai_generating") {
           this.schedulePollIfGenerating("ai_generating");
         }
       } catch (error) {
+        if (!guard.isCurrent(token)) {
+          return;
+        }
         this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "加载日报工作台失败"
+          errorMessage: formatApiError(error, "加载日报工作台失败")
         });
       } finally {
-        this.setData({ loading: false });
+        if (guard.isCurrent(token)) {
+          this.setData({ loading: false });
+        }
       }
     },
 

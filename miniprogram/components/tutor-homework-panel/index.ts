@@ -1,4 +1,5 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
+import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
 import {
   HomeworkDraftItem,
   HomeworkItemRecord,
@@ -79,19 +80,29 @@ Component({
 
   methods: {
     async loadHomeworkList(schoolClassId?: number) {
+      const guard = getComponentRequestGuard(this);
+      const token = guard.next();
       this.setData({ loading: true, errorMessage: "" });
       try {
         const payload = await ApiClient.fetchTutorSchoolHomeworkLists({
           school_class_id: schoolClassId,
           date: this.data.homeworkDate
         });
+        if (!guard.isCurrent(token)) {
+          return;
+        }
         this.applyPayload(payload);
       } catch (error) {
+        if (!guard.isCurrent(token)) {
+          return;
+        }
         this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "加载学校作业清单失败"
+          errorMessage: formatApiError(error, "加载学校作业清单失败")
         });
       } finally {
-        this.setData({ loading: false });
+        if (guard.isCurrent(token)) {
+          this.setData({ loading: false });
+        }
       }
     },
 

@@ -203,6 +203,26 @@ module DailyReports
         pinned_notes_for_students(student_ids: [ student_id ], target_date: target_date)[student_id]
       end
 
+      def can_edit_next_day_note?(student:, report:, today: Date.current)
+        student.in_care_on?(today: today) && latest_sent_report?(student: student, report: report)
+      end
+
+      def record_first_read_if_needed!(report:, student:, binding:, actor:, today: Date.current)
+        return if report.nil? || !report.sent? || report.parent_read?
+        return unless student.in_care_on?(today: today)
+
+        now = Time.current
+        label = format_parent_label(student: student, binding: binding, user: actor)
+        DailyReport.where(id: report.id, status: DailyReport::STATUS_SENT, first_read_at: nil)
+          .update_all(
+            first_read_at: now,
+            first_read_by_user_id: actor.id,
+            first_read_by_label: label,
+            updated_at: now
+          )
+        report.reload
+      end
+
       private
 
       def ensure_in_care!(student:)
@@ -219,10 +239,6 @@ module DailyReports
           .where(student_id: student.id)
           .where("report_date > ?", report.report_date)
           .exists?
-      end
-
-      def can_edit_next_day_note?(student:, report:)
-        student.in_care_on?(today: Date.current) && latest_sent_report?(student: student, report: report)
       end
 
       def find_parent_sent_report!(student:, report_id:)
@@ -246,22 +262,6 @@ module DailyReports
         return "#{student.nickname}#{relation}" if relation.present?
 
         Display::Formatting.user_name(user, fallback: "家长") || "家长"
-      end
-
-      def record_first_read_if_needed!(report:, student:, binding:, actor:)
-        return if report.nil? || !report.sent? || report.parent_read?
-        return unless student.in_care_on?(today: Date.current)
-
-        now = Time.current
-        label = format_parent_label(student: student, binding: binding, user: actor)
-        DailyReport.where(id: report.id, status: DailyReport::STATUS_SENT, first_read_at: nil)
-          .update_all(
-            first_read_at: now,
-            first_read_by_user_id: actor.id,
-            first_read_by_label: label,
-            updated_at: now
-          )
-        report.reload
       end
     end
   end

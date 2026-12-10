@@ -1,4 +1,5 @@
 import { ApiClient, ApiRequestError } from "../../services/api";
+import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
 import { PinnedNextDayNote } from "../../types/daily-report";
 import {
   StudentHomeworkBoardPayload,
@@ -171,9 +172,14 @@ Component({
     },
 
     async loadStudentsAndBoard(preferredStudentId?: number) {
+      const guard = getComponentRequestGuard(this);
+      const token = guard.next();
       this.setData({ loading: true, errorMessage: "" });
       try {
         const { students } = await ApiClient.fetchTutorStudents({ lifecycle_status: "in_care" });
+        if (!guard.isCurrent(token)) {
+          return;
+        }
         const list = students || [];
         const target =
           list.find((s) => s.id === (preferredStudentId || this.data.selectedStudent?.id)) ||
@@ -197,20 +203,27 @@ Component({
           this.setData({ items: [], summary: EMPTY_SUMMARY, pinnedNextDayNote: null });
         }
       } catch (error) {
+        if (!guard.isCurrent(token)) {
+          return;
+        }
         this.setData({
-          errorMessage: error instanceof ApiRequestError ? error.message : "加载在托学员作业失败"
+          errorMessage: formatApiError(error, "加载在托学员作业失败")
         });
       } finally {
-        this.setData({ loading: false });
+        if (guard.isCurrent(token)) {
+          this.setData({ loading: false });
+        }
       }
     },
 
     async loadBoardForStudent(studentId: number) {
+      const boardGuard = getComponentRequestGuard(this, "_boardRequestGuard");
+      const token = boardGuard.next();
       const board = await ApiClient.fetchStudentHomework(
         studentId,
         this.data.homeworkDate || formatIsoDate(new Date())
       );
-      if (this.data.selectedStudent?.id !== studentId) {
+      if (!boardGuard.isCurrent(token) || this.data.selectedStudent?.id !== studentId) {
         return;
       }
       this.applyBoardPayload(board);

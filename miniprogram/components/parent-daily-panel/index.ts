@@ -6,6 +6,7 @@ import {
   ReadonlyExpiredNotice
 } from "../../types/daily-report";
 import { addDaysIsoDate, getTodayIsoDate } from "../../utils/date";
+import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
 
 const QUICK_LEAVE_REASONS = [
   "今晚家庭聚餐请假一天",
@@ -103,42 +104,22 @@ Component({
       if (!studentId) {
         return;
       }
+      const guard = getComponentRequestGuard(this);
+      const token = guard.next();
       this.setData({ loading: true, errorMessage: "" });
       try {
-        const [summary, reportPayload] = await Promise.all([
-          ApiClient.fetchParentAttendance(studentId, dateStr || undefined),
-          ApiClient.fetchParentDailyReports(studentId, dateStr || undefined)
-        ]);
-        if (this.properties.studentId !== studentId) {
+        // Single server-side composite read resolves expired-student historical fallback atomically.
+        const overview = await ApiClient.fetchParentDailyOverview(studentId, dateStr || undefined);
+        if (!guard.isCurrent(token) || this.properties.studentId !== studentId) {
           return;
         }
-        let activeReport = reportPayload.report;
-        let resolvedSummary = summary;
-        let resolvedDate = summary.attendance_date;
-        // For expired students landing on today (with no new today report), auto-load BOTH attendance & report for their latest historical date.
-        if (
-          !activeReport &&
-          reportPayload.readonly_expired_notice &&
-          reportPayload.recent_reports.length > 0 &&
-          (!dateStr || dateStr === this.data.todayDate)
-        ) {
-          const latestDate = reportPayload.recent_reports[0].report_date;
-          const [latestSummary, latestPayload] = await Promise.all([
-            ApiClient.fetchParentAttendance(studentId, latestDate),
-            ApiClient.fetchParentDailyReports(studentId, latestDate)
-          ]);
-          if (this.properties.studentId === studentId) {
-            resolvedSummary = latestSummary;
-            activeReport = latestPayload.report;
-            resolvedDate = latestDate;
-          }
-        }
+        const activeReport = overview.report;
         this.setData({
-          summary: resolvedSummary,
-          selectedDate: resolvedDate,
+          summary: overview.attendance_summary,
+          selectedDate: overview.resolved_date,
           dailyReport: activeReport,
-          recentReports: reportPayload.recent_reports || [],
-          readonlyExpiredNotice: reportPayload.readonly_expired_notice,
+          recentReports: overview.recent_reports || [],
+          readonlyExpiredNotice: overview.readonly_expired_notice,
           reactionPresets:
             activeReport?.reaction_presets && activeReport.reaction_presets.length > 0
               ? activeReport.reaction_presets
@@ -149,11 +130,16 @@ Component({
           feedbackError: ""
         });
       } catch (error) {
-        const message =
-          error instanceof ApiRequestError ? error.message : "加载学员到离校与学情日报失败，请稍后重试";
-        this.setData({ errorMessage: message });
+        if (!guard.isCurrent(token)) {
+          return;
+        }
+        this.setData({
+          errorMessage: formatApiError(error, "加载学员到离校与学情日报失败，请稍后重试")
+        });
       } finally {
-        this.setData({ loading: false });
+        if (guard.isCurrent(token)) {
+          this.setData({ loading: false });
+        }
       }
     },
 

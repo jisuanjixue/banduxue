@@ -1,3 +1,4 @@
+import { ParentAttendancePayload } from "./attendance";
 import { StudentHomeworkSummary } from "./homework";
 
 export type DailyReportStatus =
@@ -130,6 +131,16 @@ export interface StaffDailyReportPayload {
 export interface ParentDailyReportsPayload {
   student: DailyReportStudentBrief;
   requested_date: string | null;
+  readonly_expired_notice: ReadonlyExpiredNotice | null;
+  report: DailyReportRecord | null;
+  recent_reports: DailyReportSummaryItem[];
+}
+
+export interface ParentDailyOverviewPayload {
+  requested_date: string;
+  resolved_date: string;
+  auto_resolved_historical: boolean;
+  attendance_summary: ParentAttendancePayload;
   readonly_expired_notice: ReadonlyExpiredNotice | null;
   report: DailyReportRecord | null;
   recent_reports: DailyReportSummaryItem[];

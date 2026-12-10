@@ -1,4 +1,4 @@
-import { ApiClient, ApiRequestError } from "../../services/api";
+import { ApiClient } from "../../services/api";
 import { ShareSheetPayload } from "../../types/share";
 import {
   ManagerSupervisionDashboardPayload,
@@ -9,6 +9,7 @@ import {
   SupervisionUnsentStudentItem
 } from "../../types/supervision";
 import { getTodayIsoDate, shiftIsoDate } from "../../utils/date";
+import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
 
 const EMPTY_SUMMARY: SupervisionSummary = {
   total_in_care: 0,
@@ -76,9 +77,8 @@ Component({
 
   methods: {
     async loadDashboard() {
-      const self = this as unknown as { _reqSeq?: number };
-      const reqSeq = (self._reqSeq || 0) + 1;
-      self._reqSeq = reqSeq;
+      const guard = getComponentRequestGuard(this);
+      const token = guard.next();
 
       this.setData({ loading: true, errorMessage: "" });
       try {
@@ -90,7 +90,7 @@ Component({
             date: this.data.selectedDate
           });
 
-        if (self._reqSeq !== reqSeq) {
+        if (!guard.isCurrent(token)) {
           return;
         }
 
@@ -109,17 +109,14 @@ Component({
           errorMessage: ""
         });
       } catch (error) {
-        if (self._reqSeq !== reqSeq) {
+        if (!guard.isCurrent(token)) {
           return;
         }
         this.setData({
-          errorMessage:
-            error instanceof ApiRequestError
-              ? error.message
-              : "加载督办看板数据失败，请点击刷新重试"
+          errorMessage: formatApiError(error, "加载督办看板数据失败，请点击刷新重试")
         });
       } finally {
-        if (self._reqSeq === reqSeq) {
+        if (guard.isCurrent(token)) {
           this.setData({ loading: false });
         }
       }

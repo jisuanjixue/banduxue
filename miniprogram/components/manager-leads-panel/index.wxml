@@ -53,31 +53,31 @@
     </view>
 
     <!-- 4 宫格试托转化 KPI -->
-    <view class="ml-kpi-grid">
-      <view class="ml-kpi-cell">
-        <text class="ml-kpi-val num">{{passSummary.total_count}}</text>
-        <text class="ml-kpi-lbl">累计领卡</text>
+    <view class="kpi-grid-4">
+      <view class="kpi-cell">
+        <text class="kpi-val num">{{passSummary.total_count}}</text>
+        <text class="kpi-lbl">累计领卡</text>
       </view>
-      <view class="ml-kpi-cell">
-        <text class="ml-kpi-val ml-kpi-amber num">{{passSummary.issued_count}}</text>
-        <text class="ml-kpi-lbl">待到店</text>
+      <view class="kpi-cell">
+        <text class="kpi-val kpi-val-amber num">{{passSummary.issued_count}}</text>
+        <text class="kpi-lbl">待到店</text>
       </view>
-      <view class="ml-kpi-cell">
-        <text class="ml-kpi-val ml-kpi-green num">{{passSummary.redeemed_count}}</text>
-        <text class="ml-kpi-lbl">已到店核销</text>
+      <view class="kpi-cell">
+        <text class="kpi-val kpi-val-green num">{{passSummary.redeemed_count}}</text>
+        <text class="kpi-lbl">已到店核销</text>
       </view>
-      <view class="ml-kpi-cell">
-        <text class="ml-kpi-val ml-kpi-green num">{{passSummary.converted_count}}</text>
-        <text class="ml-kpi-lbl">已报名转化</text>
+      <view class="kpi-cell">
+        <text class="kpi-val kpi-val-green num">{{passSummary.converted_count}}</text>
+        <text class="kpi-lbl">已报名转化</text>
       </view>
     </view>
 
     <!-- 状态筛选胶囊 -->
-    <view class="ml-filter-row">
+    <view class="pill-row">
       <view
         wx:for="{{passStatusOptions}}"
         wx:key="key"
-        class="ml-filter-pill {{passStatusFilter === item.key ? 'ml-filter-pill-active' : ''}}"
+        class="pill-btn {{passStatusFilter === item.key ? 'pill-btn-active' : ''}}"
         hover-class="btn-hover"
         data-key="{{item.key}}"
         bindtap="onSelectPassStatus"
@@ -196,31 +196,31 @@
     </view>
 
     <!-- 4 宫格潜客漏斗核心 KPI -->
-    <view class="ml-kpi-grid">
-      <view class="ml-kpi-cell">
-        <text class="ml-kpi-val num">{{summary.total_leads_count}}</text>
-        <text class="ml-kpi-lbl">授权潜客</text>
+    <view class="kpi-grid-4">
+      <view class="kpi-cell">
+        <text class="kpi-val num">{{summary.total_leads_count}}</text>
+        <text class="kpi-lbl">授权潜客</text>
       </view>
-      <view class="ml-kpi-cell">
-        <text class="ml-kpi-val ml-kpi-green num">{{summary.diagnosed_leads_count}}</text>
-        <text class="ml-kpi-lbl">已做诊断</text>
+      <view class="kpi-cell">
+        <text class="kpi-val kpi-val-green num">{{summary.diagnosed_leads_count}}</text>
+        <text class="kpi-lbl">已做诊断</text>
       </view>
-      <view class="ml-kpi-cell">
-        <text class="ml-kpi-val ml-kpi-amber num">{{summary.referred_leads_count}}</text>
-        <text class="ml-kpi-lbl">老家长推荐</text>
+      <view class="kpi-cell">
+        <text class="kpi-val kpi-val-amber num">{{summary.referred_leads_count}}</text>
+        <text class="kpi-lbl">老家长推荐</text>
       </view>
-      <view class="ml-kpi-cell">
-        <text class="ml-kpi-val ml-kpi-red num">{{summary.quota_exhausted_count}}</text>
-        <text class="ml-kpi-lbl">满额待约卡</text>
+      <view class="kpi-cell">
+        <text class="kpi-val kpi-val-red num">{{summary.quota_exhausted_count}}</text>
+        <text class="kpi-lbl">满额待约卡</text>
       </view>
     </view>
 
     <!-- 来源筛选胶囊 -->
-    <view class="ml-filter-row">
+    <view class="pill-row">
       <view
         wx:for="{{filterOptions}}"
         wx:key="key"
-        class="ml-filter-pill {{referralFilter === item.key ? 'ml-filter-pill-active' : ''}}"
+        class="pill-btn {{referralFilter === item.key ? 'pill-btn-active' : ''}}"
         hover-class="btn-hover"
         data-key="{{item.key}}"
         bindtap="onSelectFilter"
@@ -314,24 +314,18 @@
   </view>
 
   <!-- 报名转化与老家长转介绍奖励确认弹窗 -->
-  <view wx:if="{{convertingPass}}" class="ml-modal-backdrop" bindtap="onCloseConvertModal">
-    <view class="ml-modal-sheet" catchtap="onStopPropagation">
-      <view class="ml-modal-head">
-        <view>
-          <text class="card-title">确认正式报名转化</text>
-          <text class="card-sub num">
-            {{convertingPass.child_nickname}} · 核销码 {{convertingPass.code}}
-          </text>
-        </view>
-        <view
-          class="ml-modal-close"
-          hover-class="btn-hover"
-          bindtap="onCloseConvertModal"
-        >
-          <svg-icon name="close" color="#43574E" size="36" />
-        </view>
-      </view>
-
+  <overlay-sheet
+    visible="{{convertingPass !== null}}"
+    mode="sheet"
+    zTier="modal"
+    title="确认正式报名转化"
+    subtitle="{{convertingPass ? convertingPass.child_nickname + ' · 核销码 ' + convertingPass.code : ''}}"
+    closeAriaLabel="关闭报名转化弹窗"
+    scrollable="{{true}}"
+    hasFooter="{{true}}"
+    bind:close="onCloseConvertModal"
+  >
+    <view wx:if="{{convertingPass}}" class="ml-modal-stack">
       <block wx:if="{{convertingPass.referrer}}">
         <view class="ml-ref-bar">
           <svg-icon name="award" color="#146C54" size="26" />
@@ -410,16 +404,17 @@
       <view wx:if="{{convertErrorMessage}}" class="inline-error">
         <text>{{convertErrorMessage}}</text>
       </view>
-
-      <button
-        class="btn btn-amber btn-block"
-        hover-class="btn-hover"
-        disabled="{{passActionBusy}}"
-        bindtap="onConfirmConvertPass"
-      >
-        <svg-icon name="check" color="#78350F" size="30" />
-        <text>{{passActionBusy ? '正在确认转化...' : '确认正式报名转化并入账'}}</text>
-      </button>
     </view>
-  </view>
+
+    <button
+      slot="footer"
+      class="btn btn-amber btn-block"
+      hover-class="btn-hover"
+      disabled="{{passActionBusy}}"
+      bindtap="onConfirmConvertPass"
+    >
+      <svg-icon name="check" color="#78350F" size="30" />
+      <text>{{passActionBusy ? '正在确认转化...' : '确认正式报名转化并入账'}}</text>
+    </button>
+  </overlay-sheet>
 </view>

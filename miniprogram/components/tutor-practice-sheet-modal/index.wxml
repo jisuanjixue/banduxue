@@ -1,20 +1,15 @@
-<!-- Variant A 仿真 A4 PDF《专属巩固练习卷》预览、微信打印与批量通关弹窗 -->
-<view wx:if="{{visible}}" class="ps-backdrop" bindtap="onClose">
-  <view class="ps-sheet" catchtap="onStopPropagation">
-    <view class="ps-header">
-      <text class="card-title">A4 PDF《专属巩固练习卷》预览</text>
-      <view
-        class="ps-close-btn"
-        hover-class="btn-hover"
-        bindtap="onClose"
-        aria-label="关闭巩固练习卷预览弹窗"
-      >
-        <svg-icon name="close" color="#43574E" size="36" />
-      </view>
-    </view>
-
-    <scroll-view class="ps-body" scroll-y="true">
-      <view wx:if="{{loading && !sheet}}" class="ps-status-card">
+<!-- Variant A 仿真 A4 PDF《专属巩固练习卷》预览、微信打印与批量通关弹窗（复用 overlay-sheet 基座） -->
+<overlay-sheet
+  visible="{{visible}}"
+  mode="sheet"
+  zTier="modal"
+  title="A4 PDF《专属巩固练习卷》预览"
+  closeAriaLabel="关闭巩固练习卷预览弹窗"
+  scrollable="{{true}}"
+  hasFooter="{{sheet && sheet.status === 'ready'}}"
+  bind:close="onClose"
+>
+  <view wx:if="{{loading && !sheet}}" class="ps-status-card">
         <text class="card-sub">正在加载巩固练习卷内容与私有签名链接...</text>
       </view>
 
@@ -132,31 +127,29 @@
       <view wx:if="{{errorMessage}}" class="inline-error">
         <text>{{errorMessage}}</text>
       </view>
-    </scroll-view>
 
-    <!-- 底部并排双主操作按钮（仅 A4 PDF 就绪后展示） -->
-    <view wx:if="{{sheet && sheet.status === 'ready'}}" class="ps-footer">
-      <button
-        class="btn btn-secondary ps-footer-btn"
-        hover-class="btn-hover"
-        disabled="{{downloadingPdf || mastering}}"
-        bindtap="onOpenPdfForPrint"
-      >
-        <svg-icon name="printer" color="#146C54" size="28" />
-        <text>{{downloadingPdf ? '正在打开PDF...' : '微信打开连打印机'}}</text>
-      </button>
+  <!-- 底部并排双主操作按钮（仅 A4 PDF 就绪后展示） -->
+  <view wx:if="{{sheet && sheet.status === 'ready'}}" slot="footer" class="ps-footer">
+    <button
+      class="btn btn-secondary ps-footer-btn"
+      hover-class="btn-hover"
+      disabled="{{downloadingPdf || mastering}}"
+      bindtap="onOpenPdfForPrint"
+    >
+      <svg-icon name="printer" color="#146C54" size="28" />
+      <text>{{downloadingPdf ? '正在打开PDF...' : '微信打开连打印机'}}</text>
+    </button>
 
-      <button
-        class="btn btn-primary ps-footer-btn"
-        hover-class="btn-hover"
-        disabled="{{mastering || downloadingPdf || sheet.all_source_mistakes_mastered}}"
-        bindtap="onBatchMaster"
-      >
-        <svg-icon name="check" color="#FFFFFF" size="28" />
-        <text>
-          {{sheet.all_source_mistakes_mastered ? '已全部标为巩固已通关' : (mastering ? '正在更新状态...' : '纸质全对·批量标为已通关')}}
-        </text>
-      </button>
-    </view>
+    <button
+      class="btn btn-primary ps-footer-btn"
+      hover-class="btn-hover"
+      disabled="{{mastering || downloadingPdf || sheet.all_source_mistakes_mastered}}"
+      bindtap="onBatchMaster"
+    >
+      <svg-icon name="check" color="#FFFFFF" size="28" />
+      <text>
+        {{sheet.all_source_mistakes_mastered ? '已全部标为巩固已通关' : (mastering ? '正在更新状态...' : '纸质全对·批量标为已通关')}}
+      </text>
+    </button>
   </view>
-</view>
+</overlay-sheet>

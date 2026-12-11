@@ -1,51 +1,3 @@
-.ps-backdrop {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background-color: rgba(22, 35, 29, 0.56);
-  z-index: 440;
-  display: flex;
-  align-items: flex-end;
-}
-
-.ps-sheet {
-  width: 100%;
-  max-height: 84vh;
-  background-color: var(--surface);
-  border-top-left-radius: var(--radius-lg);
-  border-top-right-radius: var(--radius-lg);
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
-.ps-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12rpx;
-  padding: 22rpx 28rpx 16rpx;
-  border-bottom: 2rpx solid var(--border-subtle);
-}
-
-.ps-close-btn {
-  width: 88rpx;
-  height: 88rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.ps-body {
-  flex: 1;
-  max-height: 66vh;
-  padding: 20rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
-  box-sizing: border-box;
-}
-
 .ps-config-box,
 .ps-status-card,
 .ps-failed-card {
@@ -215,10 +167,6 @@
 .ps-footer {
   display: flex;
   gap: 14rpx;
-  padding: 18rpx 24rpx calc(22rpx + env(safe-area-inset-bottom));
-  border-top: 2rpx solid var(--border-subtle);
-  background-color: var(--surface);
-  box-sizing: border-box;
 }
 
 .ps-footer-btn {

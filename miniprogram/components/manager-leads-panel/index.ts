@@ -274,10 +274,6 @@ Component({
       this.setData({ convertingPass: null, convertErrorMessage: "" });
     },
 
-    onStopPropagation() {
-      // Prevent modal content taps from closing the backdrop
-    },
-
     onPickExtendDays(event: WechatMiniprogram.BaseEvent) {
       const days = Number(event.currentTarget.dataset.days ?? 0);
       this.setData({ convertExtendDays: days, convertErrorMessage: "" });

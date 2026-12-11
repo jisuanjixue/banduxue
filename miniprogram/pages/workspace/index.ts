@@ -235,10 +235,6 @@ Page({
     this.setData({ posterModalVisible: false });
   },
 
-  onStopPropagation() {
-    // Prevent modal content taps from closing the backdrop
-  },
-
   onDevPreviewShareTarget() {
     const path = this.data.activeShareSheet?.devPreviewPath;
     if (!path) {

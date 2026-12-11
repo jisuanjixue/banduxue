@@ -1,20 +1,15 @@
-<!-- 共享 Variant A 错题详情编辑 / 手动补录底部抽屉（供错题巩固页与每日学情日报抽屉共用） -->
-<view wx:if="{{visible}}" class="me-modal-backdrop" bindtap="onClose">
-  <view class="me-modal-sheet" catchtap="onStopPropagation">
-    <view class="me-modal-header">
-      <text class="card-title">{{mode === 'create' ? '手动补录错题记录' : '编辑修正错题与状态'}}</text>
-      <view
-        class="me-modal-close"
-        hover-class="btn-hover"
-        bindtap="onClose"
-        aria-label="关闭错题编辑抽屉"
-      >
-        <svg-icon name="close" color="#43574E" size="36" />
-      </view>
-    </view>
-
-    <scroll-view class="me-modal-body" scroll-y="true">
-      <view wx:if="{{resolvedPhotoUrl}}" class="me-modal-photo">
+<!-- 共享 Variant A 错题详情编辑 / 手动补录底部抽屉（复用 overlay-sheet 深模块） -->
+<overlay-sheet
+  visible="{{visible}}"
+  mode="sheet"
+  zTier="top"
+  title="{{mode === 'create' ? '手动补录错题记录' : '编辑修正错题与状态'}}"
+  closeAriaLabel="关闭错题编辑抽屉"
+  scrollable="{{true}}"
+  hasFooter="{{true}}"
+  bind:close="onClose"
+>
+  <view wx:if="{{resolvedPhotoUrl}}" class="me-modal-photo">
         <image
           class="me-photo-thumb"
           src="{{resolvedPhotoUrl}}"
@@ -92,18 +87,15 @@
       <view wx:if="{{formError}}" class="inline-error">
         <text>{{formError}}</text>
       </view>
-    </scroll-view>
 
-    <view class="me-modal-footer">
-      <button
-        class="btn btn-primary btn-block"
-        hover-class="btn-hover"
-        disabled="{{busy}}"
-        bindtap="onSubmit"
-      >
-        <svg-icon name="check" color="#FFFFFF" size="30" />
-        <text>{{mode === 'create' ? '确认补录到个人错题本' : '保存错题修正'}}</text>
-      </button>
-    </view>
-  </view>
-</view>
+  <button
+    slot="footer"
+    class="btn btn-primary btn-block"
+    hover-class="btn-hover"
+    disabled="{{busy}}"
+    bindtap="onSubmit"
+  >
+    <svg-icon name="check" color="#FFFFFF" size="30" />
+    <text>{{mode === 'create' ? '确认补录到个人错题本' : '保存错题修正'}}</text>
+  </button>
+</overlay-sheet>

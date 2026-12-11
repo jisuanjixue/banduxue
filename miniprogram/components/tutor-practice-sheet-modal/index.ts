@@ -313,10 +313,6 @@ Component({
     onClose() {
       getComponentAsyncController(this).dispose();
       this.triggerEvent("close");
-    },
-
-    onStopPropagation() {
-      // Prevent modal card taps from closing the backdrop
     }
   }
 });

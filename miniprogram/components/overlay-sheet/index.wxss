@@ -1,0 +1,114 @@
+.os-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-color: var(--backdrop-scrim);
+  display: flex;
+  box-sizing: border-box;
+}
+
+.os-tier-sheet {
+  z-index: var(--z-sheet);
+}
+
+.os-tier-modal {
+  z-index: var(--z-modal);
+}
+
+.os-tier-top {
+  z-index: var(--z-drawer-top);
+}
+
+.os-mode-sheet {
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.os-mode-dialog {
+  align-items: center;
+  justify-content: center;
+  padding: calc(132rpx + env(safe-area-inset-top)) 24rpx calc(24rpx + env(safe-area-inset-bottom));
+}
+
+.os-panel {
+  width: 100%;
+  background-color: var(--surface);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.os-panel-sheet {
+  max-height: 84vh;
+  border-top-left-radius: var(--radius-lg);
+  border-top-right-radius: var(--radius-lg);
+}
+
+.os-panel-dialog {
+  max-height: 84vh;
+  border-radius: var(--radius-lg);
+}
+
+.os-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 24rpx 28rpx 16rpx;
+  border-bottom: 2rpx solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.os-header-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.os-close-btn {
+  width: 88rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.os-body {
+  flex: 1;
+  min-height: 0;
+  max-height: 64vh;
+  padding: 20rpx 28rpx;
+  box-sizing: border-box;
+}
+
+.os-body-static {
+  padding: 20rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  box-sizing: border-box;
+}
+
+.os-body-safe {
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.os-body-with-footer {
+  padding-bottom: 20rpx;
+}
+
+.os-footer {
+  padding: 16rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+  border-top: 2rpx solid var(--border-subtle);
+  background-color: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  flex-shrink: 0;
+}

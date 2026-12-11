@@ -146,10 +146,6 @@ Component({
       }
     },
 
-    onStopPropagation() {
-      // Prevent taps inside the bottom sheet from closing the modal
-    },
-
     onCloseDrawer() {
       this.setData({ drawerType: "", editingId: 0, drawerError: "", fieldErrors: {} });
     },

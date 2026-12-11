@@ -1,45 +1,7 @@
-.pp-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(22, 35, 29, 0.62);
-  z-index: 320;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: calc(132rpx + env(safe-area-inset-top)) 24rpx calc(24rpx + env(safe-area-inset-bottom));
-  box-sizing: border-box;
-}
-
-.pp-dialog {
-  width: 100%;
-  max-height: 100%;
-  overflow-y: auto;
-  background-color: var(--surface);
-  border-radius: var(--radius-lg);
-  padding: 24rpx;
+.pp-stack {
   display: flex;
   flex-direction: column;
   gap: 14rpx;
-  box-sizing: border-box;
-}
-
-.pp-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12rpx;
-}
-
-.pp-close-btn {
-  width: 88rpx;
-  height: 88rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
 }
 
 .pp-privacy-badge {

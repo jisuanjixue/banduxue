@@ -202,22 +202,17 @@
   <!-- 选中校区的习惯积分快捷标签与阶段荣誉勋章门槛配置 -->
   <manager-incentives-card campusId="{{selectedCampusId}}" />
 
-  <!-- 轻量底部抽屉弹窗表单 -->
-  <view wx:if="{{drawerType}}" class="drawer-backdrop" bindtap="onCloseDrawer">
-    <view class="drawer-sheet" catchtap="onStopPropagation">
-      <view class="drawer-header">
-        <text class="drawer-title">{{drawerTitle}}</text>
-        <view
-          class="drawer-close-btn"
-          hover-class="btn-hover"
-          bindtap="onCloseDrawer"
-          aria-label="关闭表单弹窗"
-        >
-          <svg-icon name="close" color="#43574E" size="38" />
-        </view>
-      </view>
-
-      <!-- 表单 A：新增/编辑校区 -->
+  <!-- 轻量底部抽屉弹窗表单（复用 overlay-sheet 基座） -->
+  <overlay-sheet
+    visible="{{!!drawerType}}"
+    mode="sheet"
+    zTier="sheet"
+    title="{{drawerTitle}}"
+    closeAriaLabel="关闭表单弹窗"
+    scrollable="{{true}}"
+    bind:close="onCloseDrawer"
+  >
+    <!-- 表单 A：新增/编辑校区 -->
       <view wx:if="{{drawerType === 'campus'}}" class="drawer-form">
         <view class="form-field">
           <text class="field-label">校区名称（必填）</text>
@@ -432,6 +427,5 @@
           <text>{{submitting ? '保存中...' : '确认保存'}}</text>
         </button>
       </view>
-    </view>
-  </view>
+  </overlay-sheet>
 </view>

@@ -152,7 +152,7 @@ test("all component and page WXSS files consume semantic tokens, keep >= 22rpx r
   assert.deepEqual(layoutShiftViolations, [], `Disallowed transform/100vw rules:\n${layoutShiftViolations.join("\n")}`);
 });
 
-test("all components enable apply-shared styleIsolation and all modals/drawers clear TabBar & WeChat capsule with safe-area padding", () => {
+test("all components enable apply-shared styleIsolation and all overlays route exclusively through overlay-sheet with safe-area & capsule clearance", () => {
   const componentJsonFiles = walkFiles(path.join(MINIPROGRAM_ROOT, "components"), [".json"]);
   for (const file of componentJsonFiles) {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -165,30 +165,46 @@ test("all components enable apply-shared styleIsolation and all modals/drawers c
     }
   }
 
-  const fixedOverlayFiles = walkMiniprogramFiles([".wxss"]).filter((file) =>
-    /position:\s*fixed/.test(fs.readFileSync(file, "utf8"))
+  // Canonical z-index tokens live in app.wxss and guarantee overlays stay above app-header/role-tabbar (100)
+  const appWxss = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "app.wxss"), "utf8");
+  const zTokens = {};
+  for (const m of appWxss.matchAll(/(--z-[a-z-]+):\s*(\d+);/g)) {
+    zTokens[m[1]] = Number(m[2]);
+  }
+  assert.ok(zTokens["--z-sheet"] >= 300, "--z-sheet must clear header/tabbar (100)");
+  assert.ok(zTokens["--z-modal"] > zTokens["--z-sheet"], "--z-modal must stack above --z-sheet");
+  assert.ok(zTokens["--z-drawer-top"] > zTokens["--z-modal"], "--z-drawer-top must stack above --z-modal");
+
+  // Only app-header, role-tabbar, and the single overlay-sheet deep module may declare position: fixed
+  const allowedFixedFiles = new Set([
+    "components/app-header/index.wxss",
+    "components/role-tabbar/index.wxss",
+    "components/overlay-sheet/index.wxss"
+  ]);
+  const fixedOverlayFiles = walkMiniprogramFiles([".wxss"])
+    .filter((file) => /position:\s*fixed/.test(fs.readFileSync(file, "utf8")))
+    .map((file) => relativeToMiniprogram(file));
+
+  const unauthorizedFixed = fixedOverlayFiles.filter((rel) => !allowedFixedFiles.has(rel));
+  assert.deepEqual(
+    unauthorizedFixed,
+    [],
+    `Hand-rolled position: fixed overlays are disallowed; use <overlay-sheet> instead:\n${unauthorizedFixed.join("\n")}`
   );
 
-  for (const file of fixedOverlayFiles) {
-    const rel = relativeToMiniprogram(file);
-    if (rel === "components/app-header/index.wxss" || rel === "components/role-tabbar/index.wxss") {
-      continue;
-    }
-    const content = fs.readFileSync(file, "utf8");
-    const zIndexes = [...content.matchAll(/z-index:\s*(\d+)/g)].map((m) => Number(m[1]));
-    const maxZ = Math.max(0, ...zIndexes);
-    assert.ok(maxZ >= 200, `${rel} fixed modal/drawer z-index (${maxZ}) must be >= 200 to clear role-tabbar (100)`);
+  // Verify the single overlay-sheet deep module satisfies 84vh capsule clearance, safe-area padding & 88rpx close target
+  const sheetWxss = fs.readFileSync(
+    path.join(MINIPROGRAM_ROOT, "components", "overlay-sheet", "index.wxss"),
+    "utf8"
+  );
+  assert.ok(sheetWxss.includes("safe-area-inset-bottom"), "overlay-sheet must apply env(safe-area-inset-bottom)");
+  assert.ok(sheetWxss.includes("safe-area-inset-top"), "overlay-sheet dialog mode must clear top safe-area/capsule");
+  assert.match(sheetWxss, /\.os-close-btn\s*\{[^}]*width:\s*88rpx;[^}]*height:\s*88rpx;/s);
+  for (const match of sheetWxss.matchAll(/max-height:\s*(\d+)vh/g)) {
     assert.ok(
-      content.includes("safe-area-inset-bottom"),
-      `${rel} fixed modal/drawer must apply env(safe-area-inset-bottom)`
+      Number(match[1]) <= 84,
+      `overlay-sheet max-height ${match[1]}vh exceeds 84vh WeChat capsule clearance cap`
     );
-
-    for (const match of content.matchAll(/max-height:\s*(\d+)vh/g)) {
-      assert.ok(
-        Number(match[1]) <= 84,
-        `${rel} modal/drawer max-height ${match[1]}vh exceeds 84vh WeChat capsule clearance cap`
-      );
-    }
   }
 });
 

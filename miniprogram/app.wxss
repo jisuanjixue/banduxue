@@ -30,6 +30,14 @@ page {
   --radius-lg: 32rpx;
   --radius-pill: 999rpx;
 
+  /* 规范层叠与遮罩 Token（全端唯一来源） */
+  --z-header: 100;
+  --z-tabbar: 100;
+  --z-sheet: 300;
+  --z-modal: 400;
+  --z-drawer-top: 500;
+  --backdrop-scrim: rgba(22, 35, 29, 0.56);
+
   background-color: var(--paper-bg);
   color: var(--ink-strong);
   font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, sans-serif;
@@ -222,4 +230,70 @@ scroll-view {
   color: var(--forest-primary);
   font-size: 26rpx;
   line-height: 1.45;
+}
+
+/* 通用 4 宫格 KPI 指标条与 >= 88rpx 筛选胶囊基座样式 */
+.kpi-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10rpx;
+}
+
+.kpi-cell {
+  padding: 14rpx 8rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.kpi-val {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.kpi-val-green {
+  color: var(--forest-primary);
+}
+
+.kpi-val-amber {
+  color: var(--amber-warm);
+}
+
+.kpi-val-red {
+  color: var(--coral-ink);
+}
+
+.kpi-lbl {
+  font-size: 22rpx;
+  color: var(--ink-secondary);
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.pill-btn {
+  min-height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-pill);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--ink-strong);
+  font-size: 25rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pill-btn-active {
+  background-color: var(--forest-primary);
+  border-color: var(--forest-primary);
+  color: var(--surface);
 }

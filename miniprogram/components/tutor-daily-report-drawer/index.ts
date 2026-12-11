@@ -242,10 +242,6 @@ Component({
       });
     },
 
-    onStopPropagation() {
-      // Keep taps inside the drawer from dismissing the backdrop
-    },
-
     onClose() {
       this.cleanupRecorder(true);
       getComponentAsyncController(this).dispose();

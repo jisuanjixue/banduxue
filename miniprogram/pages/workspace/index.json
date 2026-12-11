@@ -1,6 +1,7 @@
 {
   "usingComponents": {
     "app-header": "../../components/app-header/index",
+    "overlay-sheet": "../../components/overlay-sheet/index",
     "role-tabbar": "../../components/role-tabbar/index",
     "svg-icon": "../../components/svg-icon/index",
     "manager-dashboard-panel": "../../components/manager-dashboard-panel/index",

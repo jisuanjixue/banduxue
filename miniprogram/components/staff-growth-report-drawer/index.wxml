@@ -1,15 +1,15 @@
-<!-- Variant A 辅导老师/店长 成长报告审核与书写样本替换底部抽屉 -->
-<view wx:if="{{visible}}" class="gr-backdrop" bindtap="onClose">
-  <view class="gr-sheet" catchtap="onStopPropagation">
-    <view class="gr-header">
-      <text class="card-title">{{studentName ? studentName + ' · 周/月成长报告审核台' : '周/月成长报告审核台'}}</text>
-      <view class="gr-close-btn" hover-class="btn-hover" bindtap="onClose" aria-label="关闭成长报告抽屉">
-        <svg-icon name="close" color="#43574E" size="36" />
-      </view>
-    </view>
-
-    <scroll-view class="gr-body" scroll-y="true">
-      <!-- 手动触发周度 / 月度草稿 -->
+<!-- Variant A 辅导老师/店长 成长报告审核与书写样本替换底部抽屉（复用 overlay-sheet 基座） -->
+<overlay-sheet
+  visible="{{visible}}"
+  mode="sheet"
+  zTier="modal"
+  title="{{studentName ? studentName + ' · 周/月成长报告审核台' : '周/月成长报告审核台'}}"
+  closeAriaLabel="关闭成长报告抽屉"
+  scrollable="{{true}}"
+  hasFooter="{{activeReport && !isReadonly}}"
+  bind:close="onClose"
+>
+  <!-- 手动触发周度 / 月度草稿 -->
       <view wx:if="{{!isNonInCare}}" class="gr-gen-row">
         <button
           class="btn btn-secondary gr-gen-btn"
@@ -257,18 +257,16 @@
       <view wx:if="{{errorMessage}}" class="inline-error">
         <text>{{errorMessage}}</text>
       </view>
-    </scroll-view>
 
-    <view wx:if="{{activeReport && !isReadonly}}" class="gr-footer">
-      <button
-        class="btn btn-primary btn-block"
-        hover-class="btn-hover"
-        disabled="{{busy}}"
-        bindtap="onConfirmSend"
-      >
-        <svg-icon name="check" color="#FFFFFF" size="30" />
-        <text>人工确认发送给全体绑定家长</text>
-      </button>
-    </view>
-  </view>
-</view>
+  <button
+    wx:if="{{activeReport && !isReadonly}}"
+    slot="footer"
+    class="btn btn-primary btn-block"
+    hover-class="btn-hover"
+    disabled="{{busy}}"
+    bindtap="onConfirmSend"
+  >
+    <svg-icon name="check" color="#FFFFFF" size="30" />
+    <text>人工确认发送给全体绑定家长</text>
+  </button>
+</overlay-sheet>

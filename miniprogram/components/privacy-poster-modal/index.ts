@@ -330,10 +330,6 @@ Component({
 
     onClose() {
       this.triggerEvent("close");
-    },
-
-    onStopPropagation() {
-      // Keep backdrop tap from firing when interacting with modal content
     }
   }
 });

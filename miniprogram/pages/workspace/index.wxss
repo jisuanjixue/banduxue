@@ -38,45 +38,6 @@
   line-height: 1.6;
 }
 
-.share-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 220;
-  background-color: rgba(22, 35, 29, 0.48);
-  display: flex;
-  align-items: flex-end;
-}
-
-.share-sheet {
-  width: 100%;
-  max-height: 84vh;
-  overflow-y: auto;
-  background-color: var(--surface);
-  border-top-left-radius: var(--radius-lg);
-  border-top-right-radius: var(--radius-lg);
-  padding: 28rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
-  display: flex;
-  flex-direction: column;
-  gap: 20rpx;
-}
-
-.share-sheet-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.share-close-btn {
-  width: 88rpx;
-  height: 88rpx;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-
 .share-preview-card {
   padding: 20rpx;
   border-radius: var(--radius-sm);

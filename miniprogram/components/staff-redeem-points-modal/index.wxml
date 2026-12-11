@@ -1,20 +1,14 @@
-<!-- Variant A 线下兑奖积分核销弹窗（实时展示可用余额与超额拦截提示） -->
-<view wx:if="{{visible}}" class="rp-backdrop" bindtap="onClose">
-  <view class="rp-sheet" catchtap="onStopPropagation">
-    <view class="rp-header">
-      <text class="card-title">{{studentName ? studentName + ' · 线下奖品积分核销' : '线下奖品积分核销'}}</text>
-      <view
-        class="rp-close-btn"
-        hover-class="btn-hover"
-        bindtap="onClose"
-        aria-label="关闭线下兑奖核销弹窗"
-      >
-        <svg-icon name="close" color="#43574E" size="36" />
-      </view>
-    </view>
-
-    <scroll-view class="rp-body" scroll-y="true">
-      <view class="rp-balance-box">
+<!-- Variant A 线下兑奖积分核销弹窗（复用 overlay-sheet 基座） -->
+<overlay-sheet
+  visible="{{visible}}"
+  mode="sheet"
+  zTier="modal"
+  title="{{studentName ? studentName + ' · 线下奖品积分核销' : '线下奖品积分核销'}}"
+  closeAriaLabel="关闭线下兑奖核销弹窗"
+  scrollable="{{true}}"
+  bind:close="onClose"
+>
+  <view class="rp-balance-box">
         <view class="rp-balance-main">
           <text class="rp-balance-label">当前可用习惯积分余额</text>
           <text class="rp-balance-val num">{{loading ? '--' : balance}} 分</text>
@@ -80,6 +74,4 @@
           </text>
         </view>
       </view>
-    </scroll-view>
-  </view>
-</view>
+</overlay-sheet>

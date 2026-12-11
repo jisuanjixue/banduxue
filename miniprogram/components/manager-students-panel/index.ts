@@ -303,10 +303,6 @@ Component({
       this.setData({ drawerOpen: false, editingId: 0, drawerError: "", fieldErrors: {} });
     },
 
-    onStopPropagation() {
-      // Prevent taps inside the drawer from closing the overlay
-    },
-
     onFormInput(event: WechatMiniprogram.Input) {
       const field = String(event.currentTarget.dataset.field || "");
       if (!field) {

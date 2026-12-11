@@ -142,45 +142,40 @@
     </view>
   </view>
 
-  <!-- 通用微信转发卡片底部抽屉（邀请卡 / 到离校通知卡 / 后续日报与海报统一复用） -->
-  <view wx:if="{{activeShareSheet}}" class="share-backdrop" bindtap="onCloseShareSheet">
-    <view class="share-sheet" catchtap="onStopPropagation">
-      <view class="share-sheet-header">
-        <text class="card-title">{{activeShareSheet.sheetTitle}}</text>
-        <view
-          class="share-close-btn"
-          hover-class="btn-hover"
-          bindtap="onCloseShareSheet"
-          aria-label="关闭转发卡片弹窗"
-        >
-          <svg-icon name="close" color="#43574E" size="38" />
-        </view>
-      </view>
-
-      <view class="share-preview-card">
-        <text class="share-preview-title">{{activeShareSheet.cardTitle}}</text>
-        <text class="card-sub num">{{activeShareSheet.cardSubtitle}}</text>
-      </view>
-
-      <button
-        class="btn btn-primary btn-block"
-        hover-class="btn-hover"
-        open-type="share"
-      >
-        <svg-icon name="share" color="#FFFFFF" size="32" />
-        <text>{{activeShareSheet.buttonText}}</text>
-      </button>
-
-      <button
-        wx:if="{{enableDevMockLogin && activeShareSheet.devPreviewPath}}"
-        class="btn btn-secondary btn-block"
-        hover-class="btn-hover"
-        bindtap="onDevPreviewShareTarget"
-      >
-        <text>开发联调：直接打开该卡片目标页</text>
-      </button>
+  <!-- 通用微信转发卡片底部抽屉（邀请卡 / 到离校通知卡 / 日报与推荐海报统一复用） -->
+  <overlay-sheet
+    visible="{{activeShareSheet !== null}}"
+    mode="sheet"
+    zTier="sheet"
+    title="{{activeShareSheet ? activeShareSheet.sheetTitle : ''}}"
+    closeAriaLabel="关闭转发卡片弹窗"
+    scrollable="{{false}}"
+    bind:close="onCloseShareSheet"
+  >
+    <view wx:if="{{activeShareSheet}}" class="share-preview-card">
+      <text class="share-preview-title">{{activeShareSheet.cardTitle}}</text>
+      <text class="card-sub num">{{activeShareSheet.cardSubtitle}}</text>
     </view>
-  </view>
+
+    <button
+      wx:if="{{activeShareSheet}}"
+      class="btn btn-primary btn-block"
+      hover-class="btn-hover"
+      open-type="share"
+    >
+      <svg-icon name="share" color="#FFFFFF" size="32" />
+      <text>{{activeShareSheet.buttonText}}</text>
+    </button>
+
+    <button
+      wx:if="{{enableDevMockLogin && activeShareSheet && activeShareSheet.devPreviewPath}}"
+      class="btn btn-secondary btn-block"
+      hover-class="btn-hover"
+      bindtap="onDevPreviewShareTarget"
+    >
+      <text>开发联调：直接打开该卡片目标页</text>
+    </button>
+  </overlay-sheet>
 
   <!-- 隐私脱敏晒娃进步海报 Canvas 2:3 弹窗（家长端今日学情/成长积分/家人与邀请统一复用） -->
   <privacy-poster-modal

@@ -324,10 +324,6 @@ Component({
 
     onCloseModal() {
       this.setData({ modalType: "", fieldError: "" });
-    },
-
-    onStopPropagation() {
-      // Keep taps inside modal from dismissing backdrop
     }
   }
 });

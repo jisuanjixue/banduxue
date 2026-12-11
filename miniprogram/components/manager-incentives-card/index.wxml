@@ -137,20 +137,17 @@
     </view>
   </view>
 
-  <!-- 底部抽屉表单弹窗 -->
-  <view wx:if="{{modalType}}" class="mi-backdrop" bindtap="onCloseModal">
-    <view class="mi-sheet" catchtap="onStopPropagation">
-      <view class="mi-sheet-header">
-        <text class="card-title">
-          {{modalType === 'rule' ? (editingId ? '编辑习惯积分标签' : '新增习惯积分标签') : (editingId ? '编辑荣誉勋章' : '新增荣誉勋章')}}
-        </text>
-        <view class="mi-close-btn" hover-class="btn-hover" bindtap="onCloseModal">
-          <svg-icon name="close" color="#43574E" size="36" />
-        </view>
-      </view>
-
-      <scroll-view class="mi-sheet-body" scroll-y="true">
-        <block wx:if="{{modalType === 'rule'}}">
+  <!-- 底部抽屉表单弹窗（复用 overlay-sheet 基座） -->
+  <overlay-sheet
+    visible="{{!!modalType}}"
+    mode="sheet"
+    zTier="modal"
+    title="{{modalType === 'rule' ? (editingId ? '编辑习惯积分标签' : '新增习惯积分标签') : (editingId ? '编辑荣誉勋章' : '新增荣誉勋章')}}"
+    closeAriaLabel="关闭激励配置弹窗"
+    scrollable="{{true}}"
+    bind:close="onCloseModal"
+  >
+    <block wx:if="{{modalType === 'rule'}}">
           <text class="field-label">快捷标签名称（必填）</text>
           <input
             class="input-box"
@@ -238,7 +235,5 @@
           <svg-icon name="check" color="#FFFFFF" size="30" />
           <text>确认保存配置</text>
         </button>
-      </scroll-view>
-    </view>
-  </view>
+  </overlay-sheet>
 </view>

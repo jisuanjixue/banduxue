@@ -1,0 +1,40 @@
+<view
+  wx:if="{{visible}}"
+  class="os-backdrop os-mode-{{mode}} os-tier-{{zTier}}"
+  bindtap="onBackdropTap"
+>
+  <view
+    class="os-panel {{mode === 'dialog' ? 'os-panel-dialog' : 'os-panel-sheet'}}"
+    catchtap="onStopPropagation"
+  >
+    <view wx:if="{{title || subtitle}}" class="os-header">
+      <view class="os-header-copy">
+        <text wx:if="{{title}}" class="card-title">{{title}}</text>
+        <text wx:if="{{subtitle}}" class="card-sub num">{{subtitle}}</text>
+      </view>
+      <view
+        class="os-close-btn"
+        hover-class="btn-hover"
+        bindtap="onCloseTap"
+        aria-label="{{closeAriaLabel}}"
+      >
+        <svg-icon name="close" color="#43574E" size="36" />
+      </view>
+    </view>
+
+    <scroll-view
+      wx:if="{{scrollable}}"
+      scroll-y
+      class="os-body {{hasFooter ? 'os-body-with-footer' : 'os-body-safe'}}"
+    >
+      <slot />
+    </scroll-view>
+    <view wx:else class="os-body-static {{hasFooter ? 'os-body-with-footer' : 'os-body-safe'}}">
+      <slot />
+    </view>
+
+    <view wx:if="{{hasFooter}}" class="os-footer">
+      <slot name="footer" />
+    </view>
+  </view>
+</view>

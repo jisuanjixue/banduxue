@@ -158,10 +158,6 @@ Component({
 
     onClose() {
       this.triggerEvent("close");
-    },
-
-    onStopPropagation() {
-      // Keep taps inside modal from dismissing backdrop
     }
   }
 });

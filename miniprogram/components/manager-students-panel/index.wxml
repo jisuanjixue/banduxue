@@ -193,22 +193,17 @@
     </view>
   </view>
 
-  <!-- 底部抽屉表单：新建 / 编辑学员档案 -->
-  <view wx:if="{{drawerOpen}}" class="drawer-backdrop" bindtap="onCloseDrawer">
-    <view class="drawer-sheet" catchtap="onStopPropagation">
-      <view class="drawer-header">
-        <text class="drawer-title">{{editingId ? '编辑学员档案' : '新建学员档案'}}</text>
-        <view
-          class="drawer-close-btn"
-          hover-class="btn-hover"
-          bindtap="onCloseDrawer"
-          aria-label="关闭学员表单"
-        >
-          <svg-icon name="close" color="#43574E" size="38" />
-        </view>
-      </view>
-
-      <view class="drawer-form">
+  <!-- 底部抽屉表单：新建 / 编辑学员档案（复用 overlay-sheet 基座） -->
+  <overlay-sheet
+    visible="{{drawerOpen}}"
+    mode="sheet"
+    zTier="sheet"
+    title="{{editingId ? '编辑学员档案' : '新建学员档案'}}"
+    closeAriaLabel="关闭学员表单"
+    scrollable="{{true}}"
+    bind:close="onCloseDrawer"
+  >
+    <view class="drawer-form">
         <view class="form-field">
           <text class="field-label">学员真实姓名（必填）</text>
           <input
@@ -332,8 +327,7 @@
           <text>{{submitting ? '保存中...' : '确认保存'}}</text>
         </button>
       </view>
-    </view>
-  </view>
+  </overlay-sheet>
 
   <!-- Variant A 线下兑奖积分核销弹窗 -->
   <staff-redeem-points-modal

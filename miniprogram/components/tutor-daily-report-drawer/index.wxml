@@ -1,27 +1,16 @@
-<!-- Variant A 辅导老师 30 秒 AI 日报全高底部审核抽屉 -->
-<view wx:if="{{visible}}" class="drawer-backdrop" bindtap="onClose">
-  <view class="drawer-sheet" catchtap="onStopPropagation">
-    <view class="drawer-header">
-      <view class="drawer-title-col">
-        <text class="card-title">
-          {{workspace ? workspace.student.full_name + '（' + workspace.student.grade + '年级）· 30秒AI日报台' : '30秒AI学情日报台'}}
-        </text>
-        <text wx:if="{{workspace}}" class="card-sub num">
-          {{workspace.report_date}} · {{workspace.student.school_class_name}}
-        </text>
-      </view>
-      <view
-        class="drawer-close-btn"
-        hover-class="btn-hover"
-        bindtap="onClose"
-        aria-label="关闭30秒AI日报抽屉"
-      >
-        <svg-icon name="close" color="#43574E" size="36" />
-      </view>
-    </view>
-
-    <scroll-view class="drawer-body" scroll-y="true">
-      <view wx:if="{{loading && !workspace}}" class="drawer-section">
+<!-- Variant A 辅导老师 30 秒 AI 日报全高底部审核抽屉（复用 overlay-sheet 基座） -->
+<overlay-sheet
+  visible="{{visible}}"
+  mode="sheet"
+  zTier="modal"
+  title="{{workspace ? workspace.student.full_name + '（' + workspace.student.grade + '年级）· 30秒AI日报台' : '30秒AI学情日报台'}}"
+  subtitle="{{workspace ? workspace.report_date + ' · ' + workspace.student.school_class_name : ''}}"
+  closeAriaLabel="关闭30秒AI日报抽屉"
+  scrollable="{{true}}"
+  hasFooter="{{workspace !== null}}"
+  bind:close="onClose"
+>
+  <view wx:if="{{loading && !workspace}}" class="drawer-section">
         <text class="card-sub">正在加载学员今日出勤、作业耗时与日报草稿...</text>
       </view>
 
@@ -348,42 +337,40 @@
           <text>{{errorMessage}}</text>
         </view>
       </block>
-    </scroll-view>
 
-    <!-- 底部固定全宽人工确认发送主按钮 -->
-    <view wx:if="{{workspace}}" class="drawer-footer">
-      <button
-        wx:if="{{!isReadonly}}"
-        class="btn btn-primary btn-block"
-        hover-class="btn-hover"
-        disabled="{{busy || recording}}"
-        bindtap="onConfirmSend"
-      >
-        <svg-icon name="check" color="#FFFFFF" size="30" />
-        <text>{{sending ? '正在确认发送...' : '人工确认发送给全体绑定家长'}}</text>
-      </button>
+  <!-- 底部固定全宽人工确认发送主按钮 -->
+  <block wx:if="{{workspace}}" slot="footer">
+    <button
+      wx:if="{{!isReadonly}}"
+      class="btn btn-primary btn-block"
+      hover-class="btn-hover"
+      disabled="{{busy || recording}}"
+      bindtap="onConfirmSend"
+    >
+      <svg-icon name="check" color="#FFFFFF" size="30" />
+      <text>{{sending ? '正在确认发送...' : '人工确认发送给全体绑定家长'}}</text>
+    </button>
 
-      <button
-        wx:elif="{{report.status === 'sent'}}"
-        class="btn btn-secondary btn-block"
-        hover-class="btn-hover"
-        bindtap="onShareSentReport"
-      >
-        <svg-icon name="share" color="#146C54" size="30" />
-        <text>已发送 · 转发日报微信卡片给家长</text>
-      </button>
+    <button
+      wx:elif="{{report.status === 'sent'}}"
+      class="btn btn-secondary btn-block"
+      hover-class="btn-hover"
+      bindtap="onShareSentReport"
+    >
+      <svg-icon name="share" color="#146C54" size="30" />
+      <text>已发送 · 转发日报微信卡片给家长</text>
+    </button>
 
-      <button
-        wx:else
-        class="btn btn-secondary btn-block"
-        hover-class="btn-hover"
-        bindtap="onClose"
-      >
-        <text>仅支持只读预览 · 关闭弹窗</text>
-      </button>
-    </view>
-  </view>
-</view>
+    <button
+      wx:else
+      class="btn btn-secondary btn-block"
+      hover-class="btn-hover"
+      bindtap="onClose"
+    >
+      <text>仅支持只读预览 · 关闭弹窗</text>
+    </button>
+  </block>
+</overlay-sheet>
 
 <!-- 共享错题详情编辑抽屉（独立挂载避免事件冒泡关闭外层日报抽屉） -->
 <mistake-editor-modal

@@ -346,10 +346,6 @@ Component({
     onClose() {
       getComponentAsyncController(this).dispose();
       this.triggerEvent("close");
-    },
-
-    onStopPropagation() {
-      // Prevent modal taps from closing backdrop
     }
   }
 });

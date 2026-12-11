@@ -1,23 +1,16 @@
-<!-- Variant A 居中隐私脱敏晒娃进步海报弹窗（顶部绿色隐私脱敏徽章 + 原生 Canvas 2:3 竖版高清海报 + 底部全宽保存相册与转发按钮） -->
-<view wx:if="{{visible}}" class="pp-backdrop" bindtap="onClose">
-  <view class="pp-dialog" catchtap="onStopPropagation">
-    <view class="pp-header">
-      <view>
-        <text class="card-title">隐私脱敏晒娃进步海报</text>
-        <text class="card-sub">
-          {{poster ? poster.student_nickname + '（' + poster.grade_label + '）· 自带专属推荐太阳码' : '正在组装脱敏海报与专属推荐太阳码...'}}
-        </text>
-      </view>
-      <view
-        class="pp-close-btn"
-        hover-class="btn-hover"
-        bindtap="onClose"
-        aria-label="关闭进步海报弹窗"
-      >
-        <svg-icon name="close" color="#43574E" size="36" />
-      </view>
-    </view>
-
+<!-- Variant A 居中隐私脱敏晒娃进步海报弹窗（复用 overlay-sheet 居中基座 + 顶部绿色隐私脱敏徽章 + 原生 Canvas 2:3 + 底部操作区） -->
+<overlay-sheet
+  visible="{{visible}}"
+  mode="dialog"
+  zTier="modal"
+  title="隐私脱敏晒娃进步海报"
+  subtitle="{{poster ? poster.student_nickname + '（' + poster.grade_label + '）· 自带专属推荐太阳码' : '正在组装脱敏海报与专属推荐太阳码...'}}"
+  closeAriaLabel="关闭进步海报弹窗"
+  scrollable="{{true}}"
+  hasFooter="{{true}}"
+  bind:close="onClose"
+>
+  <view class="pp-stack">
     <!-- 顶部松石墨绿隐私脱敏保护徽章 -->
     <view class="pp-privacy-badge">
       <svg-icon name="shield" color="#146C54" size="28" />
@@ -58,28 +51,27 @@
     <view wx:if="{{errorMessage}}" class="inline-error">
       <text>{{errorMessage}}</text>
     </view>
-
-    <!-- 底部全宽操作按钮 -->
-    <view class="pp-actions">
-      <button
-        class="btn btn-primary btn-block"
-        hover-class="btn-hover"
-        disabled="{{saving || sharing || !canvasReady}}"
-        bindtap="onSaveToAlbum"
-      >
-        <svg-icon name="camera" color="#FFFFFF" size="30" />
-        <text>{{saving ? '正在保存至系统相册...' : '保存到系统相册'}}</text>
-      </button>
-
-      <button
-        class="btn btn-amber btn-block"
-        hover-class="btn-hover"
-        disabled="{{sharing || saving || !canvasReady || !poster}}"
-        bindtap="onSharePosterCard"
-      >
-        <svg-icon name="share" color="#78350F" size="30" />
-        <text>{{sharing ? '正在准备分享海报...' : '转发给微信好友（带专属推荐码）'}}</text>
-      </button>
-    </view>
   </view>
-</view>
+
+  <view slot="footer" class="pp-actions">
+    <button
+      class="btn btn-primary btn-block"
+      hover-class="btn-hover"
+      disabled="{{saving || sharing || !canvasReady}}"
+      bindtap="onSaveToAlbum"
+    >
+      <svg-icon name="camera" color="#FFFFFF" size="30" />
+      <text>{{saving ? '正在保存至系统相册...' : '保存到系统相册'}}</text>
+    </button>
+
+    <button
+      class="btn btn-amber btn-block"
+      hover-class="btn-hover"
+      disabled="{{sharing || saving || !canvasReady || !poster}}"
+      bindtap="onSharePosterCard"
+    >
+      <svg-icon name="share" color="#78350F" size="30" />
+      <text>{{sharing ? '正在准备分享海报...' : '转发给微信好友（带专属推荐码）'}}</text>
+    </button>
+  </view>
+</overlay-sheet>

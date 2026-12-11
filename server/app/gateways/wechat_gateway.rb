@@ -58,6 +58,10 @@ class WechatGateway
       adapter.generate_unlimited_qrcode(scene: scene, page: page, width: width)
     end
 
+    def fetch_service_user_unionid(service_openid:)
+      adapter.fetch_service_user_unionid(service_openid: service_openid)
+    end
+
     private
 
     def build_default_adapter

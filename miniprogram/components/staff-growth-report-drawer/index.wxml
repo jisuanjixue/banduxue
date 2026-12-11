@@ -113,9 +113,14 @@
           </view>
         </view>
 
-        <!-- AI 15 秒超时降级提示与一键恢复 -->
-        <view wx:if="{{activeReport.status === 'ai_fallback' && !isReadonly}}" class="gr-fallback-box">
-          <text class="gr-fallback-text">{{activeReport.ai_fallback_message}}</text>
+        <!-- AI 15 秒超时降级提示或轮询超时后的一键恢复 -->
+        <view
+          wx:if="{{(activeReport.status === 'ai_fallback' || (activeReport.status === 'ai_generating' && pollTimedOut)) && !isReadonly}}"
+          class="gr-fallback-box"
+        >
+          <text class="gr-fallback-text">
+            {{activeReport.ai_fallback_message || 'AI 总结耗时较长，可直接重试或先填入标准模板后人工润色发送。'}}
+          </text>
           <view class="gr-gen-row">
             <button class="btn btn-secondary gr-gen-btn" hover-class="btn-hover" disabled="{{busy}}" bindtap="onRetryAi">
               <text>重试 AI 总结</text>

@@ -35,6 +35,7 @@ Component({
     aiAdvice: "",
     swapPickerVisible: false,
     swapTargetSlot: "early" as "early" | "latest",
+    pollTimedOut: false,
     noticeMessage: "",
     errorMessage: ""
   },
@@ -42,11 +43,11 @@ Component({
   observers: {
     "visible, studentId"(visible: boolean, studentId: number) {
       if (visible && studentId > 0) {
-        this.setData({ noticeMessage: "", errorMessage: "", swapPickerVisible: false, busy: false });
+        this.setData({ noticeMessage: "", errorMessage: "", swapPickerVisible: false, pollTimedOut: false, busy: false });
         this.loadReports(studentId);
       } else if (!visible) {
         getComponentAsyncController(this).dispose();
-        this.setData({ busy: false, loading: false });
+        this.setData({ busy: false, loading: false, pollTimedOut: false });
       }
     }
   },
@@ -74,6 +75,9 @@ Component({
         tick: () => ApiClient.fetchStaffGrowthReport(studentId, reportId),
         shouldContinue: (detail) => detail.growth_report.status === "ai_generating",
         onTick: (detail) => {
+          if (detail.growth_report.status !== "ai_generating" && this.data.pollTimedOut) {
+            this.setData({ pollTimedOut: false });
+          }
           this.applyActiveReport(
             detail.growth_report,
             detail.handwriting_samples,
@@ -83,6 +87,7 @@ Component({
         },
         onTimeout: () => {
           this.setData({
+            pollTimedOut: true,
             noticeMessage: "AI 仍在后台整理成长报告评语，可点击“重试 AI 总结”或“填入标准模板”继续。"
           });
         }
@@ -96,7 +101,7 @@ Component({
       }
       await getComponentAsyncController(this).run({
         getContextKey: () => this.contextKey(),
-        onStart: () => this.setData({ loading: true, errorMessage: "" }),
+        onStart: () => this.setData({ loading: true, pollTimedOut: false, errorMessage: "" }),
         task: () => ApiClient.fetchStaffGrowthReports(targetStudentId),
         onSuccess: (payload) => {
           const list = payload.growth_reports || [];

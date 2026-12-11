@@ -123,11 +123,12 @@ export const SessionService = {
 
   async loginWithPhoneCode(
     phoneCode: string,
-    explicitReferral?: ReferralAttributionInput | null
+    explicitReferral?: ReferralAttributionInput | null,
+    options?: { skipGuestLead?: boolean }
   ): Promise<SessionPayload> {
     const loginCode = await fetchWechatLoginCode();
-    const referral = explicitReferral || this.getPendingReferral();
-    const session = await ApiClient.loginWithWechatPhone(loginCode, phoneCode, referral);
+    const referral = options?.skipGuestLead ? null : explicitReferral || this.getPendingReferral();
+    const session = await ApiClient.loginWithWechatPhone(loginCode, phoneCode, referral, options);
     this.saveSession(session);
     // Clear local pending referral once server has processed/locked attribution to prevent cross-account leakage.
     this.clearPendingReferral();

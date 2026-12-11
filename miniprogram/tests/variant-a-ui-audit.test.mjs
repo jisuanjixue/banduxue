@@ -206,6 +206,20 @@ test("all components enable apply-shared styleIsolation and all overlays route e
       `overlay-sheet max-height ${match[1]}vh exceeds 84vh WeChat capsule clearance cap`
     );
   }
+
+  // WeChat <block> is non-rendering and cannot project into named slots (such as slot="footer")
+  const badBlockSlots = [];
+  for (const file of walkMiniprogramFiles([".wxml"])) {
+    const content = fs.readFileSync(file, "utf8");
+    if (/<block\b[^>]*\bslot=/.test(content)) {
+      badBlockSlots.push(relativeToMiniprogram(file));
+    }
+  }
+  assert.deepEqual(
+    badBlockSlots,
+    [],
+    `WeChat <block> cannot carry named slot= attributes; use <view slot="..."> instead:\n${badBlockSlots.join("\n")}`
+  );
 });
 
 test("zero emojis, zero stale off-token hexes, and zero throwaway prototype or Variant B/C residuals in production tree", () => {

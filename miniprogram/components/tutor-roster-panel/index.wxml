@@ -116,7 +116,33 @@
     </view>
   </view>
 
-  <!-- 反馈与校验提示 -->
+    <!-- 本晚托组已到期且尚未绑定首位主家长的学员补邀提示（不混入在托签到流） -->
+    <view wx:if="{{expiredUninvitedStudents.length > 0}}" class="expired-invite-box">
+      <text class="expired-invite-title">
+        已到期学员待绑定首位家长（共 {{expiredUninvitedStudents.length}} 人，便于家长只读查阅历史档案）
+      </text>
+      <view
+        wx:for="{{expiredUninvitedStudents}}"
+        wx:key="id"
+        class="expired-invite-row"
+      >
+        <view class="expired-invite-info">
+          <text class="expired-invite-name">{{item.full_name}}（{{item.nickname}}）</text>
+          <text class="expired-invite-meta num">到期日 {{item.care_expires_on}}</text>
+        </view>
+        <button
+          class="btn btn-secondary expired-invite-btn"
+          hover-class="btn-hover"
+          data-id="{{item.id}}"
+          bindtap="onInvitePrimaryParent"
+        >
+          <svg-icon name="users" color="#146C54" size="26" />
+          <text>邀请首位家长</text>
+        </button>
+      </view>
+    </view>
+
+    <!-- 反馈与校验提示 -->
   <view wx:if="{{noticeMessage}}" class="inline-notice">
     <text>{{noticeMessage}}</text>
   </view>

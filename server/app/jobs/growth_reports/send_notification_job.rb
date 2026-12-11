@@ -16,8 +16,8 @@ module GrowthReports
         template_env_key: "WECHAT_GROWTH_REPORT_TEMPLATE_ID",
         default_template_id: "TMPL_GROWTH_REPORT_SENT",
         data: {
-          thing1: { value: "#{student.nickname}的#{report.period_label}".slice(0, 20) },
-          time2: { value: "#{report.period_start_on.iso8601} 至 #{report.period_end_on.iso8601}" },
+          thing1: { value: "#{student.nickname}#{report.period_label}".slice(0, 20) },
+          time2: { value: (report.sent_at || Time.current).in_time_zone("Beijing").strftime("%Y-%m-%d %H:%M") },
           thing3: { value: "攻克错题#{stats[:mastered_mistakes_count].to_i}道 积分+#{stats[:earned_habit_points].to_i}".slice(0, 20) },
           thing4: { value: report.ai_summary.to_s.slice(0, 20) }
         },

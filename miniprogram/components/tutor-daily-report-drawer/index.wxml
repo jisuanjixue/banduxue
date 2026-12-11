@@ -338,8 +338,8 @@
         </view>
       </block>
 
-  <!-- 底部固定全宽人工确认发送主按钮 -->
-  <block wx:if="{{workspace}}" slot="footer">
+  <!-- 底部固定全宽人工确认发送主按钮（必须用实体 view 节点投射具名插槽，严禁使用 block） -->
+  <view wx:if="{{workspace}}" slot="footer">
     <button
       wx:if="{{!isReadonly}}"
       class="btn btn-primary btn-block"
@@ -369,7 +369,7 @@
     >
       <text>仅支持只读预览 · 关闭弹窗</text>
     </button>
-  </block>
+  </view>
 </overlay-sheet>
 
 <!-- 共享错题详情编辑抽屉（独立挂载避免事件冒泡关闭外层日报抽屉） -->

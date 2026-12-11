@@ -35,7 +35,7 @@ module Notifications
       template_id = ENV.fetch(template_env_key, default_template_id)
 
       recipients.each do |user|
-        openid = user.wechat_openid.to_s.strip
+        openid = resolve_delivery_openid(user)
         next if openid.empty?
 
         result[:attempted] += 1
@@ -57,6 +57,17 @@ module Notifications
 
       result
     end
+
+    # Prefer the verified Official Service Account openid for live template push.
+    # Only fall back to the Mini Program openid under the deterministic FakeAdapter.
+    def resolve_delivery_openid(user)
+      service_openid = user.wechat_service_openid.to_s.strip
+      return service_openid unless service_openid.empty?
+      return user.wechat_openid.to_s.strip if WechatGateway.adapter_name == "fake"
+
+      ""
+    end
+    private_class_method :resolve_delivery_openid
 
     def resolve_recipients(audience)
       case audience

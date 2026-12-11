@@ -66,6 +66,7 @@ Component({
     attached() {
       const today = getTodayIsoDate();
       const targetDate = this.properties.initialDate || today;
+      (this as unknown as { _lastStudentId: number })._lastStudentId = this.properties.studentId || 0;
       this.setData({
         todayDate: today,
         selectedDate: targetDate,
@@ -80,13 +81,20 @@ Component({
   observers: {
     "studentId, refreshNonce"(studentId: number) {
       if (studentId > 0) {
+        const host = this as unknown as { _lastStudentId: number };
+        const switchedStudent = host._lastStudentId !== studentId;
+        host._lastStudentId = studentId;
+        const nextDate = switchedStudent
+          ? this.properties.initialDate || this.data.todayDate || getTodayIsoDate()
+          : this.data.selectedDate;
         this.setData({
+          selectedDate: nextDate,
           showLeaveForm: false,
           leaveReasonError: "",
           noticeMessage: "",
           errorMessage: ""
         });
-        this.loadAttendance(studentId, this.data.selectedDate);
+        this.loadAttendance(studentId, nextDate);
       }
     },
     initialDate(dateStr: string) {

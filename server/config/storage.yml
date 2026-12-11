@@ -17,7 +17,7 @@ private_s3:
   region: <%= ENV.fetch("STORAGE_REGION", "ap-shanghai") %>
   bucket: <%= ENV.fetch("STORAGE_BUCKET", "banduxue-private") %>
   endpoint: <%= ENV["STORAGE_ENDPOINT"] %>
-  force_path_style: true
+  force_path_style: <%= ENV.fetch("STORAGE_FORCE_PATH_STYLE", "false") == "true" %>
   public: false
 
 # Use bin/rails credentials:edit to set the AWS secrets (as aws:access_key_id|secret_access_key)

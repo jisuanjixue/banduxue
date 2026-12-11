@@ -3,18 +3,20 @@ module Identity
   # upserts the unified User account, syncs preset manager phone roles,
   # resolves active perspective, and issues a server-backed UserSession.
   class WechatPhoneLogin
-    def self.call(login_code:, phone_code:, referral: nil)
+    def self.call(login_code:, phone_code:, referral: nil, skip_guest_lead: false)
       new(
         login_code: login_code,
         phone_code: phone_code,
-        referral: referral
+        referral: referral,
+        skip_guest_lead: skip_guest_lead
       ).call
     end
 
-    def initialize(login_code:, phone_code:, referral: nil)
+    def initialize(login_code:, phone_code:, referral: nil, skip_guest_lead: false)
       @login_code = login_code
       @phone_code = phone_code
       @referral = referral
+      @skip_guest_lead = ActiveModel::Type::Boolean.new.cast(skip_guest_lead)
     end
 
     def call
@@ -40,7 +42,7 @@ module Identity
         session, raw_token = UserSession.issue_for!(user: user, active_role: resolved_role)
       end
 
-      if resolved_role == User::GUEST
+      if resolved_role == User::GUEST && !@skip_guest_lead
         Acquisition::LeadAttribution.record_authorization!(
           user: user,
           referral: @referral

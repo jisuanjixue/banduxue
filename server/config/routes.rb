@@ -8,6 +8,8 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       get "health", to: "health#show"
+      get "wechat/service_events", to: "wechat/service_events#verify"
+      post "wechat/service_events", to: "wechat/service_events#receive"
 
       post "auth/wechat_phone_login", to: "auth#wechat_phone_login"
 

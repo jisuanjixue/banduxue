@@ -96,7 +96,10 @@ module Acquisition
         raise
       else
         reloaded_pass = TrialPass.with_associations.find(pass.id)
-        notify_managers_on_booking!(reloaded_pass)
+        Acquisition::SendTrialPassNotificationJob.perform_later(
+          trial_pass_id: reloaded_pass.id,
+          kind: Acquisition::SendTrialPassNotificationJob::KIND_BOOKING
+        )
         reloaded_lead = GuestLead.with_associations.find(lead.id)
 
         {
@@ -282,7 +285,12 @@ module Acquisition
         end
 
         reloaded = TrialPass.with_associations.find(converted_pass.id)
-        notify_referrer_on_conversion!(reloaded) if reloaded.referred?
+        if reloaded.referred?
+          Acquisition::SendTrialPassNotificationJob.perform_later(
+            trial_pass_id: reloaded.id,
+            kind: Acquisition::SendTrialPassNotificationJob::KIND_CONVERSION
+          )
+        end
 
         {
           trial_pass: Acquisition::Serializers.trial_pass_for_manager(reloaded)
@@ -370,24 +378,6 @@ module Acquisition
         parts.any? ? parts.join("，").slice(0, 160) : "已记录老带新正式报名转化"
       end
 
-      def notify_referrer_on_conversion!(pass)
-        Notifications::WechatNotifier.deliver!(
-          to: pass.referrer_parent_user,
-          template_env_key: "WECHAT_TEMPLATE_REFERRAL_REWARD",
-          default_template_id: "tpl_referral_reward",
-          data: {
-            thing1: "好朋友「#{pass.child_nickname}」已正式报名转化",
-            thing2: (pass.reward_note.presence || "老带新转化奖励已发放").slice(0, 32),
-            time3: Acquisition::Serializers.format_datetime(pass.converted_at)
-          },
-          page: Notifications::WechatNotifier.workspace_path(
-            tab: "family",
-            student_id: pass.referrer_student_id
-          ),
-          context_label: "trial_pass_conversion:#{pass.id}"
-        )
-      end
-
       def validate_text_field!(raw_value, max_length:, code:, message:)
         cleaned = raw_value.to_s.strip
         if cleaned.empty? || cleaned.length > max_length
@@ -444,31 +434,6 @@ module Acquisition
             existing_code: existing.code,
             planned_visit_date: existing.planned_visit_date&.iso8601
           }
-        )
-      end
-
-      def notify_managers_on_booking!(pass)
-        referrer_text =
-          if pass.referred?
-            banner = Acquisition::Serializers.referrer_banner_from_lead(pass)
-            banner ? banner[:referrer_display_name] : "老家长推荐"
-          else
-            "自然到访"
-          end
-
-        Notifications::WechatNotifier.deliver!(
-          to: :managers,
-          template_env_key: "WECHAT_TEMPLATE_TRIAL_PASS_BOOKING",
-          default_template_id: "tpl_trial_pass_booking",
-          data: {
-            thing1: "#{pass.child_nickname}（#{pass.school_name}#{pass.grade}年级）",
-            character_string2: pass.code,
-            date3: pass.planned_visit_date.iso8601,
-            phone_number4: pass.phone_number,
-            thing5: "推荐人：#{referrer_text} · #{pass.campus&.name}".slice(0, 32)
-          },
-          page: Notifications::WechatNotifier.workspace_path(tab: "leads"),
-          context_label: "trial_pass_booking:#{pass.id}"
         )
       end
     end

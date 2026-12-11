@@ -9,9 +9,9 @@ module PracticeSheets
     FONT_CANDIDATES = [
       -> { ENV["PDF_CJK_FONT_PATH"].presence },
       -> { Rails.root.join("app/assets/fonts/NotoSansSC-Regular.ttf").to_s },
-      -> { "/usr/share/fonts/truetype/noto/NotoSansSC-Regular.ttf" },
-      -> { "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttf" },
       -> { "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc" },
+      -> { "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc" },
+      -> { "/usr/share/fonts/truetype/noto/NotoSansSC-Regular.ttf" },
       -> { "/System/Library/Fonts/Supplemental/Arial Unicode.ttf" }
     ].freeze
 
@@ -53,10 +53,11 @@ module PracticeSheets
         }
       )
 
+      font_spec = font_spec_for(font_path)
       pdf.font_families.update(
         CJK_FONT_NAME => {
-          normal: font_path,
-          bold: font_path
+          normal: font_spec,
+          bold: font_spec
         }
       )
       pdf.font(CJK_FONT_NAME)
@@ -67,6 +68,11 @@ module PracticeSheets
       render_page_footers(pdf: pdf, student: student)
 
       pdf.render
+    end
+
+    def self.font_spec_for(font_path)
+      # Prawn/TTFunk requires `{ file:, font: 0 }` hash syntax to open TrueType Collections (.ttc).
+      font_path.to_s.downcase.end_with?(".ttc") ? { file: font_path, font: 0 } : font_path
     end
 
     def self.resolve_cjk_font_path!

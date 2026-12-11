@@ -89,7 +89,7 @@ class WechatGateway
       req.body = body
 
       res = execute_http(uri, req)
-      data = JSON.parse(res.body)
+      data = parse_json!(res.body, context: "图片安全检测")
       if data.key?("errcode") && data["errcode"] == 0
         { safe: true, label: "pass", detail: "ok" }
       else
@@ -102,7 +102,7 @@ class WechatGateway
       payload = {
         touser: openid,
         template_id: template_id,
-        data: data
+        data: normalize_template_data(data)
       }
       if page.present?
         payload[:miniprogram] = { appid: @mini_app_id, pagepath: page }
@@ -114,6 +114,14 @@ class WechatGateway
       { delivered: true, message_id: res["msgid"].to_s }
     end
 
+    def fetch_service_user_unionid(service_openid:)
+      token = fetch_service_access_token
+      data = get_json("/cgi-bin/user/info", access_token: token, openid: service_openid, lang: "zh_CN")
+      raise WechatGateway::Error, "获取服务号用户信息失败：#{data['errmsg']}" if data["errcode"].to_i != 0
+
+      data["unionid"].presence
+    end
+
     def generate_unlimited_qrcode(scene:, page:, width: 430)
       token = fetch_mini_access_token
       uri = URI("#{API_BASE}/wxa/getwxacodeunlimit?access_token=#{token}")
@@ -123,7 +131,7 @@ class WechatGateway
 
       res = execute_http(uri, req)
       if res["content-type"].to_s.include?("application/json")
-        err = JSON.parse(res.body)
+        err = parse_json!(res.body, context: "小程序码生成")
         raise WechatGateway::Error, "小程序码生成失败：#{err['errmsg']}"
       end
 
@@ -164,7 +172,7 @@ class WechatGateway
       uri = URI("#{API_BASE}#{path}")
       uri.query = URI.encode_www_form(query_params)
       req = Net::HTTP::Get.new(uri)
-      JSON.parse(execute_http(uri, req).body)
+      parse_json!(execute_http(uri, req).body, context: path)
     end
 
     def post_json(path, payload)
@@ -172,7 +180,26 @@ class WechatGateway
       req = Net::HTTP::Post.new(uri)
       req["Content-Type"] = "application/json"
       req.body = JSON.generate(payload)
-      JSON.parse(execute_http(uri, req).body)
+      parse_json!(execute_http(uri, req).body, context: path)
+    end
+
+    def parse_json!(raw_body, context:)
+      JSON.parse(raw_body.to_s)
+    rescue JSON::ParserError => e
+      raise WechatGateway::Error, "微信接口响应解析失败（#{context}）：#{e.message}"
+    end
+
+    # Normalizes caller-supplied template fields into WeChat's required `{ key: { value: "..." } }`
+    # structure and enforces WeChat's 20-character limit on `thing*` fields.
+    def normalize_template_data(raw_data)
+      return {} unless raw_data.is_a?(Hash)
+
+      raw_data.each_with_object({}) do |(key, entry), acc|
+        key_str = key.to_s
+        raw_val = entry.is_a?(Hash) ? (entry[:value] || entry["value"]).to_s : entry.to_s
+        formatted = key_str.start_with?("thing") ? raw_val.slice(0, 20) : raw_val
+        acc[key_str] = { value: formatted }
+      end
     end
 
     def execute_http(uri, request)

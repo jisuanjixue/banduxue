@@ -6,7 +6,8 @@ module Api
         result = Identity::WechatPhoneLogin.call(
           login_code: params[:login_code],
           phone_code: params[:phone_code],
-          referral: Acquisition::LeadAttribution.from_params(params)
+          referral: Acquisition::LeadAttribution.from_params(params),
+          skip_guest_lead: params[:skip_guest_lead]
         )
 
         render json: serialize_session_payload(

@@ -20,6 +20,7 @@ class WechatGateway
 
     def initialize(blocked_terms: DEFAULT_BLOCKED_TERMS)
       @phone_code_registry = {}
+      @service_openid_registry = {}
       @sent_template_messages = []
       @generated_qrcodes = []
       @blocked_terms = blocked_terms.dup
@@ -115,6 +116,15 @@ class WechatGateway
       }
       @sent_template_messages << record
       { delivered: true, message_id: message_id }
+    end
+
+    # Register an explicit service_openid -> unionid mapping for Official Account follow tests.
+    def register_service_openid(service_openid:, unionid:)
+      @service_openid_registry[service_openid.to_s] = unionid.to_s
+    end
+
+    def fetch_service_user_unionid(service_openid:)
+      @service_openid_registry[service_openid.to_s].presence
     end
 
     def generate_unlimited_qrcode(scene:, page:, width: 430)

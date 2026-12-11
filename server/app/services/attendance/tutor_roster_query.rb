@@ -60,6 +60,16 @@ module Attendance
         .select { |s| s.expiring_soon?(today: today) }
         .map { |s| Students::Serializer.call(s, today: today) }
 
+      # Surface expired students in the selected care group who still lack a primary parent
+      # so tutors can issue a primary-parent invitation directly from the roster (Ticket 04).
+      expired_uninvited_students = Student
+        .effectively_expired(today: today)
+        .includes(:campus, :school_class, :care_group, :parent_student_bindings)
+        .where(care_group_id: selected_group.id)
+        .ordered(today: today)
+        .select { |s| s.parent_student_bindings.none?(&:is_primary) }
+        .map { |s| Students::Serializer.call(s, today: today) }
+
       is_own = scope.own_care_group?(selected_group.id)
       {
         attendance_date: target_date.iso8601,
@@ -87,6 +97,7 @@ module Attendance
         end,
         summary: Attendance::DailyState.summarize(daily_states),
         expiring_soon_students: expiring_students,
+        expired_uninvited_students: expired_uninvited_students,
         items: items
       }
     end
@@ -116,6 +127,7 @@ module Attendance
           departed_count: 0
         },
         expiring_soon_students: [],
+        expired_uninvited_students: [],
         items: []
       }
     end

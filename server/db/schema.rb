@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_133500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_101909) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -655,8 +655,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_133500) do
     t.string "active_role", default: "guest", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "wechat_service_openid"
     t.index ["phone_number"], name: "index_users_on_phone_number", unique: true
     t.index ["wechat_openid"], name: "index_users_on_wechat_openid", unique: true, where: "(wechat_openid IS NOT NULL)"
+    t.index ["wechat_service_openid"], name: "index_users_on_wechat_service_openid"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"

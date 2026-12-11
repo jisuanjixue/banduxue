@@ -291,7 +291,9 @@
         </view>
 
         <view class="form-field">
-          <text class="field-label">托管到期日（修改为今日及以后自动恢复在托）</text>
+          <text class="field-label">
+            {{editingId && editingLifecycleStatus === 'archived' ? '托管到期日（已归档学员修改到期日不会自动恢复在托）' : '托管到期日（修改为今日及以后自动恢复在托）'}}
+          </text>
           <picker
             mode="date"
             value="{{studentForm.care_expires_on}}"

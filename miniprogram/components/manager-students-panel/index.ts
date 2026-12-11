@@ -62,6 +62,7 @@ Component({
 
     drawerOpen: false,
     editingId: 0,
+    editingLifecycleStatus: "in_care",
     drawerError: "",
     fieldErrors: {} as Record<string, string>,
     gradeLabels: GRADE_LABELS,
@@ -251,6 +252,7 @@ Component({
       this.setData({
         drawerOpen: true,
         editingId: 0,
+        editingLifecycleStatus: "in_care",
         drawerError: "",
         fieldErrors: {},
         studentForm: {
@@ -280,6 +282,7 @@ Component({
       this.setData({
         drawerOpen: true,
         editingId: student.id,
+        editingLifecycleStatus: student.lifecycle_status,
         drawerError: "",
         fieldErrors: {},
         studentForm: {

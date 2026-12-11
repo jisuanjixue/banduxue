@@ -14,12 +14,14 @@ export const authOrgApi = {
   loginWithWechatPhone(
     loginCode: string,
     phoneCode: string,
-    referral?: ReferralAttributionInput | null
+    referral?: ReferralAttributionInput | null,
+    options?: { skipGuestLead?: boolean }
   ): Promise<SessionPayload> {
     const data: Record<string, unknown> = {
       login_code: loginCode,
       phone_code: phoneCode
     };
+    if (options?.skipGuestLead) data.skip_guest_lead = true;
     if (referral?.referral_code) data.referral_code = referral.referral_code;
     if (referral?.scene) data.scene = referral.scene;
     if (referral?.referrer_parent_id) data.referrer_parent_id = referral.referrer_parent_id;

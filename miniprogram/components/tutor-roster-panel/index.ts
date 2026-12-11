@@ -39,6 +39,7 @@ Component({
       departed_count: 0
     },
     expiringSoonStudents: [] as StudentItem[],
+    expiredUninvitedStudents: [] as StudentItem[],
     items: [] as DecoratedRosterItem[],
     multiSelectMode: false,
     selectedStudentIds: [] as number[],
@@ -126,6 +127,7 @@ Component({
         selectedCareGroupIndex: idx >= 0 ? idx : 0,
         summary: payload.summary,
         expiringSoonStudents: payload.expiring_soon_students || [],
+        expiredUninvitedStudents: payload.expired_uninvited_students || [],
         items: decorated,
         selectedStudentIds: nextSelectedIds,
         selectedPendingCount: counts.pending,

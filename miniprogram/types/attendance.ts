@@ -152,6 +152,7 @@ export interface TutorRosterPayload {
     departed_count: number;
   };
   expiring_soon_students: StudentItem[];
+  expired_uninvited_students?: StudentItem[];
   items: TutorRosterItem[];
 }
 

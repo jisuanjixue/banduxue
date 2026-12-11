@@ -38,8 +38,9 @@ Rails.application.configure do
   config.action_controller.default_url_options = { host: "127.0.0.1", port: 3000 }
   Rails.application.routes.default_url_options = { host: "127.0.0.1", port: 3000 }
 
-  # Always force deterministic FakeAdapter in test environment (zero external network traffic).
+  # Always force deterministic FakeAdapters in test environment (zero external network traffic).
   config.x.banduxue.wechat_adapter = :fake
+  config.x.banduxue.ai_adapter = :fake
 
   # Print deprecation notices to the stderr.
   config.active_support.deprecation = :stderr

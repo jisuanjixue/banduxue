@@ -278,3 +278,51 @@
   flex-wrap: wrap;
   gap: 8rpx;
 }
+
+.expired-invite-box {
+  padding: 18rpx 20rpx;
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  border: 2rpx solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.expired-invite-title {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.expired-invite-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.expired-invite-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.expired-invite-name {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.expired-invite-meta {
+  font-size: 22rpx;
+  color: var(--ink-muted);
+}
+
+.expired-invite-btn {
+  flex-shrink: 0;
+  padding: 0 20rpx;
+}

@@ -1,18 +1,18 @@
-<!-- 访客端《试托体验卡》领取表单与琥珀色电子核销凭证子模块 -->
-<view class="card gtp-card {{highlighted ? 'gtp-card-active' : ''}}">
+<!-- 访客端《试托体验卡》纯展示与意图上报模块（1 属性 view + 1 事件 intent） -->
+<view wx:if="{{view}}" class="card gtp-card {{view.highlighted ? 'gtp-card-active' : ''}}">
   <view class="card-header">
     <view>
       <text class="card-title">在线领取线下《试托体验卡》</text>
       <text class="card-sub">
-        {{referrer ? '已锁定 ' + referrer.referrer_display_name + ' 推荐权益 · 预约到店免费体验晚托陪伴' : '填写孩子基础信息，免费领取电子核销码预约到店体验'}}
+        {{view.referrer ? '已锁定 ' + view.referrer.referrer_display_name + ' 推荐权益 · 预约到店免费体验晚托陪伴' : '填写孩子基础信息，免费领取电子核销码预约到店体验'}}
       </text>
     </view>
-    <text class="tag tag-amber num">{{viewPasses.length > 0 ? '已领 ' + viewPasses.length + ' 张' : '免费预约'}}</text>
+    <text class="tag tag-amber num">{{view.viewPasses.length > 0 ? '已领 ' + view.viewPasses.length + ' 张' : '免费预约'}}</text>
   </view>
 
   <!-- 已领取的琥珀色电子凭证卡列表 -->
-  <view wx:if="{{viewPasses.length > 0}}" class="gtp-voucher-list">
-    <view wx:for="{{viewPasses}}" wx:key="id" class="gtp-voucher-card">
+  <view wx:if="{{view.viewPasses.length > 0}}" class="gtp-voucher-list">
+    <view wx:for="{{view.viewPasses}}" wx:key="id" class="gtp-voucher-card">
       <view class="gtp-voucher-top">
         <view class="gtp-voucher-code-block">
           <text class="gtp-voucher-code-label">电子核销码（到店出示给店长扫码或输码核销）</text>
@@ -60,12 +60,12 @@
       bindtap="onToggleExtraClaimForm"
     >
       <svg-icon name="plus" color="#16231D" size="28" />
-      <text>{{showClaimFormWhenHasPass ? '收起领卡表单' : '为家里另一位孩子再领一张《试托体验卡》'}}</text>
+      <text>{{view.showClaimFormWhenHasPass ? '收起领卡表单' : '为家里另一位孩子再领一张《试托体验卡》'}}</text>
     </button>
   </view>
 
   <!-- 极简领卡表单：未领卡时默认展开，已领卡时可按需展开 -->
-  <view wx:if="{{viewPasses.length === 0 || showClaimFormWhenHasPass}}" class="gtp-claim-form">
+  <view wx:if="{{view.viewPasses.length === 0 || view.showClaimFormWhenHasPass}}" class="gtp-claim-form">
     <view class="gtp-form-field">
       <text class="field-label">孩子小名 / 昵称</text>
       <input
@@ -73,7 +73,7 @@
         type="text"
         maxlength="20"
         placeholder="例如：糖糖、豆豆"
-        value="{{passChildNickname}}"
+        value="{{view.passChildNickname}}"
         bindinput="onPassNicknameInput"
       />
     </view>
@@ -85,7 +85,7 @@
         type="text"
         maxlength="40"
         placeholder="例如：实验小学"
-        value="{{passSchoolName}}"
+        value="{{view.passSchoolName}}"
         bindinput="onPassSchoolInput"
       />
     </view>
@@ -94,9 +94,9 @@
       <text class="field-label">当前年级（1–6 年级）</text>
       <view class="gtp-grade-row">
         <view
-          wx:for="{{gradeOptions}}"
+          wx:for="{{view.gradeOptions}}"
           wx:key="*this"
-          class="gtp-grade-pill num {{passGrade === item ? 'gtp-grade-pill-amber-active' : ''}}"
+          class="gtp-grade-pill num {{view.passGrade === item ? 'gtp-grade-pill-amber-active' : ''}}"
           hover-class="btn-hover"
           data-grade="{{item}}"
           bindtap="onPickPassGrade"
@@ -111,12 +111,12 @@
         <text class="field-label">意向体验校区</text>
         <picker
           mode="selector"
-          range="{{campusNames}}"
-          value="{{selectedCampusIndex}}"
+          range="{{view.campusNames}}"
+          value="{{view.selectedCampusIndex}}"
           bindchange="onPassCampusChange"
         >
           <view class="gtp-picker-box">
-            <text class="gtp-picker-text">{{campusNames[selectedCampusIndex] || '暂无开放校区'}}</text>
+            <text class="gtp-picker-text">{{view.campusNames[view.selectedCampusIndex] || '暂无开放校区'}}</text>
             <svg-icon name="chevronRight" color="#43574E" size="26" />
           </view>
         </picker>
@@ -126,51 +126,51 @@
         <text class="field-label">意向到店日期</text>
         <picker
           mode="date"
-          value="{{plannedVisitDate}}"
-          start="{{minVisitDate}}"
-          end="{{maxVisitDate}}"
+          value="{{view.plannedVisitDate}}"
+          start="{{view.minVisitDate}}"
+          end="{{view.maxVisitDate}}"
           bindchange="onPassDateChange"
         >
           <view class="gtp-picker-box">
-            <text class="gtp-picker-text num">{{plannedVisitDate}}</text>
+            <text class="gtp-picker-text num">{{view.plannedVisitDate}}</text>
             <svg-icon name="chevronRight" color="#43574E" size="26" />
           </view>
         </picker>
       </view>
     </view>
 
-    <view wx:if="{{passNoticeMessage}}" class="inline-notice">
-      <text>{{passNoticeMessage}}</text>
+    <view wx:if="{{view.passNoticeMessage}}" class="inline-notice">
+      <text>{{view.passNoticeMessage}}</text>
     </view>
-    <view wx:if="{{passErrorMessage}}" class="inline-error">
-      <text>{{passErrorMessage}}</text>
+    <view wx:if="{{view.passErrorMessage}}" class="inline-error">
+      <text>{{view.passErrorMessage}}</text>
     </view>
 
     <button
-      wx:if="{{!authenticated}}"
+      wx:if="{{!view.authenticated}}"
       class="btn btn-amber btn-block"
       hover-class="btn-hover"
       open-type="getPhoneNumber"
-      disabled="{{authorizing}}"
+      disabled="{{view.authorizing}}"
       bindgetphonenumber="onGetPhoneNumberAndClaim"
     >
       <svg-icon name="award" color="#78350F" size="30" />
-      <text>{{authorizing ? '正在授权...' : '微信一键授权手机号 · 立即免费领卡预约'}}</text>
+      <text>{{view.authorizing ? '正在授权...' : '微信一键授权手机号 · 立即免费领卡预约'}}</text>
     </button>
 
     <button
       wx:else
       class="btn btn-amber btn-block"
       hover-class="btn-hover"
-      disabled="{{claimingPass}}"
+      disabled="{{view.claimingPass}}"
       bindtap="onClaimTrialPass"
     >
       <svg-icon name="award" color="#78350F" size="30" />
-      <text>{{claimingPass ? '正在生成电子核销码...' : '立即免费领卡预约到店试托'}}</text>
+      <text>{{view.claimingPass ? '正在生成电子核销码...' : '立即免费领卡预约到店试托'}}</text>
     </button>
   </view>
 
-  <view wx:if="{{viewPasses.length > 0 && !showClaimFormWhenHasPass && passNoticeMessage}}" class="inline-notice">
-    <text>{{passNoticeMessage}}</text>
+  <view wx:if="{{view.viewPasses.length > 0 && !view.showClaimFormWhenHasPass && view.passNoticeMessage}}" class="inline-notice">
+    <text>{{view.passNoticeMessage}}</text>
   </view>
 </view>

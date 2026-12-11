@@ -188,25 +188,9 @@
     </view>
   </view>
 
-  <!-- 单挂载点《试托体验卡》子模块：通过 flex order 平滑切换配额耗尽前后位置，不卸载不丢失表单输入 -->
+  <!-- 单挂载点《试托体验卡》子模块：1 属性 view + 1 事件 intent，通过 flex order 平滑切换配额耗尽前后位置 -->
   <view id="ge-trial-pass-card" class="{{quotaExhausted ? 'ge-order-3' : 'ge-order-4'}}">
-    <guest-trial-pass-card
-      authenticated="{{authenticated}}"
-      authorizing="{{authorizing}}"
-      referrer="{{referrer}}"
-      campuses="{{campuses}}"
-      defaultCampusId="{{defaultCampusId}}"
-      trialPasses="{{trialPasses}}"
-      highlighted="{{trialGuideHighlighted}}"
-      preferredGrade="{{selectedGrade}}"
-      referralInput="{{referralInput}}"
-      autoClaimNonce="{{autoClaimNonce}}"
-      externalErrorMessage="{{passExternalErrorMessage}}"
-      externalNoticeMessage="{{passExternalNoticeMessage}}"
-      bind:phoneauth="onTrialPassPhoneAuth"
-      bind:claimingchange="onTrialPassClaimingChange"
-      bind:claimed="onTrialPassClaimed"
-    />
+    <guest-trial-pass-card view="{{pass}}" bind:intent="onPassIntent" />
   </view>
 
   <!-- 底部轻量角色入口：校区老师/在读家长快捷切换 -->

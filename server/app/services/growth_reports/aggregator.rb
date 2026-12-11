@@ -99,13 +99,20 @@ module GrowthReports
         .to_a
     end
 
-    # Auto-pairs earliest baseline sample with the latest sample strictly on or before `period_end_on`.
-    def auto_pair_handwriting_samples(samples:, period_end_on:)
-      eligible = samples.select { |p| p.daily_report.report_date <= period_end_on }
+    # Auto-pairs earliest baseline sample with the latest sample strictly on or before `period_end_on`
+    # (or across all sent samples when `period_end_on` is omitted). Single sample always occupies `latest`.
+    def auto_pair_handwriting_samples(samples:, period_end_on: nil)
+      eligible = period_end_on ? samples.select { |p| p.daily_report.report_date <= period_end_on } : samples
       return [ nil, nil ] if eligible.empty?
       return [ nil, eligible.first ] if eligible.size == 1
 
       [ eligible.first, eligible.last ]
+    end
+
+    # Single authoritative seam for querying & pairing sent-only Handwriting Samples.
+    def pair_sent_handwriting_samples(student:, period_end_on: nil)
+      samples = sent_handwriting_samples(student: student)
+      auto_pair_handwriting_samples(samples: samples, period_end_on: period_end_on)
     end
 
     def build_ai_prompt(student:, period_type:, period_start_on:, period_end_on:, stats:)

@@ -4,7 +4,7 @@ import { ProgressPosterPayload } from "../types/acquisition";
 export const POSTER_WIDTH = 560;
 export const POSTER_HEIGHT = 840;
 
-interface CanvasImageLike {
+export interface CanvasImageLike {
   src: string;
   width: number;
   height: number;
@@ -12,7 +12,7 @@ interface CanvasImageLike {
   onerror: ((err?: unknown) => void) | null;
 }
 
-interface PosterCanvas2DContext {
+export interface PosterCanvas2DContext {
   fillStyle: string;
   strokeStyle: string;
   lineWidth: number;
@@ -43,14 +43,36 @@ interface PosterCanvas2DContext {
   ): void;
 }
 
-interface Canvas2DNode {
+export interface Canvas2DNode {
   width: number;
   height: number;
   createImage(): CanvasImageLike;
   getContext(type: "2d"): PosterCanvas2DContext;
 }
 
-function loadCanvasImage(canvas: Canvas2DNode, src: string): Promise<CanvasImageLike | null> {
+export interface PosterRenderOptions {
+  // Optional injectable DPR so headless Node tests run without a global `wx` runtime.
+  pixelRatio?: number;
+  // Optional image load timeout (ms) for deterministic fallback testing.
+  imageTimeoutMs?: number;
+}
+
+function resolvePixelRatio(injected?: number): number {
+  if (typeof injected === "number" && Number.isFinite(injected) && injected > 0) {
+    return Math.min(2, Math.max(1, Math.round(injected)));
+  }
+  if (typeof wx !== "undefined" && typeof wx.getWindowInfo === "function") {
+    const raw = wx.getWindowInfo().pixelRatio || 2;
+    return Math.min(2, Math.max(1, Math.round(raw)));
+  }
+  return 2;
+}
+
+function loadCanvasImage(
+  canvas: Canvas2DNode,
+  src: string,
+  timeoutMs = 4000
+): Promise<CanvasImageLike | null> {
   if (!src) {
     return Promise.resolve(null);
   }
@@ -62,7 +84,7 @@ function loadCanvasImage(canvas: Canvas2DNode, src: string): Promise<CanvasImage
         resolve(img);
       }
     };
-    const timer = setTimeout(() => finish(null), 4000);
+    const timer = setTimeout(() => finish(null), timeoutMs);
     try {
       const img = canvas.createImage();
       img.onload = () => {
@@ -184,9 +206,11 @@ function drawQrFallbackBadge(
 
 export async function drawPrivacyProgressPoster(
   canvas: Canvas2DNode,
-  poster: ProgressPosterPayload
+  poster: ProgressPosterPayload,
+  options: PosterRenderOptions = {}
 ): Promise<void> {
-  const dpr = Math.min(2, Math.max(1, Math.round(wx.getWindowInfo().pixelRatio || 2)));
+  const dpr = resolvePixelRatio(options.pixelRatio);
+  const imageTimeoutMs = options.imageTimeoutMs ?? 4000;
   canvas.width = POSTER_WIDTH * dpr;
   canvas.height = POSTER_HEIGHT * dpr;
 
@@ -267,8 +291,8 @@ export async function drawPrivacyProgressPoster(
     ctx.fillText("局部书写样本前后对比（田字格实拍裁剪）", 48, 464);
 
     const [earlyImg, latestImg] = await Promise.all([
-      loadCanvasImage(canvas, earlyUrl),
-      loadCanvasImage(canvas, latestUrl)
+      loadCanvasImage(canvas, earlyUrl, imageTimeoutMs),
+      loadCanvasImage(canvas, latestUrl, imageTimeoutMs)
     ]);
 
     const earlyDate = poster.handwriting_comparison?.early?.report_date || "入托初期";
@@ -338,7 +362,7 @@ export async function drawPrivacyProgressPoster(
 
   // Draw real WechatGateway QR code (with vector ring fallback for 1x1 dev placeholder PNG)
   const qrSrc = poster.qrcode.data_uri || poster.qrcode.media_asset?.signed_url || "";
-  const qrImg = await loadCanvasImage(canvas, qrSrc);
+  const qrImg = await loadCanvasImage(canvas, qrSrc, imageTimeoutMs);
   if (qrImg && qrImg.width > 4 && qrImg.height > 4) {
     ctx.drawImage(qrImg as unknown as string, 404, 680, 112, 112);
   } else {

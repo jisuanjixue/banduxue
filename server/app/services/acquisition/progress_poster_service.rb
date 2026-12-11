@@ -102,7 +102,7 @@ module Acquisition
             }
           end,
           handwriting_comparison: handwriting,
-          teacher_excerpt: sanitize_minor_text(raw_excerpt, student: student),
+          teacher_excerpt: Privacy::MinorTextScrubber.scrub(raw_excerpt, student: student),
           qrcode: qr_payload,
           share_card: Acquisition::Serializers.parent_referral_share_card(
             parent_user: parent_user,
@@ -165,23 +165,14 @@ module Acquisition
         latest_asset = growth_report&.latest_handwriting_media_asset
         latest_date = growth_report&.latest_handwriting_date
 
-        # Fallback: pick earliest & latest approved handwriting samples strictly from SENT DailyReports.
+        # Fallback: reuse GrowthReports::Aggregator's authoritative sent-only handwriting sample pairing
+        # (ordered by report_date ASC, position ASC, id ASC; single sample occupies `latest`).
         if early_asset.nil? && latest_asset.nil?
-          sent_samples = DailyReportPhoto
-            .joins(:daily_report)
-            .includes(:daily_report, media_asset: { file_attachment: :blob })
-            .where(is_handwriting_sample: true, daily_reports: { student_id: student.id, status: DailyReport::STATUS_SENT })
-            .order("daily_reports.report_date ASC, daily_report_photos.id ASC")
-            .to_a
-
-          if sent_samples.any?
-            early_photo = sent_samples.first
-            latest_photo = sent_samples.size > 1 ? sent_samples.last : nil
-            early_asset = early_photo.media_asset
-            early_date = early_photo.daily_report.report_date
-            latest_asset = latest_photo&.media_asset
-            latest_date = latest_photo&.daily_report&.report_date
-          end
+          early_photo, latest_photo = GrowthReports::Aggregator.pair_sent_handwriting_samples(student: student)
+          early_asset = early_photo&.media_asset
+          early_date = early_photo&.daily_report&.report_date
+          latest_asset = latest_photo&.media_asset
+          latest_date = latest_photo&.daily_report&.report_date
         end
 
         early_payload = serialize_handwriting_slot(asset: early_asset, report_date: early_date)
@@ -267,17 +258,21 @@ module Acquisition
       def generate_and_store_qrcode!(parent_user:, student:, scene:, referrer_display_name:)
         expected_filename = "referral_qr_#{scene}.png"
 
-        # Reuse cached private QR MediaAsset for the same deterministic (parent, student, scene)
-        # so repeated GETs and theme switches never bloat storage or hammer WechatGateway.
-        existing_asset = MediaAsset.includes(file_attachment: :blob)
+        # Reuse cached private QR MediaAsset via indexed SQL blob filename match
+        # so repeated GETs and theme switches never load historical assets into Ruby memory
+        # or hammer WechatGateway.
+        existing_asset = MediaAsset
+          .joins(file_attachment: :blob)
+          .includes(file_attachment: :blob)
           .where(
             owner_user_id: parent_user.id,
             student_id: student.id,
             campus_id: student.campus_id,
-            category: "referral_qrcode"
+            category: "referral_qrcode",
+            active_storage_blobs: { filename: expected_filename }
           )
           .order(id: :desc)
-          .find { |a| a.file.attached? && a.file.filename.to_s == expected_filename }
+          .first
 
         if existing_asset.present?
           asset = existing_asset
@@ -313,42 +308,6 @@ module Acquisition
           caption_title: "长按扫码 · 免费测一测孩子错题薄弱点",
           caption_subtitle: "赠好朋友线下《试托体验卡》（#{referrer_display_name}推荐）"
         }
-      end
-
-      # Defensively scrub student full legal name and day-school / class identifiers from free-text excerpts.
-      def sanitize_minor_text(raw_text, student:)
-        text = raw_text.to_s.strip
-        return "" if text.empty?
-
-        if student.full_name.present? && student.full_name != student.nickname
-          text = text.gsub(student.full_name, student.nickname)
-        end
-
-        school_class = student.school_class
-        if school_class.present?
-          g = school_class.grade.to_i
-          c = school_class.class_number.to_i
-          chinese_grade = g.between?(1, 6) ? %w[一 二 三 四 五 六][g - 1] : nil
-          patterns = [
-            school_class.respond_to?(:display_name) ? school_class.display_name : nil,
-            school_class.school_name.present? && chinese_grade ? "#{school_class.school_name}#{chinese_grade}年级#{c}班" : nil,
-            chinese_grade ? "#{chinese_grade}年级#{c}班" : nil,
-            chinese_grade ? "#{chinese_grade}(#{c})班" : nil,
-            chinese_grade ? "#{chinese_grade}（#{c}）班" : nil,
-            g.between?(1, 6) ? "#{g}年级#{c}班" : nil,
-            g.between?(1, 6) ? "#{g}(#{c})班" : nil,
-            g.between?(1, 6) ? "#{g}（#{c}）班" : nil,
-            g.between?(1, 6) ? "#{g}-#{c}班" : nil,
-            g.between?(1, 6) ? "#{g}.#{c}班" : nil,
-            school_class.school_name.presence
-          ].compact.uniq.sort_by { |s| -s.length }
-
-          patterns.each do |sensitive|
-            text = text.gsub(sensitive, "校内")
-          end
-        end
-
-        text.gsub(/校内+/, "校内").slice(0, 72)
       end
     end
   end

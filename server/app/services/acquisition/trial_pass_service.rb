@@ -371,8 +371,8 @@ module Acquisition
       end
 
       def notify_referrer_on_conversion!(pass)
-        Notifications::TemplateDelivery.deliver_to_users!(
-          users: [ pass.referrer_parent_user ],
+        Notifications::WechatNotifier.deliver!(
+          to: pass.referrer_parent_user,
           template_env_key: "WECHAT_TEMPLATE_REFERRAL_REWARD",
           default_template_id: "tpl_referral_reward",
           data: {
@@ -380,7 +380,7 @@ module Acquisition
             thing2: (pass.reward_note.presence || "老带新转化奖励已发放").slice(0, 32),
             time3: Acquisition::Serializers.format_datetime(pass.converted_at)
           },
-          page: Notifications::ParentNotifier.workspace_path(
+          page: Notifications::WechatNotifier.workspace_path(
             tab: "family",
             student_id: pass.referrer_student_id
           ),
@@ -456,7 +456,8 @@ module Acquisition
             "自然到访"
           end
 
-        Notifications::ManagerNotifier.deliver_template!(
+        Notifications::WechatNotifier.deliver!(
+          to: :managers,
           template_env_key: "WECHAT_TEMPLATE_TRIAL_PASS_BOOKING",
           default_template_id: "tpl_trial_pass_booking",
           data: {
@@ -466,7 +467,7 @@ module Acquisition
             phone_number4: pass.phone_number,
             thing5: "推荐人：#{referrer_text} · #{pass.campus&.name}".slice(0, 32)
           },
-          page: Notifications::ParentNotifier.workspace_path(tab: "leads"),
+          page: Notifications::WechatNotifier.workspace_path(tab: "leads"),
           context_label: "trial_pass_booking:#{pass.id}"
         )
       end

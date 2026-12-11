@@ -224,7 +224,7 @@ module Acquisition
         nickname: student.nickname,
         relation_label: binding_record.relation_label
       )
-      share_path = "/pages/workspace/index?referral_code=#{code}"
+      share_path = Notifications::WechatNotifier.workspace_path(referral_code: code, leading_slash: true)
 
       {
         referral_code: code,

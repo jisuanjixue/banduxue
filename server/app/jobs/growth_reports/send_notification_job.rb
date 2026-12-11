@@ -1,6 +1,6 @@
 module GrowthReports
   # Thin Solid Queue adapter delivering confirmed GrowthReport WeChat Service Account notifications
-  # to all bound parents via the shared Notifications::ParentNotifier deep module.
+  # to all bound parents via the shared Notifications::WechatNotifier deep module.
   class SendNotificationJob < ApplicationJob
     queue_as :default
 
@@ -11,8 +11,8 @@ module GrowthReports
       student = report.student
       stats = (report.stats_snapshot || {}).deep_symbolize_keys
 
-      Notifications::ParentNotifier.deliver_template!(
-        student: student,
+      Notifications::WechatNotifier.deliver!(
+        to: student,
         template_env_key: "WECHAT_GROWTH_REPORT_TEMPLATE_ID",
         default_template_id: "TMPL_GROWTH_REPORT_SENT",
         data: {
@@ -21,7 +21,7 @@ module GrowthReports
           thing3: { value: "攻克错题#{stats[:mastered_mistakes_count].to_i}道 积分+#{stats[:earned_habit_points].to_i}".slice(0, 20) },
           thing4: { value: report.ai_summary.to_s.slice(0, 20) }
         },
-        page: Notifications::ParentNotifier.workspace_path(
+        page: Notifications::WechatNotifier.workspace_path(
           tab: "growth",
           student_id: student.id
         ),

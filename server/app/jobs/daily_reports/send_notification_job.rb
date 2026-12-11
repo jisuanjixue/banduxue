@@ -23,13 +23,13 @@ module DailyReports
         remark: "点击查看今日高清作业照与完整学情总结"
       }
 
-      page = Notifications::ParentNotifier.workspace_path(
+      page = Notifications::WechatNotifier.workspace_path(
         tab: "daily",
         student_id: student.id,
         date: report.report_date
       )
-      Notifications::ParentNotifier.deliver_template!(
-        student: student,
+      Notifications::WechatNotifier.deliver!(
+        to: student,
         template_env_key: "WECHAT_TEMPLATE_DAILY_REPORT",
         default_template_id: DEFAULT_TEMPLATE_ID,
         data: data,

@@ -174,7 +174,7 @@ module Attendance
     def build_share_card(daily_state)
       student = daily_state.student
       record = daily_state.attendance_record
-      path = Notifications::ParentNotifier.workspace_path(
+      path = Notifications::WechatNotifier.workspace_path(
         tab: "daily",
         student_id: student.id,
         date: daily_state.date,

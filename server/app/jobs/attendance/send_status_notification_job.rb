@@ -39,13 +39,13 @@ module Attendance
       payload = build_template_payload(record: record, event_type: event_type.to_s)
       return if payload.nil?
 
-      page = Notifications::ParentNotifier.workspace_path(
+      page = Notifications::WechatNotifier.workspace_path(
         tab: "daily",
         student_id: student.id,
         date: record.attendance_date
       )
-      Notifications::ParentNotifier.deliver_template!(
-        student: student,
+      Notifications::WechatNotifier.deliver!(
+        to: student,
         template_env_key: "WECHAT_TEMPLATE_ATTENDANCE",
         default_template_id: DEFAULT_TEMPLATE_ID,
         data: payload,

@@ -20,7 +20,7 @@ module Acquisition
       THEME_BADGE => "习惯荣誉勋章卡"
     }.freeze
 
-    QRCODE_PAGE_PATH = "pages/workspace/index"
+    QRCODE_PAGE_PATH = Notifications::WechatNotifier::WORKSPACE_PAGE_PATH
     QRCODE_WIDTH_PX = 280
 
     class << self
@@ -79,7 +79,7 @@ module Acquisition
           mastered_mistakes_total: mastered_mistakes_total
         )
 
-        share_path = "/#{QRCODE_PAGE_PATH}?scene=#{scene}"
+        share_path = Notifications::WechatNotifier.workspace_path(scene: scene, leading_slash: true)
 
         {
           privacy_protected: true,

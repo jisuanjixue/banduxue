@@ -1,0 +1,171 @@
+.gtp-card {
+  background-color: var(--amber-soft);
+  border-color: var(--amber-warm);
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.gtp-card-active {
+  border-width: 4rpx;
+}
+
+.gtp-voucher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.gtp-voucher-card {
+  padding: 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  border: 2rpx solid var(--amber-warm);
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  box-sizing: border-box;
+}
+
+.gtp-voucher-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.gtp-voucher-code-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.gtp-voucher-code-label {
+  font-size: 22rpx;
+  color: var(--amber-ink);
+}
+
+.gtp-voucher-code {
+  font-size: 40rpx;
+  font-weight: 800;
+  letter-spacing: 4rpx;
+  color: var(--amber-warm);
+}
+
+.gtp-barcode-wrap {
+  padding: 12rpx 16rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-subtle);
+  background-color: var(--surface);
+  box-sizing: border-box;
+}
+
+.gtp-voucher-barcode {
+  width: 100%;
+  height: 92rpx;
+  display: block;
+}
+
+.gtp-voucher-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  padding: 14rpx 16rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--paper-bg);
+  box-sizing: border-box;
+}
+
+.gtp-voucher-line {
+  font-size: 24rpx;
+  color: var(--ink-strong);
+  line-height: 1.5;
+}
+
+.gtp-voucher-ref {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--forest-primary);
+  line-height: 1.5;
+}
+
+.gtp-copy-btn {
+  min-height: 88rpx;
+}
+
+.gtp-claim-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.gtp-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.gtp-input {
+  width: 100%;
+  min-height: 88rpx;
+  padding: 0 20rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  font-size: 27rpx;
+  color: var(--ink-strong);
+  box-sizing: border-box;
+}
+
+.gtp-grade-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10rpx;
+}
+
+.gtp-grade-pill {
+  min-height: 88rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--ink-strong);
+  font-size: 26rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.gtp-grade-pill-amber-active {
+  background-color: var(--amber-warm);
+  border-color: var(--amber-warm);
+  color: var(--surface);
+}
+
+.gtp-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12rpx;
+}
+
+.gtp-picker-box {
+  min-height: 88rpx;
+  padding: 0 18rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+  box-sizing: border-box;
+}
+
+.gtp-picker-text {
+  font-size: 25rpx;
+  color: var(--ink-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

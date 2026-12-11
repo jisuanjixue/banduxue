@@ -8,35 +8,14 @@ import {
   OpenCampusOption,
   ReferralAttributionInput
 } from "../../types/acquisition";
-import { buildCode39SvgDataUri } from "../../utils/barcode";
 import { previewSinglePhoto } from "../../utils/mistakes";
 import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 const GRADE_OPTIONS = [1, 2, 3, 4, 5, 6];
 
-interface GuestTrialPassViewItem extends GuestTrialPassItem {
-  barcode_uri: string;
-}
-
-function decorateTrialPasses(passes: GuestTrialPassItem[]): GuestTrialPassViewItem[] {
-  return passes.map((p) => ({
-    ...p,
-    barcode_uri: buildCode39SvgDataUri(p.code)
-  }));
-}
-
 interface PhoneNumberEventDetail {
   code?: string;
   errMsg?: string;
-}
-
-function formatLocalIsoDate(offsetDays = 0): string {
-  const date = new Date();
-  date.setDate(date.getDate() + offsetDays);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 Component({
@@ -59,6 +38,7 @@ Component({
     loading: false,
     busy: false,
     authorizing: false,
+    claimingPass: false,
     authenticated: false,
     phoneMasked: "",
     quotaLimit: 2,
@@ -66,26 +46,17 @@ Component({
     remainingQuota: 2,
     quotaExhausted: false,
     referrer: null as GuestReferrerBanner | null,
+    referralInput: null as ReferralAttributionInput | null,
     diagnoses: [] as GuestDiagnosisItem[],
     gradeOptions: GRADE_OPTIONS,
     selectedGrade: 3,
-    // TrialPass claim & electronic voucher state
     campuses: [] as OpenCampusOption[],
-    campusNames: [] as string[],
-    selectedCampusIndex: 0,
-    selectedCampusId: 0,
-    trialPasses: [] as GuestTrialPassViewItem[],
-    showClaimFormWhenHasPass: false,
-    passChildNickname: "",
-    passSchoolName: "",
-    passGrade: 3,
-    plannedVisitDate: "",
-    minVisitDate: "",
-    maxVisitDate: "",
-    claimingPass: false,
-    passErrorMessage: "",
-    passNoticeMessage: "",
+    defaultCampusId: 0,
+    trialPasses: [] as GuestTrialPassItem[],
     trialGuideHighlighted: false,
+    autoClaimNonce: 0,
+    passExternalErrorMessage: "",
+    passExternalNoticeMessage: "",
     enableDevMockLogin: ENV_CONFIG.enableDevMockLogin,
     noticeMessage: "",
     errorMessage: ""
@@ -93,16 +64,10 @@ Component({
 
   lifetimes: {
     attached() {
-      this.setData({
-        plannedVisitDate: formatLocalIsoDate(1),
-        minVisitDate: formatLocalIsoDate(0),
-        maxVisitDate: formatLocalIsoDate(60)
-      });
       this.loadLanding();
     },
     detached() {
       getComponentAsyncController(this, "_landingController").dispose();
-      getComponentAsyncController(this, "_trialPassController").dispose();
       getComponentAsyncController(this).dispose();
     }
   },
@@ -143,24 +108,16 @@ Component({
       const referral = this.buildReferralInput();
       await getComponentAsyncController(this, "_landingController").run({
         getContextKey: () => this.contextKey(),
-        onStart: () => this.setData({ loading: true, errorMessage: "" }),
+        onStart: () => this.setData({ loading: true, errorMessage: "", referralInput: referral }),
         task: () => ApiClient.fetchGuestLanding(referral || undefined),
         onSuccess: (payload) => {
           // If the server rejected a pending referral as invalid/archived, clear it so a later
           // valid referral link can still be captured cleanly.
+          let nextReferral = referral;
           if (!payload.authenticated && referral && !payload.referrer) {
             SessionService.clearPendingReferral();
+            nextReferral = null;
           }
-          const campuses = payload.campuses || [];
-          const campusNames = campuses.map((c) => c.name);
-          const preferredId =
-            this.data.selectedCampusId && campuses.some((c) => c.id === this.data.selectedCampusId)
-              ? this.data.selectedCampusId
-              : payload.default_campus_id || (campuses[0] ? campuses[0].id : 0);
-          const campusIdx = Math.max(
-            0,
-            campuses.findIndex((c) => c.id === preferredId)
-          );
 
           this.setData({
             authenticated: payload.authenticated,
@@ -170,12 +127,11 @@ Component({
             remainingQuota: payload.remaining_quota,
             quotaExhausted: payload.quota_exhausted,
             referrer: payload.referrer,
+            referralInput: nextReferral,
             diagnoses: payload.diagnoses || [],
-            campuses,
-            campusNames,
-            selectedCampusIndex: campusIdx,
-            selectedCampusId: campuses[campusIdx] ? campuses[campusIdx].id : 0,
-            trialPasses: decorateTrialPasses(payload.trial_passes || [])
+            campuses: payload.campuses || [],
+            defaultCampusId: payload.default_campus_id || 0,
+            trialPasses: payload.trial_passes || []
           });
           const pending = (payload.diagnoses || []).find(
             (d) => d.status === "queued" || d.status === "processing"
@@ -238,130 +194,40 @@ Component({
     onPickGrade(event: WechatMiniprogram.BaseEvent) {
       const grade = Number(event.currentTarget.dataset.grade || 3);
       if (grade >= 1 && grade <= 6) {
-        this.setData({ selectedGrade: grade, passGrade: grade });
+        this.setData({ selectedGrade: grade });
       }
     },
 
-    onPickPassGrade(event: WechatMiniprogram.BaseEvent) {
-      const grade = Number(event.currentTarget.dataset.grade || 3);
-      if (grade >= 1 && grade <= 6) {
-        this.setData({ passGrade: grade, passErrorMessage: "" });
+    onTrialPassClaimingChange(event: WechatMiniprogram.CustomEvent<{ claiming: boolean }>) {
+      this.setData({ claimingPass: Boolean(event.detail?.claiming) });
+    },
+
+    onTrialPassClaimed(
+      event: WechatMiniprogram.CustomEvent<{
+        trialPass: GuestTrialPassItem;
+        referrer: GuestReferrerBanner | null;
+      }>
+    ) {
+      const trialPass = event.detail?.trialPass;
+      if (!trialPass) {
+        return;
       }
-    },
-
-    onPassNicknameInput(event: WechatMiniprogram.Input) {
-      this.setData({ passChildNickname: event.detail.value || "", passErrorMessage: "" });
-    },
-
-    onPassSchoolInput(event: WechatMiniprogram.Input) {
-      this.setData({ passSchoolName: event.detail.value || "", passErrorMessage: "" });
-    },
-
-    onPassCampusChange(event: WechatMiniprogram.PickerChange) {
-      const idx = Number(event.detail.value || 0);
-      const campus = this.data.campuses[idx];
-      if (campus) {
-        this.setData({
-          selectedCampusIndex: idx,
-          selectedCampusId: campus.id,
-          passErrorMessage: ""
-        });
-      }
-    },
-
-    onPassDateChange(event: WechatMiniprogram.PickerChange) {
+      const nextPasses = [
+        trialPass,
+        ...this.data.trialPasses.filter((p) => p.id !== trialPass.id)
+      ];
       this.setData({
-        plannedVisitDate: String(event.detail.value || this.data.plannedVisitDate),
-        passErrorMessage: ""
+        trialPasses: nextPasses,
+        referrer: event.detail?.referrer || this.data.referrer
       });
     },
 
-    onToggleExtraClaimForm() {
-      this.setData({
-        showClaimFormWhenHasPass: !this.data.showClaimFormWhenHasPass,
-        passErrorMessage: "",
-        passNoticeMessage: ""
-      });
-    },
-
-    onCopyPassCode(event: WechatMiniprogram.BaseEvent) {
-      const code = String(event.currentTarget.dataset.code || "");
-      if (!code) {
+    async onTrialPassPhoneAuth(event: WechatMiniprogram.CustomEvent<{ phoneCode?: string }>) {
+      const phoneCode = event.detail?.phoneCode;
+      if (!phoneCode) {
         return;
       }
-      wx.setClipboardData({
-        data: code,
-        success: () => {
-          wx.showToast({ title: `核销码 ${code} 已复制`, icon: "none" });
-        }
-      });
-    },
-
-    async onClaimTrialPass() {
-      if (!this.data.authenticated) {
-        this.setData({ passErrorMessage: "请先一键授权微信手机号，再领取电子《试托体验卡》" });
-        return;
-      }
-      if (this.data.claimingPass) {
-        return;
-      }
-
-      const childNickname = this.data.passChildNickname.trim();
-      const schoolName = this.data.passSchoolName.trim();
-      const campusId = this.data.selectedCampusId;
-      const visitDate = this.data.plannedVisitDate.trim();
-
-      if (!childNickname) {
-        this.setData({ passErrorMessage: "请填写孩子小名或昵称" });
-        return;
-      }
-      if (!schoolName) {
-        this.setData({ passErrorMessage: "请填写孩子就读小学名称" });
-        return;
-      }
-      if (!campusId) {
-        this.setData({ passErrorMessage: "暂无可预约校区，请联系校区老师" });
-        return;
-      }
-
-      const referral = this.buildReferralInput();
-      await getComponentAsyncController(this, "_trialPassController").run({
-        getContextKey: () => this.contextKey(),
-        onStart: () =>
-          this.setData({ claimingPass: true, passErrorMessage: "", passNoticeMessage: "" }),
-        task: () =>
-          ApiClient.claimGuestTrialPass({
-            child_nickname: childNickname,
-            school_name: schoolName,
-            grade: this.data.passGrade,
-            campus_id: campusId,
-            planned_visit_date: visitDate,
-            referral_code: referral?.referral_code,
-            scene: referral?.scene,
-            referrer_parent_id: referral?.referrer_parent_id,
-            referrer_student_id: referral?.referrer_student_id
-          }),
-        onSuccess: ({ lead, trial_pass }) => {
-          const nextPasses = decorateTrialPasses([
-            trial_pass,
-            ...this.data.trialPasses.filter((p) => p.id !== trial_pass.id)
-          ]);
-          this.setData({
-            trialPasses: nextPasses,
-            referrer: lead.referrer || this.data.referrer,
-            showClaimFormWhenHasPass: false,
-            passChildNickname: "",
-            passNoticeMessage: `电子《试托体验卡》领取成功！核销码 ${trial_pass.code}，已实时同步校区店长。`
-          });
-          wx.showToast({ title: "《试托体验卡》领取成功", icon: "none" });
-        },
-        onError: (error) => {
-          this.setData({
-            passErrorMessage: formatApiError(error, "领取《试托体验卡》失败，请检查填写信息后重试")
-          });
-        },
-        onFinally: () => this.setData({ claimingPass: false })
-      });
+      await this.authorizeGuestPhone(phoneCode, { fromTrialPassCard: true });
     },
 
     async onGetPhoneNumber(event: WechatMiniprogram.CustomEvent<PhoneNumberEventDetail>) {
@@ -371,15 +237,6 @@ Component({
         return;
       }
       await this.authorizeGuestPhone(phoneCode, { fromTrialPassCard: false });
-    },
-
-    async onGetPhoneNumberAndClaim(event: WechatMiniprogram.CustomEvent<PhoneNumberEventDetail>) {
-      const phoneCode = event.detail?.code;
-      if (!phoneCode) {
-        this.setData({ passErrorMessage: "您取消了手机号授权，授权后即可立即领取电子《试托体验卡》" });
-        return;
-      }
-      await this.authorizeGuestPhone(phoneCode, { fromTrialPassCard: true });
     },
 
     async onDevMockGuestAuth(event: WechatMiniprogram.TouchEvent) {
@@ -401,8 +258,9 @@ Component({
             authorizing: true,
             errorMessage: "",
             noticeMessage: "",
-            passErrorMessage: "",
-            passNoticeMessage: ""
+            passExternalErrorMessage: "",
+            passExternalNoticeMessage: "",
+            referralInput: referral
           }),
         task: () => SessionService.loginWithPhoneCode(phoneCode, referral),
         onSuccess: (session) => {
@@ -416,7 +274,7 @@ Component({
             this.setData({
               authenticated: true,
               phoneMasked: session.user.masked_phone,
-              passNoticeMessage: "手机号授权成功！"
+              passExternalNoticeMessage: "手机号授权成功！"
             });
           } else {
             this.setData({
@@ -429,7 +287,7 @@ Component({
         onError: (error) => {
           const msg = formatApiError(error, "手机号授权失败，请稍后重试");
           if (options.fromTrialPassCard) {
-            this.setData({ passErrorMessage: msg });
+            this.setData({ passExternalErrorMessage: msg });
           } else {
             this.setData({ errorMessage: msg });
           }
@@ -437,22 +295,11 @@ Component({
         onFinally: () => this.setData({ authorizing: false })
       });
 
-      // If initiated from the TrialPass CTA and the visitor already filled the form, auto-claim immediately.
+      // Trigger single-direction auto-claim on guest-trial-pass-card if initiated from its CTA.
       if (authenticatedAsGuest && options.fromTrialPassCard) {
-        const hasFilledForm =
-          this.data.passChildNickname.trim().length > 0 &&
-          this.data.passSchoolName.trim().length > 0 &&
-          this.data.selectedCampusId > 0;
-        if (hasFilledForm) {
-          await this.onClaimTrialPass();
-        } else {
-          this.setData({
-            passNoticeMessage: "手机号授权成功！请补充孩子小名与就读小学后点击下方按钮立即领卡。"
-          });
-        }
+        this.setData({ autoClaimNonce: this.data.autoClaimNonce + 1 });
       }
 
-      // Notify parent workspace AFTER authorizing & optional auto-claim settle.
       if (shouldRefreshWorkspace) {
         this.triggerEvent("sessionchanged");
       }

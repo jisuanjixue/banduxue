@@ -2,6 +2,7 @@
   "component": true,
   "styleIsolation": "apply-shared",
   "usingComponents": {
+    "guest-trial-pass-card": "../guest-trial-pass-card/index",
     "svg-icon": "../svg-icon/index"
   }
 }

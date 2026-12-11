@@ -1,185 +1,4 @@
-<!-- Variant A 未报名访客体验页（无底部 Tab：松石墨绿推荐背书卡 + 限 2 次免费 AI 访客诊断 + 琥珀色《试托体验卡》领取/电子凭证卡） -->
-<template name="trialPassSection">
-  <view
-    id="ge-trial-pass-card"
-    class="card ge-trial-card {{trialGuideHighlighted ? 'ge-trial-card-active' : ''}}"
-  >
-    <view class="card-header">
-      <view>
-        <text class="card-title">在线领取线下《试托体验卡》</text>
-        <text class="card-sub">
-          {{referrer ? '已锁定 ' + referrer.referrer_display_name + ' 推荐权益 · 预约到店免费体验晚托陪伴' : '填写孩子基础信息，免费领取电子核销码预约到店体验'}}
-        </text>
-      </view>
-      <text class="tag tag-amber num">{{trialPasses.length > 0 ? '已领 ' + trialPasses.length + ' 张' : '免费预约'}}</text>
-    </view>
-
-    <!-- 已领取的琥珀色电子凭证卡列表 -->
-    <view wx:if="{{trialPasses.length > 0}}" class="ge-voucher-list">
-      <view wx:for="{{trialPasses}}" wx:key="id" class="ge-voucher-card">
-        <view class="ge-voucher-top">
-          <view class="ge-voucher-code-block">
-            <text class="ge-voucher-code-label">电子核销码（到店出示给店长扫码或输码核销）</text>
-            <text class="ge-voucher-code num">{{item.code}}</text>
-          </view>
-          <text class="tag {{item.status === 'converted' ? 'tag-green' : (item.status === 'redeemed' ? 'tag-green' : 'tag-amber')}}">
-            {{item.status_label}}
-          </text>
-        </view>
-
-        <view wx:if="{{item.barcode_uri}}" class="ge-barcode-wrap">
-          <image
-            class="ge-voucher-barcode"
-            src="{{item.barcode_uri}}"
-            mode="scaleToFill"
-          />
-        </view>
-
-        <view class="ge-voucher-meta">
-          <text class="ge-voucher-line">
-            孩子信息：{{item.child_nickname}} · {{item.school_name}}（{{item.grade_label}}）
-          </text>
-          <text class="ge-voucher-line num">
-            意向校区：{{item.campus_name || '伴读学晚托校区'}} · 预约到店：{{item.planned_visit_date}}
-          </text>
-          <text wx:if="{{item.referrer}}" class="ge-voucher-ref">
-            推荐归因：{{item.referrer.referrer_display_name}}（到店报名后将自动记录老家长奖励）
-          </text>
-        </view>
-
-        <button
-          class="btn btn-secondary btn-block ge-copy-btn"
-          hover-class="btn-hover"
-          data-code="{{item.code}}"
-          bindtap="onCopyPassCode"
-        >
-          <svg-icon name="check" color="#146C54" size="28" />
-          <text class="num">复制核销码 {{item.code}}</text>
-        </button>
-      </view>
-
-      <button
-        class="btn btn-secondary btn-block"
-        hover-class="btn-hover"
-        bindtap="onToggleExtraClaimForm"
-      >
-        <svg-icon name="plus" color="#16231D" size="28" />
-        <text>{{showClaimFormWhenHasPass ? '收起领卡表单' : '为家里另一位孩子再领一张《试托体验卡》'}}</text>
-      </button>
-    </view>
-
-    <!-- 极简领卡表单：未领卡时默认展开，已领卡时可按需展开 -->
-    <view wx:if="{{trialPasses.length === 0 || showClaimFormWhenHasPass}}" class="ge-claim-form">
-      <view class="ge-form-field">
-        <text class="field-label">孩子小名 / 昵称</text>
-        <input
-          class="ge-input"
-          type="text"
-          maxlength="20"
-          placeholder="例如：糖糖、豆豆"
-          value="{{passChildNickname}}"
-          bindinput="onPassNicknameInput"
-        />
-      </view>
-
-      <view class="ge-form-field">
-        <text class="field-label">就读小学名称</text>
-        <input
-          class="ge-input"
-          type="text"
-          maxlength="40"
-          placeholder="例如：实验小学"
-          value="{{passSchoolName}}"
-          bindinput="onPassSchoolInput"
-        />
-      </view>
-
-      <view class="ge-form-field">
-        <text class="field-label">当前年级（1–6 年级）</text>
-        <view class="ge-grade-row">
-          <view
-            wx:for="{{gradeOptions}}"
-            wx:key="*this"
-            class="ge-grade-pill num {{passGrade === item ? 'ge-grade-pill-amber-active' : ''}}"
-            hover-class="btn-hover"
-            data-grade="{{item}}"
-            bindtap="onPickPassGrade"
-          >
-            <text>{{item}}年级</text>
-          </view>
-        </view>
-      </view>
-
-      <view class="ge-picker-grid">
-        <view class="ge-form-field">
-          <text class="field-label">意向体验校区</text>
-          <picker
-            mode="selector"
-            range="{{campusNames}}"
-            value="{{selectedCampusIndex}}"
-            bindchange="onPassCampusChange"
-          >
-            <view class="ge-picker-box">
-              <text class="ge-picker-text">{{campusNames[selectedCampusIndex] || '暂无开放校区'}}</text>
-              <svg-icon name="chevronRight" color="#43574E" size="26" />
-            </view>
-          </picker>
-        </view>
-
-        <view class="ge-form-field">
-          <text class="field-label">意向到店日期</text>
-          <picker
-            mode="date"
-            value="{{plannedVisitDate}}"
-            start="{{minVisitDate}}"
-            end="{{maxVisitDate}}"
-            bindchange="onPassDateChange"
-          >
-            <view class="ge-picker-box">
-              <text class="ge-picker-text num">{{plannedVisitDate}}</text>
-              <svg-icon name="chevronRight" color="#43574E" size="26" />
-            </view>
-          </picker>
-        </view>
-      </view>
-
-      <view wx:if="{{passNoticeMessage}}" class="inline-notice">
-        <text>{{passNoticeMessage}}</text>
-      </view>
-      <view wx:if="{{passErrorMessage}}" class="inline-error">
-        <text>{{passErrorMessage}}</text>
-      </view>
-
-      <button
-        wx:if="{{!authenticated}}"
-        class="btn btn-amber btn-block"
-        hover-class="btn-hover"
-        open-type="getPhoneNumber"
-        disabled="{{authorizing}}"
-        bindgetphonenumber="onGetPhoneNumberAndClaim"
-      >
-        <svg-icon name="award" color="#78350F" size="30" />
-        <text>{{authorizing ? '正在授权...' : '微信一键授权手机号 · 立即免费领卡预约'}}</text>
-      </button>
-
-      <button
-        wx:else
-        class="btn btn-amber btn-block"
-        hover-class="btn-hover"
-        disabled="{{claimingPass}}"
-        bindtap="onClaimTrialPass"
-      >
-        <svg-icon name="award" color="#78350F" size="30" />
-        <text>{{claimingPass ? '正在生成电子核销码...' : '立即免费领卡预约到店试托'}}</text>
-      </button>
-    </view>
-
-    <view wx:if="{{trialPasses.length > 0 && !showClaimFormWhenHasPass && passNoticeMessage}}" class="inline-notice">
-      <text>{{passNoticeMessage}}</text>
-    </view>
-  </view>
-</template>
-
+<!-- Variant A 未报名访客体验页（无底部 Tab：松石墨绿推荐背书卡 + 限 2 次免费 AI 访客诊断 + 琥珀色《试托体验卡》子模块） -->
 <view class="ge-shell">
   <!-- 顶部松石墨绿软底背书卡 -->
   <view class="card ge-referrer-card">
@@ -298,11 +117,25 @@
   </view>
 
   <!-- 配额归零时紧贴主卡下方直接衔接电子《试托体验卡》领卡/凭证区 -->
-  <template
-    wx:if="{{quotaExhausted}}"
-    is="trialPassSection"
-    data="{{referrer, trialGuideHighlighted, trialPasses, showClaimFormWhenHasPass, passChildNickname, passSchoolName, passGrade, gradeOptions, campusNames, selectedCampusIndex, plannedVisitDate, minVisitDate, maxVisitDate, authenticated, authorizing, claimingPass, passNoticeMessage, passErrorMessage}}"
-  />
+  <view wx:if="{{quotaExhausted}}" id="ge-trial-pass-card">
+    <guest-trial-pass-card
+      authenticated="{{authenticated}}"
+      authorizing="{{authorizing}}"
+      referrer="{{referrer}}"
+      campuses="{{campuses}}"
+      defaultCampusId="{{defaultCampusId}}"
+      trialPasses="{{trialPasses}}"
+      highlighted="{{trialGuideHighlighted}}"
+      preferredGrade="{{selectedGrade}}"
+      referralInput="{{referralInput}}"
+      autoClaimNonce="{{autoClaimNonce}}"
+      externalErrorMessage="{{passExternalErrorMessage}}"
+      externalNoticeMessage="{{passExternalNoticeMessage}}"
+      bind:phoneauth="onTrialPassPhoneAuth"
+      bind:claimingchange="onTrialPassClaimingChange"
+      bind:claimed="onTrialPassClaimed"
+    />
+  </view>
 
   <!-- AI 诊断结果卡片流 -->
   <view wx:for="{{diagnoses}}" wx:key="id" class="card ge-result-card">
@@ -372,11 +205,25 @@
   </view>
 
   <!-- 配额未耗尽时位于诊断结果下方衔接电子《试托体验卡》领卡/凭证区 -->
-  <template
-    wx:if="{{!quotaExhausted}}"
-    is="trialPassSection"
-    data="{{referrer, trialGuideHighlighted, trialPasses, showClaimFormWhenHasPass, passChildNickname, passSchoolName, passGrade, gradeOptions, campusNames, selectedCampusIndex, plannedVisitDate, minVisitDate, maxVisitDate, authenticated, authorizing, claimingPass, passNoticeMessage, passErrorMessage}}"
-  />
+  <view wx:if="{{!quotaExhausted}}" id="ge-trial-pass-card">
+    <guest-trial-pass-card
+      authenticated="{{authenticated}}"
+      authorizing="{{authorizing}}"
+      referrer="{{referrer}}"
+      campuses="{{campuses}}"
+      defaultCampusId="{{defaultCampusId}}"
+      trialPasses="{{trialPasses}}"
+      highlighted="{{trialGuideHighlighted}}"
+      preferredGrade="{{selectedGrade}}"
+      referralInput="{{referralInput}}"
+      autoClaimNonce="{{autoClaimNonce}}"
+      externalErrorMessage="{{passExternalErrorMessage}}"
+      externalNoticeMessage="{{passExternalNoticeMessage}}"
+      bind:phoneauth="onTrialPassPhoneAuth"
+      bind:claimingchange="onTrialPassClaimingChange"
+      bind:claimed="onTrialPassClaimed"
+    />
+  </view>
 
   <!-- 底部轻量角色入口：校区老师/在读家长快捷切换 -->
   <view class="ge-footer-links">

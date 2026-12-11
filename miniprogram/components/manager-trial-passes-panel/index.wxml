@@ -1,0 +1,289 @@
+<!-- 店长端《试托体验卡》核销与老带新报名转化台账子模块 -->
+<view class="mtp-shell">
+  <view class="card mtp-header-card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">《试托体验卡》核销与转化台账</text>
+        <text class="card-sub">
+          扫码或输入核销码一键确认到店，正式报名后一键顺延推荐老家长托管天数或发放习惯积分
+        </text>
+      </view>
+      <button
+        class="btn btn-secondary mtp-refresh-btn"
+        hover-class="btn-hover"
+        disabled="{{passesLoading || leadsLoading}}"
+        bindtap="onRefreshAll"
+      >
+        <svg-icon name="refresh" color="#146C54" size="28" />
+        <text>刷新</text>
+      </button>
+    </view>
+
+    <!-- 快捷按码/扫码核销栏 -->
+    <view class="mtp-verify-block">
+      <text class="field-label">快捷按码 / 扫码到店核销</text>
+      <view class="mtp-verify-row">
+        <input
+          class="mtp-verify-input num"
+          type="text"
+          maxlength="20"
+          placeholder="输入电子核销码（如 TP8K3M9Q）"
+          value="{{verifyCodeInput}}"
+          bindinput="onVerifyCodeInput"
+        />
+        <button
+          class="btn btn-primary mtp-verify-btn"
+          hover-class="btn-hover"
+          disabled="{{passActionBusy}}"
+          bindtap="onRedeemByCodeTap"
+        >
+          <text>按码核销</text>
+        </button>
+        <button
+          class="btn btn-secondary mtp-scan-btn"
+          hover-class="btn-hover"
+          disabled="{{passActionBusy}}"
+          bindtap="onScanVerifyCode"
+        >
+          <svg-icon name="camera" color="#146C54" size="28" />
+          <text>扫码</text>
+        </button>
+      </view>
+    </view>
+
+    <!-- 4 宫格试托转化 KPI -->
+    <view class="kpi-grid-4">
+      <view class="kpi-cell">
+        <text class="kpi-val num">{{passSummary.total_count}}</text>
+        <text class="kpi-lbl">累计领卡</text>
+      </view>
+      <view class="kpi-cell">
+        <text class="kpi-val kpi-val-amber num">{{passSummary.issued_count}}</text>
+        <text class="kpi-lbl">待到店</text>
+      </view>
+      <view class="kpi-cell">
+        <text class="kpi-val kpi-val-green num">{{passSummary.redeemed_count}}</text>
+        <text class="kpi-lbl">已到店核销</text>
+      </view>
+      <view class="kpi-cell">
+        <text class="kpi-val kpi-val-green num">{{passSummary.converted_count}}</text>
+        <text class="kpi-lbl">已报名转化</text>
+      </view>
+    </view>
+
+    <!-- 状态筛选胶囊 -->
+    <view class="pill-row">
+      <view
+        wx:for="{{passStatusOptions}}"
+        wx:key="key"
+        class="pill-btn {{passStatusFilter === item.key ? 'pill-btn-active' : ''}}"
+        hover-class="btn-hover"
+        data-key="{{item.key}}"
+        bindtap="onSelectPassStatus"
+      >
+        <text>{{item.label}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{passNoticeMessage}}" class="inline-notice">
+      <text>{{passNoticeMessage}}</text>
+    </view>
+    <view wx:if="{{passErrorMessage}}" class="inline-error">
+      <text>{{passErrorMessage}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{passesLoading && trialPasses.length === 0}}" class="card">
+    <text class="card-sub">正在加载《试托体验卡》预约与核销记录...</text>
+  </view>
+
+  <view wx:elif="{{trialPasses.length === 0}}" class="card">
+    <text class="card-title">当前状态下暂无《试托体验卡》</text>
+    <text class="card-sub">
+      潜客家长在访客体验页提交孩子小名与预约日期领取后，电子核销码与推荐人信息将实时呈现于此。
+    </text>
+  </view>
+
+  <!-- 《试托体验卡》卡片流 -->
+  <view wx:else class="mtp-list">
+    <view wx:for="{{trialPasses}}" wx:key="id" class="card mtp-pass-card">
+      <view class="card-header">
+        <view class="mtp-pass-main">
+          <view class="mtp-pass-title-row">
+            <text class="card-title">
+              {{item.child_nickname}}（{{item.school_name}} · {{item.grade_label}}）
+            </text>
+          </view>
+          <text class="mtp-pass-code num">核销码：{{item.code}}</text>
+        </view>
+        <text class="tag {{item.status === 'converted' ? 'tag-green' : (item.status === 'redeemed' ? 'tag-green' : 'tag-amber')}}">
+          {{item.status_label}}
+        </text>
+      </view>
+
+      <view class="mtp-pass-meta">
+        <text class="mtp-pass-meta-line num">
+          潜客手机：{{item.phone_number}} · 预约到店：{{item.planned_visit_date}}
+        </text>
+        <text class="mtp-pass-meta-line">
+          意向校区：{{item.campus_name || '本校区'}} · 推荐人：{{item.referrer ? item.referrer.display_label : '自然到访'}}
+        </text>
+      </view>
+
+      <view wx:if="{{item.referrer}}" class="mtp-ref-bar">
+        <svg-icon name="users" color="#146C54" size="26" />
+        <text class="mtp-ref-text">
+          老带新归因：{{item.referrer.display_label}}{{item.referrer.campus_name ? ' · ' + item.referrer.campus_name : ''}}
+        </text>
+      </view>
+
+      <view wx:if="{{item.status === 'converted' && item.reward_note}}" class="mtp-reward-box">
+        <svg-icon name="award" color="#146C54" size="26" />
+        <text class="mtp-reward-text num">奖励台账：{{item.reward_note}}</text>
+      </view>
+
+      <view class="mtp-actions">
+        <button
+          wx:if="{{item.status === 'issued'}}"
+          class="btn btn-primary mtp-primary-btn"
+          hover-class="btn-hover"
+          disabled="{{passActionBusy}}"
+          data-id="{{item.id}}"
+          data-child="{{item.child_nickname}}"
+          data-code="{{item.code}}"
+          bindtap="onRedeemPassTap"
+        >
+          <svg-icon name="check" color="#FFFFFF" size="28" />
+          <text>确认到店核销</text>
+        </button>
+
+        <button
+          wx:elif="{{item.status === 'redeemed'}}"
+          class="btn btn-amber mtp-primary-btn"
+          hover-class="btn-hover"
+          disabled="{{passActionBusy}}"
+          data-id="{{item.id}}"
+          bindtap="onOpenConvertModal"
+        >
+          <svg-icon name="award" color="#78350F" size="28" />
+          <text>{{item.referrer ? '确认报名转化(+顺延老家长7天)' : '确认报名转化'}}</text>
+        </button>
+
+        <button
+          class="btn btn-secondary mtp-secondary-btn"
+          hover-class="btn-hover"
+          data-phone="{{item.phone_number}}"
+          bindtap="onCallLead"
+        >
+          <svg-icon name="shield" color="#146C54" size="28" />
+          <text>致电</text>
+        </button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 报名转化与老家长转介绍奖励确认弹窗 -->
+  <overlay-sheet
+    visible="{{convertingPass !== null}}"
+    mode="sheet"
+    zTier="modal"
+    title="确认正式报名转化"
+    subtitle="{{convertingPass ? convertingPass.child_nickname + ' · 核销码 ' + convertingPass.code : ''}}"
+    closeAriaLabel="关闭报名转化弹窗"
+    scrollable="{{true}}"
+    hasFooter="{{true}}"
+    bind:close="onCloseConvertModal"
+  >
+    <view wx:if="{{convertingPass}}" class="mtp-modal-stack">
+      <block wx:if="{{convertingPass.referrer}}">
+        <view class="mtp-ref-bar">
+          <svg-icon name="award" color="#146C54" size="26" />
+          <text class="mtp-ref-text">
+            推荐老家长：{{convertingPass.referrer.display_label}}（奖励将自动写入该学员档案）
+          </text>
+        </view>
+
+        <view class="mtp-modal-field">
+          <text class="field-label">为在读学员顺延托管天数（可点选或自定义 0–365 天）</text>
+          <view class="mtp-preset-row">
+            <view
+              wx:for="{{extendDayPresets}}"
+              wx:key="*this"
+              class="mtp-preset-pill num {{convertExtendDays === item ? 'mtp-preset-pill-active' : ''}}"
+              hover-class="btn-hover"
+              data-days="{{item}}"
+              bindtap="onPickExtendDays"
+            >
+              <text>{{item === 0 ? '不顺延' : '+' + item + '天'}}</text>
+            </view>
+          </view>
+          <input
+            class="mtp-verify-input num"
+            type="number"
+            maxlength="3"
+            placeholder="自定义顺延天数（0–365）"
+            value="{{convertExtendDays}}"
+            bindinput="onCustomExtendDaysInput"
+          />
+        </view>
+
+        <view class="mtp-modal-field">
+          <text class="field-label">同时赠送好朋友奖励习惯积分（可点选或自定义 0–500 分）</text>
+          <view class="mtp-preset-row mtp-preset-row-3">
+            <view
+              wx:for="{{bonusPointPresets}}"
+              wx:key="*this"
+              class="mtp-preset-pill num {{convertBonusPoints === item ? 'mtp-preset-pill-active' : ''}}"
+              hover-class="btn-hover"
+              data-points="{{item}}"
+              bindtap="onPickBonusPoints"
+            >
+              <text>{{item === 0 ? '不加分' : '+' + item + '分'}}</text>
+            </view>
+          </view>
+          <input
+            class="mtp-verify-input num"
+            type="number"
+            maxlength="3"
+            placeholder="自定义奖励习惯积分（0–500）"
+            value="{{convertBonusPoints}}"
+            bindinput="onCustomBonusPointsInput"
+          />
+        </view>
+      </block>
+
+      <view wx:else class="mtp-empty-note">
+        <text class="card-sub">
+          该潜客为自然到访体验（无推荐老家长），确认转化后将更新台账状态为「已报名转化」。
+        </text>
+      </view>
+
+      <view class="mtp-modal-field">
+        <text class="field-label">转化与奖励备注（选填，留空将自动生成标准台账说明）</text>
+        <input
+          class="mtp-verify-input"
+          type="text"
+          maxlength="160"
+          placeholder="例如：已确认报名秋季晚托，赠送顺延 7 天"
+          value="{{convertRewardNote}}"
+          bindinput="onConvertNoteInput"
+        />
+      </view>
+
+      <view wx:if="{{convertErrorMessage}}" class="inline-error">
+        <text>{{convertErrorMessage}}</text>
+      </view>
+    </view>
+
+    <button
+      slot="footer"
+      class="btn btn-amber btn-block"
+      hover-class="btn-hover"
+      disabled="{{passActionBusy}}"
+      bindtap="onConfirmConvertPass"
+    >
+      <svg-icon name="check" color="#78350F" size="30" />
+      <text>{{passActionBusy ? '正在确认转化...' : '确认正式报名转化并入账'}}</text>
+    </button>
+  </overlay-sheet>
+</view>

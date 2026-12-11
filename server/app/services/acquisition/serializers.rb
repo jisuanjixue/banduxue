@@ -24,15 +24,15 @@ module Acquisition
       campus = lead.referrer_campus || student&.campus
       relation = lead.referrer_relation_label.presence || "家长"
       nickname = student&.nickname.presence || "同班学员"
-      display_label = "#{nickname}#{relation}"
+      display_label = Acquisition::LeadAttribution.display_label(nickname: nickname, relation_label: relation)
 
       {
-        referral_code: lead.referral_code.presence || (student ? ReferralResolver.encode(parent_user_id: lead.referrer_parent_user_id, student_id: student.id) : nil),
+        referral_code: lead.referral_code.presence || (student ? Acquisition::LeadAttribution.encode(parent_user_id: lead.referrer_parent_user_id, student_id: student.id) : nil),
         student_nickname: nickname,
         relation_label: relation,
         campus_name: campus&.name,
         referrer_display_name: display_label,
-        endorsement_label: "同班家长推荐 · #{display_label}邀您体验"
+        endorsement_label: Acquisition::LeadAttribution.endorsement_label(display_label)
       }
     end
 
@@ -219,9 +219,11 @@ module Acquisition
     end
 
     def parent_referral_share_card(parent_user:, student:, binding_record:)
-      code = ReferralResolver.encode(parent_user_id: parent_user.id, student_id: student.id)
-      relation = binding_record.relation_label.presence || "家长"
-      display_label = "#{student.nickname}#{relation}"
+      code = Acquisition::LeadAttribution.encode(parent_user_id: parent_user.id, student_id: student.id)
+      display_label = Acquisition::LeadAttribution.display_label(
+        nickname: student.nickname,
+        relation_label: binding_record.relation_label
+      )
       share_path = "/pages/workspace/index?referral_code=#{code}"
 
       {

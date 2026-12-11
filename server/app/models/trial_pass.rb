@@ -84,9 +84,7 @@ class TrialPass < ApplicationRecord
   end
 
   def masked_phone
-    return "" if phone_number.blank?
-
-    "#{phone_number[0, 3]}****#{phone_number[-4, 4]}"
+    Display::Formatting.mask_phone(phone_number)
   end
 
   def status_label

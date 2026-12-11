@@ -3,24 +3,18 @@ module Identity
   # upserts the unified User account, syncs preset manager phone roles,
   # resolves active perspective, and issues a server-backed UserSession.
   class WechatPhoneLogin
-    def self.call(login_code:, phone_code:, referral_code: nil, scene: nil, referrer_parent_id: nil, referrer_student_id: nil)
+    def self.call(login_code:, phone_code:, referral: nil)
       new(
         login_code: login_code,
         phone_code: phone_code,
-        referral_code: referral_code,
-        scene: scene,
-        referrer_parent_id: referrer_parent_id,
-        referrer_student_id: referrer_student_id
+        referral: referral
       ).call
     end
 
-    def initialize(login_code:, phone_code:, referral_code: nil, scene: nil, referrer_parent_id: nil, referrer_student_id: nil)
+    def initialize(login_code:, phone_code:, referral: nil)
       @login_code = login_code
       @phone_code = phone_code
-      @referral_code = referral_code
-      @scene = scene
-      @referrer_parent_id = referrer_parent_id
-      @referrer_student_id = referrer_student_id
+      @referral = referral
     end
 
     def call
@@ -47,12 +41,9 @@ module Identity
       end
 
       if resolved_role == User::GUEST
-        Acquisition::GuestDiagnosisService.record_guest_authorization!(
+        Acquisition::LeadAttribution.record_authorization!(
           user: user,
-          referral_code: @referral_code,
-          scene: @scene,
-          referrer_parent_id: @referrer_parent_id,
-          referrer_student_id: @referrer_student_id
+          referral: @referral
         )
       end
 

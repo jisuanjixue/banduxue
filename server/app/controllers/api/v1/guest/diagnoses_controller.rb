@@ -12,7 +12,7 @@ module Api
         def landing
           payload = Acquisition::GuestDiagnosisService.landing(
             user: current_user && current_active_role == User::GUEST ? current_user : nil,
-            **referral_params
+            referral: Acquisition::LeadAttribution.from_params(params)
           )
           render json: payload, status: :ok
         end
@@ -37,7 +37,7 @@ module Api
             access: current_access,
             uploaded_file: params[:file],
             child_grade: params[:child_grade].presence,
-            **referral_params
+            referral: Acquisition::LeadAttribution.from_params(params)
           )
           render json: payload, status: :created
         end
@@ -54,15 +54,6 @@ module Api
 
         def require_guest_role!
           require_active_role!(User::GUEST)
-        end
-
-        def referral_params
-          {
-            referral_code: params[:referral_code].presence || params[:ref].presence,
-            scene: params[:scene].presence,
-            referrer_parent_id: params[:referrer_parent_id].presence,
-            referrer_student_id: params[:referrer_student_id].presence
-          }
         end
       end
     end

@@ -21,5 +21,12 @@ module Display
 
       user.display_name.presence || fallback
     end
+
+    def mask_phone(phone)
+      raw = phone.to_s.strip
+      return "" if raw.blank? || raw.length < 7
+
+      "#{raw[0, 3]}****#{raw[-4, 4]}"
+    end
   end
 end

@@ -6,20 +6,15 @@ module Acquisition
   # - Real-time Manager prospective leads feed with full phone, diagnosis summary & referrer
   class GuestDiagnosisService
     class << self
-      def landing(user: nil, referral_code: nil, scene: nil, referrer_parent_id: nil, referrer_student_id: nil)
-        incoming_ref = Acquisition::ReferralResolver.resolve(
-          referral_code: referral_code,
-          scene: scene,
-          referrer_parent_id: referrer_parent_id,
-          referrer_student_id: referrer_student_id
-        )
+      def landing(user: nil, referral: nil)
+        incoming_ref = Acquisition::LeadAttribution.resolve(referral)
 
         if user.present?
-          lead = upsert_lead_record!(user: user, resolved_ref: incoming_ref)
+          lead = Acquisition::LeadAttribution.record_authorization!(user: user, resolved_ref: incoming_ref)
           reloaded_lead = GuestLead.with_associations.find(lead.id)
           diagnoses = reloaded_lead.guest_diagnoses.sort_by { |d| [ d.created_at || Time.at(0), d.id ] }.reverse
           trial_passes = TrialPass.with_associations.where(guest_lead_id: reloaded_lead.id).recent_first.to_a
-          campus_info = Acquisition::TrialPassService.open_campuses_payload(
+          campus_info = Acquisition::LeadAttribution.open_campuses_payload(
             preferred_campus_id: reloaded_lead.referrer_campus_id || incoming_ref&.dig(:campus)&.id
           )
 
@@ -39,7 +34,7 @@ module Acquisition
             trial_passes: trial_passes.map { |p| Acquisition::Serializers.trial_pass_for_guest(p) }
           }
         else
-          campus_info = Acquisition::TrialPassService.open_campuses_payload(
+          campus_info = Acquisition::LeadAttribution.open_campuses_payload(
             preferred_campus_id: incoming_ref&.dig(:campus)&.id
           )
 
@@ -60,21 +55,8 @@ module Acquisition
         end
       end
 
-      # Upserts a GuestLead keyed uniquely by phone_number and locks the FIRST valid bound-parent
-      # referrer attribution. Subsequent visits/logins with another referral code NEVER overwrite it.
-      def record_guest_authorization!(user:, referral_code: nil, scene: nil, referrer_parent_id: nil, referrer_student_id: nil)
-        resolved_ref = Acquisition::ReferralResolver.resolve(
-          referral_code: referral_code,
-          scene: scene,
-          referrer_parent_id: referrer_parent_id,
-          referrer_student_id: referrer_student_id
-        )
-
-        upsert_lead_record!(user: user, resolved_ref: resolved_ref)
-      end
-
       def guest_index(user:)
-        lead = record_guest_authorization!(user: user)
+        lead = Acquisition::LeadAttribution.record_authorization!(user: user)
         reloaded = GuestLead.with_associations.find(lead.id)
         diagnoses = reloaded.guest_diagnoses.sort_by { |d| [ d.created_at || Time.at(0), d.id ] }.reverse
 
@@ -85,7 +67,7 @@ module Acquisition
       end
 
       def guest_show(user:, diagnosis_id:)
-        lead = record_guest_authorization!(user: user)
+        lead = Acquisition::LeadAttribution.record_authorization!(user: user)
         reloaded_lead = GuestLead.with_associations.find(lead.id)
         diagnosis = reloaded_lead.guest_diagnoses.with_associations.find(diagnosis_id)
 
@@ -95,22 +77,10 @@ module Acquisition
         }
       end
 
-      def submit_diagnosis!(
-        user:,
-        access:,
-        uploaded_file:,
-        child_grade: nil,
-        referral_code: nil,
-        scene: nil,
-        referrer_parent_id: nil,
-        referrer_student_id: nil
-      )
-        lead = record_guest_authorization!(
+      def submit_diagnosis!(user:, access:, uploaded_file:, child_grade: nil, referral: nil)
+        lead = Acquisition::LeadAttribution.record_authorization!(
           user: user,
-          referral_code: referral_code,
-          scene: scene,
-          referrer_parent_id: referrer_parent_id,
-          referrer_student_id: referrer_student_id
+          referral: referral
         )
 
         # Fast-fail BEFORE image moderation or AI gateway calls when free quota or total attempts are exhausted.
@@ -143,11 +113,9 @@ module Acquisition
               user: user,
               phone_number: locked_lead.phone_number,
               media_asset: asset,
-              referrer_parent_user_id: locked_lead.referrer_parent_user_id,
-              referrer_student_id: locked_lead.referrer_student_id,
-              referrer_campus_id: locked_lead.referrer_campus_id,
               status: GuestDiagnosis::STATUS_QUEUED,
-              child_grade: parsed_grade
+              child_grade: parsed_grade,
+              **Acquisition::LeadAttribution.snapshot_attributes(locked_lead)
             )
           end
         rescue StandardError
@@ -284,58 +252,6 @@ module Acquisition
       end
 
       private
-
-      def upsert_lead_record!(user:, resolved_ref:)
-        normalized_phone = User.normalize_phone(user.phone_number)
-        now = Time.current
-
-        ActiveRecord::Base.transaction(requires_new: true) do
-          lead = GuestLead.lock.find_by(phone_number: normalized_phone)
-          if lead.present?
-            updates = {}
-            updates[:user_id] = user.id if lead.user_id.nil?
-            apply_first_referrer_if_unclaimed!(lead: lead, resolved_ref: resolved_ref, updates: updates, now: now)
-            lead.update!(updates) if updates.any?
-            lead
-          else
-            attrs = {
-              phone_number: normalized_phone,
-              user: user,
-              diagnosis_quota_limit: GuestLead::FREE_DIAGNOSIS_QUOTA,
-              authorized_at: now
-            }
-            if resolved_ref.present?
-              attrs[:referrer_parent_user_id] = resolved_ref[:parent_user].id
-              attrs[:referrer_student_id] = resolved_ref[:student].id
-              attrs[:referrer_campus_id] = resolved_ref[:campus]&.id
-              attrs[:referrer_relation_label] = resolved_ref[:relation_label]
-              attrs[:referral_code] = resolved_ref[:referral_code]
-              attrs[:first_referred_at] = now
-            end
-            GuestLead.create!(attrs)
-          end
-        end
-      rescue ActiveRecord::RecordNotUnique
-        ActiveRecord::Base.transaction(requires_new: true) do
-          lead = GuestLead.lock.find_by!(phone_number: normalized_phone)
-          updates = {}
-          updates[:user_id] = user.id if lead.user_id.nil?
-          apply_first_referrer_if_unclaimed!(lead: lead, resolved_ref: resolved_ref, updates: updates, now: now)
-          lead.update!(updates) if updates.any?
-          lead
-        end
-      end
-
-      def apply_first_referrer_if_unclaimed!(lead:, resolved_ref:, updates:, now:)
-        return if lead.referrer_parent_user_id.present? || resolved_ref.nil?
-
-        updates[:referrer_parent_user_id] = resolved_ref[:parent_user].id
-        updates[:referrer_student_id] = resolved_ref[:student].id
-        updates[:referrer_campus_id] = resolved_ref[:campus]&.id
-        updates[:referrer_relation_label] = resolved_ref[:relation_label]
-        updates[:referral_code] = resolved_ref[:referral_code]
-        updates[:first_referred_at] = now
-      end
 
       def ensure_diagnosis_quota_available!(lead)
         if lead.quota_exhausted? || lead.guest_diagnoses.count >= GuestLead::MAX_TOTAL_DIAGNOSIS_ATTEMPTS

@@ -17,10 +17,7 @@ module Api
             grade: params[:grade],
             campus_id: params[:campus_id],
             planned_visit_date: params[:planned_visit_date],
-            referral_code: params[:referral_code].presence || params[:ref].presence,
-            scene: params[:scene],
-            referrer_parent_id: params[:referrer_parent_id],
-            referrer_student_id: params[:referrer_student_id]
+            referral: Acquisition::LeadAttribution.from_params(params)
           )
           render json: payload, status: :created
         end

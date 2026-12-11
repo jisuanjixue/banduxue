@@ -8,25 +8,10 @@ module Acquisition
     MAX_ADVANCE_BOOKING_DAYS = 60
 
     class << self
-      def open_campuses_payload(preferred_campus_id: nil)
-        campuses = Campus.where(status: "open").ordered.to_a
-        default_id =
-          if preferred_campus_id.present? && campuses.any? { |c| c.id == preferred_campus_id.to_i }
-            preferred_campus_id.to_i
-          else
-            campuses.first&.id
-          end
-
-        {
-          campuses: campuses.map { |c| Acquisition::Serializers.open_campus(c) },
-          default_campus_id: default_id
-        }
-      end
-
       def guest_index(user:)
-        lead = Acquisition::GuestDiagnosisService.record_guest_authorization!(user: user)
+        lead = Acquisition::LeadAttribution.record_authorization!(user: user)
         passes = TrialPass.with_associations.where(guest_lead_id: lead.id).recent_first.to_a
-        campus_info = open_campuses_payload(preferred_campus_id: lead.referrer_campus_id)
+        campus_info = Acquisition::LeadAttribution.open_campuses_payload(preferred_campus_id: lead.referrer_campus_id)
 
         {
           lead: Acquisition::Serializers.guest_lead_for_guest(GuestLead.with_associations.find(lead.id)),
@@ -43,17 +28,11 @@ module Acquisition
         grade:,
         campus_id:,
         planned_visit_date:,
-        referral_code: nil,
-        scene: nil,
-        referrer_parent_id: nil,
-        referrer_student_id: nil
+        referral: nil
       )
-        lead = Acquisition::GuestDiagnosisService.record_guest_authorization!(
+        lead = Acquisition::LeadAttribution.record_authorization!(
           user: user,
-          referral_code: referral_code,
-          scene: scene,
-          referrer_parent_id: referrer_parent_id,
-          referrer_student_id: referrer_student_id
+          referral: referral
         )
 
         cleaned_nickname = validate_text_field!(
@@ -104,11 +83,7 @@ module Acquisition
             grade: parsed_grade,
             planned_visit_date: visit_date,
             status: TrialPass::STATUS_ISSUED,
-            referrer_parent_user_id: locked_lead.referrer_parent_user_id,
-            referrer_student_id: locked_lead.referrer_student_id,
-            referrer_campus_id: locked_lead.referrer_campus_id,
-            referrer_relation_label: locked_lead.referrer_relation_label,
-            referral_code: locked_lead.referral_code
+            **Acquisition::LeadAttribution.snapshot_attributes(locked_lead, include_code: true)
           )
         end
       rescue ActiveRecord::RecordNotUnique

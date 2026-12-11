@@ -49,9 +49,7 @@ class User < ApplicationRecord
   end
 
   def masked_phone
-    return "" if phone_number.blank? || phone_number.length < 7
-
-    "#{phone_number[0, 3]}****#{phone_number[-4, 4]}"
+    Display::Formatting.mask_phone(phone_number)
   end
 
   def display_label

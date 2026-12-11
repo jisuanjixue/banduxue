@@ -7,7 +7,7 @@ module Acquisition
   # Hard privacy invariants:
   # - NEVER emits student legal full_name, day-school name, or school_class name.
   # - ONLY exposes approved `handwriting_sample` private signed URLs from `sent` reports (no face/general photos).
-  # - Encodes parent + student + campus attribution into compact `scene` (<= 32 chars) via ReferralResolver.
+  # - Encodes parent + student + campus attribution into compact `scene` (<= 32 chars) via LeadAttribution.
   class ProgressPosterService
     THEME_GROWTH_REPORT = "growth_report"
     THEME_DAILY_REPORT = "daily_report"
@@ -51,10 +51,12 @@ module Acquisition
         featured_badge = pick_featured_badge(unlocked_badges: unlocked_badges, student_badge_id: student_badge_id)
         mastered_mistakes_total = student.mistake_records.where(status: MistakeRecord::STATUS_MASTERED).count
 
-        relation = binding_record.relation_label.presence || "家长"
-        referrer_display_name = "#{student.nickname}#{relation}"
+        referrer_display_name = Acquisition::LeadAttribution.display_label(
+          nickname: student.nickname,
+          relation_label: binding_record.relation_label
+        )
 
-        scene = Acquisition::ReferralResolver.encode(
+        scene = Acquisition::LeadAttribution.encode(
           parent_user_id: parent_user.id,
           student_id: student.id,
           campus_id: student.campus_id

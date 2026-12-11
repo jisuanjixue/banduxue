@@ -104,6 +104,8 @@ Component({
 
   lifetimes: {
     attached() {
+      (this as unknown as { _lastAutoClaimNonce: number })._lastAutoClaimNonce =
+        this.properties.autoClaimNonce || 0;
       this.setData({
         plannedVisitDate: formatLocalIsoDate(1),
         minVisitDate: formatLocalIsoDate(0),
@@ -148,25 +150,31 @@ Component({
       }
     },
     autoClaimNonce(nonce: number) {
-      if (nonce <= 0 || !this.properties.authenticated) {
+      const host = this as unknown as { _lastAutoClaimNonce: number };
+      if (nonce <= 0 || nonce === host._lastAutoClaimNonce || !this.properties.authenticated) {
         return;
       }
-      const hasFilledForm =
-        this.data.passChildNickname.trim().length > 0 &&
-        this.data.passSchoolName.trim().length > 0 &&
-        this.data.selectedCampusId > 0;
-      if (hasFilledForm) {
+      host._lastAutoClaimNonce = nonce;
+      if (this.hasFilledClaimForm()) {
         this.onClaimTrialPass();
       } else {
         this.setData({
           passErrorMessage: "",
           passNoticeMessage: "手机号授权成功！请补充孩子小名与就读小学后点击下方按钮立即领卡。"
         });
+        this.triggerEvent("claimingchange", { claiming: false });
       }
     }
   },
 
   methods: {
+    hasFilledClaimForm(): boolean {
+      return (
+        this.data.passChildNickname.trim().length > 0 &&
+        this.data.passSchoolName.trim().length > 0 &&
+        this.data.selectedCampusId > 0
+      );
+    },
     syncCampuses(campuses: OpenCampusOption[], defaultCampusId: number) {
       const campusNames = campuses.map((c) => c.name);
       const preferredId =
@@ -249,7 +257,10 @@ Component({
         return;
       }
       this.setData({ passErrorMessage: "", passNoticeMessage: "" });
-      this.triggerEvent("phoneauth", { phoneCode });
+      this.triggerEvent("phoneauth", {
+        phoneCode,
+        hasFilledForm: this.hasFilledClaimForm()
+      });
     },
 
     async onClaimTrialPass() {

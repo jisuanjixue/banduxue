@@ -90,11 +90,7 @@ module Acquisition
         ActiveRecord::Base.transaction(requires_new: true) do
           lead = GuestLead.lock.find_by(phone_number: normalized_phone)
           if lead.present?
-            updates = {}
-            updates[:user_id] = user.id if lead.user_id.nil?
-            apply_first_referrer_if_unclaimed!(lead: lead, resolved_ref: resolved, updates: updates, now: now)
-            lead.update!(updates) if updates.any?
-            lead
+            claim_existing_lead!(lead: lead, user: user, resolved_ref: resolved, now: now)
           else
             attrs = {
               phone_number: normalized_phone,
@@ -118,11 +114,7 @@ module Acquisition
       rescue ActiveRecord::RecordNotUnique
         ActiveRecord::Base.transaction(requires_new: true) do
           lead = GuestLead.lock.find_by!(phone_number: normalized_phone)
-          updates = {}
-          updates[:user_id] = user.id if lead.user_id.nil?
-          apply_first_referrer_if_unclaimed!(lead: lead, resolved_ref: resolved, updates: updates, now: now)
-          lead.update!(updates) if updates.any?
-          lead
+          claim_existing_lead!(lead: lead, user: user, resolved_ref: resolved, now: now)
         end
       end
 
@@ -158,6 +150,14 @@ module Acquisition
       end
 
       private
+
+      def claim_existing_lead!(lead:, user:, resolved_ref:, now:)
+        updates = {}
+        updates[:user_id] = user.id if lead.user_id.nil?
+        apply_first_referrer_if_unclaimed!(lead: lead, resolved_ref: resolved_ref, updates: updates, now: now)
+        lead.update!(updates) if updates.any?
+        lead
+      end
 
       def extract_ids(input)
         raw = input.referral_code.presence || input.scene.presence

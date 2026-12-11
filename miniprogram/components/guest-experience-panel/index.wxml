@@ -1,7 +1,7 @@
 <!-- Variant A 未报名访客体验页（无底部 Tab：松石墨绿推荐背书卡 + 限 2 次免费 AI 访客诊断 + 琥珀色《试托体验卡》子模块） -->
 <view class="ge-shell">
   <!-- 顶部松石墨绿软底背书卡 -->
-  <view class="card ge-referrer-card">
+  <view class="card ge-referrer-card ge-order-1">
     <view class="ge-referrer-head">
       <view class="ge-referrer-badge">
         <svg-icon name="sparkles" color="#146C54" size="30" />
@@ -17,7 +17,7 @@
   </view>
 
   <!-- 中间主卡：限 2 次免费 AI 访客诊断 -->
-  <view class="card ge-main-card">
+  <view class="card ge-main-card ge-order-2">
     <view class="card-header">
       <view>
         <text class="card-title">拍照 AI 错题薄弱点诊断</text>
@@ -116,96 +116,80 @@
     </view>
   </view>
 
-  <!-- 配额归零时紧贴主卡下方直接衔接电子《试托体验卡》领卡/凭证区 -->
-  <view wx:if="{{quotaExhausted}}" id="ge-trial-pass-card">
-    <guest-trial-pass-card
-      authenticated="{{authenticated}}"
-      authorizing="{{authorizing}}"
-      referrer="{{referrer}}"
-      campuses="{{campuses}}"
-      defaultCampusId="{{defaultCampusId}}"
-      trialPasses="{{trialPasses}}"
-      highlighted="{{trialGuideHighlighted}}"
-      preferredGrade="{{selectedGrade}}"
-      referralInput="{{referralInput}}"
-      autoClaimNonce="{{autoClaimNonce}}"
-      externalErrorMessage="{{passExternalErrorMessage}}"
-      externalNoticeMessage="{{passExternalNoticeMessage}}"
-      bind:phoneauth="onTrialPassPhoneAuth"
-      bind:claimingchange="onTrialPassClaimingChange"
-      bind:claimed="onTrialPassClaimed"
-    />
-  </view>
-
-  <!-- AI 诊断结果卡片流 -->
-  <view wx:for="{{diagnoses}}" wx:key="id" class="card ge-result-card">
-    <view class="card-header">
-      <view>
-        <text class="card-title num">
-          {{item.subject ? '【' + item.subject + '】' : ''}}{{item.child_grade ? item.child_grade + '年级' : ''}}AI 薄弱点诊断报告
+  <!-- AI 诊断结果卡片流（配额未尽时排第 3，配额耗尽后排在试托卡下方） -->
+  <view
+    wx:if="{{diagnoses.length > 0}}"
+    class="ge-result-list {{quotaExhausted ? 'ge-order-4' : 'ge-order-3'}}"
+  >
+    <view wx:for="{{diagnoses}}" wx:key="id" class="card ge-result-card">
+      <view class="card-header">
+        <view>
+          <text class="card-title num">
+            {{item.subject ? '【' + item.subject + '】' : ''}}{{item.child_grade ? item.child_grade + '年级' : ''}}AI 薄弱点诊断报告
+          </text>
+          <text class="card-sub num">{{item.time_label}} · 剩余免费体验 {{remainingQuota}}/{{quotaLimit}} 次</text>
+        </view>
+        <text class="tag {{item.status === 'succeeded' ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}}">
+          {{item.status_label}}
         </text>
-        <text class="card-sub num">{{item.time_label}} · 剩余免费体验 {{remainingQuota}}/{{quotaLimit}} 次</text>
       </view>
-      <text class="tag {{item.status === 'succeeded' ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}}">
-        {{item.status_label}}
-      </text>
-    </view>
 
-    <view wx:if="{{item.source_photo && item.source_photo.signed_url}}" class="ge-photo-row">
-      <image
-        class="ge-photo-thumb"
-        src="{{item.source_photo.signed_url}}"
-        mode="aspectFill"
-        data-url="{{item.source_photo.signed_url}}"
-        bindtap="onPreviewDiagnosisPhoto"
-      />
-      <text class="card-sub">错题照片已加密私有存储（15 分钟临时签名），点击缩略图可高清放大核对</text>
-    </view>
+      <view wx:if="{{item.source_photo && item.source_photo.signed_url}}" class="ge-photo-row">
+        <image
+          class="ge-photo-thumb"
+          src="{{item.source_photo.signed_url}}"
+          mode="aspectFill"
+          data-url="{{item.source_photo.signed_url}}"
+          bindtap="onPreviewDiagnosisPhoto"
+        />
+        <text class="card-sub">错题照片已加密私有存储（15 分钟临时签名），点击缩略图可高清放大核对</text>
+      </view>
 
-    <view wx:if="{{item.status === 'failed'}}" class="inline-error">
-      <text>{{item.error_message || '本次诊断未能完成，未扣减免费配额，请重新拍照尝试。'}}</text>
-    </view>
+      <view wx:if="{{item.status === 'failed'}}" class="inline-error">
+        <text>{{item.error_message || '本次诊断未能完成，未扣减免费配额，请重新拍照尝试。'}}</text>
+      </view>
 
-    <block wx:elif="{{item.status === 'succeeded'}}">
-      <view wx:if="{{item.weak_knowledge_points.length > 0}}" class="ge-tags-row">
-        <text
-          wx:for="{{item.weak_knowledge_points}}"
-          wx:for-item="pt"
-          wx:key="*this"
-          class="tag tag-green"
+      <block wx:elif="{{item.status === 'succeeded'}}">
+        <view wx:if="{{item.weak_knowledge_points.length > 0}}" class="ge-tags-row">
+          <text
+            wx:for="{{item.weak_knowledge_points}}"
+            wx:for-item="pt"
+            wx:key="*this"
+            class="tag tag-green"
+          >
+            {{pt}}
+          </text>
+        </view>
+
+        <view class="ge-section-box">
+          <text class="ge-section-title">错题表现摘要</text>
+          <text class="ge-section-body">{{item.mistake_summary}}</text>
+        </view>
+
+        <view class="ge-section-box ge-section-warn">
+          <text class="ge-section-title">核心错因分析</text>
+          <text class="ge-section-body">{{item.cause_analysis}}</text>
+        </view>
+
+        <view class="ge-section-box ge-section-green">
+          <text class="ge-section-title">家庭陪伴改进建议</text>
+          <text class="ge-section-body">{{item.home_guidance}}</text>
+        </view>
+
+        <button
+          class="btn btn-amber btn-block"
+          hover-class="btn-hover"
+          bindtap="onFocusTrialPassGuide"
         >
-          {{pt}}
-        </text>
-      </view>
-
-      <view class="ge-section-box">
-        <text class="ge-section-title">错题表现摘要</text>
-        <text class="ge-section-body">{{item.mistake_summary}}</text>
-      </view>
-
-      <view class="ge-section-box ge-section-warn">
-        <text class="ge-section-title">核心错因分析</text>
-        <text class="ge-section-body">{{item.cause_analysis}}</text>
-      </view>
-
-      <view class="ge-section-box ge-section-green">
-        <text class="ge-section-title">家庭陪伴改进建议</text>
-        <text class="ge-section-body">{{item.home_guidance}}</text>
-      </view>
-
-      <button
-        class="btn btn-amber btn-block"
-        hover-class="btn-hover"
-        bindtap="onFocusTrialPassGuide"
-      >
-        <svg-icon name="award" color="#78350F" size="30" />
-        <text>预约线下试托体验（领《试托体验卡》）</text>
-      </button>
-    </block>
+          <svg-icon name="award" color="#78350F" size="30" />
+          <text>预约线下试托体验（领《试托体验卡》）</text>
+        </button>
+      </block>
+    </view>
   </view>
 
-  <!-- 配额未耗尽时位于诊断结果下方衔接电子《试托体验卡》领卡/凭证区 -->
-  <view wx:if="{{!quotaExhausted}}" id="ge-trial-pass-card">
+  <!-- 单挂载点《试托体验卡》子模块：通过 flex order 平滑切换配额耗尽前后位置，不卸载不丢失表单输入 -->
+  <view id="ge-trial-pass-card" class="{{quotaExhausted ? 'ge-order-3' : 'ge-order-4'}}">
     <guest-trial-pass-card
       authenticated="{{authenticated}}"
       authorizing="{{authorizing}}"
@@ -226,7 +210,7 @@
   </view>
 
   <!-- 底部轻量角色入口：校区老师/在读家长快捷切换 -->
-  <view class="ge-footer-links">
+  <view class="ge-footer-links ge-order-5">
     <button
       wx:if="{{!authenticated}}"
       class="btn btn-secondary btn-block"

@@ -64,6 +64,12 @@ Component({
 
   lifetimes: {
     attached() {
+      const host = this as unknown as {
+        _pendingWorkspaceSyncAfterClaim: boolean;
+        _pendingLandingRefresh: boolean;
+      };
+      host._pendingWorkspaceSyncAfterClaim = false;
+      host._pendingLandingRefresh = false;
       this.loadLanding();
     },
     detached() {
@@ -75,8 +81,9 @@ Component({
   observers: {
     "refreshNonce, referralCode, referralScene"() {
       // Never interrupt an active phone-auth, photo-upload, or TrialPass-claim mutation when
-      // wx.chooseMedia triggers Page.onShow -> guestRefreshNonce increment.
+      // wx.chooseMedia triggers Page.onShow -> guestRefreshNonce increment; defer and replay once idle.
       if (this.data.busy || this.data.authorizing || this.data.claimingPass) {
+        (this as unknown as { _pendingLandingRefresh: boolean })._pendingLandingRefresh = true;
         return;
       }
       this.loadLanding();
@@ -199,7 +206,27 @@ Component({
     },
 
     onTrialPassClaimingChange(event: WechatMiniprogram.CustomEvent<{ claiming: boolean }>) {
-      this.setData({ claimingPass: Boolean(event.detail?.claiming) });
+      const claiming = Boolean(event.detail?.claiming);
+      this.setData({ claimingPass: claiming });
+      if (claiming) {
+        return;
+      }
+
+      const host = this as unknown as {
+        _pendingWorkspaceSyncAfterClaim: boolean;
+        _pendingLandingRefresh: boolean;
+      };
+      if (host._pendingWorkspaceSyncAfterClaim) {
+        host._pendingWorkspaceSyncAfterClaim = false;
+        host._pendingLandingRefresh = false;
+        // Notify workspace AFTER auto-claim settles so landing sync loads real quota & new voucher.
+        this.triggerEvent("sessionchanged");
+        return;
+      }
+      if (host._pendingLandingRefresh) {
+        host._pendingLandingRefresh = false;
+        this.loadLanding();
+      }
     },
 
     onTrialPassClaimed(
@@ -222,12 +249,17 @@ Component({
       });
     },
 
-    async onTrialPassPhoneAuth(event: WechatMiniprogram.CustomEvent<{ phoneCode?: string }>) {
+    async onTrialPassPhoneAuth(
+      event: WechatMiniprogram.CustomEvent<{ phoneCode?: string; hasFilledForm?: boolean }>
+    ) {
       const phoneCode = event.detail?.phoneCode;
       if (!phoneCode) {
         return;
       }
-      await this.authorizeGuestPhone(phoneCode, { fromTrialPassCard: true });
+      await this.authorizeGuestPhone(phoneCode, {
+        fromTrialPassCard: true,
+        hasFilledForm: Boolean(event.detail?.hasFilledForm)
+      });
     },
 
     async onGetPhoneNumber(event: WechatMiniprogram.CustomEvent<PhoneNumberEventDetail>) {
@@ -236,15 +268,21 @@ Component({
         this.setData({ errorMessage: "您取消了手机号授权，授权后即可体验免费 AI 诊断并领取试托卡" });
         return;
       }
-      await this.authorizeGuestPhone(phoneCode, { fromTrialPassCard: false });
+      await this.authorizeGuestPhone(phoneCode, { fromTrialPassCard: false, hasFilledForm: false });
     },
 
     async onDevMockGuestAuth(event: WechatMiniprogram.TouchEvent) {
       const phone = String(event.currentTarget.dataset.phone || "13911112222");
-      await this.authorizeGuestPhone(`mock_phone:${phone}`, { fromTrialPassCard: false });
+      await this.authorizeGuestPhone(`mock_phone:${phone}`, {
+        fromTrialPassCard: false,
+        hasFilledForm: false
+      });
     },
 
-    async authorizeGuestPhone(phoneCode: string, options: { fromTrialPassCard: boolean }) {
+    async authorizeGuestPhone(
+      phoneCode: string,
+      options: { fromTrialPassCard: boolean; hasFilledForm: boolean }
+    ) {
       if (this.data.authorizing) {
         return;
       }
@@ -295,7 +333,18 @@ Component({
         onFinally: () => this.setData({ authorizing: false })
       });
 
-      // Trigger single-direction auto-claim on guest-trial-pass-card if initiated from its CTA.
+      // Defer workspace sessionchanged until auto-claim finishes so loadLanding() never races
+      // with or gets silently swallowed during TrialPass creation.
+      if (authenticatedAsGuest && options.fromTrialPassCard && options.hasFilledForm) {
+        (this as unknown as { _pendingWorkspaceSyncAfterClaim: boolean })._pendingWorkspaceSyncAfterClaim =
+          true;
+        this.setData({
+          claimingPass: true,
+          autoClaimNonce: this.data.autoClaimNonce + 1
+        });
+        return;
+      }
+
       if (authenticatedAsGuest && options.fromTrialPassCard) {
         this.setData({ autoClaimNonce: this.data.autoClaimNonce + 1 });
       }

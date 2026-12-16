@@ -78,6 +78,25 @@ module Api
           )
           render json: payload, status: :ok
         end
+
+        # POST /api/v1/staff/students/:student_id/mistakes/:id/review
+        def review
+          review_date = Input::IsoDate.parse!(
+            params[:review_date] || params[:date],
+            default: Date.current,
+            message: "复测日期格式无效，请使用 YYYY-MM-DD 格式"
+          )
+
+          payload = Mistakes::ReviewQueueService.record_manual_review!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            mistake_id: params[:id],
+            outcome: params[:outcome],
+            today: review_date
+          )
+          render json: payload, status: :ok
+        end
       end
     end
   end

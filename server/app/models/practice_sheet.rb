@@ -30,6 +30,8 @@ class PracticeSheet < ApplicationRecord
   belongs_to :created_by_user, class_name: "User"
   belongs_to :pdf_media_asset, class_name: "MediaAsset", optional: true
   belongs_to :mastered_by_user, class_name: "User", optional: true
+  has_many :mistake_review_batches, dependent: :restrict_with_exception
+  has_many :mistake_review_events, dependent: :restrict_with_exception
 
   validates :title, presence: true, length: { maximum: 120 }
   validates :practice_date, presence: true

@@ -70,6 +70,135 @@
   margin-bottom: 16rpx;
 }
 
+/* 2 秒反向勾错一键复测结算卡片 */
+.ps-settle-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  padding: 20rpx;
+  margin-bottom: 18rpx;
+  border-radius: var(--radius-md);
+  border: 2rpx solid var(--forest-primary);
+  background-color: var(--surface);
+  box-sizing: border-box;
+}
+
+.ps-settle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.ps-settle-title {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.ps-settle-tip {
+  font-size: 24rpx;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.ps-last-batch {
+  padding: 12rpx 16rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+}
+
+.ps-last-batch-text {
+  font-size: 23rpx;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.ps-settle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.ps-settle-row {
+  min-height: 88rpx;
+  padding: 16rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-subtle);
+  background-color: var(--surface-subtle);
+  display: flex;
+  align-items: flex-start;
+  gap: 14rpx;
+  box-sizing: border-box;
+}
+
+.ps-settle-row-failed {
+  border-color: var(--coral-mistake);
+  background-color: var(--coral-soft);
+}
+
+.ps-tick-box {
+  width: 44rpx;
+  height: 44rpx;
+  margin-top: 2rpx;
+  border-radius: 10rpx;
+  border: 2rpx solid var(--forest-primary);
+  background-color: var(--forest-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ps-tick-box-failed {
+  border-color: var(--coral-mistake);
+  background-color: var(--coral-mistake);
+}
+
+.ps-settle-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.ps-settle-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.ps-settle-meta {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.ps-settle-outcome {
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.ps-outcome-pass {
+  color: var(--forest-primary);
+}
+
+.ps-outcome-failed {
+  color: var(--coral-ink);
+}
+
+.ps-settle-summary {
+  font-size: 25rpx;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
 /* Variant A 仿真 A4 纸面排版预览 */
 .a4-paper {
   background-color: var(--surface);
@@ -172,5 +301,5 @@
 .ps-footer-btn {
   flex: 1;
   padding: 0 14rpx;
-  font-size: 25rpx;
+  font-size: 24rpx;
 }

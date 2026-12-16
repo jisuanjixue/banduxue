@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_141000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_143000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -415,6 +415,56 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_141000) do
     t.index ["updated_by_user_id"], name: "index_mistake_records_on_updated_by_user_id"
   end
 
+  create_table "mistake_review_batches", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.bigint "practice_sheet_id"
+    t.bigint "operator_user_id", null: false
+    t.string "idempotency_key", limit: 120, null: false
+    t.integer "total_count", default: 0, null: false
+    t.integer "passed_count", default: 0, null: false
+    t.integer "failed_count", default: 0, null: false
+    t.integer "mastered_count", default: 0, null: false
+    t.jsonb "summary_payload", default: {}, null: false
+    t.datetime "settled_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "settled_at"], name: "idx_mistake_review_batches_campus_settled"
+    t.index ["campus_id"], name: "index_mistake_review_batches_on_campus_id"
+    t.index ["operator_user_id"], name: "index_mistake_review_batches_on_operator_user_id"
+    t.index ["practice_sheet_id", "settled_at"], name: "idx_mistake_review_batches_sheet_settled"
+    t.index ["practice_sheet_id"], name: "index_mistake_review_batches_on_practice_sheet_id"
+    t.index ["student_id", "idempotency_key"], name: "idx_mistake_review_batches_student_idempotency", unique: true
+    t.index ["student_id"], name: "index_mistake_review_batches_on_student_id"
+  end
+
+  create_table "mistake_review_events", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.bigint "mistake_record_id", null: false
+    t.bigint "mistake_review_batch_id"
+    t.bigint "practice_sheet_id"
+    t.bigint "operator_user_id", null: false
+    t.integer "stage_before", null: false
+    t.integer "stage_after", null: false
+    t.string "status_before", limit: 32, null: false
+    t.string "status_after", limit: 32, null: false
+    t.string "outcome", limit: 16, null: false
+    t.string "source", limit: 32, null: false
+    t.datetime "recorded_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "recorded_at"], name: "idx_mistake_review_events_campus_recorded"
+    t.index ["campus_id"], name: "index_mistake_review_events_on_campus_id"
+    t.index ["mistake_record_id", "recorded_at"], name: "idx_mistake_review_events_mistake_recorded"
+    t.index ["mistake_record_id"], name: "index_mistake_review_events_on_mistake_record_id"
+    t.index ["mistake_review_batch_id"], name: "index_mistake_review_events_on_mistake_review_batch_id"
+    t.index ["operator_user_id"], name: "index_mistake_review_events_on_operator_user_id"
+    t.index ["practice_sheet_id"], name: "index_mistake_review_events_on_practice_sheet_id"
+    t.index ["student_id", "recorded_at"], name: "idx_mistake_review_events_student_recorded"
+    t.index ["student_id"], name: "index_mistake_review_events_on_student_id"
+  end
+
   create_table "parent_binding_invitations", force: :cascade do |t|
     t.bigint "student_id", null: false
     t.bigint "issued_by_user_id", null: false
@@ -739,6 +789,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_141000) do
   add_foreign_key "mistake_records", "users", column: "created_by_user_id"
   add_foreign_key "mistake_records", "users", column: "status_updated_by_user_id"
   add_foreign_key "mistake_records", "users", column: "updated_by_user_id"
+  add_foreign_key "mistake_review_batches", "campuses"
+  add_foreign_key "mistake_review_batches", "practice_sheets"
+  add_foreign_key "mistake_review_batches", "students"
+  add_foreign_key "mistake_review_batches", "users", column: "operator_user_id"
+  add_foreign_key "mistake_review_events", "campuses"
+  add_foreign_key "mistake_review_events", "mistake_records"
+  add_foreign_key "mistake_review_events", "mistake_review_batches"
+  add_foreign_key "mistake_review_events", "practice_sheets"
+  add_foreign_key "mistake_review_events", "students"
+  add_foreign_key "mistake_review_events", "users", column: "operator_user_id"
   add_foreign_key "parent_binding_invitations", "students"
   add_foreign_key "parent_binding_invitations", "users", column: "issued_by_user_id"
   add_foreign_key "parent_student_bindings", "students"

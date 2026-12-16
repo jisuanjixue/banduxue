@@ -275,6 +275,12 @@
       <text wx:elif="{{item.next_review_on}}" class="tag tag-gray num">
         {{item.review_stage_label}} · 计划 {{item.next_review_on}}
       </text>
+      <text wx:if="{{item.mastery_evidence_count && item.mastery_evidence_count > 0}}" class="tag tag-green num">
+        已验证 {{item.mastery_evidence_count}} 次
+      </text>
+      <text wx:if="{{item.review_retry_count && item.review_retry_count > 0}}" class="tag tag-gray num">
+        重试 {{item.review_retry_count}} 次
+      </text>
     </view>
 
     <text class="tm-summary">{{item.question_summary}}</text>
@@ -309,6 +315,34 @@
     <text class="tm-audit num">
       状态更新：{{item.status_updated_time_label || '--:--'}} · {{item.status_updated_by_name}}
     </text>
+
+    <view
+      wx:if="{{item.status === 'corrected_on_site' && item.review_stage && item.review_stage > 0}}"
+      class="tm-review-actions"
+    >
+      <button
+        class="btn btn-primary tm-review-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        data-id="{{item.id}}"
+        data-outcome="passed"
+        bindtap="onRecordManualReview"
+      >
+        <svg-icon name="check" color="#FFFFFF" size="26" />
+        <text>{{item.review_stage >= 3 ? '复测通过·晋级通关' : '单题复测通过'}}</text>
+      </button>
+      <button
+        class="btn btn-danger tm-review-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        data-id="{{item.id}}"
+        data-outcome="failed"
+        bindtap="onRecordManualReview"
+      >
+        <svg-icon name="close" color="#8C221C" size="26" />
+        <text>复测仍错·回流待订正</text>
+      </button>
+    </view>
 
     <view class="tm-card-actions">
       <button
@@ -346,7 +380,7 @@
     bind:saved="onMistakeEditorSaved"
   />
 
-  <!-- Variant A A4 PDF 巩固练习卷预览、打印与批量通关弹窗 -->
+  <!-- Variant A A4 PDF 巩固练习卷预览、打印与反向勾错一键结算弹窗 -->
   <tutor-practice-sheet-modal
     visible="{{practiceModalVisible}}"
     studentId="{{selectedStudentId}}"
@@ -357,5 +391,6 @@
     bind:close="onClosePracticeModal"
     bind:updated="onPracticeModalUpdated"
     bind:mastered="onPracticeModalMastered"
+    bind:settled="onPracticeModalSettled"
   />
 </view>

@@ -65,6 +65,27 @@ module Api
           )
           render json: payload, status: :ok
         end
+
+        # POST /api/v1/staff/students/:student_id/practice_sheets/:id/settle_reviews
+        def settle_reviews
+          review_date = Input::IsoDate.parse!(
+            params[:review_date] || params[:date],
+            default: Date.current,
+            message: "复测结算日期格式无效，请使用 YYYY-MM-DD 格式"
+          )
+
+          payload = Mistakes::ReviewQueueService.settle_practice_sheet!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            sheet_id: params[:id],
+            failed_mistake_ids: params[:failed_mistake_ids],
+            idempotency_key: params[:idempotency_key],
+            mistake_ids: params.key?(:mistake_ids) ? params[:mistake_ids] : nil,
+            today: review_date
+          )
+          render json: payload, status: :ok
+        end
       end
     end
   end

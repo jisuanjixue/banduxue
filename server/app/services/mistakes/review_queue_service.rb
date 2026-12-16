@@ -217,6 +217,42 @@ module Mistakes
         }
       end
 
+      # Atomic idempotent reverse-tick settlement for a ready PracticeSheet.
+      # Delegates to Mistakes::ReviewSettlement while keeping ReviewQueueService the single entry seam.
+      def settle_practice_sheet!(
+        access:,
+        actor:,
+        student_id:,
+        sheet_id:,
+        failed_mistake_ids:,
+        idempotency_key:,
+        mistake_ids: nil,
+        today: Date.current
+      )
+        Mistakes::ReviewSettlement.settle_practice_sheet!(
+          access: access,
+          actor: actor,
+          student_id: student_id,
+          sheet_id: sheet_id,
+          failed_mistake_ids: failed_mistake_ids,
+          idempotency_key: idempotency_key,
+          mistake_ids: mistake_ids,
+          today: today
+        )
+      end
+
+      # Single-mistake manual review pass/fail entrypoint sharing the exact spaced-review state machine.
+      def record_manual_review!(access:, actor:, student_id:, mistake_id:, outcome:, today: Date.current)
+        Mistakes::ReviewSettlement.record_manual_review!(
+          access: access,
+          actor: actor,
+          student_id: student_id,
+          mistake_id: mistake_id,
+          outcome: outcome,
+          today: today
+        )
+      end
+
       private
 
       def sort_due_records(records)

@@ -8,7 +8,7 @@ module PracticeSheets
       asset&.signed_payload(include_file_meta: true, default_content_type: "application/pdf")
     end
 
-    def practice_sheet(sheet, source_mistakes:, today: Date.current)
+    def practice_sheet(sheet, source_mistakes:, today: Date.current, latest_review_batch: nil)
       mistakes = Array(source_mistakes)
 
       all_mastered = mistakes.any? && mistakes.all? { |m| m.status == MistakeRecord::STATUS_MASTERED }
@@ -33,6 +33,7 @@ module PracticeSheets
         mastered_at: sheet.mastered_at&.iso8601,
         mastered_by_name: sheet.mastered_by_user ? Display::Formatting.user_name(sheet.mastered_by_user, fallback: "辅导老师") : nil,
         all_source_mistakes_mastered: all_mastered,
+        latest_review_batch: Mistakes::Serializers.review_batch(latest_review_batch),
         created_by_name: Display::Formatting.user_name(sheet.created_by_user, fallback: "辅导老师"),
         created_at: sheet.created_at&.iso8601,
         completed_at: sheet.completed_at&.iso8601
@@ -50,6 +51,8 @@ module PracticeSheets
         review_stage: record.review_stage,
         review_stage_label: record.review_stage_label,
         next_review_on: record.next_review_on&.iso8601,
+        review_retry_count: record.review_retry_count,
+        mastery_evidence_count: record.mastery_evidence_count,
         is_review_due: record.review_due?(today),
         is_review_overdue: record.review_overdue?(today)
       }

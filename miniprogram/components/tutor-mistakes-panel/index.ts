@@ -2,6 +2,8 @@ import { ApiClient } from "../../services/api";
 import {
   MistakeExtractionItem,
   MistakeRecordItem,
+  MistakeReviewOutcome,
+  MistakeReviewSettlementSummary,
   MistakeStatus,
   MistakeSummary,
   StaffMistakesPayload,
@@ -11,6 +13,7 @@ import { PracticeSheetItem } from "../../types/practice-sheet";
 import { StudentItem } from "../../types/student";
 import { getTodayIsoDate } from "../../utils/date";
 import {
+  formatReviewSettlementNotice,
   MAX_PRACTICE_SHEET_MISTAKES,
   MISTAKE_STATUS_FILTER_OPTIONS,
   MISTAKE_SUBJECT_FILTER_OPTIONS,
@@ -470,6 +473,51 @@ Component({
       });
     },
 
+    // Single-mistake manual review pass/fail entrypoint for active review-queue mistakes.
+    async onRecordManualReview(event: WechatMiniprogram.BaseEvent) {
+      const mistakeId = Number(event.currentTarget.dataset.id || 0);
+      const outcome = String(event.currentTarget.dataset.outcome || "") as MistakeReviewOutcome;
+      const studentId = this.data.selectedStudentId;
+      if (!mistakeId || (outcome !== "passed" && outcome !== "failed") || !studentId || this.data.busy) {
+        return;
+      }
+
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.studentContextKey(),
+        onStart: () => this.setData({ busy: true, errorMessage: "", noticeMessage: "" }),
+        task: async () => {
+          const { mistake } = await ApiClient.recordStaffMistakeReview(studentId, mistakeId, {
+            outcome,
+            review_date: getTodayIsoDate()
+          });
+          const [fresh, sheetsPayload] = await Promise.all([
+            ApiClient.fetchStaffStudentMistakes(studentId, {
+              subject: this.data.selectedSubject || undefined,
+              status: this.data.selectedStatus || undefined
+            }),
+            ApiClient.fetchStaffPracticeSheets(studentId)
+          ]);
+          return { mistake, fresh, practiceSheets: sheetsPayload.practice_sheets || [] };
+        },
+        onSuccess: ({ mistake, fresh, practiceSheets }) => {
+          this.applyMistakesPayload(fresh, practiceSheets);
+          const nextNotice =
+            outcome === "failed"
+              ? "已记录单题复测仍错，回流“待订正”并留存复测重试证据。"
+              : mistake.status === "mastered"
+                ? "已通过 21 天复测验证，该错题正式晋级“巩固已通关”。"
+                : `单题复测通过，已推进至“${mistake.review_stage_label || mistake.status_label}”${mistake.next_review_on ? `（计划 ${mistake.next_review_on}）` : ""}。`;
+          this.setData({ noticeMessage: nextNotice });
+        },
+        onError: (error) => {
+          this.setData({
+            errorMessage: formatApiError(error, "记录单题复测结果失败，请稍后重试")
+          });
+        },
+        onFinally: () => this.setData({ busy: false })
+      });
+    },
+
     onOpenManualCreate(event: WechatMiniprogram.BaseEvent) {
       const extractionId = Number(event.currentTarget.dataset.extractionId || 0);
       const photoUrl = String(event.currentTarget.dataset.photoUrl || "");
@@ -621,6 +669,26 @@ Component({
           count > 0
             ? `已批量将 ${count} 道错题记录更新为“巩固已通关”。`
             : "已更新关联错题记录为“巩固已通关”。"
+      });
+      this.loadStudentMistakes(this.data.selectedStudentId, { silent: true });
+    },
+
+    onPracticeModalSettled(
+      event: WechatMiniprogram.CustomEvent<{
+        summary?: MistakeReviewSettlementSummary;
+        idempotentReplay?: boolean;
+      }>
+    ) {
+      const summary = event.detail?.summary;
+      const notice = summary
+        ? formatReviewSettlementNotice(summary, Boolean(event.detail?.idempotentReplay))
+        : "已完成本份巩固练习卷的反向勾错复测结算。";
+      this.setData({
+        hasAutoPreselectedForStudent: false,
+        selectedIdsMap: {},
+        selectedMistakeIds: [],
+        selectedCount: 0,
+        noticeMessage: notice
       });
       this.loadStudentMistakes(this.data.selectedStudentId, { silent: true });
     }

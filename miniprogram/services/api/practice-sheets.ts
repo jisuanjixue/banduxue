@@ -1,5 +1,6 @@
 import {
   PracticeSheetBatchMasterPayload,
+  PracticeSheetSettleReviewsPayload,
   StaffPracticeSheetDetailPayload,
   StaffPracticeSheetsPayload
 } from "../../types/practice-sheet";
@@ -56,6 +57,23 @@ export const practiceSheetsApi = {
     return requestJson<PracticeSheetBatchMasterPayload>({
       method: "POST",
       path: `/staff/students/${studentId}/practice_sheets/${sheetId}/batch_master`
+    });
+  },
+
+  settlePracticeSheetReviews(
+    studentId: number,
+    sheetId: number,
+    payload: {
+      failed_mistake_ids: number[];
+      idempotency_key: string;
+      mistake_ids?: number[];
+      review_date?: string;
+    }
+  ): Promise<PracticeSheetSettleReviewsPayload> {
+    return requestJson<PracticeSheetSettleReviewsPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/practice_sheets/${sheetId}/settle_reviews`,
+      data: payload as Record<string, unknown>
     });
   }
 };

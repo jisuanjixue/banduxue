@@ -107,12 +107,14 @@ Rails.application.routes.draw do
           resources :mistakes, only: [ :index, :create, :update ], controller: "mistakes" do
             member do
               patch :status, action: :update_status
+              post :review
             end
           end
           resources :practice_sheets, only: [ :index, :show, :create ], controller: "practice_sheets" do
             member do
               post :retry
               post :batch_master
+              post :settle_reviews
             end
           end
           resource :habit_points, only: [ :show ], controller: "habit_points" do

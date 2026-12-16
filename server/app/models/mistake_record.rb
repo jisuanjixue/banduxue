@@ -68,6 +68,7 @@ class MistakeRecord < ApplicationRecord
   belongs_to :status_updated_by_user, class_name: "User"
   belongs_to :created_by_user, class_name: "User"
   belongs_to :updated_by_user, class_name: "User"
+  has_many :mistake_review_events, dependent: :restrict_with_exception
 
   before_validation :normalize_fields
 

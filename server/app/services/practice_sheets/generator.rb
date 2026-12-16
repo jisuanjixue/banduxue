@@ -12,13 +12,23 @@ module PracticeSheets
 
         all_mistake_ids = sheets.flat_map { |s| Array(s.source_mistake_ids).map(&:to_i) }.uniq
         mistakes_by_id = MistakeRecord.where(student_id: student.id, id: all_mistake_ids).index_by(&:id)
+        latest_batches_by_sheet = MistakeReviewBatch
+          .where(practice_sheet_id: sheets.map(&:id))
+          .includes(:operator_user)
+          .recent_first
+          .each_with_object({}) { |batch, map| map[batch.practice_sheet_id] ||= batch }
 
         {
           student: Students::Serializer.brief(student, today: today, include_contact_phone: true),
           review_queue: Mistakes::ReviewQueueService.student_queue_summary(student: student, today: today),
           practice_sheets: sheets.map do |sheet|
             linked = Array(sheet.source_mistake_ids).filter_map { |mid| mistakes_by_id[mid.to_i] }
-            PracticeSheets::Serializers.practice_sheet(sheet, source_mistakes: linked, today: today)
+            PracticeSheets::Serializers.practice_sheet(
+              sheet,
+              source_mistakes: linked,
+              today: today,
+              latest_review_batch: latest_batches_by_sheet[sheet.id]
+            )
           end
         }
       end
@@ -26,12 +36,14 @@ module PracticeSheets
       def show(access:, student_id:, sheet_id:)
         student = access.load_staff_student!(student_id)
         sheet = student.practice_sheets.with_associations.find(sheet_id)
+        latest_batch = sheet.mistake_review_batches.includes(:operator_user).recent_first.first
 
         {
           student: Students::Serializer.brief(student, today: Date.current, include_contact_phone: true),
           practice_sheet: PracticeSheets::Serializers.practice_sheet(
             sheet,
-            source_mistakes: load_source_mistakes(sheet)
+            source_mistakes: load_source_mistakes(sheet),
+            latest_review_batch: latest_batch
           )
         }
       end

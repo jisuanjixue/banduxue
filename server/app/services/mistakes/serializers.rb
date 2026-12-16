@@ -97,6 +97,63 @@ module Mistakes
       )
     end
 
+    def review_batch_summary(batch)
+      raw = (batch.summary_payload || {}).transform_keys(&:to_s)
+      {
+        total_count: raw.fetch("total_count", batch.total_count).to_i,
+        passed_count: raw.fetch("passed_count", batch.passed_count).to_i,
+        advanced_to_day_7_count: raw.fetch("advanced_to_day_7_count", 0).to_i,
+        advanced_to_day_21_count: raw.fetch("advanced_to_day_21_count", 0).to_i,
+        mastered_count: raw.fetch("mastered_count", batch.mastered_count).to_i,
+        failed_count: raw.fetch("failed_count", batch.failed_count).to_i
+      }
+    end
+
+    def review_batch(batch)
+      return nil if batch.nil?
+
+      summary = review_batch_summary(batch)
+      {
+        id: batch.id,
+        campus_id: batch.campus_id,
+        student_id: batch.student_id,
+        practice_sheet_id: batch.practice_sheet_id,
+        operator_user_id: batch.operator_user_id,
+        operator_name: Display::Formatting.user_name(batch.operator_user, fallback: "辅导老师"),
+        idempotency_key: batch.idempotency_key,
+        total_count: batch.total_count,
+        passed_count: batch.passed_count,
+        failed_count: batch.failed_count,
+        mastered_count: batch.mastered_count,
+        advanced_to_day_7_count: summary[:advanced_to_day_7_count],
+        advanced_to_day_21_count: summary[:advanced_to_day_21_count],
+        settled_at: batch.settled_at&.iso8601,
+        settled_time_label: Display::Formatting.time_hhmm(batch.settled_at)
+      }
+    end
+
+    def review_event(event)
+      return nil if event.nil?
+
+      {
+        id: event.id,
+        campus_id: event.campus_id,
+        student_id: event.student_id,
+        mistake_record_id: event.mistake_record_id,
+        mistake_review_batch_id: event.mistake_review_batch_id,
+        practice_sheet_id: event.practice_sheet_id,
+        operator_user_id: event.operator_user_id,
+        operator_name: Display::Formatting.user_name(event.operator_user, fallback: "辅导老师"),
+        stage_before: event.stage_before,
+        stage_after: event.stage_after,
+        status_before: event.status_before,
+        status_after: event.status_after,
+        outcome: event.outcome,
+        source: event.source,
+        recorded_at: event.recorded_at&.iso8601
+      }
+    end
+
     def summary(scope)
       counts = scope.reorder(nil).group(:status).count
       pending = counts.fetch(MistakeRecord::STATUS_PENDING, 0)

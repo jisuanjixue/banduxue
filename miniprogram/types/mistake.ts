@@ -6,6 +6,10 @@ export type MistakeStatus = "pending_correction" | "corrected_on_site" | "master
 
 export type MistakeReviewState = "overdue" | "due_today" | "upcoming" | "mastered" | "unscheduled";
 
+export type MistakeReviewOutcome = "passed" | "failed";
+
+export type MistakeReviewSource = "practice_sheet" | "manual";
+
 export type MistakeExtractionStatus =
   | "queued"
   | "processing"
@@ -167,4 +171,54 @@ export interface ParentMistakesPayload {
 export interface MistakeExtractionActionPayload {
   extraction: MistakeExtractionItem;
   created_mistakes: MistakeRecordItem[];
+}
+
+export interface MistakeReviewEventItem {
+  id: number;
+  campus_id: number;
+  student_id: number;
+  mistake_record_id: number;
+  mistake_review_batch_id: number | null;
+  practice_sheet_id: number | null;
+  operator_user_id: number;
+  operator_name: string;
+  stage_before: number;
+  stage_after: number;
+  status_before: MistakeStatus;
+  status_after: MistakeStatus;
+  outcome: MistakeReviewOutcome;
+  source: MistakeReviewSource;
+  recorded_at: string | null;
+}
+
+export interface MistakeReviewBatchItem {
+  id: number;
+  campus_id: number;
+  student_id: number;
+  practice_sheet_id: number | null;
+  operator_user_id: number;
+  operator_name: string;
+  idempotency_key: string;
+  total_count: number;
+  passed_count: number;
+  failed_count: number;
+  mastered_count: number;
+  advanced_to_day_7_count: number;
+  advanced_to_day_21_count: number;
+  settled_at: string | null;
+  settled_time_label: string | null;
+}
+
+export interface MistakeReviewSettlementSummary {
+  total_count: number;
+  passed_count: number;
+  advanced_to_day_7_count: number;
+  advanced_to_day_21_count: number;
+  mastered_count: number;
+  failed_count: number;
+}
+
+export interface StaffManualMistakeReviewPayload {
+  mistake: MistakeRecordItem;
+  event: MistakeReviewEventItem;
 }

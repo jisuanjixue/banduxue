@@ -1,4 +1,8 @@
-import { MistakeStatus, MistakeSubject } from "../types/mistake";
+import {
+  MistakeReviewSettlementSummary,
+  MistakeStatus,
+  MistakeSubject
+} from "../types/mistake";
 
 export const MISTAKE_SUBJECT_FILTER_OPTIONS = [
   { key: "", label: "全部" },
@@ -88,6 +92,45 @@ export function prioritizePracticeMistakeIds(
   const dueSet = new Set(dueFirst);
   const remaining = cleanSelected.filter((id) => !dueSet.has(id));
   return [...dueFirst, ...remaining].slice(0, maxCount);
+}
+
+export function generateReviewIdempotencyKey(sheetId: number): string {
+  const randomSuffix = Math.random().toString(36).slice(2, 10);
+  return `ps_${sheetId}_${Date.now()}_${randomSuffix}`;
+}
+
+export function describeNextPassStage(reviewStage?: number, status?: MistakeStatus): string {
+  if (status === "mastered" || (reviewStage !== undefined && reviewStage >= 4)) {
+    return "保持巩固已通关";
+  }
+  if (reviewStage === 3) {
+    return "通过将晋级：巩固已通关";
+  }
+  if (reviewStage === 2) {
+    return "通过将推进：待 21 天复测";
+  }
+  return "通过将推进：待 7 天复测";
+}
+
+export function formatReviewSettlementNotice(
+  summary: MistakeReviewSettlementSummary,
+  idempotentReplay = false
+): string {
+  const parts: string[] = [];
+  if (summary.advanced_to_day_7_count > 0) {
+    parts.push(`${summary.advanced_to_day_7_count} 题推进至待 7 天复测`);
+  }
+  if (summary.advanced_to_day_21_count > 0) {
+    parts.push(`${summary.advanced_to_day_21_count} 题推进至待 21 天复测`);
+  }
+  if (summary.mastered_count > 0) {
+    parts.push(`${summary.mastered_count} 题晋级巩固已通关`);
+  }
+  if (summary.failed_count > 0) {
+    parts.push(`${summary.failed_count} 题回流待订正`);
+  }
+  const detail = parts.length > 0 ? parts.join("，") : `共结算 ${summary.total_count} 题`;
+  return idempotentReplay ? `已同步原复测结算结果：${detail}。` : `已完成本卷复测结算：${detail}。`;
 }
 
 export function previewSinglePhoto(url: string): void {

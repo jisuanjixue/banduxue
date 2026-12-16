@@ -1,6 +1,9 @@
 import { DailyReportStudentBrief } from "./daily-report";
 import {
   MistakeRecordItem,
+  MistakeReviewBatchItem,
+  MistakeReviewEventItem,
+  MistakeReviewSettlementSummary,
   MistakeStatus,
   MistakeSubject,
   StudentReviewQueueSummary
@@ -39,6 +42,8 @@ export interface PracticeSheetSourceMistake {
   review_stage?: number;
   review_stage_label?: string;
   next_review_on?: string | null;
+  review_retry_count?: number;
+  mastery_evidence_count?: number;
   is_review_due?: boolean;
   is_review_overdue?: boolean;
 }
@@ -63,6 +68,7 @@ export interface PracticeSheetItem {
   mastered_at: string | null;
   mastered_by_name: string | null;
   all_source_mistakes_mastered: boolean;
+  latest_review_batch?: MistakeReviewBatchItem | null;
   created_by_name: string | null;
   created_at: string | null;
   completed_at: string | null;
@@ -83,4 +89,13 @@ export interface PracticeSheetBatchMasterPayload {
   practice_sheet: PracticeSheetItem;
   mastered_count: number;
   updated_mistakes: MistakeRecordItem[];
+}
+
+export interface PracticeSheetSettleReviewsPayload {
+  batch: MistakeReviewBatchItem;
+  practice_sheet: PracticeSheetItem;
+  summary: MistakeReviewSettlementSummary;
+  events: MistakeReviewEventItem[];
+  updated_mistakes: MistakeRecordItem[];
+  idempotent_replay: boolean;
 }

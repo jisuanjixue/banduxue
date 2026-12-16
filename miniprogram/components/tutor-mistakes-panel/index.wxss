@@ -357,6 +357,17 @@
   color: var(--ink-muted);
 }
 
+.tm-review-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12rpx;
+}
+
+.tm-review-btn {
+  padding: 0 14rpx;
+  font-size: 25rpx;
+}
+
 .tm-card-actions {
   display: flex;
   gap: 12rpx;

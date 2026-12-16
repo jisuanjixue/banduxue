@@ -1,9 +1,19 @@
 import { ApiClient } from "../../services/api";
-import { PracticeSheetItem } from "../../types/practice-sheet";
+import { PracticeSheetItem, PracticeSheetSourceMistake } from "../../types/practice-sheet";
 import { getTodayIsoDate } from "../../utils/date";
+import {
+  describeNextPassStage,
+  formatReviewSettlementNotice,
+  generateReviewIdempotencyKey
+} from "../../utils/mistakes";
 import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 const QUESTION_COUNT_OPTIONS = [5, 6, 7, 8, 9, 10];
+
+interface SettlementMistakeRow extends PracticeSheetSourceMistake {
+  flaggedFailed: boolean;
+  outcomeLabel: string;
+}
 
 Component({
   properties: {
@@ -39,8 +49,13 @@ Component({
     loading: false,
     busy: false,
     downloadingPdf: false,
-    mastering: false,
+    settling: false,
     sheet: null as PracticeSheetItem | null,
+    failedIdsMap: {} as Record<number, boolean>,
+    settlementRows: [] as SettlementMistakeRow[],
+    passCount: 0,
+    failedCount: 0,
+    pendingIdempotencyKey: "",
     noticeMessage: "",
     errorMessage: ""
   },
@@ -51,7 +66,17 @@ Component({
       if (!visible) {
         self._openedKey = "";
         getComponentAsyncController(this).dispose();
-        this.setData({ loading: false, busy: false, downloadingPdf: false, mastering: false });
+        this.setData({
+          loading: false,
+          busy: false,
+          downloadingPdf: false,
+          settling: false,
+          failedIdsMap: {},
+          settlementRows: [],
+          passCount: 0,
+          failedCount: 0,
+          pendingIdempotencyKey: ""
+        });
         return;
       }
       const nextKey = `${this.properties.studentId}:${initialSheetId}:${(this.properties.selectedMistakeIds || []).join(",")}`;
@@ -59,7 +84,16 @@ Component({
         return;
       }
       self._openedKey = nextKey;
-      this.setData({ noticeMessage: "", errorMessage: "", questionCount: 6 });
+      this.setData({
+        noticeMessage: "",
+        errorMessage: "",
+        questionCount: 6,
+        failedIdsMap: {},
+        settlementRows: [],
+        passCount: 0,
+        failedCount: 0,
+        pendingIdempotencyKey: ""
+      });
 
       if (initialSheetId > 0) {
         this.loadSheetDetail(initialSheetId);
@@ -83,6 +117,51 @@ Component({
         : "";
     },
 
+    // Synchronizes the reverse-tick settlement rows and live pass/fail counters from a PracticeSheet payload.
+    syncSheetState(
+      sheet: PracticeSheetItem | null,
+      options: { resetSelection?: boolean; failedIdsMap?: Record<number, boolean> } = {}
+    ) {
+      const sourceMistakes = sheet?.source_mistakes || [];
+      const baseMap: Record<number, boolean> = options.resetSelection
+        ? {}
+        : { ...(options.failedIdsMap ?? this.data.failedIdsMap) };
+      const validIds = new Set(sourceMistakes.map((item) => item.id));
+      const cleanMap: Record<number, boolean> = {};
+
+      Object.keys(baseMap).forEach((rawKey) => {
+        const id = Number(rawKey);
+        if (baseMap[id] && validIds.has(id)) {
+          cleanMap[id] = true;
+        }
+      });
+
+      const settlementRows: SettlementMistakeRow[] = sourceMistakes.map((item) => {
+        const flaggedFailed = Boolean(cleanMap[item.id]);
+        return {
+          ...item,
+          flaggedFailed,
+          outcomeLabel: flaggedFailed
+            ? "已勾仍错 · 将回流待订正"
+            : describeNextPassStage(item.review_stage, item.status)
+        };
+      });
+
+      const failedCount = settlementRows.filter((row) => row.flaggedFailed).length;
+      const passCount = settlementRows.length - failedCount;
+      const patch: Record<string, unknown> = {
+        sheet,
+        failedIdsMap: cleanMap,
+        settlementRows,
+        passCount,
+        failedCount
+      };
+      if (options.resetSelection) {
+        patch.pendingIdempotencyKey = "";
+      }
+      this.setData(patch);
+    },
+
     schedulePoll(sheetId: number) {
       const studentId = this.properties.studentId;
       if (!studentId || !this.properties.visible) {
@@ -94,7 +173,7 @@ Component({
         shouldContinue: ({ practice_sheet }) =>
           practice_sheet.status === "queued" || practice_sheet.status === "generating",
         onTick: ({ practice_sheet }) => {
-          this.setData({ sheet: practice_sheet });
+          this.syncSheetState(practice_sheet);
         },
         onComplete: () => {
           this.triggerEvent("updated");
@@ -117,7 +196,7 @@ Component({
         onStart: () => this.setData({ loading: true, errorMessage: "" }),
         task: () => ApiClient.fetchStaffPracticeSheet(studentId, sheetId),
         onSuccess: ({ practice_sheet }) => {
-          this.setData({ sheet: practice_sheet });
+          this.syncSheetState(practice_sheet, { resetSelection: true });
           if (practice_sheet.status === "queued" || practice_sheet.status === "generating") {
             this.schedulePoll(practice_sheet.id);
           } else {
@@ -147,8 +226,8 @@ Component({
         onStart: () => this.setData({ busy: true, errorMessage: "", noticeMessage: "" }),
         task: action,
         onSuccess: ({ practice_sheet }) => {
+          this.syncSheetState(practice_sheet, { resetSelection: true });
           this.setData({
-            sheet: practice_sheet,
             noticeMessage: practice_sheet.status === "ready" ? messages.ready : messages.pending
           });
           this.triggerEvent("updated");
@@ -217,6 +296,26 @@ Component({
       }
     },
 
+    // Reverse-tick handler: default is all passed; tapping flags/unflags a still-wrong mistake.
+    onToggleFailedMistake(event: WechatMiniprogram.BaseEvent) {
+      const id = Number(event.currentTarget.dataset.id || 0);
+      const sheet = this.data.sheet;
+      if (!id || !sheet || this.data.settling) {
+        return;
+      }
+
+      const nextMap: Record<number, boolean> = { ...this.data.failedIdsMap };
+      if (nextMap[id]) {
+        delete nextMap[id];
+      } else {
+        nextMap[id] = true;
+      }
+
+      // Reset pending idempotency key whenever the tutor modifies the reverse-tick selection.
+      this.setData({ pendingIdempotencyKey: "", errorMessage: "" });
+      this.syncSheetState(sheet, { failedIdsMap: nextMap });
+    },
+
     async onOpenPdfForPrint() {
       const studentId = this.properties.studentId;
       const sheet = this.data.sheet;
@@ -262,15 +361,14 @@ Component({
           return { practice_sheet, opened: true };
         },
         onSuccess: ({ practice_sheet, opened }) => {
+          this.syncSheetState(practice_sheet);
           if (!opened) {
             this.setData({
-              sheet: practice_sheet,
               errorMessage: "当前巩固练习卷尚未生成可下载的 A4 PDF 文件"
             });
             return;
           }
           this.setData({
-            sheet: practice_sheet,
             noticeMessage: "已在微信文档中打开 A4 PDF，可点击右上角菜单直接隔空打印或转发打印。"
           });
         },
@@ -283,30 +381,55 @@ Component({
       });
     },
 
-    async onBatchMaster() {
+    // One-tap reverse-tick batch settlement with retry-safe client idempotency_key.
+    async onSettleReviews() {
       const studentId = this.properties.studentId;
       const sheet = this.data.sheet;
-      if (!studentId || !sheet || this.data.mastering || sheet.all_source_mistakes_mastered) {
+      if (
+        !studentId ||
+        !sheet ||
+        this.data.settling ||
+        (sheet.all_source_mistakes_mastered && this.data.failedCount === 0)
+      ) {
         return;
       }
 
+      const failedMistakeIds = Object.keys(this.data.failedIdsMap)
+        .filter((key) => Boolean(this.data.failedIdsMap[Number(key)]))
+        .map((key) => Number(key));
+      const idempotencyKey =
+        this.data.pendingIdempotencyKey || generateReviewIdempotencyKey(sheet.id);
+
       await getComponentAsyncController(this).run({
         getContextKey: () => this.contextKey(),
-        onStart: () => this.setData({ mastering: true, errorMessage: "", noticeMessage: "" }),
-        task: () => ApiClient.batchMasterPracticeSheet(studentId, sheet.id),
-        onSuccess: (res) => {
+        onStart: () =>
           this.setData({
-            sheet: res.practice_sheet,
-            noticeMessage: `已将本卷关联的 ${res.mastered_count} 道错题记录批量更新为“巩固已通关”。`
+            settling: true,
+            pendingIdempotencyKey: idempotencyKey,
+            errorMessage: "",
+            noticeMessage: ""
+          }),
+        task: () =>
+          ApiClient.settlePracticeSheetReviews(studentId, sheet.id, {
+            failed_mistake_ids: failedMistakeIds,
+            idempotency_key: idempotencyKey,
+            review_date: getTodayIsoDate()
+          }),
+        onSuccess: (res) => {
+          const notice = formatReviewSettlementNotice(res.summary, res.idempotent_replay);
+          this.syncSheetState(res.practice_sheet, { resetSelection: true });
+          this.setData({ noticeMessage: notice });
+          this.triggerEvent("settled", {
+            summary: res.summary,
+            idempotentReplay: res.idempotent_replay
           });
-          this.triggerEvent("mastered", { masteredCount: res.mastered_count });
         },
         onError: (error) => {
           this.setData({
-            errorMessage: formatApiError(error, "批量标记已通关失败，请稍后重试")
+            errorMessage: formatApiError(error, "提交复测结算失败，可点击重试（不会重复推进档位）")
           });
         },
-        onFinally: () => this.setData({ mastering: false })
+        onFinally: () => this.setData({ settling: false })
       });
     },
 

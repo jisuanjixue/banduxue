@@ -1,9 +1,11 @@
 import {
   MistakeExtractionActionPayload,
   MistakeRecordItem,
+  MistakeReviewOutcome,
   MistakeStatus,
   MistakeSubject,
   ParentMistakesPayload,
+  StaffManualMistakeReviewPayload,
   StaffMistakesPayload,
   StaffReviewQueuePayload
 } from "../../types/mistake";
@@ -112,6 +114,21 @@ export const mistakesApi = {
       overrideMethod: "PATCH",
       path: `/staff/students/${studentId}/mistakes/${mistakeId}/status`,
       data: { status }
+    });
+  },
+
+  recordStaffMistakeReview(
+    studentId: number,
+    mistakeId: number,
+    payload: {
+      outcome: MistakeReviewOutcome;
+      review_date?: string;
+    }
+  ): Promise<StaffManualMistakeReviewPayload> {
+    return requestJson<StaffManualMistakeReviewPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/mistakes/${mistakeId}/review`,
+      data: payload as Record<string, unknown>
     });
   },
 

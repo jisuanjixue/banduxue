@@ -17,6 +17,8 @@ class Student < ApplicationRecord
   has_many :daily_reports, dependent: :destroy
   has_many :mistake_extractions, dependent: :destroy
   has_many :mistake_records, dependent: :destroy
+  has_many :mistake_review_batches, dependent: :restrict_with_exception
+  has_many :mistake_review_events, dependent: :restrict_with_exception
   has_many :practice_sheets, dependent: :destroy
   has_many :habit_point_ledgers, dependent: :destroy
   has_many :student_badges, dependent: :destroy

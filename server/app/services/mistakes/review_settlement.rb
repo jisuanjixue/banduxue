@@ -157,6 +157,12 @@ module Mistakes
             if all_sheet_statuses.any? && all_sheet_statuses.all? { |st| st == MistakeRecord::STATUS_MASTERED }
               locked_sheet.update!(mastered_at: locked_sheet.mastered_at || now, mastered_by_user: locked_sheet.mastered_by_user || actor)
             end
+
+            Memory::LearningMemoryService.sync_snapshots_for_mistakes!(
+              student: student,
+              mistake_records: ordered_records,
+              now: now
+            )
           end
         rescue ActiveRecord::RecordNotUnique
           # Concurrent cross-request race on (student_id, idempotency_key): the failed transaction
@@ -221,6 +227,8 @@ module Mistakes
             source: MistakeReviewEvent::SOURCE_MANUAL,
             recorded_at: now
           )
+
+          Memory::LearningMemoryService.sync_snapshots_for_mistake!(record, now: now)
         end
 
         reloaded_mistake = MistakeRecord.with_associations.find(record.id)

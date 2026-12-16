@@ -34,7 +34,7 @@ class AiGateway
     end
 
     def transcribe_voice(audio_bytes:, filename:, content_type:, language: "zh", prompt: nil, context: {})
-      record_call(:transcribe_voice, filename: filename, content_type: content_type, language: language, context: context)
+      record_call(:transcribe_voice, filename: filename, content_type: content_type, language: language, prompt: prompt, context: context)
       raise_if_simulated!(:transcribe_voice, filename: filename)
       return @stubbed_responses[:transcribe_voice].deep_dup if @stubbed_responses.key?(:transcribe_voice)
 
@@ -49,7 +49,7 @@ class AiGateway
     def analyze_study_images(task:, images:, prompt: nil, context: {})
       image_list = Array(images)
       first_filename = image_list.first&.dig(:filename).to_s
-      record_call(:analyze_study_images, task: task.to_sym, image_count: image_list.size, filename: first_filename, context: context)
+      record_call(:analyze_study_images, task: task.to_sym, image_count: image_list.size, filename: first_filename, prompt: prompt, context: context)
       raise_if_simulated!(:analyze_study_images, filename: first_filename)
       return @stubbed_responses[:analyze_study_images].deep_dup if @stubbed_responses.key?(:analyze_study_images)
 
@@ -71,7 +71,14 @@ class AiGateway
     end
 
     def compose_educational_content(task:, prompt:, system_prompt: nil, context: {}, response_format: :json)
-      record_call(:compose_educational_content, task: task.to_sym, context: context, response_format: response_format)
+      record_call(
+        :compose_educational_content,
+        task: task.to_sym,
+        prompt: prompt,
+        system_prompt: system_prompt,
+        context: context,
+        response_format: response_format
+      )
       raise_if_simulated!(:compose_educational_content)
       return @stubbed_responses[:compose_educational_content].deep_dup if @stubbed_responses.key?(:compose_educational_content)
 
@@ -83,6 +90,8 @@ class AiGateway
         return build_practice_sheet_response(nickname: nickname, context: context)
       when :growth_report
         return build_growth_report_response(nickname: nickname, context: context)
+      when :student_tutoring_profile
+        return build_student_tutoring_profile_response(nickname: nickname, context: context)
       end
 
       summary = "#{nickname}今日晚托整体表现稳健，已按计划推进各项作业与习惯巩固。"
@@ -233,6 +242,84 @@ class AiGateway
       data = {
         summary: "#{period_label}#{nickname}共到校晚托 #{attendance_days} 天，#{efficiency_note}；累计攻克并巩固通关错题 #{mastered} 道，收获正向习惯积分 +#{earned_points} 分，字迹工整度与自主检查习惯肉眼可见地进步！",
         advice: "下阶段建议在家继续保持“先复习错题本、再限时完成作业”的小仪式，多夸奖#{nickname}书写工整与主动订正的细节，家校携手把好习惯巩固成长期优势。"
+      }
+
+      {
+        content: JSON.generate(data),
+        data: data,
+        model: "fake/Qwen2.5-72B",
+        adapter: adapter_name
+      }
+    end
+
+    def build_student_tutoring_profile_response(nickname:, context:)
+      snapshots = Array(context[:l2_snapshots])
+      review_events = Array(context[:l1_review_events])
+      feedbacks = Array(context[:l1_feedbacks])
+      feedbacks_by_key = feedbacks.group_by { |fb| (fb[:insight_key] || fb["insight_key"]).to_s }
+
+      observations = []
+      snapshots.first(3).each_with_index do |snap, idx|
+        snap_id = (snap[:id] || snap["id"]).to_i
+        subject = (snap[:subject] || snap["subject"]).to_s
+        label = (snap[:knowledge_label] || snap["knowledge_label"]).to_s
+        total = (snap[:total_mistakes_count] || snap["total_mistakes_count"]).to_i
+        passes = (snap[:review_pass_count] || snap["review_pass_count"]).to_i
+        fails = (snap[:review_fail_count] || snap["review_fail_count"]).to_i
+        score = (snap[:mastery_score] || snap["mastery_score"]).to_f.round(1)
+        snap_event_ids = Array(snap[:evidence_event_ids] || snap["evidence_event_ids"]).map(&:to_i)
+        snap_mistake_ids = Array(snap[:evidence_mistake_ids] || snap["evidence_mistake_ids"]).map(&:to_i)
+
+        key = "obs_#{idx + 1}"
+        matched_fbs = feedbacks_by_key[key] || []
+        fb_ids = matched_fbs.map { |f| (f[:id] || f["id"]).to_i }
+        fb_note = matched_fbs.first&.dig(:correction_note) || matched_fbs.first&.dig("correction_note")
+
+        detail =
+          if fb_note.present?
+            "结合老师近期线下纠偏（#{fb_note.to_s.slice(0, 80)}），针对#{subject}「#{label}」（累计错题 #{total} 道、复测通过 #{passes} 次/重练 #{fails} 次，掌握度 #{score}%），调整后续辅导重点。"
+          else
+            "近 28 天在#{subject}「#{label}」累计沉淀错题 #{total} 道，复测通过 #{passes} 次、复测再错 #{fails} 次（当前掌握度 #{score}%），建议在巩固练习卷中优先强化该薄弱点。"
+          end
+
+        observations << {
+          key: key,
+          category: fb_note.present? ? "feedback_adjustment" : "knowledge_weakness",
+          title: fb_note.present? ? "#{subject}「#{label}」观察已按老师纠偏修正" : "#{subject}「#{label}」为近期核心薄弱点",
+          detail: detail,
+          evidence_snapshot_ids: snap_id.positive? ? [ snap_id ] : [],
+          evidence_event_ids: snap_event_ids.first(10),
+          evidence_mistake_ids: snap_mistake_ids.first(10),
+          evidence_feedback_ids: fb_ids
+        }
+      end
+
+      if observations.empty?
+        observations << {
+          key: "obs_1",
+          category: "learning_rhythm",
+          title: "晚托基础节奏稳健",
+          detail: "#{nickname}近 14 天到校与作业习惯整体平稳，暂未出现集中高频薄弱知识点，建议保持每日口算与审题复查习惯。",
+          evidence_snapshot_ids: [],
+          evidence_event_ids: review_events.first(5).map { |e| (e[:id] || e["id"]).to_i },
+          evidence_mistake_ids: [],
+          evidence_feedback_ids: feedbacks.map { |f| (f[:id] || f["id"]).to_i }
+        }
+      end
+
+      top_label = snapshots.first&.dig(:knowledge_label) || snapshots.first&.dig("knowledge_label")
+      headline =
+        if top_label.present?
+          "#{nickname}近期需重点巩固「#{top_label}」并保持审题复查节奏"
+        else
+          "#{nickname}近期晚托作业节奏平稳，基础习惯保持良好"
+        end
+
+      data = {
+        headline: headline,
+        learning_rhythm: "近 14 天累计记录复测事件 #{review_events.size} 条，建议按 3/7/21 天复测节点稳步推进巩固。",
+        care_tips: "现场辅导优先引导先圈画题目关键词、再分步验算，完成后给予具体正向肯定。",
+        observations: observations
       }
 
       {

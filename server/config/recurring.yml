@@ -6,6 +6,9 @@ production:
   mistake_review_queue_daily_sweep:
     class: Mistakes::ReviewQueueSweepJob
     schedule: every day at 0:15
+  weekly_tutoring_profile_refresh:
+    class: Memory::WeeklyProfileRefreshJob
+    schedule: every friday at 17:15
   weekly_growth_report_drafts:
     class: GrowthReports::BatchGenerateJob
     args: [ { period_type: "weekly" } ]

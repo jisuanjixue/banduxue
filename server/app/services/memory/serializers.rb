@@ -1,0 +1,242 @@
+module Memory
+  # Dedicated JSON serializers for the Staff-only Three-Tier Learning Memory (L1/L2/L3)
+  # and Dual-Zone Student Tutoring Profile. Never exposed to Parent or Guest endpoints.
+  module Serializers
+    module_function
+
+    def knowledge_snapshot(snapshot)
+      {
+        id: snapshot.id,
+        campus_id: snapshot.campus_id,
+        student_id: snapshot.student_id,
+        subject: snapshot.subject,
+        knowledge_code: snapshot.knowledge_code,
+        knowledge_label: snapshot.knowledge_label,
+        total_mistakes_count: snapshot.total_mistakes_count,
+        review_pass_count: snapshot.review_pass_count,
+        review_fail_count: snapshot.review_fail_count,
+        mastery_score: snapshot.mastery_score.to_f.round(2),
+        evidence_mistake_ids: Array(snapshot.evidence_mistake_ids).map(&:to_i),
+        evidence_event_ids: Array(snapshot.evidence_event_ids).map(&:to_i),
+        last_evaluated_at: snapshot.last_evaluated_at&.iso8601
+      }
+    end
+
+    def revision(rev)
+      {
+        id: rev.id,
+        lock_version_before: rev.lock_version_before,
+        lock_version_after: rev.lock_version_after,
+        previous_notes: rev.previous_notes.to_s,
+        new_notes: rev.new_notes.to_s,
+        change_reason: rev.change_reason,
+        editor_user_id: rev.editor_user_id,
+        editor_name: Display::Formatting.user_name(rev.editor_user, fallback: "辅导老师"),
+        recorded_at: rev.recorded_at&.iso8601
+      }
+    end
+
+    def feedback(fb)
+      {
+        id: fb.id,
+        insight_key: fb.insight_key,
+        insight_snapshot: fb.insight_snapshot.to_s,
+        feedback_type: fb.feedback_type,
+        feedback_type_label: fb.feedback_type_label,
+        correction_note: fb.correction_note.to_s,
+        ai_version_at_feedback: fb.ai_version_at_feedback,
+        submitted_by_user_id: fb.submitted_by_user_id,
+        submitted_by_name: Display::Formatting.user_name(fb.submitted_by_user, fallback: "辅导老师"),
+        recorded_at: fb.recorded_at&.iso8601
+      }
+    end
+
+    def decorate_observations(profile:, feedbacks:)
+      raw_summary = (profile&.ai_summary || {}).deep_stringify_keys
+      raw_observations = Array(raw_summary["observations"])
+      current_ai_version = profile&.ai_version.to_i
+      incorporated_ids = Array(raw_summary["incorporated_feedback_ids"]).map(&:to_i)
+
+      feedbacks_by_key = feedbacks.group_by(&:insight_key)
+
+      raw_observations.each_with_index.map do |obs, idx|
+        item = obs.is_a?(Hash) ? obs.deep_stringify_keys : {}
+        key = item["key"].to_s.presence || "obs_#{idx + 1}"
+        key_feedbacks = feedbacks_by_key[key] || []
+        latest_fb = key_feedbacks.first
+
+        obs_snapshot_ids = Array(item["evidence_snapshot_ids"]).map(&:to_i).uniq
+        obs_event_ids = Array(item["evidence_event_ids"]).map(&:to_i).uniq
+        obs_mistake_ids = Array(item["evidence_mistake_ids"]).map(&:to_i).uniq
+        obs_feedback_ids = (Array(item["evidence_feedback_ids"]).map(&:to_i) + (incorporated_ids & key_feedbacks.map(&:id))).uniq
+
+        pending_correction = latest_fb.present? && latest_fb.ai_version_at_feedback >= current_ai_version
+        incorporated = obs_feedback_ids.any? || (latest_fb.present? && current_ai_version > latest_fb.ai_version_at_feedback)
+        corrected = pending_correction || latest_fb.present?
+
+        feedback_status =
+          if pending_correction
+            "corrected_pending_refresh"
+          elsif incorporated
+            "incorporated"
+          else
+            "none"
+          end
+
+        {
+          key: key,
+          category: item["category"].to_s.presence || "learning_pattern",
+          title: item["title"].to_s,
+          detail: item["detail"].to_s,
+          evidence_snapshot_ids: obs_snapshot_ids,
+          evidence_event_ids: obs_event_ids,
+          evidence_mistake_ids: obs_mistake_ids,
+          evidence_feedback_ids: obs_feedback_ids,
+          evidence_snapshot_count: obs_snapshot_ids.size,
+          evidence_event_count: obs_event_ids.size,
+          corrected: corrected,
+          feedback_status: feedback_status,
+          latest_feedback: latest_fb ? feedback(latest_fb) : nil
+        }
+      end
+    end
+
+    def tutoring_profile_payload(student:, profile:, snapshots:, revisions:, feedbacks:, today: Date.current)
+      readonly_frozen = !student.in_care_on?(today: today) || profile&.frozen_at.present?
+      raw_summary = (profile&.ai_summary || {}).deep_stringify_keys
+      observations = decorate_observations(profile: profile, feedbacks: feedbacks)
+
+      {
+        student: Students::Serializer.brief(student, today: today, include_contact_phone: true),
+        readonly_frozen: readonly_frozen,
+        frozen_at: profile&.frozen_at&.iso8601,
+        manual_zone: {
+          title: "老师人工固定备注区",
+          priority_notice: "最高优先级 · AI 定时刷新绝不覆盖，拼装日报/周报/练习卷提示词时优先遵照",
+          manual_notes: profile&.manual_notes.to_s,
+          lock_version: profile&.manual_lock_version.to_i,
+          updated_by_user_id: profile&.manual_updated_by_user_id,
+          updated_by_name: profile&.manual_updated_by_user ? Display::Formatting.user_name(profile.manual_updated_by_user, fallback: "辅导老师") : nil,
+          updated_at: profile&.manual_updated_at&.iso8601,
+          max_length: StudentTutoringProfile::MAX_MANUAL_NOTES_LENGTH,
+          revisions_count: revisions.size,
+          revisions: revisions.map { |rev| revision(rev) }
+        },
+        ai_zone: {
+          title: "AI 自动综合区",
+          readonly_notice: "由系统按周异步综合近 28 天 L2 快照与近 14 天 L1 事实，每条观察均可溯源并支持一键纠偏",
+          ai_version: profile&.ai_version.to_i,
+          refreshed_at: profile&.ai_refreshed_at&.iso8601,
+          headline: raw_summary["headline"].to_s,
+          learning_rhythm: raw_summary["learning_rhythm"].to_s,
+          care_tips: raw_summary["care_tips"].to_s,
+          window: raw_summary["window"] || { "l2_days" => 28, "l1_days" => 14 },
+          incorporated_feedback_ids: Array(raw_summary["incorporated_feedback_ids"]).map(&:to_i),
+          observations: observations,
+          evidence_refs: Array(profile&.ai_evidence_refs),
+          feedbacks: feedbacks.map { |fb| feedback(fb) }
+        },
+        l2_snapshots: snapshots.map { |snap| knowledge_snapshot(snap) },
+        available_feedback_types: StudentProfileFeedback::FEEDBACK_TYPES.map do |code|
+          { code: code, label: StudentProfileFeedback::FEEDBACK_TYPE_LABELS.fetch(code) }
+        end
+      }
+    end
+
+    def audit_payload(student:, profile:, snapshots:, mistakes_by_id:, events_by_id:, feedbacks:, revisions:, filters: {}, today: Date.current)
+      readonly_frozen = !student.in_care_on?(today: today) || profile&.frozen_at.present?
+      snapshots_by_id = snapshots.index_by(&:id)
+      feedbacks_by_id = feedbacks.index_by(&:id)
+      observations = decorate_observations(profile: profile, feedbacks: feedbacks)
+
+      if filters[:insight_key].present?
+        observations = observations.select { |o| o[:key] == filters[:insight_key].to_s.strip }
+      end
+
+      filtered_snapshots =
+        if filters[:snapshot_id].present?
+          snapshots.select { |s| s.id == filters[:snapshot_id].to_i }
+        else
+          snapshots
+        end
+
+      observations_trace = observations.map do |obs|
+        linked_snapshots = obs[:evidence_snapshot_ids].filter_map { |sid| snapshots_by_id[sid] }
+        derived_mistake_ids = (
+          obs[:evidence_mistake_ids] +
+          linked_snapshots.flat_map { |s| Array(s.evidence_mistake_ids).map(&:to_i) }
+        ).uniq
+        derived_event_ids = (
+          obs[:evidence_event_ids] +
+          linked_snapshots.flat_map { |s| Array(s.evidence_event_ids).map(&:to_i) }
+        ).uniq
+        linked_feedbacks = feedbacks.select do |fb|
+          fb.insight_key == obs[:key] || obs[:evidence_feedback_ids].include?(fb.id)
+        end
+
+        obs.merge(
+          l2_snapshots: linked_snapshots.map { |s| knowledge_snapshot(s) },
+          l1_mistakes: derived_mistake_ids.filter_map { |mid| mistakes_by_id[mid] }.map { |m| audit_mistake(m) },
+          l1_review_events: derived_event_ids.filter_map { |eid| events_by_id[eid] }.map { |e| Mistakes::Serializers.review_event(e) },
+          l1_feedbacks: linked_feedbacks.map { |fb| feedback(fb) }
+        )
+      end
+
+      audited_snapshots = filtered_snapshots.map do |snap|
+        m_ids = Array(snap.evidence_mistake_ids).map(&:to_i)
+        e_ids = Array(snap.evidence_event_ids).map(&:to_i)
+        knowledge_snapshot(snap).merge(
+          l1_mistakes: m_ids.filter_map { |mid| mistakes_by_id[mid] }.map { |m| audit_mistake(m) },
+          l1_review_events: e_ids.filter_map { |eid| events_by_id[eid] }.map { |e| Mistakes::Serializers.review_event(e) }
+        )
+      end
+
+      {
+        student: Students::Serializer.brief(student, today: today, include_contact_phone: true),
+        readonly_frozen: readonly_frozen,
+        l3_profile: {
+          id: profile&.id,
+          ai_version: profile&.ai_version.to_i,
+          ai_refreshed_at: profile&.ai_refreshed_at&.iso8601,
+          manual_lock_version: profile&.manual_lock_version.to_i,
+          manual_updated_at: profile&.manual_updated_at&.iso8601,
+          manual_updated_by_name: profile&.manual_updated_by_user ? Display::Formatting.user_name(profile.manual_updated_by_user, fallback: "辅导老师") : nil,
+          ai_summary: profile&.ai_summary || {},
+          ai_evidence_refs: Array(profile&.ai_evidence_refs),
+          observations_trace: observations_trace
+        },
+        l2_snapshots: audited_snapshots,
+        l1_facts: {
+          mistake_records: mistakes_by_id.values.sort_by { |m| [ -m.recorded_date.jd, -m.id ] }.map { |m| audit_mistake(m) },
+          review_events: events_by_id.values.sort_by { |e| [ -e.recorded_at.to_i, -e.id ] }.map { |e| Mistakes::Serializers.review_event(e) },
+          profile_feedbacks: feedbacks.map { |fb| feedback(fb) },
+          manual_note_revisions: revisions.map { |rev| revision(rev) }
+        },
+        evidence_counts: {
+          l2_snapshots: audited_snapshots.size,
+          l1_mistakes: mistakes_by_id.size,
+          l1_review_events: events_by_id.size,
+          l1_feedbacks: feedbacks_by_id.size,
+          manual_revisions: revisions.size
+        }
+      }
+    end
+
+    def audit_mistake(record)
+      {
+        id: record.id,
+        recorded_date: record.recorded_date.iso8601,
+        subject: record.subject,
+        knowledge_tags: Array(record.knowledge_tags),
+        question_summary: record.question_summary,
+        cause_diagnosis: record.cause_diagnosis,
+        status: record.status,
+        status_label: record.status_label,
+        review_stage: record.review_stage,
+        review_stage_label: record.review_stage_label,
+        review_retry_count: record.review_retry_count,
+        mastery_evidence_count: record.mastery_evidence_count
+      }
+    end
+  end
+end

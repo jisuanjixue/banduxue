@@ -173,7 +173,7 @@ module PracticeSheets
           record_id: practice_sheet_id,
           claim_from_status: PracticeSheet::STATUS_QUEUED,
           expected_status: PracticeSheet::STATUS_GENERATING,
-          includes: [ :created_by_user, { student: { care_group: :lead_tutor_user } } ],
+          includes: [ :created_by_user, { student: [ :campus, :school_class, :bound_parents, { care_group: :lead_tutor_user } ] } ],
           log_tag: "PracticeSheets::Generator",
           before_ai: ->(sheet) {
             source_mistakes = load_source_mistakes(sheet)
@@ -197,9 +197,9 @@ module PracticeSheets
                   {
                     id: m.id,
                     subject: m.subject,
-                    knowledge_tags: Array(m.knowledge_tags),
-                    question_summary: m.question_summary,
-                    cause_diagnosis: m.cause_diagnosis
+                    knowledge_tags: Array(m.knowledge_tags).map { |t| Privacy::MinorTextScrubber.scrub_for_ai(t, student: student) },
+                    question_summary: Privacy::MinorTextScrubber.scrub_for_ai(m.question_summary, student: student),
+                    cause_diagnosis: Privacy::MinorTextScrubber.scrub_for_ai(m.cause_diagnosis, student: student)
                   }
                 end
               },
@@ -409,10 +409,15 @@ module PracticeSheets
 
       def build_variant_prompt(student:, source_mistakes:, question_count:)
         mistake_lines = source_mistakes.map.with_index(1) do |m, idx|
-          "#{idx}. [#{m.subject}] 知识点：#{Array(m.knowledge_tags).join('、')} | 题干：#{m.question_summary} | 错因：#{m.cause_diagnosis}"
+          summary = Privacy::MinorTextScrubber.scrub_for_ai(m.question_summary, student: student)
+          cause = Privacy::MinorTextScrubber.scrub_for_ai(m.cause_diagnosis, student: student)
+          tags = Array(m.knowledge_tags).map { |t| Privacy::MinorTextScrubber.scrub_for_ai(t, student: student) }
+          "#{idx}. [#{m.subject}] 知识点：#{tags.join('、')} | 题干：#{summary} | 错因：#{cause}"
         end.join("\n")
 
-        <<~PROMPT.strip
+        memory_context = Memory::LearningMemoryService.prompt_context_for(student)
+
+        raw_prompt = <<~PROMPT.strip
           你是伴读学小学晚托（1-6年级）错题巩固教研助教。请围绕以下#{student.grade}年级学员的错题记录，生成恰好 #{question_count} 道同知识点、更换数值或情景的同类变式巩固题（附准确参考答案与简明解题解析）。
           严格返回 JSON 对象：
           {"questions":[{"index":1,"subject":"语文|数学|英语","knowledge_tag":"具体知识点","prompt":"题干内容（算式请使用 × ÷ = + - 等清晰符号）","answer":"标准参考答案","explanation":"给辅导老师的批改解析"}]}
@@ -420,6 +425,9 @@ module PracticeSheets
           #{mistake_lines}
           严禁包含任何营销广告或学科培训推广文案。
         PROMPT
+
+        combined = memory_context.present? ? "#{raw_prompt}\n\n#{memory_context}" : raw_prompt
+        Privacy::MinorTextScrubber.scrub_for_ai(combined, student: student)
       end
     end
   end

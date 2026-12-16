@@ -99,7 +99,7 @@ module GrowthReports
           model_class: GrowthReport,
           record_id: growth_report_id,
           expected_status: GrowthReport::STATUS_AI_GENERATING,
-          includes: [ :campus, :operator_user, { student: { care_group: :lead_tutor_user } } ],
+          includes: [ :campus, :operator_user, { student: [ :campus, :school_class, :bound_parents, { care_group: :lead_tutor_user } ] } ],
           log_tag: "GrowthReports::Publishing",
           before_ai: ->(report) {
             (report.stats_snapshot || {}).deep_symbolize_keys

@@ -7,6 +7,7 @@ import { incentivesApi } from "./api/incentives";
 import { mistakesApi } from "./api/mistakes";
 import { practiceSheetsApi } from "./api/practice-sheets";
 import { studentsFamilyApi } from "./api/students-family";
+import { tutoringProfileApi } from "./api/tutoring-profile";
 
 export { ApiRequestError, bindApiAuthHandlers } from "./http";
 
@@ -20,5 +21,6 @@ export const ApiClient = {
   ...practiceSheetsApi,
   ...incentivesApi,
   ...growthReportsApi,
-  ...acquisitionApi
+  ...acquisitionApi,
+  ...tutoringProfileApi
 };

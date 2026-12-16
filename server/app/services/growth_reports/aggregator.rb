@@ -115,9 +115,11 @@ module GrowthReports
       auto_pair_handwriting_samples(samples: samples, period_end_on: period_end_on)
     end
 
-    def build_ai_prompt(student:, period_type:, period_start_on:, period_end_on:, stats:)
+    def build_ai_prompt(student:, period_type:, period_start_on:, period_end_on:, stats:, memory_context: nil)
       period_label = GrowthReport.period_label_for(period_type)
-      <<~PROMPT.strip
+      resolved_memory = memory_context.nil? ? Memory::LearningMemoryService.prompt_context_for(student, reference_date: period_end_on) : memory_context.to_s
+
+      raw_prompt = <<~PROMPT.strip
         你是伴读学小学晚托成长顾问，请为 #{student.grade} 年级学员「#{student.nickname}」撰写一份温暖专业、客观鼓励的《#{period_label}》（统计周期：#{period_start_on.iso8601} 至 #{period_end_on.iso8601}）。
         本周期实测数据：
         - 到校晚托天数：#{stats[:attendance_days]} 天
@@ -127,6 +129,9 @@ module GrowthReports
         严格返回 JSON 对象：{"summary":"120字以内阶段成长与习惯进步总结","advice":"80字以内下阶段家庭配合暖心建议"}。
         严禁出现学科培训促销、购课或焦虑营销词汇，聚焦习惯养成、作业效率与错题巩固成长档案。
       PROMPT
+
+      combined = resolved_memory.present? ? "#{raw_prompt}\n\n#{resolved_memory}" : raw_prompt
+      Privacy::MinorTextScrubber.scrub_for_ai(combined, student: student)
     end
 
     def standard_template(student:, period_type:, stats:)

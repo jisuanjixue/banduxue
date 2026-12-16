@@ -43,7 +43,7 @@ module DailyReports
       end
     end
 
-    def build_ai_prompt(report:, student:, homework_summary:, attendance_record:, voice_transcript:, tutor_notes:)
+    def build_ai_prompt(report:, student:, homework_summary:, attendance_record:, voice_transcript:, tutor_notes:, memory_context: nil)
       band = report.grade_band
       focus_guide =
         if band == DailyReport::GRADE_BAND_LOWER
@@ -56,8 +56,11 @@ module DailyReports
       completed = homework_summary[:completed_count].to_i
       total = homework_summary[:total_count].to_i
       duration = homework_summary[:total_duration_minutes].to_i
+      safe_transcript = Privacy::MinorTextScrubber.scrub_for_ai(voice_transcript.to_s, student: student)
+      safe_notes = Privacy::MinorTextScrubber.scrub_for_ai(tutor_notes.to_s, student: student)
+      resolved_memory = memory_context.nil? ? Memory::LearningMemoryService.prompt_context_for(student, reference_date: report.report_date) : memory_context.to_s
 
-      <<~PROMPT.strip
+      raw_prompt = <<~PROMPT.strip
         请为小学生晚托学员“#{student.nickname}”（#{student.grade}年级，#{DailyReport.grade_band_label(band)}）撰写今日《每日学情日报》草稿。
         #{focus_guide}
         要求：
@@ -66,9 +69,12 @@ module DailyReports
         今日事实摘要：
         - 到校时间：#{arrived_label}
         - 作业进度：已完成 #{completed}/#{total} 项，总耗时 #{duration} 分钟
-        - 老师口语语音转写：#{voice_transcript.presence || '（无语音）'}
-        - 老师补充文字要点：#{tutor_notes.presence || '（无文字补充）'}
+        - 老师口语语音转写：#{safe_transcript.presence || '（无语音）'}
+        - 老师补充文字要点：#{safe_notes.presence || '（无文字补充）'}
       PROMPT
+
+      combined = resolved_memory.present? ? "#{raw_prompt}\n\n#{resolved_memory}" : raw_prompt
+      Privacy::MinorTextScrubber.scrub_for_ai(combined, student: student)
     end
   end
 end

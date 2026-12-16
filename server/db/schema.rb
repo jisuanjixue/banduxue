@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_143000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -602,6 +602,90 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_143000) do
     t.index ["updated_by_user_id"], name: "index_student_homework_tasks_on_updated_by_user_id"
   end
 
+  create_table "student_knowledge_snapshots", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.string "subject", limit: 16, null: false
+    t.string "knowledge_code", limit: 80, null: false
+    t.string "knowledge_label", limit: 64, null: false
+    t.integer "total_mistakes_count", default: 0, null: false
+    t.integer "review_pass_count", default: 0, null: false
+    t.integer "review_fail_count", default: 0, null: false
+    t.decimal "mastery_score", precision: 5, scale: 2, default: "0.0", null: false
+    t.jsonb "evidence_event_ids", default: [], null: false
+    t.jsonb "evidence_mistake_ids", default: [], null: false
+    t.datetime "last_evaluated_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "student_id"], name: "idx_student_knowledge_snapshots_campus_student"
+    t.index ["campus_id"], name: "index_student_knowledge_snapshots_on_campus_id"
+    t.index ["student_id", "mastery_score"], name: "idx_student_knowledge_snapshots_student_mastery"
+    t.index ["student_id", "subject", "knowledge_code"], name: "idx_student_knowledge_snapshots_unique", unique: true
+    t.index ["student_id"], name: "index_student_knowledge_snapshots_on_student_id"
+  end
+
+  create_table "student_profile_feedbacks", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.bigint "student_tutoring_profile_id", null: false
+    t.bigint "submitted_by_user_id", null: false
+    t.string "insight_key", limit: 80, null: false
+    t.string "insight_snapshot", limit: 300, default: "", null: false
+    t.string "feedback_type", limit: 32, default: "inaccurate", null: false
+    t.text "correction_note", null: false
+    t.integer "ai_version_at_feedback", default: 0, null: false
+    t.datetime "recorded_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id"], name: "index_student_profile_feedbacks_on_campus_id"
+    t.index ["student_id", "recorded_at"], name: "idx_profile_feedbacks_student_recorded"
+    t.index ["student_id"], name: "index_student_profile_feedbacks_on_student_id"
+    t.index ["student_tutoring_profile_id", "insight_key"], name: "idx_profile_feedbacks_profile_insight"
+    t.index ["student_tutoring_profile_id"], name: "index_student_profile_feedbacks_on_student_tutoring_profile_id"
+    t.index ["submitted_by_user_id"], name: "index_student_profile_feedbacks_on_submitted_by_user_id"
+  end
+
+  create_table "student_tutoring_profile_revisions", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.bigint "student_tutoring_profile_id", null: false
+    t.bigint "editor_user_id", null: false
+    t.integer "lock_version_before", null: false
+    t.integer "lock_version_after", null: false
+    t.text "previous_notes", default: "", null: false
+    t.text "new_notes", default: "", null: false
+    t.string "change_reason", limit: 120
+    t.datetime "recorded_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id"], name: "index_student_tutoring_profile_revisions_on_campus_id"
+    t.index ["editor_user_id"], name: "index_student_tutoring_profile_revisions_on_editor_user_id"
+    t.index ["student_id", "recorded_at"], name: "idx_profile_revisions_student_recorded"
+    t.index ["student_id"], name: "index_student_tutoring_profile_revisions_on_student_id"
+    t.index ["student_tutoring_profile_id", "recorded_at"], name: "idx_profile_revisions_profile_recorded"
+    t.index ["student_tutoring_profile_id"], name: "idx_on_student_tutoring_profile_id_87dc23cb2e"
+  end
+
+  create_table "student_tutoring_profiles", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.text "manual_notes", default: "", null: false
+    t.integer "manual_lock_version", default: 0, null: false
+    t.bigint "manual_updated_by_user_id"
+    t.datetime "manual_updated_at"
+    t.jsonb "ai_summary", default: {}, null: false
+    t.jsonb "ai_evidence_refs", default: [], null: false
+    t.integer "ai_version", default: 0, null: false
+    t.datetime "ai_refreshed_at"
+    t.datetime "frozen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id", "student_id"], name: "idx_student_tutoring_profiles_campus_student"
+    t.index ["campus_id"], name: "index_student_tutoring_profiles_on_campus_id"
+    t.index ["manual_updated_by_user_id"], name: "index_student_tutoring_profiles_on_manual_updated_by_user_id"
+    t.index ["student_id"], name: "index_student_tutoring_profiles_on_student_id", unique: true
+  end
+
   create_table "students", force: :cascade do |t|
     t.bigint "campus_id", null: false
     t.bigint "school_class_id", null: false
@@ -824,6 +908,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_143000) do
   add_foreign_key "student_homework_tasks", "students"
   add_foreign_key "student_homework_tasks", "users", column: "created_by_user_id"
   add_foreign_key "student_homework_tasks", "users", column: "updated_by_user_id"
+  add_foreign_key "student_knowledge_snapshots", "campuses"
+  add_foreign_key "student_knowledge_snapshots", "students"
+  add_foreign_key "student_profile_feedbacks", "campuses"
+  add_foreign_key "student_profile_feedbacks", "student_tutoring_profiles"
+  add_foreign_key "student_profile_feedbacks", "students"
+  add_foreign_key "student_profile_feedbacks", "users", column: "submitted_by_user_id"
+  add_foreign_key "student_tutoring_profile_revisions", "campuses"
+  add_foreign_key "student_tutoring_profile_revisions", "student_tutoring_profiles"
+  add_foreign_key "student_tutoring_profile_revisions", "students"
+  add_foreign_key "student_tutoring_profile_revisions", "users", column: "editor_user_id"
+  add_foreign_key "student_tutoring_profiles", "campuses"
+  add_foreign_key "student_tutoring_profiles", "students"
+  add_foreign_key "student_tutoring_profiles", "users", column: "manual_updated_by_user_id"
   add_foreign_key "students", "campuses"
   add_foreign_key "students", "care_groups"
   add_foreign_key "students", "school_classes"

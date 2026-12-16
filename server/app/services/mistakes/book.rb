@@ -104,6 +104,8 @@ module Mistakes
               extraction.update!(extracted_count: new_count)
             end
           end
+
+          Memory::LearningMemoryService.sync_snapshots_for_mistake!(record, now: now)
         end
 
         reloaded = MistakeRecord.with_associations.find(record.id)
@@ -144,7 +146,16 @@ module Mistakes
         end
 
         updates[:updated_by_user] = actor
-        record.update!(updates)
+        previous_subject = record.subject
+        previous_tags = Array(record.knowledge_tags).dup
+        ActiveRecord::Base.transaction do
+          record.update!(updates)
+          Memory::LearningMemoryService.sync_snapshots_for_mistake!(
+            record,
+            previous_subject: previous_subject,
+            previous_knowledge_tags: previous_tags
+          )
+        end
 
         reloaded = MistakeRecord.with_associations.find(record.id)
         { mistake: Mistakes::Serializers.mistake(reloaded) }
@@ -156,7 +167,10 @@ module Mistakes
         record = student.mistake_records.find(mistake_id)
         updates = { updated_by_user: actor }
         apply_status_updates!(updates: updates, record: record, status: status, actor: actor, force_stamp: true)
-        record.update!(updates)
+        ActiveRecord::Base.transaction do
+          record.update!(updates)
+          Memory::LearningMemoryService.sync_snapshots_for_mistake!(record)
+        end
 
         reloaded = MistakeRecord.with_associations.find(record.id)
         { mistake: Mistakes::Serializers.mistake(reloaded) }
@@ -192,6 +206,9 @@ module Mistakes
       # `contains_mistake` (ai_only: true) or deleting an unsent draft photo (ai_only: false).
       def purge_for_unsent_photo!(photo:, ai_only: false)
         ActiveRecord::Base.transaction do
+          target_scope = ai_only ? photo.mistake_records.where(source: MistakeRecord::SOURCE_AI_VISION) : photo.mistake_records
+          affected_buckets = target_scope.to_a.map { |rec| Memory::LearningMemoryService.knowledge_identity_for(rec) }
+
           if ai_only
             photo.mistake_records.where(source: MistakeRecord::SOURCE_AI_VISION).destroy_all
             extraction = photo.mistake_extraction
@@ -199,6 +216,13 @@ module Mistakes
           else
             photo.mistake_records.destroy_all
             photo.mistake_extraction&.destroy!
+          end
+
+          if affected_buckets.any? && photo.daily_report&.student.present?
+            Memory::LearningMemoryService.sync_snapshot_buckets!(
+              student: photo.daily_report.student,
+              buckets: affected_buckets
+            )
           end
         end
       end
@@ -229,6 +253,11 @@ module Mistakes
           )
           record.update!(updates)
         end
+        Memory::LearningMemoryService.sync_snapshots_for_mistakes!(
+          student: student,
+          mistake_records: records,
+          now: now
+        )
         records
       end
 

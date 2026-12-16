@@ -152,7 +152,7 @@ module DailyReports
           model_class: DailyReport,
           record_id: daily_report_id,
           expected_status: DailyReport::STATUS_AI_GENERATING,
-          includes: [ :campus, :care_group, :voice_media_asset, :operator_user, { student: { care_group: :lead_tutor_user } } ],
+          includes: [ :campus, :care_group, :voice_media_asset, :operator_user, { student: [ :campus, :school_class, :bound_parents, { care_group: :lead_tutor_user } ] } ],
           log_tag: "DailyReports::Publishing",
           before_ai: ->(report) {
             load_daily_context(student: report.student, report_date: report.report_date)

@@ -154,7 +154,7 @@ module Mistakes
           on_commit: ->(locked, normalized, _extra, _prep) {
             now = Time.current
             grade = locked.student.grade
-            normalized.each do |item|
+            created_records = normalized.map do |item|
               MistakeRecord.create!(
                 campus_id: locked.campus_id,
                 student_id: locked.student_id,
@@ -176,6 +176,12 @@ module Mistakes
                 updated_by_user_id: locked.requested_by_user_id
               )
             end
+
+            Memory::LearningMemoryService.sync_snapshots_for_mistakes!(
+              student: locked.student,
+              mistake_records: created_records,
+              now: now
+            )
 
             locked.update!(
               status: MistakeExtraction::STATUS_SUCCEEDED,

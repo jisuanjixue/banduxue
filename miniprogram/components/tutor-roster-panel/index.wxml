@@ -328,6 +328,17 @@
         </button>
 
         <button
+          class="btn btn-secondary action-btn-share"
+          hover-class="btn-hover"
+          data-id="{{item.student_id}}"
+          data-name="{{item.nickname}}"
+          bindtap="onOpenProfileDrawer"
+        >
+          <svg-icon name="fileText" color="#146C54" size="28" />
+          <text>辅学画像</text>
+        </button>
+
+        <button
           wx:if="{{!item.has_primary_parent}}"
           class="btn btn-secondary action-btn-share"
           hover-class="btn-hover"
@@ -367,5 +378,14 @@
     studentName="{{growthStudentName}}"
     bind:close="onCloseGrowthDrawer"
     bind:updated="onGrowthDrawerUpdated"
+  />
+
+  <!-- Variant A 学员双区辅学画像与三层学情记忆抽屉（零新增底部 Tab） -->
+  <tutor-student-profile-drawer
+    visible="{{profileDrawerVisible}}"
+    studentId="{{profileStudentId}}"
+    studentName="{{profileStudentName}}"
+    bind:close="onCloseProfileDrawer"
+    bind:updated="onProfileDrawerUpdated"
   />
 </view>

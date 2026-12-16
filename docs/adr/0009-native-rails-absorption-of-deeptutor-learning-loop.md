@@ -1,0 +1,16 @@
+# 拒绝 Python 侧车，在 Rails 8 原生吸收 DeepTutor 辅学闭环
+
+在参考开源项目 `HKUDS/DeepTutor`（v1.7.0）升级伴读学 V2.5 辅学能力时，我们决定**不部署独立 Python FastAPI / Next.js 侧车服务、不引入外部向量库或图数据库、不设立未成年人独立账号与自由多轮 AI 聊天窗口**，而是在既有单一微信原生小程序（`ADR-0001`）与 Ruby on Rails 8 + PostgreSQL + Solid Queue + `AiGateway`（`ADR-0002`）架构内，原生吸收其三项高协同设计：3 / 7 / 21 天「巩固复测队列」、纯关系型「三层学情记忆（L1/L2/L3）」及经 `ADR-0004` 门禁放行的 3 步「防剧透启发式讲题卡」。
+
+之所以放弃引入 DeepTutor 原生运行时、多引擎 RAG（LlamaIndex / GraphRAG）与家长/学生实时多轮对话，是因为自家 2–5 家直营小学生晚托校区的核心约束是极低运维与月度 AI 成本（单校区几元级）、极简高峰期交付操作（零新增独立刷题打卡 Tab 与独立审批队列）以及严格的未成年人防沉迷与微信工具类目合规红线：在 Rails 8 内以静态提示词策略 + PostgreSQL 关系表 + Solid Queue 定时任务复刻核心教学闭环，既保留了 15 秒超时降级与人工确认门禁（`ADR-0004`），又彻底避免了双语言栈运维复杂度、黑盒记忆不可审计以及未成年人向实时大模型套答案的风险。
+
+## Considered Options
+
+1. **部署 DeepTutor Python FastAPI 侧车并挂载至 `AiGateway` 后方**：可复用其动态 Agent 循环与多引擎 RAG，但会引入 Python/Node 双栈运维、额外向量/图索引基础设施及不可控的多轮推理延迟与 Token 账单，且与 V2 已锁定的 4 层受控课标词表（`v1.yml`）重复。
+2. **引入独立学员/设备登录凭证与实时启发式聊天窗**：贴近 DeepTutor 的 Learner/Guardian 交互，但直接违背 `GLOSSARY.md`「学员无独立登录账号」设定，并带来未成年人防沉迷、套答案、绕过 `ADR-0004` 人工审核及小程序工具类目过审风险。
+3. **在 Rails 8 + PostgreSQL 内原生吸收核心算法、分层记忆与预生成启发式讲题卡（已采纳）**：零新增外部基础设施，所有 AI 输出 100% 落在 `AiGateway` 15 秒降级与既有人工确认门禁之内。
+
+## Consequences
+
+- DeepTutor 的高重量多模态模块（Manim 数学动画、Audio Overview 音频播客、交互式 HTML 活书与桌面端）明确排除在伴读学路线图之外。
+- 后续若需引入更多社区教学剧本（如 `SKILL.md` 形式的苏格拉底引导或作文点评），统一转化为 Rails 8 版本受控的静态提示词策略模板并经 `AiGateway` 调用，保持确定性与可审计性。

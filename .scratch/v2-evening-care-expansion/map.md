@@ -2,6 +2,8 @@
 
 ## Destination
 
+> **已抵达（2026-12-12）**：全部 7 枚决策子单已解决，完整交付物已编纂落盘至 **[伴读学 V2 完整产品与架构规格书](./spec.md)**（`Status: ready-for-agent`），并已同步更新 [`GLOSSARY.md`](../../GLOSSARY.md) 与 [`docs/adr/`](../../docs/adr/)（`0001` V2 复审确认 + `0006`–`0008`）。
+
 产出一份所有核心业务口径、合规边界与架构取舍均已锁定的 **伴读学 V2 完整产品与架构规格书**（`.scratch/v2-evening-care-expansion/spec.md`），并同步更新仓库根部 `GLOSSARY.md` 与新增不可逆架构决策（`docs/adr/`），使其可直接移交拆分为可执行的实施工单。
 
 ## Notes
@@ -25,10 +27,11 @@
 - [多校区治理角色边界与营收数据隔离模型](./issues/04-multi-campus-governance-and-isolation.md)：新增向下兼容单店操作的「品牌负责人」，将「店长」收敛为按校区显式授权（数据、媒体、通知三线隔离），明确三层指标可见矩阵、收付实现制营收与 5 项经营交付口径、异常账务实时审计通知及跨校流动归属，已更新 `GLOSSARY.md` 并沉淀 `ADR-0008`。
 - [多校区经营与财务对账端形态重审（ADR-0001）](./issues/05-web-console-vs-miniprogram-only-adr.md)：复审确认 V2 继续坚守单一微信原生小程序 + Rails API-only 架构（5–10+ 校区专职财务阶段再重审 PC Web），严守品牌负责人/店长 4-Tab 映射，采用 `wx.chooseMessageFile` 归档协议及 UTF-8 BOM `.csv`（家长手机号脱敏）转发微信文件助手完成电脑 Excel 对账，已在 `ADR-0001` 追加 V2 复审注记。
 - [小学 1–6 年级语数英标准化知识点词表与标签归一方案调研](./issues/06-primary-school-knowledge-taxonomy-research.md)：采用锚定 2022 版新课标的 4 层受控词表（约 132 个叶节点 + 独立 6–8 项作业习惯错因枚举）及「当年级词表前置注入 + 别名表 + Qwen2.5-7B 异步兜底」归并方案，V2 无需引入向量数据库。
+- [薄弱知识点图谱与每周巩固计划交互原型](./issues/07-knowledge-graph-and-study-plan-prototype.md)：经 `A/B/C` 原型（已归档至分支 `prototype/v2-knowledge-graph`）验证，锁定融合方案——家长端采用「成长 Tab 叙事型 4 周攻克阶梯图（B）+ 错题 Tab 内联 Top 3 快筛（A）」，老师端采用「单生/晚托组共性双切页（B）+ 出卷并同步进周报计划草稿（C）」，不突破 4-Tab 上限。
 
 ## Not yet specified
 
-- **AI 周期靶向巩固自动化运营节奏**：每周巩固计划是否接入定时批处理草稿、与现有周度成长报告的整合方式、开源模型提示词评估基准（待知识点词表归一与交互原型拍板后细化）。
+- **AI 周期靶向巩固自动化与提示词基准（轻量可选细节）**：是否由 Solid Queue 每周四晚定时预生成「下周巩固计划」草稿供老师审核（还是完全按需触发），以及开源模型标签归并准确率抽检基准（可在规格书编纂时顺带定稿或留作实施期工程约定）。
 - **规模化基础设施演进**：当在营校区数扩张至 3–5 家时，开源多模态模型从硅基流动切回本地 Ollama/vLLM 显卡主机的成本拐点；以及微信图片安全审核从 v1 `/wxa/img_sec_check`（1 MB 上限）升级至 v2 `media_check_async` 异步回调。
 
 ## Out of scope

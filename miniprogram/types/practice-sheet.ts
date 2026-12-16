@@ -41,6 +41,7 @@ export interface PracticeSheetSourceMistake {
   question_summary: string;
   review_stage?: number;
   review_stage_label?: string;
+  next_pass_stage_label?: string;
   next_review_on?: string | null;
   review_retry_count?: number;
   mastery_evidence_count?: number;

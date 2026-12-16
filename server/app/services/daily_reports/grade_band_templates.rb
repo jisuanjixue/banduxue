@@ -43,7 +43,7 @@ module DailyReports
       end
     end
 
-    def build_ai_prompt(report:, student:, homework_summary:, attendance_record:, voice_transcript:, tutor_notes:, memory_context: nil)
+    def build_ai_prompt(report:, student:, homework_summary:, attendance_record:, voice_transcript:, tutor_notes:)
       band = report.grade_band
       focus_guide =
         if band == DailyReport::GRADE_BAND_LOWER
@@ -56,12 +56,13 @@ module DailyReports
       completed = homework_summary[:completed_count].to_i
       total = homework_summary[:total_count].to_i
       duration = homework_summary[:total_duration_minutes].to_i
+      safe_label = Privacy::MinorTextScrubber.safe_ai_student_label(student)
       safe_transcript = Privacy::MinorTextScrubber.scrub_for_ai(voice_transcript.to_s, student: student)
       safe_notes = Privacy::MinorTextScrubber.scrub_for_ai(tutor_notes.to_s, student: student)
-      resolved_memory = memory_context.nil? ? Memory::LearningMemoryService.prompt_context_for(student, reference_date: report.report_date) : memory_context.to_s
+      resolved_memory = Memory::LearningMemoryService.prompt_context_for(student, reference_date: report.report_date)
 
       raw_prompt = <<~PROMPT.strip
-        请为小学生晚托学员“#{student.nickname}”（#{student.grade}年级，#{DailyReport.grade_band_label(band)}）撰写今日《每日学情日报》草稿。
+        请为小学生晚托学员“#{safe_label}”（#{student.grade}年级，#{DailyReport.grade_band_label(band)}）撰写今日《每日学情日报》草稿。
         #{focus_guide}
         要求：
         1. 将辅导老师原始口语或简短要点自动温和化润色，杜绝生硬批评或焦虑营销话术，聚焦托管陪伴、习惯养成与作业记录。

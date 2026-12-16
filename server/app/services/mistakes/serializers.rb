@@ -71,6 +71,7 @@ module Mistakes
         payload.merge(
           review_stage: record.review_stage,
           review_stage_label: record.review_stage_label,
+          next_pass_stage_label: record.next_pass_stage_label,
           review_interval_days: record.review_interval_days,
           next_review_on: record.next_review_on&.iso8601,
           last_reviewed_at: record.last_reviewed_at&.iso8601,
@@ -102,10 +103,12 @@ module Mistakes
       {
         total_count: raw.fetch("total_count", batch.total_count).to_i,
         passed_count: raw.fetch("passed_count", batch.passed_count).to_i,
+        advanced_to_day_3_count: raw.fetch("advanced_to_day_3_count", 0).to_i,
         advanced_to_day_7_count: raw.fetch("advanced_to_day_7_count", 0).to_i,
         advanced_to_day_21_count: raw.fetch("advanced_to_day_21_count", 0).to_i,
         mastered_count: raw.fetch("mastered_count", batch.mastered_count).to_i,
-        failed_count: raw.fetch("failed_count", batch.failed_count).to_i
+        failed_count: raw.fetch("failed_count", batch.failed_count).to_i,
+        skipped_mastered_count: raw.fetch("skipped_mastered_count", 0).to_i
       }
     end
 
@@ -125,8 +128,10 @@ module Mistakes
         passed_count: batch.passed_count,
         failed_count: batch.failed_count,
         mastered_count: batch.mastered_count,
+        advanced_to_day_3_count: summary[:advanced_to_day_3_count],
         advanced_to_day_7_count: summary[:advanced_to_day_7_count],
         advanced_to_day_21_count: summary[:advanced_to_day_21_count],
+        skipped_mastered_count: summary[:skipped_mastered_count],
         settled_at: batch.settled_at&.iso8601,
         settled_time_label: Display::Formatting.time_hhmm(batch.settled_at)
       }

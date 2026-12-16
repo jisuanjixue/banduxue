@@ -115,12 +115,13 @@ module GrowthReports
       auto_pair_handwriting_samples(samples: samples, period_end_on: period_end_on)
     end
 
-    def build_ai_prompt(student:, period_type:, period_start_on:, period_end_on:, stats:, memory_context: nil)
+    def build_ai_prompt(student:, period_type:, period_start_on:, period_end_on:, stats:)
       period_label = GrowthReport.period_label_for(period_type)
-      resolved_memory = memory_context.nil? ? Memory::LearningMemoryService.prompt_context_for(student, reference_date: period_end_on) : memory_context.to_s
+      safe_label = Privacy::MinorTextScrubber.safe_ai_student_label(student)
+      resolved_memory = Memory::LearningMemoryService.prompt_context_for(student, reference_date: period_end_on)
 
       raw_prompt = <<~PROMPT.strip
-        你是伴读学小学晚托成长顾问，请为 #{student.grade} 年级学员「#{student.nickname}」撰写一份温暖专业、客观鼓励的《#{period_label}》（统计周期：#{period_start_on.iso8601} 至 #{period_end_on.iso8601}）。
+        你是伴读学小学晚托成长顾问，请为 #{student.grade} 年级学员「#{safe_label}」撰写一份温暖专业、客观鼓励的《#{period_label}》（统计周期：#{period_start_on.iso8601} 至 #{period_end_on.iso8601}）。
         本周期实测数据：
         - 到校晚托天数：#{stats[:attendance_days]} 天
         - 日均作业总耗时：#{stats[:avg_daily_duration_minutes]} 分钟（上一周期均值为 #{stats[:previous_avg_daily_duration_minutes] || '暂无对比'} 分钟）

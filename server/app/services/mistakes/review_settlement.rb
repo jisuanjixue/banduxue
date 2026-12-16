@@ -21,12 +21,14 @@ module Mistakes
         mistake_ids: nil,
         today: Date.current
       )
-        target_date = normalize_date!(today)
+        target_date = Input::IsoDate.parse!(today, default: Date.current, message: "复测结算日期格式无效，请使用 YYYY-MM-DD 格式")
+        # Always enforce the real-time expiry guard against server clock (Date.current) so
+        # caller-supplied backdated review_date params can never mutate an expired student.
         student = access.load_staff_student!(
           student_id,
           require_in_care: true,
           in_care_message: IN_CARE_REQUIRED_MESSAGE,
-          today: target_date
+          today: Date.current
         )
 
         normalized_key = normalize_idempotency_key!(idempotency_key)
@@ -40,7 +42,7 @@ module Mistakes
           raw_failed_ids: failed_mistake_ids
         )
 
-        # Fast-path idempotent replay before acquiring row locks.
+        # Fast-path idempotent replay before checking settled state or acquiring row locks.
         existing_batch = MistakeReviewBatch.find_by(student_id: student.id, idempotency_key: normalized_key)
         if existing_batch.present?
           return build_replay_payload!(
@@ -49,6 +51,8 @@ module Mistakes
             today: target_date
           )
         end
+
+        ensure_sheet_unsettled!(sheet)
 
         now = Time.current
         batch = nil
@@ -64,6 +68,8 @@ module Mistakes
             replay_batch = MistakeReviewBatch.find_by(student_id: student.id, idempotency_key: normalized_key)
             next if replay_batch.present?
 
+            ensure_sheet_unsettled!(locked_sheet)
+
             records_by_id = student.mistake_records.where(id: target_ids).order(:id).lock.index_by(&:id)
             if records_by_id.size != target_ids.size
               raise DomainError.new(
@@ -75,14 +81,27 @@ module Mistakes
             failed_set = failed_ids.each_with_object({}) { |id, h| h[id] = true }
             ordered_records = target_ids.map { |id| records_by_id.fetch(id) }
 
+            # Already-mastered (stage 4) records must never be re-settled, demoted, or produce bogus 4 -> 4 L1 events.
+            already_mastered_records, settleable_records = ordered_records.partition do |rec|
+              rec.status == MistakeRecord::STATUS_MASTERED || rec.review_stage.to_i >= MistakeRecord::REVIEW_STAGE_MASTERED
+            end
+
+            if settleable_records.empty?
+              raise DomainError.new(
+                code: "no_settleable_mistakes",
+                message: "所选错题均已处于“巩固已通关”状态，无需重复复测结算"
+              )
+            end
+
             transitions = []
             passed_count = 0
             failed_count = 0
+            advanced_to_day_3_count = 0
             advanced_to_day_7_count = 0
             advanced_to_day_21_count = 0
             mastered_count = 0
 
-            ordered_records.each do |record|
+            settleable_records.each do |record|
               outcome = failed_set[record.id] ? MistakeReviewEvent::OUTCOME_FAILED : MistakeReviewEvent::OUTCOME_PASSED
               transition = apply_review_transition!(
                 record: record,
@@ -98,6 +117,8 @@ module Mistakes
               else
                 passed_count += 1
                 case transition[:stage_after]
+                when MistakeRecord::REVIEW_STAGE_DAY_3
+                  advanced_to_day_3_count += 1
                 when MistakeRecord::REVIEW_STAGE_DAY_7
                   advanced_to_day_7_count += 1
                 when MistakeRecord::REVIEW_STAGE_DAY_21
@@ -108,13 +129,16 @@ module Mistakes
               end
             end
 
+            settleable_ids = settleable_records.map(&:id)
             summary = {
-              total_count: ordered_records.size,
+              total_count: settleable_records.size,
               passed_count: passed_count,
+              advanced_to_day_3_count: advanced_to_day_3_count,
               advanced_to_day_7_count: advanced_to_day_7_count,
               advanced_to_day_21_count: advanced_to_day_21_count,
               mastered_count: mastered_count,
-              failed_count: failed_count
+              failed_count: failed_count,
+              skipped_mastered_count: already_mastered_records.size
             }
 
             batch = MistakeReviewBatch.create!(
@@ -128,8 +152,9 @@ module Mistakes
               failed_count: summary[:failed_count],
               mastered_count: summary[:mastered_count],
               summary_payload: summary.merge(
-                mistake_ids: target_ids,
-                failed_mistake_ids: failed_ids
+                mistake_ids: settleable_ids,
+                failed_mistake_ids: settleable_ids & failed_ids,
+                skipped_mastered_mistake_ids: already_mastered_records.map(&:id)
               ),
               settled_at: now
             )
@@ -160,7 +185,7 @@ module Mistakes
 
             Memory::LearningMemoryService.sync_snapshots_for_mistakes!(
               student: student,
-              mistake_records: ordered_records,
+              mistake_records: settleable_records,
               now: now
             )
           end
@@ -187,14 +212,15 @@ module Mistakes
       end
 
       # Records a single-mistake manual review pass/fail outside a PracticeSheet,
-      # enforcing the exact same spaced-review state machine and appending one immutable L1 event.
+      # strictly permitting only mistakes actively in the Review Queue (corrected_on_site, stages 1..3).
       def record_manual_review!(access:, actor:, student_id:, mistake_id:, outcome:, today: Date.current)
-        target_date = normalize_date!(today)
+        target_date = Input::IsoDate.parse!(today, default: Date.current, message: "复测日期格式无效，请使用 YYYY-MM-DD 格式")
+        # Always enforce real-time expiry guard against server clock (Date.current).
         student = access.load_staff_student!(
           student_id,
           require_in_care: true,
           in_care_message: IN_CARE_REQUIRED_MESSAGE,
-          today: target_date
+          today: Date.current
         )
 
         normalized_outcome = normalize_outcome!(outcome)
@@ -204,6 +230,14 @@ module Mistakes
 
         ActiveRecord::Base.transaction do
           record = student.mistake_records.lock.find(mistake_id)
+          unless record.status == MistakeRecord::STATUS_CORRECTED &&
+                 record.review_stage.to_i.between?(MistakeRecord::REVIEW_STAGE_DAY_3, MistakeRecord::REVIEW_STAGE_DAY_21)
+            raise DomainError.new(
+              code: "mistake_not_in_review_queue",
+              message: "仅处于“当场已订正”且在巩固复测队列（第 1–3 档）中的错题支持单题手动复测"
+            )
+          end
+
           transition = apply_review_transition!(
             record: record,
             outcome: normalized_outcome,
@@ -244,11 +278,19 @@ module Mistakes
 
       # Canonical spaced-review transition state machine shared by PracticeSheet settlement
       # and single-mistake manual review:
-      # - passed: stage 0/1 -> stage 2 (+7d), stage 2 -> stage 3 (+21d), stage 3/4 -> stage 4 mastered (nil)
-      # - failed: any stage -> status pending_correction, stage 0, next_review_on nil, review_retry_count += 1
+      # - passed: stage 0 -> stage 1 (+3d), stage 1 -> stage 2 (+7d), stage 2 -> stage 3 (+21d),
+      #           stage 3 -> stage 4 mastered (nil). Already-mastered records are strictly forbidden.
+      # - failed: stages 0..3 -> status pending_correction, stage 0, next_review_on nil, review_retry_count += 1
       def apply_review_transition!(record:, outcome:, actor:, today:, now:)
         stage_before = record.review_stage.to_i
         status_before = record.status
+
+        if status_before == MistakeRecord::STATUS_MASTERED || stage_before >= MistakeRecord::REVIEW_STAGE_MASTERED
+          raise DomainError.new(
+            code: "mistake_not_in_review_queue",
+            message: "已处于“巩固已通关”状态的错题不可再次复测或降级"
+          )
+        end
 
         if outcome == MistakeReviewEvent::OUTCOME_FAILED
           stage_after = MistakeRecord::REVIEW_STAGE_UNSCHEDULED
@@ -292,14 +334,22 @@ module Mistakes
 
       def next_passed_state(stage_before:, today:)
         case stage_before
-        when MistakeRecord::REVIEW_STAGE_UNSCHEDULED, MistakeRecord::REVIEW_STAGE_DAY_3
+        when MistakeRecord::REVIEW_STAGE_UNSCHEDULED
+          days = MistakeRecord::REVIEW_INTERVAL_DAYS.fetch(MistakeRecord::REVIEW_STAGE_DAY_3)
+          [ MistakeRecord::REVIEW_STAGE_DAY_3, MistakeRecord::STATUS_CORRECTED, today + days.days ]
+        when MistakeRecord::REVIEW_STAGE_DAY_3
           days = MistakeRecord::REVIEW_INTERVAL_DAYS.fetch(MistakeRecord::REVIEW_STAGE_DAY_7)
           [ MistakeRecord::REVIEW_STAGE_DAY_7, MistakeRecord::STATUS_CORRECTED, today + days.days ]
         when MistakeRecord::REVIEW_STAGE_DAY_7
           days = MistakeRecord::REVIEW_INTERVAL_DAYS.fetch(MistakeRecord::REVIEW_STAGE_DAY_21)
           [ MistakeRecord::REVIEW_STAGE_DAY_21, MistakeRecord::STATUS_CORRECTED, today + days.days ]
-        else
+        when MistakeRecord::REVIEW_STAGE_DAY_21
           [ MistakeRecord::REVIEW_STAGE_MASTERED, MistakeRecord::STATUS_MASTERED, nil ]
+        else
+          raise DomainError.new(
+            code: "mistake_not_in_review_queue",
+            message: "该错题当前复测档位不可继续推进"
+          )
         end
       end
 
@@ -357,6 +407,16 @@ module Mistakes
         raise DomainError.new(
           code: "sheet_not_ready",
           message: "仅已完成生成的巩固练习卷支持反向勾错批量结算"
+        )
+      end
+
+      def ensure_sheet_unsettled!(sheet)
+        return unless sheet.mistake_review_batches.exists?
+
+        raise DomainError.new(
+          code: "practice_sheet_already_settled",
+          message: "该巩固练习卷已完成复测结算，无需重复结算",
+          http_status: :conflict
         )
       end
 
@@ -443,13 +503,6 @@ module Mistakes
           end
           parsed
         end.uniq
-      end
-
-      def normalize_date!(value)
-        return Date.current if value.blank?
-        return value if value.is_a?(Date)
-
-        Input::IsoDate.parse!(value.to_s, default: Date.current, message: "复测结算日期格式无效，请使用 YYYY-MM-DD 格式")
       end
     end
   end

@@ -1,6 +1,9 @@
 # Strictly append-only immutable L1 teacher correction fact for an AI Tutoring Profile observation.
 # Flows back into the L1 raw fact layer so subsequent L3 AI synthesis incorporates teacher feedback.
 class StudentProfileFeedback < ApplicationRecord
+  include AppendOnlyRecord
+  append_only_label "L1 教师纠偏事实记录"
+
   TYPE_INACCURATE = "inaccurate"
   TYPE_OUTDATED = "outdated"
   TYPE_SUPPLEMENT = "supplement"
@@ -22,8 +25,6 @@ class StudentProfileFeedback < ApplicationRecord
   belongs_to :submitted_by_user, class_name: "User"
 
   before_validation :normalize_fields
-  before_update :raise_immutable_record!, prepend: true
-  before_destroy :raise_immutable_record!, prepend: true
 
   validates :insight_key, presence: true, length: { maximum: 80 }
   validates :insight_snapshot, length: { maximum: 300 }
@@ -39,22 +40,6 @@ class StudentProfileFeedback < ApplicationRecord
     FEEDBACK_TYPE_LABELS.fetch(feedback_type.to_s, feedback_type.to_s)
   end
 
-  def readonly?
-    persisted?
-  end
-
-  def delete
-    raise_immutable_record!
-  end
-
-  def self.update_all(*)
-    raise ActiveRecord::ReadOnlyRecord, "L1 教师纠偏事实记录只增不改，禁止批量修改"
-  end
-
-  def self.delete_all(*)
-    raise ActiveRecord::ReadOnlyRecord, "L1 教师纠偏事实记录只增不改，禁止批量删除"
-  end
-
   private
 
   def normalize_fields
@@ -62,9 +47,5 @@ class StudentProfileFeedback < ApplicationRecord
     self.insight_snapshot = insight_snapshot.to_s.strip.slice(0, 300)
     self.feedback_type = feedback_type.to_s.strip.presence || TYPE_INACCURATE
     self.correction_note = correction_note.to_s.strip
-  end
-
-  def raise_immutable_record!
-    raise ActiveRecord::ReadOnlyRecord, "L1 教师纠偏事实记录只增不改，禁止原地修改或物理删除"
   end
 end

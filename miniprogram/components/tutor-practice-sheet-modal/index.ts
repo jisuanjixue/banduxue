@@ -2,7 +2,6 @@ import { ApiClient } from "../../services/api";
 import { PracticeSheetItem, PracticeSheetSourceMistake } from "../../types/practice-sheet";
 import { getTodayIsoDate } from "../../utils/date";
 import {
-  describeNextPassStage,
   formatReviewSettlementNotice,
   generateReviewIdempotencyKey
 } from "../../utils/mistakes";
@@ -11,6 +10,7 @@ import { formatApiError, getComponentAsyncController } from "../../utils/request
 const QUESTION_COUNT_OPTIONS = [5, 6, 7, 8, 9, 10];
 
 interface SettlementMistakeRow extends PracticeSheetSourceMistake {
+  isMastered: boolean;
   flaggedFailed: boolean;
   outcomeLabel: string;
 }
@@ -50,6 +50,7 @@ Component({
     busy: false,
     downloadingPdf: false,
     settling: false,
+    isSettled: false,
     sheet: null as PracticeSheetItem | null,
     failedIdsMap: {} as Record<number, boolean>,
     settlementRows: [] as SettlementMistakeRow[],
@@ -71,6 +72,7 @@ Component({
           busy: false,
           downloadingPdf: false,
           settling: false,
+          isSettled: false,
           failedIdsMap: {},
           settlementRows: [],
           passCount: 0,
@@ -88,6 +90,7 @@ Component({
         noticeMessage: "",
         errorMessage: "",
         questionCount: 6,
+        isSettled: false,
         failedIdsMap: {},
         settlementRows: [],
         passCount: 0,
@@ -118,15 +121,20 @@ Component({
     },
 
     // Synchronizes the reverse-tick settlement rows and live pass/fail counters from a PracticeSheet payload.
+    // Once `sheet.latest_review_batch` is present, locks the settlement view to read-only settled summary mode.
     syncSheetState(
       sheet: PracticeSheetItem | null,
       options: { resetSelection?: boolean; failedIdsMap?: Record<number, boolean> } = {}
     ) {
       const sourceMistakes = sheet?.source_mistakes || [];
-      const baseMap: Record<number, boolean> = options.resetSelection
-        ? {}
-        : { ...(options.failedIdsMap ?? this.data.failedIdsMap) };
-      const validIds = new Set(sourceMistakes.map((item) => item.id));
+      const isSettled = Boolean(sheet?.latest_review_batch);
+      const baseMap: Record<number, boolean> =
+        options.resetSelection || isSettled
+          ? {}
+          : { ...(options.failedIdsMap ?? this.data.failedIdsMap) };
+      const validIds = new Set(
+        sourceMistakes.filter((item) => item.status !== "mastered").map((item) => item.id)
+      );
       const cleanMap: Record<number, boolean> = {};
 
       Object.keys(baseMap).forEach((rawKey) => {
@@ -137,26 +145,32 @@ Component({
       });
 
       const settlementRows: SettlementMistakeRow[] = sourceMistakes.map((item) => {
-        const flaggedFailed = Boolean(cleanMap[item.id]);
+        const isMastered = item.status === "mastered";
+        const flaggedFailed = !isSettled && !isMastered && Boolean(cleanMap[item.id]);
         return {
           ...item,
+          isMastered,
           flaggedFailed,
-          outcomeLabel: flaggedFailed
-            ? "已勾仍错 · 将回流待订正"
-            : describeNextPassStage(item.review_stage, item.status)
+          outcomeLabel: isMastered
+            ? "已巩固已通关 · 跳过结算"
+            : flaggedFailed
+              ? "已勾仍错 · 将回流待订正"
+              : item.next_pass_stage_label || "复测通过"
         };
       });
 
-      const failedCount = settlementRows.filter((row) => row.flaggedFailed).length;
-      const passCount = settlementRows.length - failedCount;
+      const settleableRows = settlementRows.filter((row) => !row.isMastered);
+      const failedCount = settleableRows.filter((row) => row.flaggedFailed).length;
+      const passCount = settleableRows.length - failedCount;
       const patch: Record<string, unknown> = {
         sheet,
+        isSettled,
         failedIdsMap: cleanMap,
         settlementRows,
         passCount,
         failedCount
       };
-      if (options.resetSelection) {
+      if (options.resetSelection || isSettled) {
         patch.pendingIdempotencyKey = "";
       }
       this.setData(patch);
@@ -300,7 +314,11 @@ Component({
     onToggleFailedMistake(event: WechatMiniprogram.BaseEvent) {
       const id = Number(event.currentTarget.dataset.id || 0);
       const sheet = this.data.sheet;
-      if (!id || !sheet || this.data.settling) {
+      if (!id || !sheet || this.data.settling || this.data.isSettled) {
+        return;
+      }
+      const targetRow = this.data.settlementRows.find((row) => row.id === id);
+      if (!targetRow || targetRow.isMastered) {
         return;
       }
 
@@ -389,7 +407,8 @@ Component({
         !studentId ||
         !sheet ||
         this.data.settling ||
-        (sheet.all_source_mistakes_mastered && this.data.failedCount === 0)
+        this.data.isSettled ||
+        sheet.all_source_mistakes_mastered
       ) {
         return;
       }

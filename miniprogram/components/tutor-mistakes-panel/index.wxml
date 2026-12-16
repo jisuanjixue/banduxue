@@ -329,7 +329,7 @@
         bindtap="onRecordManualReview"
       >
         <svg-icon name="check" color="#FFFFFF" size="26" />
-        <text>{{item.review_stage >= 3 ? '复测通过·晋级通关' : '单题复测通过'}}</text>
+        <text>{{item.next_pass_stage_label || '单题复测通过'}}</text>
       </button>
       <button
         class="btn btn-danger tm-review-btn"

@@ -111,6 +111,9 @@ class MistakeRecord < ApplicationRecord
   scope :due_today_for_review, ->(on_date = Date.current) {
     active_in_review_queue.where(next_review_on: on_date)
   }
+  scope :ordered_for_due_review, -> {
+    order(next_review_on: :asc, review_stage: :asc, id: :asc)
+  }
 
   def self.normalize_subject(raw)
     text = raw.to_s.strip
@@ -187,6 +190,24 @@ class MistakeRecord < ApplicationRecord
 
   def review_stage_label
     REVIEW_STAGE_LABELS.fetch(review_stage.to_i, REVIEW_STAGE_LABELS[REVIEW_STAGE_UNSCHEDULED])
+  end
+
+  # Canonical deterministic urgency sort key for due/overdue review mistakes:
+  # oldest scheduled next_review_on first (longest overdue), then lowest stage, then id.
+  def due_review_sort_key
+    [ next_review_on, review_stage.to_i, id ]
+  end
+
+  # Single authoritative server label describing the next spaced-review stage upon passing.
+  def next_pass_stage_label
+    return "已巩固已通关" if status == STATUS_MASTERED || review_stage.to_i >= REVIEW_STAGE_MASTERED
+
+    case review_stage.to_i
+    when REVIEW_STAGE_UNSCHEDULED then "复测通过 · 进 3 天档"
+    when REVIEW_STAGE_DAY_3 then "复测通过 · 进 7 天档"
+    when REVIEW_STAGE_DAY_7 then "复测通过 · 进 21 天档"
+    else "复测通过 · 晋级通关"
+    end
   end
 
   def review_interval_days

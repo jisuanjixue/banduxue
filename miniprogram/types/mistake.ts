@@ -74,6 +74,7 @@ export interface MistakeRecordItem {
   // Staff spaced-review metadata (3 / 7 / 21-day Review Queue)
   review_stage?: number;
   review_stage_label?: string;
+  next_pass_stage_label?: string;
   review_interval_days?: number | null;
   next_review_on?: string | null;
   last_reviewed_at?: string | null;
@@ -203,8 +204,10 @@ export interface MistakeReviewBatchItem {
   passed_count: number;
   failed_count: number;
   mastered_count: number;
+  advanced_to_day_3_count?: number;
   advanced_to_day_7_count: number;
   advanced_to_day_21_count: number;
+  skipped_mastered_count?: number;
   settled_at: string | null;
   settled_time_label: string | null;
 }
@@ -212,10 +215,12 @@ export interface MistakeReviewBatchItem {
 export interface MistakeReviewSettlementSummary {
   total_count: number;
   passed_count: number;
+  advanced_to_day_3_count?: number;
   advanced_to_day_7_count: number;
   advanced_to_day_21_count: number;
   mastered_count: number;
   failed_count: number;
+  skipped_mastered_count?: number;
 }
 
 export interface StaffManualMistakeReviewPayload {

@@ -118,7 +118,7 @@ module GrowthReports
               task: :growth_report,
               prompt: prompt,
               context: {
-                student_nickname: student.nickname,
+                student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student),
                 grade: student.grade,
                 period_type: report.period_type,
                 attendance_days: stats[:attendance_days],

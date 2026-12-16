@@ -190,7 +190,7 @@ module PracticeSheets
               task: :practice_sheet_variants,
               prompt: build_variant_prompt(student: student, source_mistakes: source_mistakes, question_count: sheet.question_count),
               context: {
-                student_nickname: student.nickname,
+                student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student),
                 grade: student.grade,
                 question_count: sheet.question_count,
                 source_mistakes: source_mistakes.map do |m|
@@ -347,7 +347,7 @@ module PracticeSheets
         return ids if due_records.empty?
 
         sorted_due_ids = due_records
-          .sort_by { |rec| [ rec.next_review_on, rec.review_stage.to_i, rec.id ] }
+          .sort_by(&:due_review_sort_key)
           .map(&:id)
         remaining_ids = ids - sorted_due_ids
         sorted_due_ids + remaining_ids

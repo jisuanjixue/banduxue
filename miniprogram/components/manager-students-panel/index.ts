@@ -52,6 +52,9 @@ Component({
     growthDrawerVisible: false,
     growthStudentId: 0,
     growthStudentName: "",
+    profileDrawerVisible: false,
+    profileStudentId: 0,
+    profileStudentName: "",
     summary: {
       total_count: 0,
       in_care_count: 0,
@@ -509,6 +512,27 @@ Component({
     },
 
     onGrowthDrawerUpdated() {
+      this.loadStudents();
+    },
+
+    onOpenProfileDrawer(event: WechatMiniprogram.TouchEvent) {
+      const id = Number(event.currentTarget.dataset.id || 0);
+      const name = String(event.currentTarget.dataset.name || "");
+      if (!id) {
+        return;
+      }
+      this.setData({
+        profileStudentId: id,
+        profileStudentName: name,
+        profileDrawerVisible: true
+      });
+    },
+
+    onCloseProfileDrawer() {
+      this.setData({ profileDrawerVisible: false });
+    },
+
+    onProfileDrawerUpdated() {
       this.loadStudents();
     }
   }

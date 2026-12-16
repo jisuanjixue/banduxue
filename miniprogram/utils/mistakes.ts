@@ -99,24 +99,14 @@ export function generateReviewIdempotencyKey(sheetId: number): string {
   return `ps_${sheetId}_${Date.now()}_${randomSuffix}`;
 }
 
-export function describeNextPassStage(reviewStage?: number, status?: MistakeStatus): string {
-  if (status === "mastered" || (reviewStage !== undefined && reviewStage >= 4)) {
-    return "保持巩固已通关";
-  }
-  if (reviewStage === 3) {
-    return "通过将晋级：巩固已通关";
-  }
-  if (reviewStage === 2) {
-    return "通过将推进：待 21 天复测";
-  }
-  return "通过将推进：待 7 天复测";
-}
-
 export function formatReviewSettlementNotice(
   summary: MistakeReviewSettlementSummary,
   idempotentReplay = false
 ): string {
   const parts: string[] = [];
+  if (summary.advanced_to_day_3_count && summary.advanced_to_day_3_count > 0) {
+    parts.push(`${summary.advanced_to_day_3_count} 题推进至待 3 天复测`);
+  }
   if (summary.advanced_to_day_7_count > 0) {
     parts.push(`${summary.advanced_to_day_7_count} 题推进至待 7 天复测`);
   }

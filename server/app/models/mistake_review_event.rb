@@ -3,6 +3,9 @@
 # manual review). Strictly immutable once persisted: in-place UPDATE and DELETE raise
 # ActiveRecord::ReadOnlyRecord.
 class MistakeReviewEvent < ApplicationRecord
+  include AppendOnlyRecord
+  append_only_label "L1 复测审计事件"
+
   OUTCOME_PASSED = "passed"
   OUTCOME_FAILED = "failed"
   OUTCOMES = [ OUTCOME_PASSED, OUTCOME_FAILED ].freeze
@@ -18,9 +21,6 @@ class MistakeReviewEvent < ApplicationRecord
   belongs_to :practice_sheet, optional: true
   belongs_to :operator_user, class_name: "User"
 
-  before_update :raise_immutable_record!, prepend: true
-  before_destroy :raise_immutable_record!, prepend: true
-
   validates :stage_before, inclusion: { in: MistakeRecord::REVIEW_STAGES }
   validates :stage_after, inclusion: { in: MistakeRecord::REVIEW_STAGES }
   validates :status_before, inclusion: { in: MistakeRecord::STATUSES }
@@ -31,27 +31,4 @@ class MistakeReviewEvent < ApplicationRecord
 
   scope :recent_first, -> { order(recorded_at: :desc, id: :desc) }
   scope :chronological, -> { order(recorded_at: :asc, id: :asc) }
-
-  # Enforce strict append-only immutability on persisted L1 review events.
-  def readonly?
-    persisted?
-  end
-
-  def delete
-    raise_immutable_record!
-  end
-
-  def self.update_all(*)
-    raise ActiveRecord::ReadOnlyRecord, "L1 复测审计事件只增不改，禁止批量修改"
-  end
-
-  def self.delete_all(*)
-    raise ActiveRecord::ReadOnlyRecord, "L1 复测审计事件只增不改，禁止批量删除"
-  end
-
-  private
-
-  def raise_immutable_record!
-    raise ActiveRecord::ReadOnlyRecord, "L1 复测审计事件只增不改，禁止原地修改或物理删除"
-  end
 end

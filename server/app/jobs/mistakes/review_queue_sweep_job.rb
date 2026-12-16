@@ -5,14 +5,7 @@ module Mistakes
     queue_as :default
 
     def perform(today: nil)
-      target_date =
-        if today.is_a?(Date)
-          today
-        elsif today.present?
-          Input::IsoDate.parse!(today.to_s, default: Date.current)
-        else
-          Date.current
-        end
+      target_date = Input::IsoDate.parse!(today, default: Date.current)
 
       Mistakes::ReviewQueueService.daily_sweep!(today: target_date)
     end

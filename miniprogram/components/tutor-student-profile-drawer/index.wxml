@@ -67,6 +67,7 @@
             placeholder="记录该学员的专注时长、草稿习惯、有效表扬方式或避坑提醒（AI 日报/周报/练习卷将优先遵照）"
             bindinput="onManualNotesInput"
           />
+          <text wx:if="{{manualErrorMessage}}" class="tp-field-error">{{manualErrorMessage}}</text>
         </view>
 
         <view wx:if="{{!readonlyFrozen}}" class="tp-field-group">
@@ -146,23 +147,13 @@
 
         <view class="tp-ai-toolbar">
           <text class="tp-meta-line num">
-            {{aiZone.refreshed_at ? '最近刷新：' + aiZone.refreshed_at : '尚未执行周度综合，可手动立即刷新'}}
+            {{aiZone.refreshed_at ? '最近周度综合：' + aiZone.refreshed_at : '尚未执行周度综合，系统将于每周五周报草稿前自动异步更新'}}
           </text>
-          <button
-            wx:if="{{!readonlyFrozen}}"
-            class="btn btn-secondary tp-refresh-btn"
-            hover-class="btn-hover"
-            disabled="{{refreshingAi}}"
-            bindtap="onRefreshAiZone"
-          >
-            <svg-icon name="refresh" color="#146C54" size="26" />
-            <text>{{refreshingAi ? '刷新中...' : '立即刷新'}}</text>
-          </button>
         </view>
 
         <view wx:if="{{aiZone.ai_version === 0}}" class="tp-empty-ai">
           <text class="card-sub">
-            系统将在每周五周报草稿前自动汇总近 28 天 L2 快照与近 14 天 L1 事实，也可点击上方“立即刷新”马上生成。
+            系统将在每周五周报草稿前自动汇总近 28 天 L2 快照与近 14 天 L1 事实生成综合观察（老师人工固定备注区可随时维护，绝不受影响）。
           </text>
         </view>
 
@@ -244,9 +235,10 @@
                   value="{{correctionNoteDraft}}"
                   maxlength="500"
                   disabled="{{submittingFeedback}}"
-                  placeholder="请填写与孩子实际线下表现相符的纠偏说明，下次综合将自动修正"
+                  placeholder="请填写与学员实际线下表现相符的纠偏说明，下次周度综合将自动修正"
                   bindinput="onCorrectionNoteInput"
                 />
+                <text wx:if="{{feedbackErrorMessage}}" class="tp-field-error">{{feedbackErrorMessage}}</text>
 
                 <button
                   class="btn btn-primary tp-fb-submit-btn"
@@ -284,9 +276,14 @@
                 <text class="tag tag-green">{{item.subject}}</text>
                 <text class="tp-snap-label">{{item.knowledge_label}}</text>
               </view>
-              <text class="tp-snap-score num {{item.mastery_score >= 80 ? 'tp-score-good' : (item.mastery_score >= 50 ? 'tp-score-mid' : 'tp-score-low')}}">
-                {{item.mastery_score}}%
-              </text>
+              <view class="tp-snap-score-wrap">
+                <text class="tp-snap-tier {{item.mastery_score >= 80 ? 'tp-score-good' : (item.mastery_score >= 50 ? 'tp-score-mid' : 'tp-score-low')}}">
+                  {{item.mastery_tier_label || (item.mastery_score >= 80 ? '巩固稳健' : (item.mastery_score >= 50 ? '持续巩固' : '重点跟进'))}}
+                </text>
+                <text class="tp-snap-score num {{item.mastery_score >= 80 ? 'tp-score-good' : (item.mastery_score >= 50 ? 'tp-score-mid' : 'tp-score-low')}}">
+                  {{item.mastery_score}}%
+                </text>
+              </view>
             </view>
             <view class="tp-snap-metrics num">
               <text>累计错题 {{item.total_mistakes_count}} 道</text>

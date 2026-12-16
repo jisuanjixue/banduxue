@@ -4,7 +4,19 @@ module Memory
   module Serializers
     module_function
 
+    def mastery_tier_label(score)
+      val = score.to_f
+      if val >= 80.0
+        "巩固稳健"
+      elsif val >= 50.0
+        "持续巩固"
+      else
+        "重点跟进"
+      end
+    end
+
     def knowledge_snapshot(snapshot)
+      score = snapshot.mastery_score.to_f.round(2)
       {
         id: snapshot.id,
         campus_id: snapshot.campus_id,
@@ -15,7 +27,8 @@ module Memory
         total_mistakes_count: snapshot.total_mistakes_count,
         review_pass_count: snapshot.review_pass_count,
         review_fail_count: snapshot.review_fail_count,
-        mastery_score: snapshot.mastery_score.to_f.round(2),
+        mastery_score: score,
+        mastery_tier_label: mastery_tier_label(score),
         evidence_mistake_ids: Array(snapshot.evidence_mistake_ids).map(&:to_i),
         evidence_event_ids: Array(snapshot.evidence_event_ids).map(&:to_i),
         last_evaluated_at: snapshot.last_evaluated_at&.iso8601
@@ -143,24 +156,158 @@ module Memory
       }
     end
 
-    def audit_payload(student:, profile:, snapshots:, mistakes_by_id:, events_by_id:, feedbacks:, revisions:, filters: {}, today: Date.current)
+    def audit_payload(
+      student:,
+      profile:,
+      snapshots:,
+      mistakes_by_id:,
+      events_by_id:,
+      feedbacks:,
+      revisions:,
+      daily_reports: [],
+      attendance_records: [],
+      student_homework_tasks: [],
+      filters: {},
+      today: Date.current
+    )
       readonly_frozen = !student.in_care_on?(today: today) || profile&.frozen_at.present?
       snapshots_by_id = snapshots.index_by(&:id)
-      feedbacks_by_id = feedbacks.index_by(&:id)
       observations = decorate_observations(profile: profile, feedbacks: feedbacks)
 
-      if filters[:insight_key].present?
-        observations = observations.select { |o| o[:key] == filters[:insight_key].to_s.strip }
+      evidence_type = filters[:evidence_type].presence
+      evidence_id = filters[:evidence_id].present? ? filters[:evidence_id].to_i : nil
+      snapshot_id = filters[:snapshot_id].present? ? filters[:snapshot_id].to_i : nil
+      insight_key = filters[:insight_key].to_s.strip.presence
+
+      all_mistakes = mistakes_by_id.values.sort_by { |m| [ -m.recorded_date.jd, -m.id ] }
+      all_events = events_by_id.values.sort_by { |e| [ -e.recorded_at.to_i, -e.id ] }
+      all_feedbacks = Array(feedbacks)
+      all_revisions = Array(revisions)
+      all_daily_reports = Array(daily_reports).sort_by { |r| [ -r.report_date.jd, -r.id ] }
+      all_attendance_records = Array(attendance_records).sort_by { |a| [ -a.attendance_date.jd, -a.id ] }
+      all_homework_tasks = Array(student_homework_tasks).sort_by { |t| [ -t.homework_date.jd, -t.id ] }
+
+      filtered_snapshots = snapshots
+      filtered_observations = observations
+      filtered_mistakes = all_mistakes
+      filtered_events = all_events
+      filtered_feedbacks = all_feedbacks
+      filtered_revisions = all_revisions
+      filtered_daily_reports = all_daily_reports
+      filtered_attendance_records = all_attendance_records
+      filtered_homework_tasks = all_homework_tasks
+
+      if insight_key.present?
+        filtered_observations = filtered_observations.select { |o| o[:key] == insight_key }
       end
 
-      filtered_snapshots =
-        if filters[:snapshot_id].present?
-          snapshots.select { |s| s.id == filters[:snapshot_id].to_i }
-        else
-          snapshots
-        end
+      if snapshot_id.present?
+        filtered_snapshots = filtered_snapshots.select { |s| s.id == snapshot_id }
+      end
 
-      observations_trace = observations.map do |obs|
+      case evidence_type
+      when "knowledge_snapshot"
+        if snapshot_id.present?
+          filtered_observations = filtered_observations.select { |o| o[:evidence_snapshot_ids].include?(snapshot_id) } if insight_key.blank?
+          linked_m_ids = filtered_snapshots.flat_map { |s| Array(s.evidence_mistake_ids).map(&:to_i) }.uniq
+          linked_e_ids = filtered_snapshots.flat_map { |s| Array(s.evidence_event_ids).map(&:to_i) }.uniq
+          filtered_mistakes = linked_m_ids.filter_map { |mid| mistakes_by_id[mid] }
+          filtered_events = linked_e_ids.filter_map { |eid| events_by_id[eid] }
+          filtered_feedbacks = []
+          filtered_revisions = []
+          filtered_daily_reports = []
+          filtered_attendance_records = []
+          filtered_homework_tasks = []
+        else
+          filtered_revisions = []
+          filtered_daily_reports = []
+          filtered_attendance_records = []
+          filtered_homework_tasks = []
+        end
+      when "mistake_review_event"
+        filtered_events = evidence_id.present? ? all_events.select { |e| e.id == evidence_id } : all_events
+        filtered_snapshots = evidence_id.present? ? filtered_snapshots.select { |s| Array(s.evidence_event_ids).map(&:to_i).include?(evidence_id) } : []
+        if evidence_id.present? && insight_key.blank?
+          matched_snap_ids = filtered_snapshots.map(&:id)
+          filtered_observations = filtered_observations.select do |o|
+            o[:evidence_event_ids].include?(evidence_id) || (o[:evidence_snapshot_ids] & matched_snap_ids).any?
+          end
+        elsif insight_key.blank?
+          filtered_observations = []
+        end
+        filtered_mistakes = []
+        filtered_feedbacks = []
+        filtered_revisions = []
+        filtered_daily_reports = []
+        filtered_attendance_records = []
+        filtered_homework_tasks = []
+      when "mistake_record"
+        filtered_mistakes = evidence_id.present? ? all_mistakes.select { |m| m.id == evidence_id } : all_mistakes
+        filtered_snapshots = evidence_id.present? ? filtered_snapshots.select { |s| Array(s.evidence_mistake_ids).map(&:to_i).include?(evidence_id) } : []
+        if evidence_id.present? && insight_key.blank?
+          matched_snap_ids = filtered_snapshots.map(&:id)
+          filtered_observations = filtered_observations.select do |o|
+            o[:evidence_mistake_ids].include?(evidence_id) || (o[:evidence_snapshot_ids] & matched_snap_ids).any?
+          end
+        elsif insight_key.blank?
+          filtered_observations = []
+        end
+        filtered_events = []
+        filtered_feedbacks = []
+        filtered_revisions = []
+        filtered_daily_reports = []
+        filtered_attendance_records = []
+        filtered_homework_tasks = []
+      when "profile_feedback"
+        filtered_feedbacks = evidence_id.present? ? all_feedbacks.select { |fb| fb.id == evidence_id } : all_feedbacks
+        filtered_snapshots = []
+        if evidence_id.present? && insight_key.blank?
+          matched_fb_keys = filtered_feedbacks.map(&:insight_key)
+          filtered_observations = filtered_observations.select do |o|
+            matched_fb_keys.include?(o[:key]) || o[:evidence_feedback_ids].include?(evidence_id)
+          end
+        elsif insight_key.blank?
+          filtered_observations = []
+        end
+        filtered_mistakes = []
+        filtered_events = []
+        filtered_revisions = []
+        filtered_daily_reports = []
+        filtered_attendance_records = []
+        filtered_homework_tasks = []
+      when "daily_report"
+        filtered_daily_reports = evidence_id.present? ? all_daily_reports.select { |r| r.id == evidence_id } : all_daily_reports
+        filtered_snapshots = []
+        filtered_observations = [] if insight_key.blank?
+        filtered_mistakes = []
+        filtered_events = []
+        filtered_feedbacks = []
+        filtered_revisions = []
+        filtered_attendance_records = []
+        filtered_homework_tasks = []
+      when "attendance_record"
+        filtered_attendance_records = evidence_id.present? ? all_attendance_records.select { |a| a.id == evidence_id } : all_attendance_records
+        filtered_snapshots = []
+        filtered_observations = [] if insight_key.blank?
+        filtered_mistakes = []
+        filtered_events = []
+        filtered_feedbacks = []
+        filtered_revisions = []
+        filtered_daily_reports = []
+        filtered_homework_tasks = []
+      when "student_homework_task"
+        filtered_homework_tasks = evidence_id.present? ? all_homework_tasks.select { |t| t.id == evidence_id } : all_homework_tasks
+        filtered_snapshots = []
+        filtered_observations = [] if insight_key.blank?
+        filtered_mistakes = []
+        filtered_events = []
+        filtered_feedbacks = []
+        filtered_revisions = []
+        filtered_daily_reports = []
+        filtered_attendance_records = []
+      end
+
+      observations_trace = filtered_observations.map do |obs|
         linked_snapshots = obs[:evidence_snapshot_ids].filter_map { |sid| snapshots_by_id[sid] }
         derived_mistake_ids = (
           obs[:evidence_mistake_ids] +
@@ -170,7 +317,7 @@ module Memory
           obs[:evidence_event_ids] +
           linked_snapshots.flat_map { |s| Array(s.evidence_event_ids).map(&:to_i) }
         ).uniq
-        linked_feedbacks = feedbacks.select do |fb|
+        linked_feedbacks = all_feedbacks.select do |fb|
           fb.insight_key == obs[:key] || obs[:evidence_feedback_ids].include?(fb.id)
         end
 
@@ -194,6 +341,12 @@ module Memory
       {
         student: Students::Serializer.brief(student, today: today, include_contact_phone: true),
         readonly_frozen: readonly_frozen,
+        filters: {
+          snapshot_id: snapshot_id,
+          insight_key: insight_key,
+          evidence_type: evidence_type,
+          evidence_id: evidence_id
+        },
         l3_profile: {
           id: profile&.id,
           ai_version: profile&.ai_version.to_i,
@@ -207,18 +360,60 @@ module Memory
         },
         l2_snapshots: audited_snapshots,
         l1_facts: {
-          mistake_records: mistakes_by_id.values.sort_by { |m| [ -m.recorded_date.jd, -m.id ] }.map { |m| audit_mistake(m) },
-          review_events: events_by_id.values.sort_by { |e| [ -e.recorded_at.to_i, -e.id ] }.map { |e| Mistakes::Serializers.review_event(e) },
-          profile_feedbacks: feedbacks.map { |fb| feedback(fb) },
-          manual_note_revisions: revisions.map { |rev| revision(rev) }
+          mistake_records: filtered_mistakes.map { |m| audit_mistake(m) },
+          review_events: filtered_events.map { |e| Mistakes::Serializers.review_event(e) },
+          profile_feedbacks: filtered_feedbacks.map { |fb| feedback(fb) },
+          manual_note_revisions: filtered_revisions.map { |rev| revision(rev) },
+          daily_reports: filtered_daily_reports.map { |r| audit_daily_report(r) },
+          attendance_records: filtered_attendance_records.map { |a| audit_attendance_record(a) },
+          student_homework_tasks: filtered_homework_tasks.map { |t| audit_homework_task(t) }
         },
         evidence_counts: {
           l2_snapshots: audited_snapshots.size,
-          l1_mistakes: mistakes_by_id.size,
-          l1_review_events: events_by_id.size,
-          l1_feedbacks: feedbacks_by_id.size,
-          manual_revisions: revisions.size
+          l1_mistakes: filtered_mistakes.size,
+          l1_review_events: filtered_events.size,
+          l1_feedbacks: filtered_feedbacks.size,
+          l1_daily_reports: filtered_daily_reports.size,
+          l1_attendance_records: filtered_attendance_records.size,
+          l1_homework_tasks: filtered_homework_tasks.size,
+          manual_revisions: filtered_revisions.size
         }
+      }
+    end
+
+    def audit_daily_report(report)
+      {
+        id: report.id,
+        report_date: report.report_date.iso8601,
+        status: report.status,
+        status_label: report.status_label,
+        ai_highlight: report.ai_highlight.to_s,
+        tutor_notes: report.tutor_notes.to_s,
+        sent_at: report.sent_at&.iso8601
+      }
+    end
+
+    def audit_attendance_record(record)
+      {
+        id: record.id,
+        attendance_date: record.attendance_date.iso8601,
+        status: record.status,
+        arrived_at: record.arrived_at&.iso8601,
+        departed_at: record.departed_at&.iso8601
+      }
+    end
+
+    def audit_homework_task(task)
+      {
+        id: task.id,
+        homework_date: task.homework_date.iso8601,
+        subject: task.subject,
+        title: task.title,
+        task_kind: task.task_kind,
+        status: task.status,
+        status_label: task.status_label,
+        duration_minutes: task.duration_minutes,
+        exempt: task.exempt?
       }
     end
 

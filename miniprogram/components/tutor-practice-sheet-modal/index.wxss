@@ -105,16 +105,14 @@
   line-height: 1.5;
 }
 
-.ps-last-batch {
-  padding: 12rpx 16rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
+.ps-settled-card {
+  background-color: var(--paper-bg);
 }
 
-.ps-last-batch-text {
-  font-size: 23rpx;
-  color: var(--ink-secondary);
-  line-height: 1.45;
+.ps-settled-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
 }
 
 .ps-settle-list {
@@ -133,6 +131,11 @@
   align-items: flex-start;
   gap: 14rpx;
   box-sizing: border-box;
+}
+
+.ps-settle-row-readonly {
+  background-color: var(--surface);
+  border-color: var(--border-subtle);
 }
 
 .ps-settle-row-failed {

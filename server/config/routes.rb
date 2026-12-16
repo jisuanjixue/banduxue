@@ -130,7 +130,6 @@ Rails.application.routes.draw do
           resource :tutoring_profile, only: [ :show ], controller: "tutoring_profiles" do
             patch :manual_notes
             post :feedbacks, action: :create_feedback
-            post :refresh
           end
           get :learning_memory_audit, to: "tutoring_profiles#audit"
         end

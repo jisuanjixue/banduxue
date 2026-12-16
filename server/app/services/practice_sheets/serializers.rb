@@ -50,6 +50,7 @@ module PracticeSheets
         question_summary: record.question_summary,
         review_stage: record.review_stage,
         review_stage_label: record.review_stage_label,
+        next_pass_stage_label: record.next_pass_stage_label,
         next_review_on: record.next_review_on&.iso8601,
         review_retry_count: record.review_retry_count,
         mastery_evidence_count: record.mastery_evidence_count,

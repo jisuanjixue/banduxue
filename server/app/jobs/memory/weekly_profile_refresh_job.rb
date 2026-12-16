@@ -5,14 +5,7 @@ module Memory
     queue_as :default
 
     def perform(reference_date: nil)
-      ref_date =
-        if reference_date.is_a?(Date)
-          reference_date
-        elsif reference_date.present?
-          Input::IsoDate.parse!(reference_date.to_s, default: Date.current)
-        else
-          Date.current
-        end
+      ref_date = Input::IsoDate.parse!(reference_date, default: Date.current)
 
       Memory::ProfileSynthesizer.batch_refresh_weekly!(reference_date: ref_date)
     end

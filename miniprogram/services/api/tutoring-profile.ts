@@ -35,24 +35,12 @@ export const tutoringProfileApi = {
       insight_key: string;
       correction_note: string;
       feedback_type?: ProfileFeedbackType;
-      enqueue_refresh?: boolean;
     }
   ): Promise<StaffTutoringProfilePayload> {
     return requestJson<StaffTutoringProfilePayload>({
       method: "POST",
       path: `/staff/students/${studentId}/tutoring_profile/feedbacks`,
       data: payload as Record<string, unknown>
-    });
-  },
-
-  refreshStaffTutoringProfile(
-    studentId: number,
-    params: { reference_date?: string } = {}
-  ): Promise<StaffTutoringProfilePayload> {
-    return requestJson<StaffTutoringProfilePayload>({
-      method: "POST",
-      path: `/staff/students/${studentId}/tutoring_profile/refresh`,
-      data: params as Record<string, unknown>
     });
   },
 

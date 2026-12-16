@@ -58,10 +58,12 @@ class ReverseTickSettlementAndL1AuditTest < ActionDispatch::IntegrationTest
       summary = json_body["summary"]
       assert_equal 4, summary["total_count"]
       assert_equal 3, summary["passed_count"]
-      assert_equal 3, summary["advanced_to_day_7_count"]
+      assert_equal 1, summary["advanced_to_day_3_count"]
+      assert_equal 2, summary["advanced_to_day_7_count"]
       assert_equal 0, summary["advanced_to_day_21_count"]
       assert_equal 0, summary["mastered_count"]
       assert_equal 1, summary["failed_count"]
+      assert_equal 0, summary["skipped_mastered_count"]
 
       batch = json_body["batch"]
       assert_not_nil batch["id"]
@@ -77,15 +79,17 @@ class ReverseTickSettlementAndL1AuditTest < ActionDispatch::IntegrationTest
       # Stage 1 -> Stage 2 (+7d)
       assert_equal "corrected_on_site", by_id.dig(m_all_pass_id, "status")
       assert_equal 2, by_id.dig(m_all_pass_id, "review_stage")
+      assert_equal "复测通过 · 进 21 天档", by_id.dig(m_all_pass_id, "next_pass_stage_label")
       assert_equal (day3 + 7.days).iso8601, by_id.dig(m_all_pass_id, "next_review_on")
       assert_equal 1, by_id.dig(m_all_pass_id, "mastery_evidence_count")
       assert_equal 0, by_id.dig(m_all_pass_id, "review_retry_count")
       assert by_id.dig(m_all_pass_id, "last_reviewed_at").present?
 
-      # Stage 0 (pending_correction) passed -> Stage 2 (+7d) & corrected_on_site
+      # Stage 0 (pending_correction) passed -> Stage 1 (+3d) & corrected_on_site
       assert_equal "corrected_on_site", by_id.dig(m_pending_in_sheet_id, "status")
-      assert_equal 2, by_id.dig(m_pending_in_sheet_id, "review_stage")
-      assert_equal (day3 + 7.days).iso8601, by_id.dig(m_pending_in_sheet_id, "next_review_on")
+      assert_equal 1, by_id.dig(m_pending_in_sheet_id, "review_stage")
+      assert_equal "复测通过 · 进 7 天档", by_id.dig(m_pending_in_sheet_id, "next_pass_stage_label")
+      assert_equal (day3 + 3.days).iso8601, by_id.dig(m_pending_in_sheet_id, "next_review_on")
       assert_equal 1, by_id.dig(m_pending_in_sheet_id, "mastery_evidence_count")
 
       # Stage 1 failed -> pending_correction, stage 0, next_review_on=nil, retry_count=1
@@ -116,6 +120,8 @@ class ReverseTickSettlementAndL1AuditTest < ActionDispatch::IntegrationTest
       assert_raises(ActiveRecord::ReadOnlyRecord) { persisted_event.delete }
       assert_raises(ActiveRecord::ReadOnlyRecord) { MistakeReviewEvent.update_all(outcome: "failed") }
       assert_raises(ActiveRecord::ReadOnlyRecord) { MistakeReviewEvent.delete_all }
+      assert_raises(ActiveRecord::ReadOnlyRecord) { MistakeReviewEvent.where(id: persisted_event.id).update_all(outcome: "failed") }
+      assert_raises(ActiveRecord::ReadOnlyRecord) { MistakeReviewEvent.where(id: persisted_event.id).delete_all }
 
       persisted_batch = MistakeReviewBatch.find(batch["id"])
       assert_raises(ActiveRecord::ReadOnlyRecord) { persisted_batch.update!(passed_count: 99) }
@@ -123,6 +129,8 @@ class ReverseTickSettlementAndL1AuditTest < ActionDispatch::IntegrationTest
       assert_raises(ActiveRecord::ReadOnlyRecord) { persisted_batch.delete }
       assert_raises(ActiveRecord::ReadOnlyRecord) { MistakeReviewBatch.update_all(passed_count: 99) }
       assert_raises(ActiveRecord::ReadOnlyRecord) { MistakeReviewBatch.delete_all }
+      assert_raises(ActiveRecord::ReadOnlyRecord) { MistakeReviewBatch.where(id: persisted_batch.id).update_all(passed_count: 99) }
+      assert_raises(ActiveRecord::ReadOnlyRecord) { MistakeReviewBatch.where(id: persisted_batch.id).delete_all }
 
       # PracticeSheet detail reflects latest_review_batch audit metadata
       get "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_1_id}",
@@ -228,6 +236,7 @@ class ReverseTickSettlementAndL1AuditTest < ActionDispatch::IntegrationTest
       assert_not parent_by_id[m_all_pass_id].key?("review_retry_count")
       assert_not parent_by_id[m_all_pass_id].key?("next_review_on")
       assert_not parent_by_id[m_all_pass_id].key?("review_stage")
+      assert_not parent_by_id[m_all_pass_id].key?("next_pass_stage_label")
     end
   end
 
@@ -364,12 +373,26 @@ class ReverseTickSettlementAndL1AuditTest < ActionDispatch::IntegrationTest
       assert_response :conflict
       assert_equal "idempotency_key_conflict", json_body["code"]
 
-      # 7) Optional mistake_ids subset settles ONLY the specified in-sheet mistake
-      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_1_id}/settle_reviews",
+      # 6b) Re-settling an ALREADY-settled PracticeSheet under a DIFFERENT idempotency_key -> 409 practice_sheet_already_settled
+      assert_no_difference [ "MistakeReviewBatch.count", "MistakeReviewEvent.count" ] do
+        post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_1_id}/settle_reviews",
+          params: { failed_mistake_ids: [], idempotency_key: "idem-sheet1-different-key" },
+          headers: auth_headers(fixture[:tutor_a_token]),
+          as: :json
+        assert_response :conflict
+        assert_equal "practice_sheet_already_settled", json_body["code"]
+      end
+
+      # 7) Optional mistake_ids subset settles ONLY the specified in-sheet mistake on a fresh unsettled sheet
+      sheet_subset_id = create_practice_sheet!(
+        student: fixture[:stu_a1], token: fixture[:tutor_a_token],
+        mistake_ids: [ m_in_sheet_1, m_in_sheet_2 ], practice_date: day3
+      )
+      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_subset_id}/settle_reviews",
         params: {
           mistake_ids: [ m_in_sheet_1 ],
           failed_mistake_ids: [],
-          idempotency_key: "idem-sheet1-subset"
+          idempotency_key: "idem-sheet-subset-v1"
         },
         headers: auth_headers(fixture[:manager_token]),
         as: :json
@@ -379,42 +402,112 @@ class ReverseTickSettlementAndL1AuditTest < ActionDispatch::IntegrationTest
       assert_equal 3, MistakeRecord.find(m_in_sheet_1).review_stage
       assert_equal 2, MistakeRecord.find(m_in_sheet_2).review_stage
 
+      # 7b) Already-mastered (stage 4) records on a sheet are NEVER mutated, demoted, or generate bogus 4 -> 4 L1 events
+      sheet_mixed_id = create_practice_sheet!(
+        student: fixture[:stu_a1], token: fixture[:tutor_a_token],
+        mistake_ids: [ m_in_sheet_1, m_in_sheet_2 ], practice_date: day3
+      )
+      # Advance m_in_sheet_1 from stage 3 -> stage 4 mastered BEFORE settling sheet_mixed_id
+      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/mistakes/#{m_in_sheet_1}/review",
+        params: { outcome: "passed", review_date: day3.iso8601 },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+      assert_equal "mastered", MistakeRecord.find(m_in_sheet_1).status
+      mastered_evidence_before = MistakeRecord.find(m_in_sheet_1).mastery_evidence_count
+
+      # Even if caller passes the already-mastered mistake inside failed_mistake_ids, it is cleanly skipped (not demoted)
+      assert_difference "MistakeReviewEvent.count", 1 do
+        post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_mixed_id}/settle_reviews",
+          params: {
+            failed_mistake_ids: [ m_in_sheet_1 ],
+            idempotency_key: "idem-mixed-skip-mastered"
+          },
+          headers: auth_headers(fixture[:tutor_a_token]),
+          as: :json
+        assert_response :ok
+      end
+      assert_equal 1, json_body.dig("summary", "total_count")
+      assert_equal 1, json_body.dig("summary", "passed_count")
+      assert_equal 0, json_body.dig("summary", "failed_count")
+      assert_equal 0, json_body.dig("summary", "mastered_count")
+      assert_equal 1, json_body.dig("summary", "skipped_mastered_count")
+      assert_equal [ m_in_sheet_2 ], json_body["events"].map { |e| e["mistake_record_id"] }
+      assert_equal "mastered", MistakeRecord.find(m_in_sheet_1).status
+      assert_equal 4, MistakeRecord.find(m_in_sheet_1).review_stage
+      assert_equal mastered_evidence_before, MistakeRecord.find(m_in_sheet_1).mastery_evidence_count
+      assert_equal 0, MistakeRecord.find(m_in_sheet_1).review_retry_count
+
+      # All-mastered sheet (all linked mistakes mastered before settlement) rejects with 422 no_settleable_mistakes
+      sheet_all_mastered_id = create_practice_sheet!(
+        student: fixture[:stu_a1], token: fixture[:tutor_a_token],
+        mistake_ids: [ m_in_sheet_2 ], practice_date: day3
+      )
+      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/mistakes/#{m_in_sheet_2}/review",
+        params: { outcome: "passed", review_date: day3.iso8601 },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+      assert_equal "mastered", MistakeRecord.find(m_in_sheet_2).status
+
+      assert_no_difference [ "MistakeReviewBatch.count", "MistakeReviewEvent.count" ] do
+        post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_all_mastered_id}/settle_reviews",
+          params: { failed_mistake_ids: [], idempotency_key: "idem-all-mastered-reject" },
+          headers: auth_headers(fixture[:tutor_a_token]),
+          as: :json
+        assert_response :unprocessable_entity
+        assert_equal "no_settleable_mistakes", json_body["code"]
+      end
+
       # 8) Auth & cross-campus isolation guards
-      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_1_id}/settle_reviews",
+      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_2_id}/settle_reviews",
         params: { failed_mistake_ids: [], idempotency_key: "auth-unauth" },
         as: :json
       assert_response :unauthorized
       assert_equal "unauthenticated", json_body["code"]
 
-      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_1_id}/settle_reviews",
+      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_2_id}/settle_reviews",
         params: { failed_mistake_ids: [], idempotency_key: "auth-tutor-b" },
         headers: auth_headers(fixture[:tutor_b_token]),
         as: :json
       assert_response :forbidden
       assert_equal "campus_access_denied", json_body["code"]
 
-      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_1_id}/settle_reviews",
+      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_2_id}/settle_reviews",
         params: { failed_mistake_ids: [], idempotency_key: "auth-parent" },
         headers: auth_headers(fixture[:mom_token]),
         as: :json
       assert_response :forbidden
       assert_equal "forbidden_role", json_body["code"]
 
-      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_1_id}/settle_reviews",
+      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_2_id}/settle_reviews",
         params: { failed_mistake_ids: [], idempotency_key: "auth-guest" },
         headers: auth_headers(fixture[:guest_token]),
         as: :json
       assert_response :forbidden
       assert_equal "guest_access_denied", json_body["code"]
 
-      # 9) Expired & archived student guards reject settlement with 422 student_not_in_care
+      # 9) Expired student guards reject settlement with 422 student_not_in_care — EVEN WITH A BACKDATED review_date!
       fixture[:stu_a1].update!(care_expires_on: day3 - 1.day)
-      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_1_id}/settle_reviews",
+      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_2_id}/settle_reviews",
         params: { failed_mistake_ids: [], idempotency_key: "expired-student-key" },
         headers: auth_headers(fixture[:tutor_a_token]),
         as: :json
       assert_response :unprocessable_entity
       assert_equal "student_not_in_care", json_body["code"]
+
+      assert_no_difference [ "MistakeReviewBatch.count", "MistakeReviewEvent.count" ] do
+        post "/api/v1/staff/students/#{fixture[:stu_a1].id}/practice_sheets/#{sheet_2_id}/settle_reviews",
+          params: {
+            failed_mistake_ids: [],
+            idempotency_key: "expired-backdated-bypass-attempt",
+            review_date: (day3 - 10.days).iso8601
+          },
+          headers: auth_headers(fixture[:tutor_a_token]),
+          as: :json
+        assert_response :unprocessable_entity
+        assert_equal "student_not_in_care", json_body["code"]
+      end
     end
   end
 
@@ -525,7 +618,31 @@ class ReverseTickSettlementAndL1AuditTest < ActionDispatch::IntegrationTest
       assert_equal 3, json_body.dig("event", "stage_before")
       assert_equal 0, json_body.dig("event", "stage_after")
 
-      # Cross-campus Tutor B, Parent, and expired student guards
+      # Manual review strictly rejects stage 0 (pending_correction) and stage 4 (mastered) records
+      assert_no_difference "MistakeReviewEvent.count" do
+        post "/api/v1/staff/students/#{fixture[:stu_a1].id}/mistakes/#{mistake_fail_id}/review",
+          params: { outcome: "passed" },
+          headers: auth_headers(fresh_tutor_a),
+          as: :json
+        assert_response :unprocessable_entity
+        assert_equal "mistake_not_in_review_queue", json_body["code"]
+      end
+
+      %w[passed failed].each do |attempt_outcome|
+        assert_no_difference "MistakeReviewEvent.count" do
+          post "/api/v1/staff/students/#{fixture[:stu_a1].id}/mistakes/#{mistake_pass_id}/review",
+            params: { outcome: attempt_outcome },
+            headers: auth_headers(fresh_tutor_a),
+            as: :json
+          assert_response :unprocessable_entity
+          assert_equal "mistake_not_in_review_queue", json_body["code"]
+        end
+      end
+      assert_equal "mastered", MistakeRecord.find(mistake_pass_id).status
+      assert_equal 4, MistakeRecord.find(mistake_pass_id).review_stage
+      assert_equal 3, MistakeRecord.find(mistake_pass_id).mastery_evidence_count
+
+      # Cross-campus Tutor B, Parent, and expired student (including backdated review_date bypass attempt) guards
       post "/api/v1/staff/students/#{fixture[:stu_a1].id}/mistakes/#{mistake_fail_id}/review",
         params: { outcome: "passed" },
         headers: auth_headers(fresh_tutor_b),
@@ -543,6 +660,14 @@ class ReverseTickSettlementAndL1AuditTest < ActionDispatch::IntegrationTest
       fixture[:stu_a1].update!(care_expires_on: day31 - 1.day)
       post "/api/v1/staff/students/#{fixture[:stu_a1].id}/mistakes/#{mistake_fail_id}/review",
         params: { outcome: "passed" },
+        headers: auth_headers(fresh_tutor_a),
+        as: :json
+      assert_response :unprocessable_entity
+      assert_equal "student_not_in_care", json_body["code"]
+
+      # Backdated review_date cannot bypass real-time expiry check
+      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/mistakes/#{mistake_fail_id}/review",
+        params: { outcome: "passed", review_date: (day31 - 10.days).iso8601 },
         headers: auth_headers(fresh_tutor_a),
         as: :json
       assert_response :unprocessable_entity

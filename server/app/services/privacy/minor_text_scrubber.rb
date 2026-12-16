@@ -5,6 +5,7 @@ module Privacy
   module MinorTextScrubber
     CHINESE_GRADES = %w[一 二 三 四 五 六].freeze
     DEFAULT_MAX_LENGTH = 72
+    STUDENT_PLACEHOLDER = "该学员"
     SCHOOL_PLACEHOLDER = "校内"
     CAMPUS_PLACEHOLDER = "本校区"
     PHONE_PLACEHOLDER = "[已脱敏号码]"
@@ -29,24 +30,54 @@ module Privacy
       max_length.present? ? collapsed.slice(0, max_length.to_i) : collapsed
     end
 
-    # Strict outbound AI prompt scrubber: strips student legal full_name, day-school name &
-    # class labels, campus name, campus phone, all bound parent phone numbers, and any
-    # 11-digit mainland mobile phone pattern before text crosses the AiGateway seam.
+    # Returns a non-identifying student label safe for outbound AI prompts and contexts.
+    # Uses `student.nickname` ONLY when present and strictly distinct from `student.full_name`,
+    # otherwise returns "该学员" so legal full_name never leaks even when full_name == nickname.
+    def safe_ai_student_label(student)
+      return STUDENT_PLACEHOLDER if student.nil?
+
+      nick = student.nickname.to_s.strip
+      full = student.full_name.to_s.strip
+      return STUDENT_PLACEHOLDER if nick.empty? || nick == full
+
+      cleaned = strip_non_name_ai_pii(nick, student: student)
+      cleaned.empty? ? STUDENT_PLACEHOLDER : cleaned
+    end
+
+    # Strict outbound AI prompt scrubber: ALWAYS strips student legal full_name (even when
+    # full_name == nickname, replacing with "该学员"), day-school name & class labels,
+    # campus name, campus phone, all bound parent phone numbers, and any 11-digit mobile number.
     def scrub_for_ai(raw_text, student:, max_length: nil)
-      text = scrub(raw_text, student: student, max_length: nil)
+      text = raw_text.to_s.strip
       return "" if text.empty?
+
+      full = student&.full_name.to_s.strip
+      if full.present?
+        text = text.gsub(full, safe_ai_student_label(student))
+      end
+
+      text = strip_non_name_ai_pii(text, student: student)
+      max_length.present? ? text.slice(0, max_length.to_i) : text
+    end
+
+    def strip_non_name_ai_pii(raw_text, student:)
+      text = raw_text.to_s.strip
+      return "" if text.empty?
+
+      sensitive_school_patterns(student&.school_class).each do |sensitive|
+        text = text.gsub(sensitive, SCHOOL_PLACEHOLDER)
+      end
+      text = text.gsub(/#{SCHOOL_PLACEHOLDER}+/, SCHOOL_PLACEHOLDER)
 
       if student&.campus&.name.present?
         text = text.gsub(student.campus.name, CAMPUS_PLACEHOLDER)
       end
 
-      phone_tokens = collect_sensitive_phones(student)
-      phone_tokens.each do |phone|
+      collect_sensitive_phones(student).each do |phone|
         text = text.gsub(phone, PHONE_PLACEHOLDER)
       end
 
-      text = text.gsub(MAINLAND_MOBILE_RE, PHONE_PLACEHOLDER)
-      max_length.present? ? text.slice(0, max_length.to_i) : text
+      text.gsub(MAINLAND_MOBILE_RE, PHONE_PLACEHOLDER)
     end
 
     def collect_sensitive_phones(student)

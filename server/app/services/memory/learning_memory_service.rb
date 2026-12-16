@@ -13,34 +13,36 @@ module Memory
 
     GENERIC_GRADE_SUBJECT_TAG_RE = /\A(?:[1-6]|[一二三四五六])年级(?:语文|数学|英语)\z/
 
+    SUPPORTED_EVIDENCE_TYPES = %w[
+      knowledge_snapshot
+      mistake_review_event
+      mistake_record
+      profile_feedback
+      daily_report
+      attendance_record
+      student_homework_task
+    ].freeze
+
     class << self
-      # Extracts deterministic (subject, knowledge_code, knowledge_label) for a MistakeRecord.
-      # Forward-compatible with V2 canonical `knowledge_node_code` while falling back cleanly
-      # to normalized core V1 `knowledge_tags`.
-      def extract_knowledge_identity(subject:, knowledge_tags:, knowledge_node_code: nil)
+      # Extracts deterministic (subject, knowledge_code, knowledge_label) for a MistakeRecord
+      # from its subject and normalized core knowledge tags.
+      def extract_knowledge_identity(subject:, knowledge_tags:)
         subj = subject.to_s.strip
         tags = MistakeRecord.sanitize_tags(knowledge_tags)
         specific = tags.reject { |t| GENERIC_GRADE_SUBJECT_TAG_RE.match?(t) }
         label = (specific.first || tags.first || "#{subj}综合巩固").to_s.strip.slice(0, 64)
 
-        code =
-          if knowledge_node_code.present?
-            knowledge_node_code.to_s.strip.slice(0, 80)
-          else
-            prefix = SUBJECT_PREFIXES.fetch(subj, "GEN")
-            normalized = label.gsub(/\s+/, "_").downcase
-            "#{prefix}:#{normalized}".slice(0, 80)
-          end
+        prefix = SUBJECT_PREFIXES.fetch(subj, "GEN")
+        normalized = label.gsub(/\s+/, "_").downcase
+        code = "#{prefix}:#{normalized}".slice(0, 80)
 
         { subject: subj, knowledge_code: code, knowledge_label: label }
       end
 
       def knowledge_identity_for(mistake_record)
-        node_code = mistake_record.respond_to?(:knowledge_node_code) ? mistake_record.knowledge_node_code : nil
         extract_knowledge_identity(
           subject: mistake_record.subject,
-          knowledge_tags: mistake_record.knowledge_tags,
-          knowledge_node_code: node_code
+          knowledge_tags: mistake_record.knowledge_tags
         )
       end
 
@@ -148,11 +150,12 @@ module Memory
         change_reason: nil,
         today: Date.current
       )
+        # Always enforce the real-time expiry guard against server clock (Date.current).
         student = access.load_staff_student!(
           student_id,
           require_in_care: true,
           in_care_message: "该学员当前未处于在托状态，学员辅学画像已冻结为历史只读，暂不可修改老师人工固定备注",
-          today: today
+          today: Date.current
         )
 
         parsed_version = parse_lock_version!(expected_lock_version)
@@ -216,8 +219,9 @@ module Memory
         )
       end
 
-      # Records an immutable L1 teacher correction fact against an AI observation,
-      # immediately surfaces corrected state on reads, and enqueues an async L3 refresh.
+      # Records an immutable L1 teacher correction fact against an AI observation and
+      # immediately surfaces the corrected state on reads without triggering an eager
+      # per-feedback AI call (absorbed on the next scheduled Memory::WeeklyProfileRefreshJob).
       def submit_ai_feedback!(
         access:,
         actor:,
@@ -225,14 +229,14 @@ module Memory
         insight_key:,
         correction_note:,
         feedback_type: StudentProfileFeedback::TYPE_INACCURATE,
-        enqueue_refresh: true,
         today: Date.current
       )
+        # Always enforce the real-time expiry guard against server clock (Date.current).
         student = access.load_staff_student!(
           student_id,
           require_in_care: true,
           in_care_message: "该学员当前未处于在托状态，暂不可提交 AI 自动观察纠偏反馈",
-          today: today
+          today: Date.current
         )
 
         clean_key = insight_key.to_s.strip
@@ -291,37 +295,9 @@ module Memory
           )
         end
 
-        if enqueue_refresh && defined?(Memory::RefreshStudentProfileJob)
-          Memory::RefreshStudentProfileJob.perform_later(
-            student_id: student.id,
-            reference_date: today.iso8601
-          )
-        end
-
         reloaded_fb = StudentProfileFeedback.includes(:submitted_by_user).find(feedback.id)
-        build_profile_response(student: student, today: today).merge(
+        build_profile_response(student: student, today: Date.current).merge(
           feedback: Memory::Serializers.feedback(reloaded_fb)
-        )
-      end
-
-      # Enqueues an async L3 AI zone refresh for an active in-care student.
-      def request_refresh!(access:, student_id:, today: Date.current)
-        student = access.load_staff_student!(
-          student_id,
-          require_in_care: true,
-          in_care_message: "该学员当前未处于在托状态，已冻结 AI 画像刷新",
-          today: today
-        )
-
-        if defined?(Memory::RefreshStudentProfileJob)
-          Memory::RefreshStudentProfileJob.perform_later(
-            student_id: student.id,
-            reference_date: today.iso8601
-          )
-        end
-
-        build_profile_response(student: student, today: today).merge(
-          refresh_enqueued: true
         )
       end
 
@@ -405,17 +381,28 @@ module Memory
       end
 
       # Staff-only L3 -> L2 -> L1 traceable learning memory audit query.
+      # Aggregates read-only L1 facts (mistakes, review events, feedbacks, revisions,
+      # daily reports, attendance records, and homework tasks) and supports deterministic
+      # filtering across all canonical evidence_type values + evidence_id.
       def audit_memory(access:, student_id:, snapshot_id: nil, insight_key: nil, evidence_type: nil, evidence_id: nil, today: Date.current)
         student = access.load_staff_student!(student_id)
+
+        normalized_evidence_type = normalize_evidence_type!(evidence_type)
+        parsed_evidence_id = parse_optional_positive_id!(evidence_id, code: "invalid_evidence_id", label: "证据编号")
+        parsed_snapshot_id = parse_optional_positive_id!(snapshot_id, code: "invalid_snapshot_id", label: "知识点快照编号")
+
         profile = StudentTutoringProfile.includes(:manual_updated_by_user).find_by(student_id: student.id)
         snapshots = student.student_knowledge_snapshots.weakest_first.to_a
         revisions = student.student_tutoring_profile_revisions.includes(:editor_user).recent_first.limit(20).to_a
         feedbacks = student.student_profile_feedbacks.includes(:submitted_by_user).recent_first.limit(30).to_a
+        daily_reports = student.daily_reports.order(report_date: :desc, id: :desc).limit(30).to_a
+        attendance_records = student.attendance_records.order(attendance_date: :desc, id: :desc).limit(30).to_a
+        student_homework_tasks = student.student_homework_tasks.order(homework_date: :desc, id: :desc).limit(50).to_a
 
         mistakes_by_id = student.mistake_records.recent_first.limit(100).index_by(&:id)
         events_by_id = student.mistake_review_events.includes(:operator_user).recent_first.limit(150).index_by(&:id)
 
-        # Ensure any mistake/event referenced by snapshots or profile evidence is loaded even if older.
+        # Ensure any mistake/event referenced by snapshots is loaded even if older than default limit.
         referenced_mistake_ids = snapshots.flat_map { |s| Array(s.evidence_mistake_ids).map(&:to_i) }.uniq - mistakes_by_id.keys
         if referenced_mistake_ids.any?
           student.mistake_records.where(id: referenced_mistake_ids).each { |m| mistakes_by_id[m.id] = m }
@@ -426,7 +413,43 @@ module Memory
           student.mistake_review_events.includes(:operator_user).where(id: referenced_event_ids).each { |e| events_by_id[e.id] = e }
         end
 
-        effective_snapshot_id = snapshot_id.presence || (evidence_type.to_s == "knowledge_snapshot" ? evidence_id.presence : nil)
+        # Ensure an explicitly targeted older L1 evidence row owned by this student is loaded if needed.
+        if parsed_evidence_id.present?
+          case normalized_evidence_type
+          when "mistake_record"
+            unless mistakes_by_id.key?(parsed_evidence_id)
+              extra = student.mistake_records.find_by(id: parsed_evidence_id)
+              mistakes_by_id[extra.id] = extra if extra.present?
+            end
+          when "mistake_review_event"
+            unless events_by_id.key?(parsed_evidence_id)
+              extra = student.mistake_review_events.includes(:operator_user).find_by(id: parsed_evidence_id)
+              events_by_id[extra.id] = extra if extra.present?
+            end
+          when "profile_feedback"
+            unless feedbacks.any? { |fb| fb.id == parsed_evidence_id }
+              extra = student.student_profile_feedbacks.includes(:submitted_by_user).find_by(id: parsed_evidence_id)
+              feedbacks << extra if extra.present?
+            end
+          when "daily_report"
+            unless daily_reports.any? { |r| r.id == parsed_evidence_id }
+              extra = student.daily_reports.find_by(id: parsed_evidence_id)
+              daily_reports << extra if extra.present?
+            end
+          when "attendance_record"
+            unless attendance_records.any? { |a| a.id == parsed_evidence_id }
+              extra = student.attendance_records.find_by(id: parsed_evidence_id)
+              attendance_records << extra if extra.present?
+            end
+          when "student_homework_task"
+            unless student_homework_tasks.any? { |t| t.id == parsed_evidence_id }
+              extra = student.student_homework_tasks.find_by(id: parsed_evidence_id)
+              student_homework_tasks << extra if extra.present?
+            end
+          end
+        end
+
+        effective_snapshot_id = parsed_snapshot_id || (normalized_evidence_type == "knowledge_snapshot" ? parsed_evidence_id : nil)
 
         Memory::Serializers.audit_payload(
           student: student,
@@ -436,12 +459,42 @@ module Memory
           events_by_id: events_by_id,
           feedbacks: feedbacks,
           revisions: revisions,
-          filters: { snapshot_id: effective_snapshot_id, insight_key: insight_key.presence },
+          daily_reports: daily_reports,
+          attendance_records: attendance_records,
+          student_homework_tasks: student_homework_tasks,
+          filters: {
+            snapshot_id: effective_snapshot_id,
+            insight_key: insight_key.to_s.strip.presence,
+            evidence_type: normalized_evidence_type,
+            evidence_id: parsed_evidence_id
+          },
           today: today
         )
       end
 
       private
+
+      def normalize_evidence_type!(raw_type)
+        cleaned = raw_type.to_s.strip
+        return nil if cleaned.empty?
+        return cleaned if SUPPORTED_EVIDENCE_TYPES.include?(cleaned)
+
+        raise DomainError.new(
+          code: "invalid_evidence_type",
+          message: "不支持的证据类型过滤条件，仅支持：#{SUPPORTED_EVIDENCE_TYPES.join('、')}"
+        )
+      end
+
+      def parse_optional_positive_id!(raw_id, code:, label:)
+        return nil if raw_id.nil? || raw_id.to_s.strip.empty?
+
+        parsed = raw_id.is_a?(Integer) ? raw_id : Integer(raw_id.to_s.strip, 10)
+        raise ArgumentError if parsed <= 0
+
+        parsed
+      rescue ArgumentError, TypeError
+        raise DomainError.new(code: code, message: "#{label}格式无效，请提供正整数标识")
+      end
 
       def parse_lock_version!(raw_value)
         if raw_value.nil? || raw_value.to_s.strip.empty?

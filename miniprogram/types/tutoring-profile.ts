@@ -15,6 +15,7 @@ export interface KnowledgeSnapshotItem {
   review_pass_count: number;
   review_fail_count: number;
   mastery_score: number;
+  mastery_tier_label?: string;
   evidence_mistake_ids: number[];
   evidence_event_ids: number[];
   last_evaluated_at: string | null;
@@ -108,7 +109,6 @@ export interface StaffTutoringProfilePayload {
   available_feedback_types: FeedbackTypeOption[];
   revision?: ProfileRevisionItem;
   feedback?: ProfileFeedbackItem;
-  refresh_enqueued?: boolean;
 }
 
 export interface AuditMistakeFact {
@@ -151,9 +151,45 @@ export interface AuditedKnowledgeSnapshot extends KnowledgeSnapshotItem {
   l1_review_events: AuditReviewEventFact[];
 }
 
+export interface AuditDailyReportFact {
+  id: number;
+  report_date: string;
+  status: string;
+  status_label: string;
+  ai_highlight: string;
+  tutor_notes: string;
+  sent_at: string | null;
+}
+
+export interface AuditAttendanceRecordFact {
+  id: number;
+  attendance_date: string;
+  status: string;
+  arrived_at: string | null;
+  departed_at: string | null;
+}
+
+export interface AuditHomeworkTaskFact {
+  id: number;
+  homework_date: string;
+  subject: string;
+  title: string;
+  task_kind: string;
+  status: string;
+  status_label: string;
+  duration_minutes: number;
+  exempt: boolean;
+}
+
 export interface StaffLearningMemoryAuditPayload {
   student: DailyReportStudentBrief;
   readonly_frozen: boolean;
+  filters?: {
+    snapshot_id: number | null;
+    insight_key: string | null;
+    evidence_type: string | null;
+    evidence_id: number | null;
+  };
   l3_profile: {
     id: number | null;
     ai_version: number;
@@ -171,12 +207,18 @@ export interface StaffLearningMemoryAuditPayload {
     review_events: AuditReviewEventFact[];
     profile_feedbacks: ProfileFeedbackItem[];
     manual_note_revisions: ProfileRevisionItem[];
+    daily_reports?: AuditDailyReportFact[];
+    attendance_records?: AuditAttendanceRecordFact[];
+    student_homework_tasks?: AuditHomeworkTaskFact[];
   };
   evidence_counts: {
     l2_snapshots: number;
     l1_mistakes: number;
     l1_review_events: number;
     l1_feedbacks: number;
+    l1_daily_reports?: number;
+    l1_attendance_records?: number;
+    l1_homework_tasks?: number;
     manual_revisions: number;
   };
 }

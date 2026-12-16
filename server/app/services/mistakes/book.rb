@@ -271,7 +271,7 @@ module Mistakes
         due_items, other_items = records.partition { |rec| rec.review_due?(today) }
         return records if due_items.empty?
 
-        sorted_due = due_items.sort_by { |rec| [ rec.next_review_on, rec.review_stage.to_i, rec.id ] }
+        sorted_due = due_items.sort_by(&:due_review_sort_key)
         sorted_due + other_items
       end
 

@@ -121,7 +121,7 @@ module Mistakes
               images: [ image_payload ],
               prompt: build_vision_prompt(student: student),
               context: {
-                student_nickname: student.nickname,
+                student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student),
                 grade: student.grade
               }
             )

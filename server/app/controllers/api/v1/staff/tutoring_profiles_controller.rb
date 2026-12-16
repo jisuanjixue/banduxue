@@ -29,39 +29,15 @@ module Api
 
         # POST /api/v1/staff/students/:student_id/tutoring_profile/feedbacks
         def create_feedback
-          enqueue_refresh =
-            if params.key?(:enqueue_refresh)
-              ActiveModel::Type::Boolean.new.cast(params[:enqueue_refresh]) == true
-            else
-              true
-            end
-
           payload = Memory::LearningMemoryService.submit_ai_feedback!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],
             insight_key: params[:insight_key],
             correction_note: params[:correction_note],
-            feedback_type: params[:feedback_type].presence || StudentProfileFeedback::TYPE_INACCURATE,
-            enqueue_refresh: enqueue_refresh
+            feedback_type: params[:feedback_type].presence || StudentProfileFeedback::TYPE_INACCURATE
           )
           render json: payload, status: :created
-        end
-
-        # POST /api/v1/staff/students/:student_id/tutoring_profile/refresh
-        def refresh
-          ref_date = Input::IsoDate.parse!(
-            params[:reference_date] || params[:date],
-            default: Date.current,
-            message: "刷新参考日期格式无效，请使用 YYYY-MM-DD 格式"
-          )
-
-          payload = Memory::LearningMemoryService.request_refresh!(
-            access: current_access,
-            student_id: params[:student_id],
-            today: ref_date
-          )
-          render json: payload, status: :ok
         end
 
         # GET /api/v1/staff/students/:student_id/learning_memory_audit

@@ -175,7 +175,7 @@ module DailyReports
               task: :daily_report,
               prompt: prompt,
               context: {
-                student_nickname: student.nickname,
+                student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student),
                 grade: student.grade,
                 grade_band: report.grade_band,
                 total_duration_minutes: homework_summary[:total_duration_minutes],
@@ -499,7 +499,7 @@ module DailyReports
           audio_bytes: audio_bytes,
           filename: asset.file.filename.to_s,
           content_type: asset.file.content_type.presence || "audio/mpeg",
-          context: { student_nickname: student.nickname, grade: student.grade }
+          context: { student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student), grade: student.grade }
         )
         result[:text].to_s.strip
       end

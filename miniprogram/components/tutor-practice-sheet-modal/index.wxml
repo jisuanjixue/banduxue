@@ -90,12 +90,53 @@
   <block wx:else>
     <view class="ps-meta-strip">
       <text class="tag tag-green num">{{sheet.question_count}} 道变式题 · A4 PDF 就绪</text>
-      <text wx:if="{{sheet.all_source_mistakes_mastered}}" class="tag tag-green">关联错题已全部通关</text>
+      <text wx:if="{{isSettled}}" class="tag tag-green">已完成复测结算</text>
+      <text wx:elif="{{sheet.all_source_mistakes_mastered}}" class="tag tag-green">关联错题已全部通关</text>
       <text wx:else class="tag tag-amber num">关联 {{sheet.source_mistake_ids.length}} 道错题待结算</text>
     </view>
 
-    <!-- 纸质批改 · 默认全对、反向勾选依然做错的题一键结算 -->
-    <view wx:if="{{settlementRows.length > 0}}" class="ps-settle-card">
+    <!-- 已完成结算态：只读结算摘要（禁止重复结算提交） -->
+    <view wx:if="{{isSettled && sheet.latest_review_batch}}" class="ps-settle-card ps-settled-card">
+      <view class="ps-settle-head">
+        <view class="ps-settle-title">
+          <svg-icon name="shield" color="#146C54" size="30" />
+          <text>本卷已完成复测结算（只读记录）</text>
+        </view>
+        <text class="tag tag-green">已结算</text>
+      </view>
+
+      <text class="ps-settle-tip num">
+        结算时间：{{sheet.latest_review_batch.settled_time_label || '--:--'}} · 操作人：{{sheet.latest_review_batch.operator_name}}
+      </text>
+
+      <view class="ps-settled-stats">
+        <text class="tag tag-gray num">共结算 {{sheet.latest_review_batch.total_count}} 题</text>
+        <text class="tag tag-green num">通过 {{sheet.latest_review_batch.passed_count}} 题</text>
+        <text wx:if="{{sheet.latest_review_batch.mastered_count > 0}}" class="tag tag-green num">
+          巩固通关 {{sheet.latest_review_batch.mastered_count}} 题
+        </text>
+        <text wx:if="{{sheet.latest_review_batch.failed_count > 0}}" class="tag tag-red num">
+          仍错回流 {{sheet.latest_review_batch.failed_count}} 题
+        </text>
+      </view>
+
+      <view wx:if="{{settlementRows.length > 0}}" class="ps-settle-list">
+        <view wx:for="{{settlementRows}}" wx:key="id" class="ps-settle-row ps-settle-row-readonly">
+          <view class="ps-settle-main">
+            <view class="ps-settle-top">
+              <text class="ps-settle-meta num">【{{item.subject}}】{{item.status_label}} · {{item.review_stage_label}}</text>
+              <text wx:if="{{item.next_review_on}}" class="ps-settle-outcome ps-outcome-pass num">
+                下次复测 {{item.next_review_on}}
+              </text>
+            </view>
+            <text class="ps-settle-summary">{{item.question_summary}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 未结算态：纸质批改 · 默认全对、反向勾选依然做错的题一键结算 -->
+    <view wx:elif="{{settlementRows.length > 0}}" class="ps-settle-card">
       <view class="ps-settle-head">
         <view class="ps-settle-title">
           <svg-icon name="shield" color="#146C54" size="30" />
@@ -110,18 +151,12 @@
         默认全部复测题已做对，仅需反向轻点勾选依然做错的题；未勾条目自动按 3 / 7 / 21 天推进至巩固已通关，勾选条目回流待订正。
       </text>
 
-      <view wx:if="{{sheet.latest_review_batch}}" class="ps-last-batch">
-        <text class="ps-last-batch-text num">
-          最近结算（{{sheet.latest_review_batch.settled_time_label || '--:--'}} · {{sheet.latest_review_batch.operator_name}}）：通过 {{sheet.latest_review_batch.passed_count}} 题、通关 {{sheet.latest_review_batch.mastered_count}} 题、仍错 {{sheet.latest_review_batch.failed_count}} 题
-        </text>
-      </view>
-
       <view class="ps-settle-list">
         <view
           wx:for="{{settlementRows}}"
           wx:key="id"
-          class="ps-settle-row {{item.flaggedFailed ? 'ps-settle-row-failed' : ''}}"
-          hover-class="btn-hover"
+          class="ps-settle-row {{item.isMastered ? 'ps-settle-row-readonly' : (item.flaggedFailed ? 'ps-settle-row-failed' : '')}}"
+          hover-class="{{item.isMastered ? 'none' : 'btn-hover'}}"
           data-id="{{item.id}}"
           bindtap="onToggleFailedMistake"
         >
@@ -194,12 +229,12 @@
     <button
       class="btn btn-primary ps-footer-btn"
       hover-class="btn-hover"
-      disabled="{{settling || downloadingPdf || (sheet.all_source_mistakes_mastered && failedCount === 0)}}"
+      disabled="{{settling || downloadingPdf || isSettled || sheet.all_source_mistakes_mastered}}"
       bindtap="onSettleReviews"
     >
       <svg-icon name="check" color="#FFFFFF" size="28" />
       <text class="num">
-        {{sheet.all_source_mistakes_mastered && failedCount === 0 ? '已全部巩固已通关' : (settling ? '正在提交复测结算...' : (failedCount > 0 ? '提交结算(仍错' + failedCount + '题)' : '默认全对·一键结算(' + passCount + '题)'))}}
+        {{isSettled ? '本卷已完成复测结算' : (sheet.all_source_mistakes_mastered ? '已全部巩固已通关' : (settling ? '正在提交复测结算...' : (failedCount > 0 ? '提交结算(仍错' + failedCount + '题)' : '默认全对·一键结算(' + passCount + '题)')))}}
       </text>
     </button>
   </view>

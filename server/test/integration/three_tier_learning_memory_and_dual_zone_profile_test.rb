@@ -62,6 +62,7 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
       snapshots = json_body["l2_snapshots"]
       math_snap = snapshots.find { |s| s["subject"] == "数学" && s["knowledge_label"] == "两位数乘两位数" }
       assert_not_nil math_snap, "Expected Math 两位数乘两位数 L2 snapshot to exist"
+      assert_equal "重点跟进", math_snap["mastery_tier_label"]
       # 2 manual + 1 extracted from FakeAdapter (grade 3 emits 两位数乘两位数)
       assert_equal 3, math_snap["total_mistakes_count"]
       assert_equal 0, math_snap["review_pass_count"]
@@ -288,7 +289,7 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
       as: :json
     assert_response :ok
 
-    # All 5 staff profile/memory endpoints must reject Primary Parent, Secondary Parent, Guest, and Campus-B Tutor with 403
+    # All 4 staff profile/memory endpoints must reject Primary Parent, Secondary Parent, Guest, and Campus-B Tutor with 403
     [
       [ "primary_parent", fixture[:mom_token] ],
       [ "secondary_parent", fixture[:dad_token] ],
@@ -310,14 +311,15 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
         as: :json
       assert_response :forbidden, "Expected 403 POST feedbacks for #{label}"
 
-      post "/api/v1/staff/students/#{student.id}/tutoring_profile/refresh",
-        headers: auth_headers(token),
-        as: :json
-      assert_response :forbidden, "Expected 403 POST refresh for #{label}"
-
       get "/api/v1/staff/students/#{student.id}/learning_memory_audit", headers: auth_headers(token)
       assert_response :forbidden, "Expected 403 GET learning_memory_audit for #{label}"
     end
+
+    # Confirm unrequested manual refresh endpoint is not mounted
+    post "/api/v1/staff/students/#{student.id}/tutoring_profile/refresh",
+      headers: auth_headers(fixture[:tutor_a_token]),
+      as: :json
+    assert_response :not_found
 
     # Parent endpoints NEVER leak manual_notes sentinel or raw L3 internal profile keys
     [
@@ -359,11 +361,32 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
     assert_response :unprocessable_entity
     assert_equal "student_not_in_care", json_body["code"]
 
-    post "/api/v1/staff/students/#{expired.id}/tutoring_profile/refresh",
-      headers: auth_headers(fixture[:tutor_a_token]),
-      as: :json
-    assert_response :unprocessable_entity
-    assert_equal "student_not_in_care", json_body["code"]
+    # Backdated `today:` passed to LearningMemoryService write methods cannot bypass real-time server clock expiry guard
+    staff_access = Access::Scope.new(user: fixture[:tutor_a], active_role: User::TUTOR)
+    backdated = expired.care_expires_on - 1.day
+    err_notes = assert_raises(DomainError) do
+      Memory::LearningMemoryService.update_manual_notes!(
+        access: staff_access,
+        actor: fixture[:tutor_a],
+        student_id: expired.id,
+        manual_notes: "尝试回溯日期绕过到期守卫",
+        expected_lock_version: 0,
+        today: backdated
+      )
+    end
+    assert_equal "student_not_in_care", err_notes.code
+
+    err_fb = assert_raises(DomainError) do
+      Memory::LearningMemoryService.submit_ai_feedback!(
+        access: staff_access,
+        actor: fixture[:tutor_a],
+        student_id: expired.id,
+        insight_key: "obs_1",
+        correction_note: "尝试回溯日期绕过纠偏到期守卫",
+        today: backdated
+      )
+    end
+    assert_equal "student_not_in_care", err_fb.code
   end
 
   test "weekly AI synthesizer binds real L2/L1 evidence, incorporates L1 feedback, preserves AI summary on 15s timeout/error, blocks malicious manual_notes payloads, and skips inactive students" do
@@ -419,7 +442,49 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
       assert_response :ok
       review_event_id = json_body.dig("event", "id")
 
-      # 1) Weekly scheduled refresh job processes active students and skips expired/archived with zero AI calls
+      # Seed 14-day L1 attendance, homework task, and daily report facts so weekly synthesis and audit cover full L1
+      att_record = AttendanceRecord.create!(
+        campus: fixture[:campus_a],
+        student: student,
+        care_group: fixture[:group_a],
+        attendance_date: today - 1.day,
+        status: AttendanceRecord::DEPARTED,
+        arrived_at: (today - 1.day).in_time_zone.change(hour: 16, min: 30),
+        departed_at: (today - 1.day).in_time_zone.change(hour: 19, min: 30),
+        arrived_by_user: fixture[:tutor_a],
+        departed_by_user: fixture[:tutor_a],
+        operator_user: fixture[:tutor_a]
+      )
+      hw_task = StudentHomeworkTask.create!(
+        campus: fixture[:campus_a],
+        student: student,
+        homework_date: today - 1.day,
+        task_kind: StudentHomeworkTask::KIND_CUSTOM,
+        subject: "数学",
+        title: "陈明轩竖式乘法专项加练10题（第一实验小学3年级2班）",
+        estimated_minutes: 20,
+        duration_minutes: 18,
+        status: StudentHomeworkTask::STATUS_COMPLETED,
+        position: 1,
+        created_by_user: fixture[:tutor_a],
+        updated_by_user: fixture[:tutor_a]
+      )
+      daily_report = DailyReport.create!(
+        campus: fixture[:campus_a],
+        student: student,
+        care_group: fixture[:group_a],
+        report_date: today - 1.day,
+        grade_band: DailyReport::GRADE_BAND_UPPER,
+        status: DailyReport::STATUS_SENT,
+        operator_user: fixture[:tutor_a],
+        sent_by_user: fixture[:tutor_a],
+        sent_at: (today - 1.day).in_time_zone.change(hour: 19, min: 15),
+        ai_highlight: "专注完成竖式乘法订正，字迹工整",
+        ai_detail: "计算速度稳步提升",
+        ai_advice: "回家继续保持草稿习惯"
+      )
+
+      # 1) Weekly scheduled refresh job processes active students, aggregates full L1, and skips expired/archived with zero AI calls
       AiGateway.adapter.calls.clear
       result = Memory::WeeklyProfileRefreshJob.perform_now(reference_date: today.iso8601)
       assert_equal 2, result[:refreshed_count] # stu_a1 + stu_b1
@@ -427,6 +492,17 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
       assert_not_nil expired_profile.reload.frozen_at
       assert_equal 0, expired_profile.ai_version
       assert_nil StudentTutoringProfile.find_by(student_id: archived.id)
+
+      # Verify ProfileSynthesizer aggregated 14d attendance, homework tasks, and daily reports (scrubbed!)
+      synth_call = AiGateway.adapter.calls.find do |c|
+        c.dig(:payload, :task) == :student_tutoring_profile && c.dig(:payload, :context, :student_nickname) == "轩轩"
+      end
+      assert_not_nil synth_call
+      assert_includes synth_call.dig(:payload, :context, :l1_attendance_records).map { |a| a[:id] }, att_record.id
+      assert_includes synth_call.dig(:payload, :context, :l1_homework_tasks).map { |t| t[:id] }, hw_task.id
+      assert_includes synth_call.dig(:payload, :context, :l1_daily_reports).map { |r| r[:id] }, daily_report.id
+      refute_includes JSON.generate(synth_call[:payload]), student.full_name
+      refute_includes JSON.generate(synth_call[:payload]), fixture[:class_a].school_name
 
       # Verify stu_a1 L3 AI Zone populated with real L2/L1 evidence refs while manual_notes untouched
       get "/api/v1/staff/students/#{student.id}/tutoring_profile",
@@ -441,7 +517,7 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
       assert_equal manual_directive, json_body.dig("manual_zone", "manual_notes")
       assert_equal 1, json_body.dig("manual_zone", "lock_version")
 
-      # Verify full L3 -> L2 -> L1 audit trace resolves real records
+      # Verify full L3 -> L2 -> L1 audit trace resolves real records and includes full read-only L1 facts
       get "/api/v1/staff/students/#{student.id}/learning_memory_audit",
         params: { insight_key: first_obs["key"] },
         headers: auth_headers(fixture[:tutor_a_token])
@@ -451,19 +527,24 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
       assert trace["l2_snapshots"].any?
       assert_includes trace["l1_mistakes"].map { |m| m["id"] }, m1
       assert_includes trace["l1_review_events"].map { |e| e["id"] }, review_event_id
+      assert_includes json_body.dig("l1_facts", "daily_reports").map { |r| r["id"] }, daily_report.id
+      assert_includes json_body.dig("l1_facts", "attendance_records").map { |a| a["id"] }, att_record.id
+      assert_includes json_body.dig("l1_facts", "student_homework_tasks").map { |t| t["id"] }, hw_task.id
 
-      # 2) Teacher submits L1 feedback (deferred refresh first) -> immediately marked corrected in reads
+      # 2) Teacher submits L1 feedback -> immediately marked corrected in reads with ZERO eager AI call!
+      AiGateway.adapter.calls.clear
       correction_text = "其实草稿本对齐已有明显进步，主要是横式抄回结果时看错数字。"
       post "/api/v1/staff/students/#{student.id}/tutoring_profile/feedbacks",
         params: {
           insight_key: first_obs["key"],
           feedback_type: "inaccurate",
-          correction_note: correction_text,
-          enqueue_refresh: false
+          correction_note: correction_text
         },
         headers: auth_headers(fixture[:tutor_a_token]),
         as: :json
       assert_response :created
+      assert_empty AiGateway.adapter.calls, "Submitting feedback must NOT trigger an eager per-feedback AI call"
+      assert_equal 1, json_body.dig("ai_zone", "ai_version")
       fb_id = json_body.dig("feedback", "id")
       assert_not_nil fb_id
 
@@ -483,26 +564,57 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
       assert_equal "corrected_pending_refresh", marked_obs["feedback_status"]
       assert_equal correction_text, marked_obs.dig("latest_feedback", "correction_note")
 
-      # 3) Next refresh incorporates L1 feedback into outbound AI prompt and updates ai_version 1 -> 2
+      # Verify ALL 7 supported evidence_type + evidence_id filters on learning_memory_audit
+      real_snap_id = student.student_knowledge_snapshots.first.id
+      [
+        [ "knowledge_snapshot", real_snap_id, %w[l2_snapshots] ],
+        [ "mistake_review_event", review_event_id, %w[l1_facts review_events] ],
+        [ "mistake_record", m1, %w[l1_facts mistake_records] ],
+        [ "profile_feedback", fb_id, %w[l1_facts profile_feedbacks] ],
+        [ "daily_report", daily_report.id, %w[l1_facts daily_reports] ],
+        [ "attendance_record", att_record.id, %w[l1_facts attendance_records] ],
+        [ "student_homework_task", hw_task.id, %w[l1_facts student_homework_tasks] ]
+      ].each do |ev_type, ev_id, target_path|
+        get "/api/v1/staff/students/#{student.id}/learning_memory_audit",
+          params: { evidence_type: ev_type, evidence_id: ev_id },
+          headers: auth_headers(fixture[:tutor_a_token])
+        assert_response :ok, "Expected 200 for evidence_type=#{ev_type}"
+        assert_equal ev_type, json_body.dig("filters", "evidence_type")
+        assert_equal ev_id, json_body.dig("filters", "evidence_id")
+        matched_ids = json_body.dig(*target_path).map { |row| row["id"] }
+        assert_equal [ ev_id ], matched_ids, "Expected exact filtered match for evidence_type=#{ev_type}"
+      end
+
+      get "/api/v1/staff/students/#{student.id}/learning_memory_audit",
+        params: { evidence_type: "unknown_type" },
+        headers: auth_headers(fixture[:tutor_a_token])
+      assert_response :unprocessable_entity
+      assert_equal "invalid_evidence_type", json_body["code"]
+
+      # 3) Next weekly scheduled refresh incorporates L1 feedback into outbound AI prompt and updates ai_version 1 -> 2
       AiGateway.adapter.calls.clear
-      post "/api/v1/staff/students/#{student.id}/tutoring_profile/refresh",
-        params: { reference_date: today.iso8601 },
-        headers: auth_headers(fixture[:tutor_a_token]),
-        as: :json
+      Memory::WeeklyProfileRefreshJob.perform_now(reference_date: today.iso8601)
+      get "/api/v1/staff/students/#{student.id}/tutoring_profile",
+        headers: auth_headers(fixture[:tutor_a_token])
       assert_response :ok
       assert_equal 2, json_body.dig("ai_zone", "ai_version")
       assert_includes json_body.dig("ai_zone", "incorporated_feedback_ids"), fb_id
-      profile_call = AiGateway.adapter.calls.find { |c| c.dig(:payload, :task) == :student_tutoring_profile }
+      incorporated_obs = json_body.dig("ai_zone", "observations").find { |o| o["key"] == first_obs["key"] }
+      assert_equal true, incorporated_obs["corrected"]
+      assert_equal "incorporated", incorporated_obs["feedback_status"]
+      profile_call = AiGateway.adapter.calls.find do |c|
+        c.dig(:payload, :task) == :student_tutoring_profile && c.dig(:payload, :context, :student_nickname) == "轩轩"
+      end
       assert_not_nil profile_call
       assert_includes profile_call.dig(:payload, :prompt).to_s, correction_text
       v2_headline = json_body.dig("ai_zone", "headline")
 
       # 4) 15s Timeout -> logs & skips WITHOUT overwriting existing ai_summary or touching manual_notes
       AiGateway.adapter.simulate_timeout!(:compose_educational_content)
-      post "/api/v1/staff/students/#{student.id}/tutoring_profile/refresh",
-        params: { reference_date: today.iso8601 },
-        headers: auth_headers(fixture[:tutor_a_token]),
-        as: :json
+      timeout_result = Memory::WeeklyProfileRefreshJob.perform_now(reference_date: today.iso8601)
+      assert timeout_result[:skipped_error_count] >= 1
+      get "/api/v1/staff/students/#{student.id}/tutoring_profile",
+        headers: auth_headers(fixture[:tutor_a_token])
       assert_response :ok
       assert_equal 2, json_body.dig("ai_zone", "ai_version")
       assert_equal v2_headline, json_body.dig("ai_zone", "headline")
@@ -516,16 +628,14 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
         data: { headline: "", observations: [] },
         model: "fake/broken"
       })
-      post "/api/v1/staff/students/#{student.id}/tutoring_profile/refresh",
-        params: { reference_date: today.iso8601 },
-        headers: auth_headers(fixture[:tutor_a_token]),
-        as: :json
+      Memory::WeeklyProfileRefreshJob.perform_now(reference_date: today.iso8601)
+      get "/api/v1/staff/students/#{student.id}/tutoring_profile",
+        headers: auth_headers(fixture[:tutor_a_token])
       assert_response :ok
       assert_equal 2, json_body.dig("ai_zone", "ai_version")
       assert_equal v2_headline, json_body.dig("ai_zone", "headline")
 
       # 6) Malicious AI payload trying to inject manual_notes & hallucinated foreign snapshot IDs
-      real_snap_id = student.student_knowledge_snapshots.first.id
       AiGateway.adapter.reset_simulations!
       AiGateway.adapter.stub_response(:compose_educational_content, {
         content: "{}",
@@ -549,10 +659,9 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
         },
         model: "fake/malicious"
       })
-      post "/api/v1/staff/students/#{student.id}/tutoring_profile/refresh",
-        params: { reference_date: today.iso8601 },
-        headers: auth_headers(fixture[:tutor_a_token]),
-        as: :json
+      Memory::WeeklyProfileRefreshJob.perform_now(reference_date: today.iso8601)
+      get "/api/v1/staff/students/#{student.id}/tutoring_profile",
+        headers: auth_headers(fixture[:tutor_a_token])
       assert_response :ok
       assert_equal 3, json_body.dig("ai_zone", "ai_version")
       assert_equal manual_directive, json_body.dig("manual_zone", "manual_notes")
@@ -562,25 +671,6 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
       assert_includes json_body.dig("ai_zone", "observations", 0, "evidence_snapshot_ids"), real_snap_id
       refute_includes json_body.dig("ai_zone", "observations", 0, "evidence_event_ids"), 888_888
       assert_includes json_body.dig("ai_zone", "observations", 0, "evidence_event_ids"), review_event_id
-
-      # 7) Default POST /feedbacks (enqueue_refresh omitted -> defaults to true) auto-triggers async L3 refresh
-      AiGateway.adapter.reset_simulations!
-      follow_up_note = "本周应用题单位换算已连续 3 天全对，可转为日常复查。"
-      post "/api/v1/staff/students/#{student.id}/tutoring_profile/feedbacks",
-        params: {
-          insight_key: first_obs["key"],
-          feedback_type: "resolved",
-          correction_note: follow_up_note
-        },
-        headers: auth_headers(fixture[:tutor_a_token]),
-        as: :json
-      assert_response :created
-      assert_equal 4, json_body.dig("ai_zone", "ai_version")
-      assert_equal manual_directive, json_body.dig("manual_zone", "manual_notes")
-      incorporated_obs = json_body.dig("ai_zone", "observations").find { |o| o["key"] == first_obs["key"] }
-      assert_equal true, incorporated_obs["corrected"]
-      assert_equal "incorporated", incorporated_obs["feedback_status"]
-      assert_equal follow_up_note, incorporated_obs.dig("latest_feedback", "correction_note")
     end
   end
 
@@ -608,11 +698,10 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
         recorded_date: today
       )
 
-      # Populate L3 AI summary
-      post "/api/v1/staff/students/#{student.id}/tutoring_profile/refresh",
-        params: { reference_date: today.iso8601 },
-        headers: auth_headers(fixture[:tutor_a_token]),
-        as: :json
+      # Populate L3 AI summary via scheduled weekly job
+      Memory::WeeklyProfileRefreshJob.perform_now(reference_date: today.iso8601)
+      get "/api/v1/staff/students/#{student.id}/tutoring_profile",
+        headers: auth_headers(fixture[:tutor_a_token])
       assert_response :ok
       assert_equal 1, json_body.dig("ai_zone", "ai_version")
 
@@ -640,11 +729,7 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
         as: :json
       assert_response :created
 
-      post "/api/v1/staff/students/#{student.id}/tutoring_profile/refresh",
-        params: { reference_date: today.iso8601 },
-        headers: auth_headers(fixture[:tutor_a_token]),
-        as: :json
-      assert_response :ok
+      Memory::WeeklyProfileRefreshJob.perform_now(reference_date: today.iso8601)
 
       compose_calls = AiGateway.adapter.calls.select { |c| c[:method] == :compose_educational_content }
       tasks_seen = compose_calls.map { |c| c.dig(:payload, :task) }
@@ -684,6 +769,95 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
         assert_not_nil manual_idx, "#{task_name} prompt missing 老师人工固定备注区 section"
         assert_not_nil ai_idx, "#{task_name} prompt missing AI 自动综合区 section"
         assert manual_idx < ai_idx, "#{task_name} prompt must place 老师人工固定备注区 strictly before AI 自动综合区"
+      end
+    end
+  end
+
+  test "zero full_name PII leakage in outbound AiGateway calls even when student.full_name equals student.nickname and appears in knowledge tags" do
+    today = Date.new(2026, 12, 16)
+    travel_to today.in_time_zone.change(hour: 18, min: 45) do
+      fixture = setup_memory_fixture(today: today)
+      same_name_student = Student.create!(
+        campus: fixture[:campus_a],
+        school_class: fixture[:class_a],
+        care_group: fixture[:group_a],
+        full_name: "林小溪",
+        nickname: "林小溪",
+        grade: 3,
+        care_expires_on: today + 60.days
+      )
+
+      patch "/api/v1/staff/students/#{same_name_student.id}/tutoring_profile/manual_notes",
+        params: {
+          manual_notes: "林小溪在第一实验小学3年级2班，草稿习惯需要多鼓励。",
+          expected_lock_version: 0
+        },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+
+      # Intentionally embed full_name inside knowledge_tags so both knowledge_code and knowledge_label contain it
+      m_same = create_mistake!(
+        student: same_name_student,
+        token: fixture[:tutor_a_token],
+        subject: "数学",
+        knowledge_tags: [ "3年级数学", "林小溪易错竖式进位" ],
+        question_summary: "林小溪 39 × 24 漏加进位",
+        cause_diagnosis: "林小溪未标记进位小数字",
+        recorded_date: today
+      )
+
+      StudentHomeworkTask.create!(
+        campus: fixture[:campus_a],
+        student: same_name_student,
+        homework_date: today,
+        task_kind: StudentHomeworkTask::KIND_CUSTOM,
+        subject: "数学",
+        title: "林小溪专项计算加练",
+        estimated_minutes: 15,
+        duration_minutes: 15,
+        status: StudentHomeworkTask::STATUS_COMPLETED,
+        position: 1,
+        created_by_user: fixture[:tutor_a],
+        updated_by_user: fixture[:tutor_a]
+      )
+
+      AiGateway.adapter.calls.clear
+
+      post "/api/v1/staff/students/#{same_name_student.id}/daily_report/generate",
+        params: {
+          report_date: today.iso8601,
+          tutor_notes: "林小溪今日主动订正竖式计算"
+        },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+
+      post "/api/v1/staff/students/#{same_name_student.id}/growth_reports",
+        params: { period_type: "weekly", reference_date: today.iso8601 },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :created
+
+      post "/api/v1/staff/students/#{same_name_student.id}/practice_sheets",
+        params: { mistake_ids: [ m_same ], question_count: 5, practice_date: today.iso8601 },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :created
+
+      Memory::WeeklyProfileRefreshJob.perform_now(reference_date: today.iso8601)
+
+      same_student_calls = AiGateway.adapter.calls.select do |c|
+        c[:method] == :compose_educational_content &&
+          c.dig(:payload, :context, :student_nickname) == "该学员"
+      end
+      assert_equal %i[daily_report growth_report practice_sheet_variants student_tutoring_profile].sort,
+        same_student_calls.map { |c| c.dig(:payload, :task) }.uniq.sort
+
+      AiGateway.adapter.calls.each do |call|
+        serialized = JSON.generate(call[:payload])
+        refute_includes serialized, "林小溪",
+          "Outbound AiGateway #{call.dig(:payload, :task)} leaked legal full_name when full_name == nickname!"
       end
     end
   end

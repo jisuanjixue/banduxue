@@ -16,7 +16,7 @@ module Memory
 
     class << self
       def batch_refresh_weekly!(reference_date: Date.current)
-        ref_date = normalize_date(reference_date)
+        ref_date = Input::IsoDate.parse!(reference_date, default: Date.current)
         now = Time.current
 
         # Freeze profiles of expired and archived students without touching AI or manual content.
@@ -50,7 +50,7 @@ module Memory
       end
 
       def refresh_student!(student_id:, reference_date: Date.current)
-        ref_date = normalize_date(reference_date)
+        ref_date = Input::IsoDate.parse!(reference_date, default: Date.current)
         student = Student.includes(:campus, :school_class, :care_group, :bound_parents).find_by(id: student_id)
         return { status: "skipped_missing", student_id: student_id } if student.nil?
 
@@ -82,14 +82,21 @@ module Memory
           .limit(15)
           .to_a
         l1_reports = student.daily_reports
-          .where("report_date >= ?", ref_date - L1_WINDOW_DAYS.days)
-          .order(report_date: :desc)
+          .where(report_date: (ref_date - L1_WINDOW_DAYS.days)..ref_date)
+          .order(report_date: :desc, id: :desc)
           .limit(10)
           .to_a
-        attendance_days_14d = student.attendance_records
+        l1_attendance_records = student.attendance_records
           .where(attendance_date: (ref_date - L1_WINDOW_DAYS.days)..ref_date)
-          .where(status: [ Attendance::DailyState::STATUS_ARRIVED, Attendance::DailyState::STATUS_DEPARTED ])
-          .count
+          .order(attendance_date: :desc, id: :desc)
+          .limit(20)
+          .to_a
+        l1_homework_tasks = student.student_homework_tasks
+          .where(homework_date: (ref_date - L1_WINDOW_DAYS.days)..ref_date)
+          .order(homework_date: :desc, id: :desc)
+          .limit(30)
+          .to_a
+        attendance_days_14d = l1_attendance_records.count(&:arrived_or_departed?)
 
         prompt = build_synthesis_prompt(
           student: student,
@@ -98,6 +105,8 @@ module Memory
           l1_mistakes: l1_mistakes,
           l1_feedbacks: l1_feedbacks,
           l1_reports: l1_reports,
+          l1_attendance_records: l1_attendance_records,
+          l1_homework_tasks: l1_homework_tasks,
           attendance_days_14d: attendance_days_14d,
           reference_date: ref_date
         )
@@ -107,8 +116,10 @@ module Memory
           l2_snapshots: l2_snapshots,
           l1_events: l1_events,
           l1_feedbacks: l1_feedbacks,
-          attendance_days_14d: attendance_days_14d,
-          daily_reports_count_14d: l1_reports.size
+          l1_reports: l1_reports,
+          l1_attendance_records: l1_attendance_records,
+          l1_homework_tasks: l1_homework_tasks,
+          attendance_days_14d: attendance_days_14d
         )
 
         # Enforce strict 15-second ADR-0002 hard timeout around AiGateway call only.
@@ -183,24 +194,27 @@ module Memory
         "你仅负责更新「AI 自动综合区」，严禁输出或尝试覆盖任何人工固定备注字段（manual_*），严禁编造不存在的证据编号。"
       end
 
-      def safe_nickname_for(student)
-        nick = student.nickname.to_s.strip
-        return "该学员" if nick.empty? || nick == student.full_name.to_s.strip
-
-        Privacy::MinorTextScrubber.scrub_for_ai(nick, student: student)
-      end
-
-      def build_scrubbed_context(student:, l2_snapshots:, l1_events:, l1_feedbacks:, attendance_days_14d:, daily_reports_count_14d:)
+      def build_scrubbed_context(
+        student:,
+        l2_snapshots:,
+        l1_events:,
+        l1_feedbacks:,
+        l1_reports:,
+        l1_attendance_records:,
+        l1_homework_tasks:,
+        attendance_days_14d:
+      )
         {
-          student_nickname: safe_nickname_for(student),
+          student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student),
           grade: student.grade,
           attendance_days_14d: attendance_days_14d,
-          daily_reports_count_14d: daily_reports_count_14d,
+          daily_reports_count_14d: l1_reports.size,
+          homework_tasks_count_14d: l1_homework_tasks.size,
           l2_snapshots: l2_snapshots.map do |snap|
             {
               id: snap.id,
               subject: snap.subject,
-              knowledge_code: snap.knowledge_code,
+              knowledge_code: Privacy::MinorTextScrubber.scrub_for_ai(snap.knowledge_code, student: student),
               knowledge_label: Privacy::MinorTextScrubber.scrub_for_ai(snap.knowledge_label, student: student),
               total_mistakes_count: snap.total_mistakes_count,
               review_pass_count: snap.review_pass_count,
@@ -229,16 +243,59 @@ module Memory
               correction_note: Privacy::MinorTextScrubber.scrub_for_ai(fb.correction_note, student: student),
               recorded_at: fb.recorded_at.iso8601
             }
+          end,
+          l1_attendance_records: l1_attendance_records.first(14).map do |rec|
+            {
+              id: rec.id,
+              attendance_date: rec.attendance_date.iso8601,
+              status: rec.status,
+              arrived_at: rec.arrived_at&.iso8601,
+              departed_at: rec.departed_at&.iso8601
+            }
+          end,
+          l1_homework_tasks: l1_homework_tasks.first(20).map do |task|
+            {
+              id: task.id,
+              homework_date: task.homework_date.iso8601,
+              subject: task.subject,
+              title: Privacy::MinorTextScrubber.scrub_for_ai(task.title, student: student),
+              status: task.status,
+              status_label: task.status_label,
+              duration_minutes: task.duration_minutes,
+              exempt: task.exempt?
+            }
+          end,
+          l1_daily_reports: l1_reports.first(10).map do |report|
+            {
+              id: report.id,
+              report_date: report.report_date.iso8601,
+              status: report.status,
+              ai_highlight: Privacy::MinorTextScrubber.scrub_for_ai(report.ai_highlight, student: student),
+              tutor_notes: Privacy::MinorTextScrubber.scrub_for_ai(report.tutor_notes, student: student)
+            }
           end
         }
       end
 
-      def build_synthesis_prompt(student:, l2_snapshots:, l1_events:, l1_mistakes:, l1_feedbacks:, l1_reports:, attendance_days_14d:, reference_date:)
-        nick = safe_nickname_for(student)
+      def build_synthesis_prompt(
+        student:,
+        l2_snapshots:,
+        l1_events:,
+        l1_mistakes:,
+        l1_feedbacks:,
+        l1_reports:,
+        l1_attendance_records:,
+        l1_homework_tasks:,
+        attendance_days_14d:,
+        reference_date:
+      )
+        nick = Privacy::MinorTextScrubber.safe_ai_student_label(student)
         snapshot_lines =
           if l2_snapshots.any?
             l2_snapshots.map do |s|
-              "- [L2##{s.id}] #{s.subject}/#{s.knowledge_label}（编码 #{s.knowledge_code}）：累计错题 #{s.total_mistakes_count}，复测通过 #{s.review_pass_count}，复测再错 #{s.review_fail_count}，掌握度 #{s.mastery_score.to_f.round(1)}%"
+              safe_label = Privacy::MinorTextScrubber.scrub_for_ai(s.knowledge_label, student: student)
+              safe_code = Privacy::MinorTextScrubber.scrub_for_ai(s.knowledge_code, student: student)
+              "- [L2##{s.id}] #{s.subject}/#{safe_label}（编码 #{safe_code}）：累计错题 #{s.total_mistakes_count}，复测通过 #{s.review_pass_count}，复测再错 #{s.review_fail_count}，掌握度 #{s.mastery_score.to_f.round(1)}%"
             end.join("\n")
           else
             "- 暂无近 28 天 L2 知识点掌握快照"
@@ -256,7 +313,8 @@ module Memory
         mistake_lines =
           if l1_mistakes.any?
             l1_mistakes.first(10).map do |m|
-              "- [L1错题##{m.id}] #{m.subject} | 错因：#{m.cause_diagnosis}"
+              safe_cause = Privacy::MinorTextScrubber.scrub_for_ai(m.cause_diagnosis, student: student)
+              "- [L1错题##{m.id}] #{m.subject} | 错因：#{safe_cause}"
             end.join("\n")
           else
             "- 暂无近 14 天新增错题"
@@ -265,16 +323,42 @@ module Memory
         feedback_lines =
           if l1_feedbacks.any?
             l1_feedbacks.map do |fb|
-              "- [L1教师纠偏##{fb.id}] 针对条目 #{fb.insight_key}（#{fb.feedback_type_label}）：#{fb.correction_note}"
+              safe_note = Privacy::MinorTextScrubber.scrub_for_ai(fb.correction_note, student: student)
+              "- [L1教师纠偏##{fb.id}] 针对条目 #{fb.insight_key}（#{fb.feedback_type_label}）：#{safe_note}"
             end.join("\n")
           else
             "- 暂无老师纠偏记录"
           end
 
+        attendance_lines =
+          if l1_attendance_records.any?
+            l1_attendance_records.first(10).map do |a|
+              arrived = Display::Formatting.time_hhmm(a.arrived_at) || "-"
+              departed = Display::Formatting.time_hhmm(a.departed_at) || "-"
+              "- [L1出勤##{a.id}] #{a.attendance_date.iso8601} 状态=#{a.status} 到校=#{arrived} 离校=#{departed}"
+            end.join("\n")
+          else
+            "- 暂无近 14 天出勤记录"
+          end
+
+        homework_lines =
+          if l1_homework_tasks.any?
+            l1_homework_tasks.first(15).map do |t|
+              safe_title = Privacy::MinorTextScrubber.scrub_for_ai(t.title, student: student)
+              "- [L1辅导任务##{t.id}] #{t.homework_date.iso8601} [#{t.subject}] #{safe_title}（#{t.status_label}，耗时 #{t.duration_minutes} 分钟）"
+            end.join("\n")
+          else
+            "- 暂无近 14 天辅导任务记录"
+          end
+
         report_lines =
           if l1_reports.any?
             l1_reports.first(5).map do |r|
-              "- #{r.report_date.iso8601}：#{r.ai_highlight.presence || r.tutor_notes}"
+              excerpt = Privacy::MinorTextScrubber.scrub_for_ai(
+                r.ai_highlight.presence || r.tutor_notes.presence || r.ai_detail,
+                student: student
+              )
+              "- [L1日报##{r.id}] #{r.report_date.iso8601}（#{r.status_label}）：#{excerpt}"
             end.join("\n")
           else
             "- 暂无近 14 天日报记录"
@@ -296,7 +380,13 @@ module Memory
           【近 14 天 L1 老师纠偏事实（必须优先吸收修正旧观察）】
           #{feedback_lines}
 
-          【近 14 天每日学情观察摘录】
+          【近 14 天 L1 出勤记录事实】
+          #{attendance_lines}
+
+          【近 14 天 L1 辅导任务事实】
+          #{homework_lines}
+
+          【近 14 天 L1 每日学情日报事实】
           #{report_lines}
 
           请严格返回 JSON 对象：
@@ -419,13 +509,6 @@ module Memory
         }
 
         [ summary, evidence_refs ]
-      end
-
-      def normalize_date(raw)
-        return Date.current if raw.blank?
-        return raw if raw.is_a?(Date)
-
-        Input::IsoDate.parse!(raw.to_s, default: Date.current)
       end
     end
   end

@@ -7,7 +7,7 @@ module Mistakes
       # Deterministic daily sweep invoked by Mistakes::ReviewQueueSweepJob.
       # Strictly excludes expired and archived students without mutating historical mistake records.
       def daily_sweep!(today: Date.current)
-        target_date = normalize_date!(today)
+        target_date = Input::IsoDate.parse!(today, default: Date.current, message: "复测队列日期格式无效，请使用 YYYY-MM-DD 格式")
         rows = MistakeRecord
           .due_for_review(target_date)
           .joins(:student)
@@ -74,7 +74,7 @@ module Mistakes
         date: Date.current,
         overdue_only: false
       )
-        target_date = normalize_date!(date)
+        target_date = Input::IsoDate.parse!(date, default: Date.current, message: "复测队列日期格式无效，请使用 YYYY-MM-DD 格式")
         only_overdue = ActiveModel::Type::Boolean.new.cast(overdue_only) == true
         resolved_campus_id = campus_id.present? ? campus_id.to_i : nil
         resolved_care_group_id = care_group_id.present? ? care_group_id.to_i : nil
@@ -169,12 +169,12 @@ module Mistakes
 
       # Returns due/overdue MistakeRecords for a single in-care student ordered by overdue duration DESC.
       def due_mistakes_for_student(student:, today: Date.current, subject: nil, limit: nil)
-        target_date = normalize_date!(today)
+        target_date = Input::IsoDate.parse!(today, default: Date.current, message: "复测队列日期格式无效，请使用 YYYY-MM-DD 格式")
         return [] unless student&.in_care_on?(today: target_date)
 
         scope = student.mistake_records.due_for_review(target_date)
         scope = scope.where(subject: subject.to_s.strip) if subject.present?
-        scope = scope.order(next_review_on: :asc, review_stage: :asc, id: :asc)
+        scope = scope.ordered_for_due_review
         scope = scope.limit(limit) if limit.present?
         scope.to_a
       end
@@ -182,7 +182,7 @@ module Mistakes
       # Single-student review queue summary & top preselected IDs (capped at PracticeSheet::MAX_MISTAKES).
       # Returns zero counts and empty preselection when the student is expired or archived.
       def student_queue_summary(student:, today: Date.current)
-        target_date = normalize_date!(today)
+        target_date = Input::IsoDate.parse!(today, default: Date.current, message: "复测队列日期格式无效，请使用 YYYY-MM-DD 格式")
         unless student&.in_care_on?(today: target_date)
           return {
             as_of_date: target_date.iso8601,
@@ -197,7 +197,7 @@ module Mistakes
 
         active_records = student.mistake_records
           .active_in_review_queue
-          .order(next_review_on: :asc, review_stage: :asc, id: :asc)
+          .ordered_for_due_review
           .to_a
 
         due_records = active_records.select { |rec| rec.review_due?(target_date) }
@@ -256,14 +256,7 @@ module Mistakes
       private
 
       def sort_due_records(records)
-        records.sort_by { |rec| [ rec.next_review_on, rec.review_stage.to_i, rec.id ] }
-      end
-
-      def normalize_date!(value)
-        return Date.current if value.blank?
-        return value if value.is_a?(Date)
-
-        Input::IsoDate.parse!(value.to_s, default: Date.current, message: "复测队列日期格式无效，请使用 YYYY-MM-DD 格式")
+        records.sort_by(&:due_review_sort_key)
       end
     end
   end

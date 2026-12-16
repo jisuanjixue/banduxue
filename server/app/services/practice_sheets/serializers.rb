@@ -8,7 +8,7 @@ module PracticeSheets
       asset&.signed_payload(include_file_meta: true, default_content_type: "application/pdf")
     end
 
-    def practice_sheet(sheet, source_mistakes:)
+    def practice_sheet(sheet, source_mistakes:, today: Date.current)
       mistakes = Array(source_mistakes)
 
       all_mastered = mistakes.any? && mistakes.all? { |m| m.status == MistakeRecord::STATUS_MASTERED }
@@ -26,7 +26,7 @@ module PracticeSheets
         error_message: sheet.error_message,
         can_retry: sheet.can_retry?,
         source_mistake_ids: Array(sheet.source_mistake_ids).map(&:to_i),
-        source_mistakes: mistakes.map { |m| source_mistake_brief(m) },
+        source_mistakes: mistakes.map { |m| source_mistake_brief(m, today: today) },
         questions: Array(sheet.questions),
         pdf_media_asset_id: sheet.pdf_media_asset_id,
         pdf_file: pdf_file(sheet.pdf_media_asset),
@@ -39,14 +39,19 @@ module PracticeSheets
       }
     end
 
-    def source_mistake_brief(record)
+    def source_mistake_brief(record, today: Date.current)
       {
         id: record.id,
         subject: record.subject,
         status: record.status,
         status_label: record.status_label,
         knowledge_tags: Array(record.knowledge_tags),
-        question_summary: record.question_summary
+        question_summary: record.question_summary,
+        review_stage: record.review_stage,
+        review_stage_label: record.review_stage_label,
+        next_review_on: record.next_review_on&.iso8601,
+        is_review_due: record.review_due?(today),
+        is_review_overdue: record.review_overdue?(today)
       }
     end
   end

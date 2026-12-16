@@ -26,9 +26,10 @@ export const practiceSheetsApi = {
   createStaffPracticeSheet(
     studentId: number,
     payload: {
-      mistake_ids: number[];
+      mistake_ids?: number[];
       question_count?: number;
       practice_date?: string;
+      use_review_queue_defaults?: boolean;
     }
   ): Promise<StaffPracticeSheetDetailPayload> {
     return requestJson<StaffPracticeSheetDetailPayload>({

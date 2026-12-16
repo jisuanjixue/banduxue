@@ -4,6 +4,8 @@ export type MistakeSubject = "语文" | "数学" | "英语";
 
 export type MistakeStatus = "pending_correction" | "corrected_on_site" | "mastered";
 
+export type MistakeReviewState = "overdue" | "due_today" | "upcoming" | "mastered" | "unscheduled";
+
 export type MistakeExtractionStatus =
   | "queued"
   | "processing"
@@ -65,6 +67,20 @@ export interface MistakeRecordItem {
   source_photo: MistakePhotoAsset | null;
   created_at: string | null;
   updated_at: string | null;
+  // Staff spaced-review metadata (3 / 7 / 21-day Review Queue)
+  review_stage?: number;
+  review_stage_label?: string;
+  review_interval_days?: number | null;
+  next_review_on?: string | null;
+  last_reviewed_at?: string | null;
+  review_retry_count?: number;
+  mastery_evidence_count?: number;
+  review_state?: MistakeReviewState;
+  is_review_due?: boolean;
+  is_review_overdue?: boolean;
+  overdue_days?: number;
+  // Parent gentle progress wording (never exposes overdue countdowns)
+  review_progress_label?: string;
 }
 
 export interface MistakeSummary {
@@ -74,9 +90,65 @@ export interface MistakeSummary {
   mastered_count: number;
 }
 
+export interface StudentReviewQueueSummary {
+  as_of_date: string;
+  due_total_count: number;
+  due_today_count: number;
+  overdue_count: number;
+  upcoming_count: number;
+  max_overdue_days: number;
+  preselected_review_mistake_ids: number[];
+}
+
+export interface ReviewQueueItem extends MistakeRecordItem {
+  student_name?: string | null;
+  student_nickname?: string | null;
+  campus_name?: string | null;
+  care_group_id?: number | null;
+  care_group_name?: string | null;
+}
+
+export interface ReviewQueueStudentGroup {
+  student: DailyReportStudentBrief;
+  due_total_count: number;
+  due_today_count: number;
+  overdue_count: number;
+  max_overdue_days: number;
+  earliest_next_review_on: string;
+  preselected_mistake_ids: number[];
+  items: ReviewQueueItem[];
+}
+
+export interface StaffReviewQueueSummary {
+  due_total_count: number;
+  due_today_count: number;
+  overdue_count: number;
+  student_count: number;
+  stage_counts: {
+    stage_1_count: number;
+    stage_2_count: number;
+    stage_3_count: number;
+  };
+}
+
+export interface StaffReviewQueuePayload {
+  date: string;
+  filters: {
+    campus_id: number | null;
+    care_group_id: number | null;
+    student_id: number | null;
+    subject: MistakeSubject | null;
+    overdue_only: boolean;
+  };
+  summary: StaffReviewQueueSummary;
+  students: ReviewQueueStudentGroup[];
+  items: ReviewQueueItem[];
+}
+
 export interface StaffMistakesPayload {
   student: DailyReportStudentBrief;
   summary: MistakeSummary;
+  review_queue?: StudentReviewQueueSummary;
   available_subjects: MistakeSubject[];
   available_tags: string[];
   active_extractions: MistakeExtractionItem[];

@@ -1,5 +1,10 @@
 import { DailyReportStudentBrief } from "./daily-report";
-import { MistakeRecordItem, MistakeStatus, MistakeSubject } from "./mistake";
+import {
+  MistakeRecordItem,
+  MistakeStatus,
+  MistakeSubject,
+  StudentReviewQueueSummary
+} from "./mistake";
 
 export type PracticeSheetStatus = "queued" | "generating" | "ready" | "failed";
 
@@ -31,6 +36,11 @@ export interface PracticeSheetSourceMistake {
   status_label: string;
   knowledge_tags: string[];
   question_summary: string;
+  review_stage?: number;
+  review_stage_label?: string;
+  next_review_on?: string | null;
+  is_review_due?: boolean;
+  is_review_overdue?: boolean;
 }
 
 export interface PracticeSheetItem {
@@ -60,6 +70,7 @@ export interface PracticeSheetItem {
 
 export interface StaffPracticeSheetsPayload {
   student: DailyReportStudentBrief;
+  review_queue?: StudentReviewQueueSummary;
   practice_sheets: PracticeSheetItem[];
 }
 

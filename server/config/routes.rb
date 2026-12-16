@@ -86,6 +86,7 @@ Rails.application.routes.draw do
       end
 
       namespace :staff do
+        get "review_queue", to: "review_queue#index"
         post "students/:student_id/parent_invitations", to: "parent_invitations#create"
         post "daily_reports/:id/acknowledge_next_day_note", to: "daily_reports#acknowledge_next_day_note"
         scope "students/:student_id" do

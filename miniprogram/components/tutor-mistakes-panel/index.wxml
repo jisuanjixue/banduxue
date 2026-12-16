@@ -24,6 +24,39 @@
     <text class="card-sub">请先由店长在“学员续期”中建档在托学员。</text>
   </view>
 
+  <!-- 单生视图顶部：今日到期复测轻量提示条（自动置顶预选到 A4 巩固练习卷） -->
+  <view
+    wx:if="{{selectedStudent && reviewQueue.due_total_count > 0}}"
+    class="card tm-review-banner"
+  >
+    <view class="tm-review-banner-head">
+      <view class="tm-review-banner-title">
+        <svg-icon name="clock" color="#B45309" size="30" />
+        <text>今日到期复测</text>
+      </view>
+      <text class="tag {{reviewQueue.overdue_count > 0 ? 'tag-red' : 'tag-amber'}} num">
+        待复测 {{reviewQueue.due_total_count}} 道
+      </text>
+    </view>
+
+    <text wx:if="{{reviewQueue.overdue_count > 0}}" class="tm-review-banner-sub num">
+      含逾期 {{reviewQueue.overdue_count}} 道 · 今日到期 {{reviewQueue.due_today_count}} 道，已自动置顶预选到巩固练习卷。
+    </text>
+    <text wx:else class="tm-review-banner-sub num">
+      今日到期 {{reviewQueue.due_today_count}} 道，已自动置顶预选到巩固练习卷。
+    </text>
+
+    <button
+      class="btn btn-amber btn-block"
+      hover-class="btn-hover"
+      disabled="{{busy}}"
+      bindtap="onExportDueReviewSheet"
+    >
+      <svg-icon name="printer" color="#78350F" size="28" />
+      <text class="num">一键生成到期复测 A4 巩固卷</text>
+    </button>
+  </view>
+
   <!-- 学员错题本顶栏卡（拍照一图切分 + 手动补录 + 巩固卷勾选统计） -->
   <view wx:if="{{selectedStudent}}" class="card">
     <view class="card-header">
@@ -226,6 +259,21 @@
 
       <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
         {{item.status_label}}
+      </text>
+    </view>
+
+    <view
+      wx:if="{{item.status === 'corrected_on_site' && item.review_stage && item.review_stage > 0}}"
+      class="tm-review-strip"
+    >
+      <text wx:if="{{item.is_review_overdue}}" class="tag tag-red num">
+        已逾期 {{item.overdue_days}} 天 · {{item.review_stage_label}}
+      </text>
+      <text wx:elif="{{item.is_review_due}}" class="tag tag-amber num">
+        今日到期 · {{item.review_stage_label}}
+      </text>
+      <text wx:elif="{{item.next_review_on}}" class="tag tag-gray num">
+        {{item.review_stage_label}} · 计划 {{item.next_review_on}}
       </text>
     </view>
 

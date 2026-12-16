@@ -4,15 +4,18 @@ import {
   MistakeRecordItem,
   MistakeStatus,
   MistakeSummary,
-  StaffMistakesPayload
+  StaffMistakesPayload,
+  StudentReviewQueueSummary
 } from "../../types/mistake";
 import { PracticeSheetItem } from "../../types/practice-sheet";
 import { StudentItem } from "../../types/student";
 import { getTodayIsoDate } from "../../utils/date";
 import {
+  MAX_PRACTICE_SHEET_MISTAKES,
   MISTAKE_STATUS_FILTER_OPTIONS,
   MISTAKE_SUBJECT_FILTER_OPTIONS,
-  previewSinglePhoto
+  previewSinglePhoto,
+  prioritizePracticeMistakeIds
 } from "../../utils/mistakes";
 import {
   formatApiError,
@@ -23,6 +26,16 @@ import {
 interface MistakeCardView extends MistakeRecordItem {
   selected: boolean;
 }
+
+const EMPTY_REVIEW_QUEUE: StudentReviewQueueSummary = {
+  as_of_date: "",
+  due_total_count: 0,
+  due_today_count: 0,
+  overdue_count: 0,
+  upcoming_count: 0,
+  max_overdue_days: 0,
+  preselected_review_mistake_ids: []
+};
 
 Component({
   properties: {
@@ -49,6 +62,8 @@ Component({
       corrected_count: 0,
       mastered_count: 0
     } as MistakeSummary,
+    reviewQueue: { ...EMPTY_REVIEW_QUEUE } as StudentReviewQueueSummary,
+    hasAutoPreselectedForStudent: false,
     activeExtractions: [] as MistakeExtractionItem[],
     practiceSheets: [] as PracticeSheetItem[],
     mistakes: [] as MistakeCardView[],
@@ -94,7 +109,22 @@ Component({
     },
 
     applyMistakesPayload(payload: StaffMistakesPayload, practiceSheets?: PracticeSheetItem[]) {
+      const reviewQueue: StudentReviewQueueSummary = payload.review_queue || {
+        ...EMPTY_REVIEW_QUEUE
+      };
+      const preselectedIds = reviewQueue.preselected_review_mistake_ids || [];
       const selectedMap: Record<number, boolean> = { ...this.data.selectedIdsMap };
+      let hasAutoPreselected = this.data.hasAutoPreselectedForStudent;
+
+      // Auto-preselect due/overdue review mistakes on first load for the active student
+      // without overriding subsequent manual tutor checkbox adjustments.
+      if (!hasAutoPreselected && preselectedIds.length > 0 && Object.keys(selectedMap).length === 0) {
+        for (const id of preselectedIds.slice(0, MAX_PRACTICE_SHEET_MISTAKES)) {
+          selectedMap[id] = true;
+        }
+        hasAutoPreselected = true;
+      }
+
       // Auto-unselect any visible mistake that has transitioned to `mastered` while preserving off-filter selections.
       for (const item of payload.mistakes || []) {
         if (item.status === "mastered" && selectedMap[item.id]) {
@@ -105,12 +135,18 @@ Component({
         ...item,
         selected: item.status !== "mastered" && Boolean(selectedMap[item.id])
       }));
-      const selectedMistakeIds = Object.keys(selectedMap)
+      const rawSelectedIds = Object.keys(selectedMap)
         .filter((key) => Boolean(selectedMap[Number(key)]))
         .map((key) => Number(key));
+      const selectedMistakeIds =
+        rawSelectedIds.length > 0
+          ? prioritizePracticeMistakeIds(rawSelectedIds, preselectedIds, rawSelectedIds.length)
+          : [];
 
       const patch: Record<string, unknown> = {
         summary: payload.summary,
+        reviewQueue,
+        hasAutoPreselectedForStudent: hasAutoPreselected,
         activeExtractions: payload.active_extractions || [],
         mistakes: views,
         selectedIdsMap: selectedMap,
@@ -148,6 +184,8 @@ Component({
             mistakes: [],
             activeExtractions: [],
             practiceSheets: [],
+            reviewQueue: { ...EMPTY_REVIEW_QUEUE },
+            hasAutoPreselectedForStudent: false,
             selectedIdsMap: {},
             selectedMistakeIds: [],
             selectedCount: 0
@@ -233,6 +271,8 @@ Component({
       this.setData({
         selectedStudentId: id,
         selectedStudent: chosen,
+        reviewQueue: { ...EMPTY_REVIEW_QUEUE },
+        hasAutoPreselectedForStudent: false,
         selectedIdsMap: {},
         selectedMistakeIds: [],
         selectedCount: 0,
@@ -284,11 +324,17 @@ Component({
       const nextMistakes = this.data.mistakes.map((item) =>
         item.id === id ? { ...item, selected: Boolean(nextMap[id]) } : item
       );
-      const selectedMistakeIds = Object.keys(nextMap)
+      const rawSelectedIds = Object.keys(nextMap)
         .filter((key) => Boolean(nextMap[Number(key)]))
         .map((key) => Number(key));
+      const dueIds = this.data.reviewQueue?.preselected_review_mistake_ids || [];
+      const selectedMistakeIds =
+        rawSelectedIds.length > 0
+          ? prioritizePracticeMistakeIds(rawSelectedIds, dueIds, rawSelectedIds.length)
+          : [];
       this.setData({
         selectedIdsMap: nextMap,
+        hasAutoPreselectedForStudent: true,
         mistakes: nextMistakes,
         selectedMistakeIds,
         selectedCount: selectedMistakeIds.length,
@@ -473,7 +519,15 @@ Component({
     },
 
     onOpenPracticeSheetExport() {
-      const selectedIds = this.data.selectedMistakeIds;
+      const dueIds = this.data.reviewQueue?.preselected_review_mistake_ids || [];
+      let selectedIds = this.data.selectedMistakeIds;
+
+      // If no mistakes are manually checked yet, auto-preselect due/overdue review items (capped at 10).
+      if (selectedIds.length === 0 && dueIds.length > 0) {
+        this.onExportDueReviewSheet();
+        return;
+      }
+
       if (selectedIds.length === 0) {
         this.setData({
           errorMessage: "请先勾选左侧 1 至 10 条错题记录，再导出 A4 巩固练习卷。",
@@ -481,14 +535,53 @@ Component({
         });
         return;
       }
-      if (selectedIds.length > 10) {
+      if (selectedIds.length > MAX_PRACTICE_SHEET_MISTAKES) {
         this.setData({
           errorMessage: "单份巩固练习卷最多关联 10 条错题记录，请适当取消多余勾选。",
           noticeMessage: ""
         });
         return;
       }
+
+      selectedIds = prioritizePracticeMistakeIds(selectedIds, dueIds, MAX_PRACTICE_SHEET_MISTAKES);
       this.setData({
+        selectedMistakeIds: selectedIds,
+        errorMessage: "",
+        noticeMessage: "",
+        practiceModalSheetId: 0,
+        practiceModalVisible: true
+      });
+    },
+
+    // One-tap banner action: pins and preselects due/overdue review mistakes (capped at 10)
+    // and opens the A4 Practice Sheet modal immediately.
+    onExportDueReviewSheet() {
+      const dueIds = (this.data.reviewQueue?.preselected_review_mistake_ids || []).slice(
+        0,
+        MAX_PRACTICE_SHEET_MISTAKES
+      );
+      if (dueIds.length === 0) {
+        this.setData({
+          noticeMessage: "当前暂无到期复测错题，可手动勾选下方错题导出巩固练习卷。"
+        });
+        return;
+      }
+
+      const nextMap: Record<number, boolean> = {};
+      for (const id of dueIds) {
+        nextMap[id] = true;
+      }
+      const nextMistakes = this.data.mistakes.map((item) => ({
+        ...item,
+        selected: item.status !== "mastered" && Boolean(nextMap[item.id])
+      }));
+
+      this.setData({
+        selectedIdsMap: nextMap,
+        hasAutoPreselectedForStudent: true,
+        mistakes: nextMistakes,
+        selectedMistakeIds: dueIds,
+        selectedCount: dueIds.length,
         errorMessage: "",
         noticeMessage: "",
         practiceModalSheetId: 0,
@@ -520,6 +613,7 @@ Component({
     onPracticeModalMastered(event: WechatMiniprogram.CustomEvent<{ masteredCount?: number }>) {
       const count = Number(event.detail?.masteredCount || 0);
       this.setData({
+        hasAutoPreselectedForStudent: false,
         selectedIdsMap: {},
         selectedMistakeIds: [],
         selectedCount: 0,

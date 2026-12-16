@@ -7,16 +7,18 @@ module PracticeSheets
     class << self
       def index(access:, student_id:)
         student = access.load_staff_student!(student_id)
+        today = Date.current
         sheets = student.practice_sheets.with_associations.recent_first.limit(20).to_a
 
         all_mistake_ids = sheets.flat_map { |s| Array(s.source_mistake_ids).map(&:to_i) }.uniq
         mistakes_by_id = MistakeRecord.where(student_id: student.id, id: all_mistake_ids).index_by(&:id)
 
         {
-          student: Students::Serializer.brief(student, today: Date.current, include_contact_phone: true),
+          student: Students::Serializer.brief(student, today: today, include_contact_phone: true),
+          review_queue: Mistakes::ReviewQueueService.student_queue_summary(student: student, today: today),
           practice_sheets: sheets.map do |sheet|
             linked = Array(sheet.source_mistake_ids).filter_map { |mid| mistakes_by_id[mid.to_i] }
-            PracticeSheets::Serializers.practice_sheet(sheet, source_mistakes: linked)
+            PracticeSheets::Serializers.practice_sheet(sheet, source_mistakes: linked, today: today)
           end
         }
       end
@@ -34,14 +36,27 @@ module PracticeSheets
         }
       end
 
-      def create_and_enqueue!(access:, actor:, student_id:, mistake_ids:, question_count: nil, practice_date: Date.current)
+      def create_and_enqueue!(
+        access:,
+        actor:,
+        student_id:,
+        mistake_ids: nil,
+        question_count: nil,
+        practice_date: Date.current,
+        use_review_queue_defaults: false
+      )
         student = access.load_staff_student!(
           student_id,
           require_in_care: true,
           in_care_message: IN_CARE_REQUIRED_MESSAGE
         )
 
-        normalized_ids = normalize_and_validate_mistake_ids!(student: student, raw_ids: mistake_ids)
+        normalized_ids = normalize_and_validate_mistake_ids!(
+          student: student,
+          raw_ids: mistake_ids,
+          practice_date: practice_date,
+          use_review_queue_defaults: use_review_queue_defaults
+        )
         resolved_count = normalize_and_validate_question_count!(question_count)
 
         title = "#{student.nickname}（#{student.grade}年级）巩固练习卷 · #{practice_date.strftime('%m-%d')}"
@@ -61,7 +76,8 @@ module PracticeSheets
         {
           practice_sheet: PracticeSheets::Serializers.practice_sheet(
             reloaded,
-            source_mistakes: load_source_mistakes(reloaded)
+            source_mistakes: load_source_mistakes(reloaded),
+            today: practice_date
           )
         }
       end
@@ -148,7 +164,7 @@ module PracticeSheets
           includes: [ :created_by_user, { student: { care_group: :lead_tutor_user } } ],
           log_tag: "PracticeSheets::Generator",
           before_ai: ->(sheet) {
-            source_mistakes = MistakeRecord.where(student_id: sheet.student_id, id: Array(sheet.source_mistake_ids)).order(:id).to_a
+            source_mistakes = load_source_mistakes(sheet)
             if source_mistakes.empty?
               Ai::AsyncTaskRunner.halt! do |locked, _prep|
                 write_failed!(locked, code: "missing_source_mistakes", message: "关联的错题记录已不存在，请重新勾选错题生成巩固练习卷。")
@@ -252,35 +268,77 @@ module PracticeSheets
         )
       end
 
+      # Preserves the exact prioritized source_mistake_ids ordering (due/overdue review items first).
       def load_source_mistakes(sheet)
-        MistakeRecord.where(student_id: sheet.student_id, id: Array(sheet.source_mistake_ids)).order(:id).to_a
+        ids = Array(sheet.source_mistake_ids).map(&:to_i)
+        by_id = MistakeRecord.where(student_id: sheet.student_id, id: ids).index_by(&:id)
+        ids.filter_map { |mid| by_id[mid] }
       end
 
-      def normalize_and_validate_mistake_ids!(student:, raw_ids:)
-        ids = PracticeSheet.normalize_mistake_ids(raw_ids)
-        if ids.size < PracticeSheet::MIN_MISTAKES || ids.size > PracticeSheet::MAX_MISTAKES
+      def normalize_and_validate_mistake_ids!(student:, raw_ids:, practice_date: Date.current, use_review_queue_defaults: false)
+        explicit_ids = PracticeSheet.normalize_mistake_ids(raw_ids)
+
+        if use_review_queue_defaults
+          # Validate any explicitly added mistakes before merging with due review defaults.
+          validate_selectable_student_mistakes!(student: student, ids: explicit_ids) if explicit_ids.any?
+
+          due_ids = Mistakes::ReviewQueueService
+            .due_mistakes_for_student(student: student, today: practice_date)
+            .map(&:id)
+          merged_ids = (due_ids + explicit_ids).uniq.first(PracticeSheet::MAX_MISTAKES)
+
+          if merged_ids.size < PracticeSheet::MIN_MISTAKES
+            raise DomainError.new(
+              code: "invalid_mistake_selection",
+              message: "当前暂无到期复测错题，请先勾选 #{PracticeSheet::MIN_MISTAKES} 至 #{PracticeSheet::MAX_MISTAKES} 条错题记录生成巩固练习卷"
+            )
+          end
+
+          return merged_ids
+        end
+
+        if explicit_ids.size < PracticeSheet::MIN_MISTAKES || explicit_ids.size > PracticeSheet::MAX_MISTAKES
           raise DomainError.new(
             code: "invalid_mistake_selection",
             message: "请勾选 #{PracticeSheet::MIN_MISTAKES} 至 #{PracticeSheet::MAX_MISTAKES} 条错题记录生成巩固练习卷"
           )
         end
 
-        found = student.mistake_records.where(id: ids).pluck(:id, :status)
-        if found.size != ids.size
+        records = validate_selectable_student_mistakes!(student: student, ids: explicit_ids)
+        prioritize_due_review_ids(ids: explicit_ids, records: records, today: practice_date)
+      end
+
+      def validate_selectable_student_mistakes!(student:, ids:)
+        records = student.mistake_records.where(id: ids).to_a
+        if records.size != ids.size
           raise DomainError.new(
             code: "invalid_mistake_selection",
             message: "所选错题记录不存在或不属于当前学员，请刷新错题本后重新勾选"
           )
         end
 
-        if found.any? { |_id, st| !PracticeSheet::SELECTABLE_MISTAKE_STATUSES.include?(st) }
+        if records.any? { |rec| !PracticeSheet::SELECTABLE_MISTAKE_STATUSES.include?(rec.status) }
           raise DomainError.new(
             code: "invalid_mistake_selection",
             message: "仅支持勾选“待订正”或“当场已订正”的薄弱错题记录生成巩固练习卷"
           )
         end
 
-        ids
+        records
+      end
+
+      # Pins due/overdue review mistakes to the front (oldest next_review_on first)
+      # while preserving exact caller ordering for non-due mistakes.
+      def prioritize_due_review_ids(ids:, records:, today:)
+        by_id = records.index_by(&:id)
+        due_records = ids.filter_map { |mid| rec = by_id[mid]; rec if rec&.review_due?(today) }
+        return ids if due_records.empty?
+
+        sorted_due_ids = due_records
+          .sort_by { |rec| [ rec.next_review_on, rec.review_stage.to_i, rec.id ] }
+          .map(&:id)
+        remaining_ids = ids - sorted_due_ids
+        sorted_due_ids + remaining_ids
       end
 
       def normalize_and_validate_question_count!(raw_count)

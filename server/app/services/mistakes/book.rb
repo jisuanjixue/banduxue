@@ -5,8 +5,9 @@ module Mistakes
     IN_CARE_REQUIRED_MESSAGE = "该学员当前未处于在托状态，暂不可新增或修改错题记录"
 
     class << self
-      def staff_index(access:, student_id:, subject: nil, status: nil, knowledge_tag: nil)
+      def staff_index(access:, student_id:, subject: nil, status: nil, knowledge_tag: nil, date: Date.current)
         student = access.load_staff_student!(student_id)
+        target_date = date || Date.current
         base_scope = student.mistake_records.with_associations
         filtered = apply_filters(base_scope, subject: subject, status: status, knowledge_tag: knowledge_tag)
 
@@ -16,13 +17,16 @@ module Mistakes
           .recent_first
           .limit(10)
 
+        ordered_mistakes = order_staff_mistakes(filtered.recent_first.to_a, student: student, today: target_date)
+
         {
-          student: Students::Serializer.brief(student, today: Date.current, include_contact_phone: true),
+          student: Students::Serializer.brief(student, today: target_date, include_contact_phone: true),
           summary: Mistakes::Serializers.summary(base_scope),
+          review_queue: Mistakes::ReviewQueueService.student_queue_summary(student: student, today: target_date),
           available_subjects: MistakeRecord::SUBJECTS,
           available_tags: Mistakes::Serializers.available_tags(base_scope),
           active_extractions: active_extractions.map { |ext| Mistakes::Serializers.extraction(ext) },
-          mistakes: filtered.recent_first.map { |record| Mistakes::Serializers.mistake(record) }
+          mistakes: ordered_mistakes.map { |record| Mistakes::Serializers.mistake(record, audience: :staff, today: target_date) }
         }
       end
 
@@ -169,7 +173,7 @@ module Mistakes
           summary: Mistakes::Serializers.summary(base_scope),
           available_subjects: MistakeRecord::SUBJECTS,
           available_tags: Mistakes::Serializers.available_tags(base_scope),
-          mistakes: filtered.recent_first.map { |record| Mistakes::Serializers.mistake(record) }
+          mistakes: filtered.recent_first.map { |record| Mistakes::Serializers.mistake(record, audience: :parent) }
         }
       end
 
@@ -180,7 +184,7 @@ module Mistakes
         {
           student: Students::Serializer.brief(student, today: Date.current, include_contact_phone: true),
           readonly_expired_notice: Mistakes::Serializers.expired_readonly_notice(student),
-          mistake: Mistakes::Serializers.mistake(record)
+          mistake: Mistakes::Serializers.mistake(record, audience: :parent)
         }
       end
 
@@ -230,6 +234,18 @@ module Mistakes
 
       private
 
+      # Pins due/overdue review mistakes to the top (longest overdue first) for active in-care students
+      # while preserving exact recent_first ordering for all other records.
+      def order_staff_mistakes(records, student:, today:)
+        return records unless student.in_care_on?(today: today)
+
+        due_items, other_items = records.partition { |rec| rec.review_due?(today) }
+        return records if due_items.empty?
+
+        sorted_due = due_items.sort_by { |rec| [ rec.next_review_on, rec.review_stage.to_i, rec.id ] }
+        sorted_due + other_items
+      end
+
       def apply_filters(scope, subject:, status:, knowledge_tag:)
         result = scope
         if subject.present? && MistakeRecord::SUBJECTS.include?(subject.to_s.strip)
@@ -252,6 +268,27 @@ module Mistakes
         updates[:status] = next_status
         updates[:status_updated_at] = now
         updates[:status_updated_by_user] = actor
+
+        # Sole-writer spaced-review schedule hook:
+        # - Entering corrected_on_site (or healing an unscheduled corrected record) enqueues
+        #   stage 1 with next_review_on = today + 3 days, preserving any existing active schedule
+        #   on repeat idempotent PATCH calls.
+        # - Returning to pending_correction clears the active schedule.
+        # - Direct transition to mastered marks stage 4 and clears next_review_on.
+        case next_status
+        when MistakeRecord::STATUS_CORRECTED
+          if record.status != MistakeRecord::STATUS_CORRECTED || !record.active_review_scheduled?
+            stage_1_days = MistakeRecord::REVIEW_INTERVAL_DAYS.fetch(MistakeRecord::REVIEW_STAGE_DAY_3)
+            updates[:review_stage] = MistakeRecord::REVIEW_STAGE_DAY_3
+            updates[:next_review_on] = now.in_time_zone.to_date + stage_1_days.days
+          end
+        when MistakeRecord::STATUS_PENDING
+          updates[:review_stage] = MistakeRecord::REVIEW_STAGE_UNSCHEDULED
+          updates[:next_review_on] = nil
+        when MistakeRecord::STATUS_MASTERED
+          updates[:review_stage] = MistakeRecord::REVIEW_STAGE_MASTERED
+          updates[:next_review_on] = nil
+        end
       end
 
       def validate_status!(status)

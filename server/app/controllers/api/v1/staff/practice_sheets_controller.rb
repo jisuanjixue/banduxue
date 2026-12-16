@@ -30,6 +30,7 @@ module Api
             default: Date.current,
             message: "巩固练习卷日期格式无效，请使用 YYYY-MM-DD 格式"
           )
+          use_review_queue_defaults = ActiveModel::Type::Boolean.new.cast(params[:use_review_queue_defaults]) == true
 
           payload = PracticeSheets::Generator.create_and_enqueue!(
             access: current_access,
@@ -37,7 +38,8 @@ module Api
             student_id: params[:student_id],
             mistake_ids: params[:mistake_ids],
             question_count: params[:question_count],
-            practice_date: practice_date
+            practice_date: practice_date,
+            use_review_queue_defaults: use_review_queue_defaults
           )
           render json: payload, status: :created
         end

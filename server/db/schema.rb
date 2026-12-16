@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_101909) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_141000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -392,6 +392,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_101909) do
     t.bigint "updated_by_user_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "review_stage", default: 0, null: false
+    t.date "next_review_on"
+    t.datetime "last_reviewed_at"
+    t.integer "review_retry_count", default: 0, null: false
+    t.integer "mastery_evidence_count", default: 0, null: false
+    t.index ["campus_id", "review_stage", "next_review_on"], name: "idx_mistake_records_campus_stage_next_review"
     t.index ["campus_id", "status"], name: "idx_mistake_records_campus_status"
     t.index ["campus_id"], name: "index_mistake_records_on_campus_id"
     t.index ["created_by_user_id"], name: "index_mistake_records_on_created_by_user_id"
@@ -399,9 +405,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_101909) do
     t.index ["daily_report_photo_id"], name: "index_mistake_records_on_daily_report_photo_id"
     t.index ["knowledge_tags"], name: "idx_mistake_records_knowledge_tags", using: :gin
     t.index ["mistake_extraction_id"], name: "index_mistake_records_on_mistake_extraction_id"
+    t.index ["next_review_on"], name: "idx_mistake_records_next_review_on"
     t.index ["source_media_asset_id"], name: "index_mistake_records_on_source_media_asset_id"
     t.index ["status_updated_by_user_id"], name: "index_mistake_records_on_status_updated_by_user_id"
     t.index ["student_id", "recorded_date", "id"], name: "idx_mistake_records_student_date"
+    t.index ["student_id", "review_stage", "next_review_on"], name: "idx_mistake_records_student_stage_next_review"
     t.index ["student_id", "subject", "status"], name: "idx_mistake_records_student_sub_status"
     t.index ["student_id"], name: "index_mistake_records_on_student_id"
     t.index ["updated_by_user_id"], name: "index_mistake_records_on_updated_by_user_id"

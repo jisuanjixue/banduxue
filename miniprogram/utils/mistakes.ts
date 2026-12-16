@@ -63,6 +63,33 @@ export function validateMistakeForm(input: {
   };
 }
 
+export const MAX_PRACTICE_SHEET_MISTAKES = 10;
+
+// Orders selected mistake IDs so due/overdue review mistakes appear first in server priority order,
+// deduplicating and capping cleanly at PracticeSheet::MAX_MISTAKES (10).
+export function prioritizePracticeMistakeIds(
+  selectedIds: number[],
+  duePreselectedIds: number[],
+  maxCount = MAX_PRACTICE_SHEET_MISTAKES
+): number[] {
+  const cleanSelected = Array.from(
+    new Set((selectedIds || []).map((id) => Number(id)).filter((id) => id > 0))
+  );
+  const cleanDue = Array.from(
+    new Set((duePreselectedIds || []).map((id) => Number(id)).filter((id) => id > 0))
+  );
+
+  if (cleanSelected.length === 0) {
+    return cleanDue.slice(0, maxCount);
+  }
+
+  const selectedSet = new Set(cleanSelected);
+  const dueFirst = cleanDue.filter((id) => selectedSet.has(id));
+  const dueSet = new Set(dueFirst);
+  const remaining = cleanSelected.filter((id) => !dueSet.has(id));
+  return [...dueFirst, ...remaining].slice(0, maxCount);
+}
+
 export function previewSinglePhoto(url: string): void {
   if (!url) {
     return;

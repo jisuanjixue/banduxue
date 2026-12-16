@@ -27,6 +27,38 @@ class MistakeRecord < ApplicationRecord
   SOURCE_MANUAL = "manual"
   SOURCES = [ SOURCE_AI_VISION, SOURCE_MANUAL ].freeze
 
+  # Spaced-review queue stages (3 / 7 / 21-day Review Queue).
+  # Stage 0: not scheduled; Stages 1..3: active spaced review; Stage 4: verified mastered.
+  REVIEW_STAGE_UNSCHEDULED = 0
+  REVIEW_STAGE_DAY_3 = 1
+  REVIEW_STAGE_DAY_7 = 2
+  REVIEW_STAGE_DAY_21 = 3
+  REVIEW_STAGE_MASTERED = 4
+  REVIEW_STAGES = [
+    REVIEW_STAGE_UNSCHEDULED,
+    REVIEW_STAGE_DAY_3,
+    REVIEW_STAGE_DAY_7,
+    REVIEW_STAGE_DAY_21,
+    REVIEW_STAGE_MASTERED
+  ].freeze
+  ACTIVE_REVIEW_STAGES = [
+    REVIEW_STAGE_DAY_3,
+    REVIEW_STAGE_DAY_7,
+    REVIEW_STAGE_DAY_21
+  ].freeze
+  REVIEW_INTERVAL_DAYS = {
+    REVIEW_STAGE_DAY_3 => 3,
+    REVIEW_STAGE_DAY_7 => 7,
+    REVIEW_STAGE_DAY_21 => 21
+  }.freeze
+  REVIEW_STAGE_LABELS = {
+    REVIEW_STAGE_UNSCHEDULED => "未入复测队列",
+    REVIEW_STAGE_DAY_3 => "待 3 天复测",
+    REVIEW_STAGE_DAY_7 => "待 7 天复测",
+    REVIEW_STAGE_DAY_21 => "待 21 天复测",
+    REVIEW_STAGE_MASTERED => "巩固已通关"
+  }.freeze
+
   belongs_to :campus
   belongs_to :student
   belongs_to :daily_report, optional: true
@@ -47,6 +79,9 @@ class MistakeRecord < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
   validates :status_updated_at, presence: true
   validates :source, inclusion: { in: SOURCES }
+  validates :review_stage, inclusion: { in: REVIEW_STAGES }
+  validates :review_retry_count, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :mastery_evidence_count, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validate :validate_knowledge_tags
 
   scope :recent_first, -> { order(recorded_date: :desc, id: :desc) }
@@ -61,6 +96,19 @@ class MistakeRecord < ApplicationRecord
   }
   scope :with_knowledge_tag, ->(tag) {
     where("mistake_records.knowledge_tags @> ?", [ tag.to_s.strip ].to_json)
+  }
+  # Active spaced-review scopes (only corrected_on_site mistakes carrying a scheduled date).
+  scope :active_in_review_queue, -> {
+    where(status: STATUS_CORRECTED, review_stage: ACTIVE_REVIEW_STAGES).where.not(next_review_on: nil)
+  }
+  scope :due_for_review, ->(on_date = Date.current) {
+    active_in_review_queue.where("mistake_records.next_review_on <= ?", on_date)
+  }
+  scope :overdue_for_review, ->(on_date = Date.current) {
+    active_in_review_queue.where("mistake_records.next_review_on < ?", on_date)
+  }
+  scope :due_today_for_review, ->(on_date = Date.current) {
+    active_in_review_queue.where(next_review_on: on_date)
   }
 
   def self.normalize_subject(raw)
@@ -112,6 +160,54 @@ class MistakeRecord < ApplicationRecord
 
   def source_label
     source == SOURCE_MANUAL ? "老师手动补录" : "AI 识题切分"
+  end
+
+  def active_review_scheduled?
+    status == STATUS_CORRECTED && ACTIVE_REVIEW_STAGES.include?(review_stage.to_i) && next_review_on.present?
+  end
+
+  def review_due?(on_date = Date.current)
+    active_review_scheduled? && next_review_on <= on_date
+  end
+
+  def review_overdue?(on_date = Date.current)
+    active_review_scheduled? && next_review_on < on_date
+  end
+
+  def review_due_today?(on_date = Date.current)
+    active_review_scheduled? && next_review_on == on_date
+  end
+
+  def overdue_days(on_date = Date.current)
+    return 0 unless review_overdue?(on_date)
+
+    (on_date - next_review_on).to_i
+  end
+
+  def review_stage_label
+    REVIEW_STAGE_LABELS.fetch(review_stage.to_i, REVIEW_STAGE_LABELS[REVIEW_STAGE_UNSCHEDULED])
+  end
+
+  def review_interval_days
+    REVIEW_INTERVAL_DAYS[review_stage.to_i]
+  end
+
+  def review_state(on_date = Date.current)
+    return "mastered" if status == STATUS_MASTERED
+    return "overdue" if review_overdue?(on_date)
+    return "due_today" if review_due_today?(on_date)
+    return "upcoming" if active_review_scheduled?
+
+    "unscheduled"
+  end
+
+  # Gentle, anxiety-free progress wording for Parent Mistake Book (omits overdue countdowns).
+  def parent_progress_label
+    case status
+    when STATUS_MASTERED then "巩固已通关"
+    when STATUS_CORRECTED then active_review_scheduled? ? "已订正 · 待复测验证" : "当场已订正"
+    else "待订正"
+    end
   end
 
   private

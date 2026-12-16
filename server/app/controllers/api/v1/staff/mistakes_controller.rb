@@ -5,12 +5,19 @@ module Api
       class MistakesController < Api::V1::Staff::BaseController
         # GET /api/v1/staff/students/:student_id/mistakes
         def index
+          target_date = Input::IsoDate.parse!(
+            params[:date],
+            default: Date.current,
+            message: "日期格式无效，请使用 YYYY-MM-DD 格式"
+          )
+
           payload = Mistakes::Book.staff_index(
             access: current_access,
             student_id: params[:student_id],
             subject: params[:subject],
             status: params[:status],
-            knowledge_tag: params[:knowledge_tag]
+            knowledge_tag: params[:knowledge_tag],
+            date: target_date
           )
           render json: payload, status: :ok
         end

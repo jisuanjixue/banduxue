@@ -8,6 +8,42 @@
   padding-bottom: 20rpx;
 }
 
+.tm-review-banner {
+  background-color: var(--amber-soft);
+  border-color: var(--amber-border);
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.tm-review-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.tm-review-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--amber-ink);
+}
+
+.tm-review-banner-sub {
+  font-size: 25rpx;
+  color: var(--amber-ink);
+  line-height: 1.5;
+}
+
+.tm-review-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
 .tm-student-scroll {
   width: 100%;
   white-space: nowrap;

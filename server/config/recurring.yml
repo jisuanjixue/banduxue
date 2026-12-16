@@ -3,6 +3,9 @@ production:
   student_expiry_daily_sweep:
     class: Students::ExpirySweepJob
     schedule: every day at 0:05
+  mistake_review_queue_daily_sweep:
+    class: Mistakes::ReviewQueueSweepJob
+    schedule: every day at 0:15
   weekly_growth_report_drafts:
     class: GrowthReports::BatchGenerateJob
     args: [ { period_type: "weekly" } ]

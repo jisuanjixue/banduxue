@@ -30,8 +30,10 @@ module Mistakes
       payload
     end
 
-    def mistake(record)
-      {
+    # Serializes a MistakeRecord for either :staff (full spaced-review queue metadata)
+    # or :parent (gentle positive progress wording, strictly omitting overdue countdowns).
+    def mistake(record, audience: :staff, today: Date.current)
+      payload = {
         id: record.id,
         student_id: record.student_id,
         campus_id: record.campus_id,
@@ -59,6 +61,40 @@ module Mistakes
         created_at: record.created_at&.iso8601,
         updated_at: record.updated_at&.iso8601
       }
+
+      if audience.to_sym == :parent
+        payload.merge(
+          review_progress_label: record.parent_progress_label,
+          mastery_evidence_count: record.mastery_evidence_count
+        )
+      else
+        payload.merge(
+          review_stage: record.review_stage,
+          review_stage_label: record.review_stage_label,
+          review_interval_days: record.review_interval_days,
+          next_review_on: record.next_review_on&.iso8601,
+          last_reviewed_at: record.last_reviewed_at&.iso8601,
+          review_retry_count: record.review_retry_count,
+          mastery_evidence_count: record.mastery_evidence_count,
+          review_state: record.review_state(today),
+          is_review_due: record.review_due?(today),
+          is_review_overdue: record.review_overdue?(today),
+          overdue_days: record.overdue_days(today)
+        )
+      end
+    end
+
+    # Staff Review Queue item serializer extending the staff MistakeRecord payload
+    # with student, campus, and care group context for multi-student queue lists.
+    def review_queue_item(record, today: Date.current)
+      student = record.student
+      mistake(record, audience: :staff, today: today).merge(
+        student_name: student&.full_name,
+        student_nickname: student&.nickname,
+        campus_name: student&.campus&.name,
+        care_group_id: student&.care_group_id,
+        care_group_name: student&.care_group&.name
+      )
     end
 
     def summary(scope)

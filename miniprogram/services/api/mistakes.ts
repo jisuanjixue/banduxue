@@ -4,14 +4,32 @@ import {
   MistakeStatus,
   MistakeSubject,
   ParentMistakesPayload,
-  StaffMistakesPayload
+  StaffMistakesPayload,
+  StaffReviewQueuePayload
 } from "../../types/mistake";
 import { buildQueryString, requestJson, uploadFileJson } from "../http";
 
 export const mistakesApi = {
+  fetchStaffReviewQueue(
+    filters: {
+      campus_id?: number;
+      care_group_id?: number;
+      student_id?: number;
+      subject?: MistakeSubject | string;
+      date?: string;
+      overdue_only?: boolean;
+    } = {}
+  ): Promise<StaffReviewQueuePayload> {
+    const query = buildQueryString(filters as Record<string, unknown>);
+    return requestJson<StaffReviewQueuePayload>({
+      method: "GET",
+      path: `/staff/review_queue${query}`
+    });
+  },
+
   fetchStaffStudentMistakes(
     studentId: number,
-    filters: { subject?: string; status?: string; knowledge_tag?: string } = {}
+    filters: { subject?: string; status?: string; knowledge_tag?: string; date?: string } = {}
   ): Promise<StaffMistakesPayload> {
     const query = buildQueryString(filters as Record<string, unknown>);
     return requestJson<StaffMistakesPayload>({

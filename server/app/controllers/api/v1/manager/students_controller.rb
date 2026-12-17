@@ -5,6 +5,7 @@ module Api
         # GET /api/v1/manager/students
         def index
           render json: Students::ManagerIndexQuery.call(
+            access: current_access,
             campus_id: params[:campus_id],
             care_group_id: params[:care_group_id],
             school_class_id: params[:school_class_id],
@@ -16,6 +17,7 @@ module Api
         # POST /api/v1/manager/students
         def create
           attrs = student_params
+          current_access.authorize_campus!(attrs[:campus_id]) if attrs[:campus_id].present?
           moderate_texts!(attrs[:full_name], attrs[:nickname])
           student = Student.create!(attrs)
 
@@ -24,17 +26,37 @@ module Api
 
         # PATCH /api/v1/manager/students/:id
         def update
-          student = Student.find(params[:id])
+          student = current_access.load_staff_student!(params[:id])
           attrs = student_params
           moderate_texts!(attrs[:full_name], attrs[:nickname])
-          student.update!(attrs)
 
-          render json: { student: Students::Serializer.call(student) }, status: :ok
+          target_campus_id = attrs[:campus_id].present? ? attrs[:campus_id].to_i : student.campus_id
+          if target_campus_id != student.campus_id
+            result = Students::TransferService.transfer!(
+              access: current_access,
+              actor: current_user,
+              student_id: student.id,
+              target_campus_id: target_campus_id,
+              target_school_class_id: attrs[:school_class_id] || params[:target_school_class_id],
+              target_care_group_id: attrs[:care_group_id] || params[:target_care_group_id],
+              reason: params[:reason]
+            )
+            remaining_attrs = attrs.except(:campus_id, :school_class_id, :care_group_id)
+            if remaining_attrs.present?
+              student = Student.find(student.id)
+              student.update!(remaining_attrs)
+              result[:student] = Students::Serializer.call(student.reload)
+            end
+            render json: result, status: :ok
+          else
+            student.update!(attrs)
+            render json: { student: Students::Serializer.call(student) }, status: :ok
+          end
         end
 
         # POST /api/v1/manager/students/:id/renew
         def renew
-          student = Student.find(params[:id])
+          student = current_access.load_staff_student!(params[:id])
           target_date = Input::IsoDate.parse!(
             params[:care_expires_on],
             code: "validation_failed",
@@ -49,10 +71,24 @@ module Api
 
         # POST /api/v1/manager/students/:id/archive
         def archive
-          student = Student.find(params[:id])
+          student = current_access.load_staff_student!(params[:id])
           student.archive!
 
           render json: { student: Students::Serializer.call(student) }, status: :ok
+        end
+
+        # POST /api/v1/manager/students/:id/transfer
+        def transfer
+          payload = Students::TransferService.transfer!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:id],
+            target_campus_id: params[:target_campus_id] || params[:campus_id],
+            target_school_class_id: params[:target_school_class_id] || params[:school_class_id],
+            target_care_group_id: params[:target_care_group_id] || params[:care_group_id],
+            reason: params[:reason]
+          )
+          render json: payload, status: :ok
         end
 
         private

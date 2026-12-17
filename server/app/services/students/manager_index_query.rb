@@ -2,9 +2,14 @@ module Students
   # Read-only query module backing Manager's Student enrollment & renewal dashboard.
   # Uses Student's real-time effective lifecycle scopes without firing DB UPDATEs on GET.
   class ManagerIndexQuery
-    def self.call(campus_id: nil, care_group_id: nil, school_class_id: nil, lifecycle_status: nil, expiring_soon: false, today: Date.current)
-      base_scope = Student.includes(:campus, :school_class, :care_group, :parent_student_bindings)
-      base_scope = base_scope.where(campus_id: campus_id) if campus_id.present?
+    def self.call(access: nil, campus_id: nil, care_group_id: nil, school_class_id: nil, lifecycle_status: nil, expiring_soon: false, today: Date.current)
+      base_scope = (access ? access.students : Student.all)
+        .includes(:campus, :school_class, :care_group, :parent_student_bindings)
+
+      if campus_id.present?
+        access&.authorize_campus!(campus_id.to_i)
+        base_scope = base_scope.where(campus_id: campus_id)
+      end
       base_scope = base_scope.where(care_group_id: care_group_id) if care_group_id.present?
       base_scope = base_scope.where(school_class_id: school_class_id) if school_class_id.present?
 

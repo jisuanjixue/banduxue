@@ -54,6 +54,7 @@ Rails.application.routes.draw do
           member do
             post :renew
             post :archive
+            post :transfer
           end
         end
       end

@@ -61,6 +61,22 @@ export const studentsFamilyApi = {
     });
   },
 
+  transferStudent(
+    id: number,
+    payload: {
+      target_campus_id: number;
+      target_school_class_id: number;
+      target_care_group_id: number;
+      reason?: string;
+    }
+  ): Promise<{ student: StudentItem; transfer: Record<string, unknown> }> {
+    return requestJson<{ student: StudentItem; transfer: Record<string, unknown> }>({
+      method: "POST",
+      path: `/manager/students/${id}/transfer`,
+      data: payload as unknown as Record<string, unknown>
+    });
+  },
+
   fetchTutorStudents(filters: StudentFilterParams = {}): Promise<TutorStudentsPayload> {
     const query = buildQueryString(filters as Record<string, unknown>);
     return requestJson<TutorStudentsPayload>({

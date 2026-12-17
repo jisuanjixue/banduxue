@@ -3,6 +3,8 @@ module Api
     module Manager
       # Manager CRUD endpoints for Campus HabitPointRule quick tags.
       class HabitPointRulesController < Api::V1::Manager::BaseController
+        before_action :authorize_campus_scope!
+
         # GET /api/v1/manager/campuses/:campus_id/habit_point_rules
         def index
           render json: Incentives::CampusConfigManager.list_rules(campus_id: params[:campus_id]), status: :ok
@@ -45,6 +47,12 @@ module Api
             rule_id: params[:id]
           )
           render json: payload, status: :ok
+        end
+
+        private
+
+        def authorize_campus_scope!
+          current_access.authorize_campus!(params[:campus_id])
         end
       end
     end

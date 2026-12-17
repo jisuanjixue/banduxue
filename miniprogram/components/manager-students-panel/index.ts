@@ -393,16 +393,7 @@ Component({
         };
 
         if (this.data.editingId) {
-          const original = this.data.students.find((s) => s.id === this.data.editingId);
-          if (original && original.campus_id !== payload.campus_id) {
-            await ApiClient.transferStudent(this.data.editingId, {
-              target_campus_id: payload.campus_id,
-              target_school_class_id: payload.school_class_id,
-              target_care_group_id: payload.care_group_id
-            });
-          } else {
-            await ApiClient.updateStudent(this.data.editingId, payload);
-          }
+          await ApiClient.updateStudent(this.data.editingId, payload);
         } else {
           await ApiClient.createStudent(payload);
         }

@@ -1,4 +1,6 @@
 import {
+  MistakeGuideCardItem,
+  MistakeRecordItem,
   MistakeReviewSettlementSummary,
   MistakeStatus,
   MistakeSubject
@@ -128,4 +130,54 @@ export function previewSinglePhoto(url: string): void {
     return;
   }
   wx.previewImage({ current: url, urls: [url] });
+}
+
+// Builds a minimal MistakeRecordItem envelope for opening the shared <tutor-guide-card-modal>
+// from bundled DailyReport or PracticeSheet preview rows without duplicating object literals.
+export function buildGuideCardModalMistake(params: {
+  id: number;
+  studentId: number;
+  campusId: number;
+  recordedDate: string;
+  grade: number;
+  subject: MistakeSubject;
+  questionSummary: string;
+  knowledgeTags: string[];
+  status?: MistakeStatus;
+  statusLabel?: string;
+  nextStatus?: MistakeStatus;
+  nextStatusLabel?: string;
+  sourceLabel?: string;
+  guideCard?: MistakeGuideCardItem | null;
+}): MistakeRecordItem {
+  const status = params.status || "pending_correction";
+  return {
+    id: params.id,
+    student_id: params.studentId,
+    campus_id: params.campusId,
+    daily_report_id: null,
+    daily_report_photo_id: null,
+    mistake_extraction_id: null,
+    recorded_date: params.recordedDate,
+    grade: params.grade,
+    subject: params.subject,
+    question_summary: params.questionSummary,
+    knowledge_tags: params.knowledgeTags,
+    cause_diagnosis: "",
+    status,
+    status_label: params.statusLabel || "待订正",
+    next_status: params.nextStatus || "corrected_on_site",
+    next_status_label: params.nextStatusLabel || "推进为：当场已订正",
+    status_updated_at: null,
+    status_updated_time_label: null,
+    status_updated_by_name: null,
+    updated_by_name: null,
+    source: "manual",
+    source_label: params.sourceLabel || "错题记录",
+    source_media_asset_id: null,
+    source_photo: null,
+    created_at: null,
+    updated_at: null,
+    guide_card: params.guideCard || null
+  };
 }

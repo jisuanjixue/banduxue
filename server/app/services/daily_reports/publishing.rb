@@ -155,6 +155,16 @@ module DailyReports
           includes: [ :campus, :care_group, :voice_media_asset, :operator_user, { student: [ :campus, :school_class, :bound_parents, { care_group: :lead_tutor_user } ] } ],
           log_tag: "DailyReports::Publishing",
           before_ai: ->(report) {
+            unless report.student&.in_care_on?(today: Date.current)
+              Ai::AsyncTaskRunner.halt! do |locked, _prep|
+                locked.update!(
+                  status: DailyReport::STATUS_AI_FALLBACK,
+                  ai_fallback_reason: "student_not_in_care",
+                  ai_fallback_message: IN_CARE_REQUIRED_MESSAGE.slice(0, 200)
+                )
+              end
+            end
+
             load_daily_context(student: report.student, report_date: report.report_date)
           },
           ai_call: ->(report, context) {

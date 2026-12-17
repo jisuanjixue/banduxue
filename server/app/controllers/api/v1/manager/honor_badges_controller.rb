@@ -3,6 +3,8 @@ module Api
     module Manager
       # Manager CRUD endpoints for Campus HonorBadge milestone configurations.
       class HonorBadgesController < Api::V1::Manager::BaseController
+        before_action :authorize_campus_scope!
+
         # GET /api/v1/manager/campuses/:campus_id/honor_badges
         def index
           render json: Incentives::CampusConfigManager.list_badges(campus_id: params[:campus_id]), status: :ok
@@ -49,6 +51,12 @@ module Api
             badge_id: params[:id]
           )
           render json: payload, status: :ok
+        end
+
+        private
+
+        def authorize_campus_scope!
+          current_access.authorize_campus!(params[:campus_id])
         end
       end
     end

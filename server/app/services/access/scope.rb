@@ -197,7 +197,7 @@ module Access
       if group.nil? || !campus_allowed?(group.campus_id)
         raise Access::DeniedError.new(
           code: "campus_access_denied",
-          message: "当前辅导老师无权查看或代管其他校区的晚托组"
+          message: "当前账号无权查看或操作其他校区的晚托组"
         )
       end
 
@@ -209,7 +209,7 @@ module Access
       if school_class.nil? || !campus_allowed?(school_class.campus_id)
         raise Access::DeniedError.new(
           code: "campus_access_denied",
-          message: "当前辅导老师无权查看或操作其他校区的日校班级"
+          message: "当前账号无权查看或操作其他校区的日校班级"
         )
       end
 
@@ -264,7 +264,7 @@ module Access
 
     def load_staff_student!(
       student_id,
-      message: "辅导老师仅可为所属校区学员执行该操作",
+      message: "仅可操作所属获授权校区学员的数据",
       require_in_care: false,
       in_care_message: nil,
       today: Date.current

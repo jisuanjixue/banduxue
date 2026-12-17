@@ -39,14 +39,9 @@ module Api
               target_campus_id: target_campus_id,
               target_school_class_id: attrs[:school_class_id] || params[:target_school_class_id],
               target_care_group_id: attrs[:care_group_id] || params[:target_care_group_id],
-              reason: params[:reason]
+              reason: params[:reason],
+              extra_student_attrs: attrs.except(:campus_id, :school_class_id, :care_group_id)
             )
-            remaining_attrs = attrs.except(:campus_id, :school_class_id, :care_group_id)
-            if remaining_attrs.present?
-              student = Student.find(student.id)
-              student.update!(remaining_attrs)
-              result[:student] = Students::Serializer.call(student.reload)
-            end
             render json: result, status: :ok
           else
             student.update!(attrs)

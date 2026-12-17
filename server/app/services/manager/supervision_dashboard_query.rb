@@ -120,11 +120,26 @@ module Manager
         tutors_by_group: tutors_by_group
       )
 
-      learning_loop_metrics = build_learning_loop_metrics(
-        campus_ids: scoped_campus_ids,
-        care_group_id: selected_group&.id
-      )
-      campus_comparisons = build_campus_comparisons(campuses: campuses)
+      all_campuses_agg = aggregate_learning_loop_by_campus(campus_ids: campuses.map(&:id))
+      learning_loop_metrics =
+        if selected_group.nil?
+          build_learning_loop_metrics(agg: all_campuses_agg, campus_ids: scoped_campus_ids)
+        else
+          build_learning_loop_metrics(
+            agg: aggregate_learning_loop_by_campus(campus_ids: scoped_campus_ids, care_group_id: selected_group.id),
+            campus_ids: scoped_campus_ids
+          )
+        end
+      campus_comparisons = build_campus_comparisons(campuses: campuses, agg: all_campuses_agg)
+
+      resolved_campus_name =
+        if selected_campus
+          selected_campus.name
+        elsif !is_brand_owner && campuses.size == 1
+          campuses.first.name
+        else
+          "全部校区"
+        end
 
       {
         report_date: @target_date.iso8601,
@@ -133,7 +148,7 @@ module Manager
         scope_mode: is_brand_owner ? "brand_owner" : "campus_manager",
         can_view_all_campuses: is_brand_owner || campuses.size > 1,
         selected_campus_id: selected_campus&.id,
-        selected_campus_name: selected_campus ? selected_campus.name : "全部校区",
+        selected_campus_name: resolved_campus_name,
         selected_care_group_id: selected_group&.id,
         selected_care_group_name: selected_group&.name,
         campuses: campuses.map { |c| { id: c.id, name: c.name } },
@@ -335,10 +350,9 @@ module Manager
       }
     end
 
-    def build_learning_loop_metrics(campus_ids:, care_group_id: nil)
-      agg = aggregate_learning_loop_by_campus(campus_ids: campus_ids, care_group_id: care_group_id)
+    def build_learning_loop_metrics(agg:, campus_ids:)
       start_date, end_date = agg[:window]
-      rows = agg[:by_campus].values
+      rows = campus_ids.filter_map { |cid| agg[:by_campus][cid] }
 
       totals = format_learning_loop_counts(
         completed: rows.sum { |r| r[:completed_review_events_count] },
@@ -359,10 +373,9 @@ module Manager
       )
     end
 
-    def build_campus_comparisons(campuses:)
+    def build_campus_comparisons(campuses:, agg:)
       return [] if campuses.empty?
 
-      agg = aggregate_learning_loop_by_campus(campus_ids: campuses.map(&:id))
       rows = campuses.map do |campus|
         metrics = agg[:by_campus].fetch(campus.id)
         metrics.merge(

@@ -293,6 +293,38 @@ class CrossCampusTransferLearningLoopTest < ActionDispatch::IntegrationTest
       assert_response :unprocessable_entity
       assert_equal "same_campus_transfer", json_body["code"]
 
+      # Atomic rollback check on PATCH /manager/students/:id: changing campus alongside invalid blank nickname rolls back transfer
+      patch "/api/v1/manager/students/#{student.id}",
+        params: {
+          campus_id: campus_a.id,
+          school_class_id: fixture[:class_a].id,
+          care_group_id: fixture[:group_a].id,
+          nickname: ""
+        },
+        headers: auth_headers(fixture[:brand_owner_token]),
+        as: :json
+      assert_response :unprocessable_entity
+      assert_equal campus_b.id, student.reload.campus_id
+
+      # Single-campus manager cannot bypass campus isolation via /manager/tutor_assignments or /manager/campuses
+      post "/api/v1/manager/tutor_assignments",
+        params: {
+          campus_id: campus_b.id,
+          tutor_name: "越权导师",
+          phone_number: "13800160003"
+        },
+        headers: auth_headers(fixture[:mgr_a_only_token]),
+        as: :json
+      assert_response :forbidden
+      assert_equal "campus_access_denied", json_body["code"]
+
+      patch "/api/v1/manager/campuses/#{campus_b.id}",
+        params: { name: "越权修改分校名" },
+        headers: auth_headers(fixture[:mgr_a_only_token]),
+        as: :json
+      assert_response :forbidden
+      assert_equal "campus_access_denied", json_body["code"]
+
       post "/api/v1/manager/students/#{student.id}/transfer",
         params: {
           target_campus_id: campus_a.id,

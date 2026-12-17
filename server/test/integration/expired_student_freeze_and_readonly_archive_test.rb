@@ -182,6 +182,14 @@ class ExpiredStudentFreezeAndReadonlyArchiveTest < ActionDispatch::IntegrationTe
 
       assert_empty AiGateway.adapter.calls, "Blocked expired-student writes MUST trigger ZERO FakeAiAdapter calls"
 
+      # Execution-time expiry guard: even if a MistakeGuideCard job runs AFTER expiration, ZERO AI calls fire
+      queued_card = MistakeGuideCard.find_by!(mistake_record_id: draft_mistake_id)
+      queued_card.update!(status: MistakeGuideCard::STATUS_QUEUED, fallback_reason: nil)
+      Mistakes::GenerateGuideCardJob.perform_now(guide_card_id: queued_card.id)
+      assert_equal MistakeGuideCard::STATUS_AI_FALLBACK, queued_card.reload.status
+      assert_equal MistakeGuideCard::FALLBACK_REASON_STUDENT_NOT_IN_CARE, queued_card.fallback_reason
+      assert_empty AiGateway.adapter.calls
+
       # 4) Bound Parent still reads historical sent DailyReports + Mistake Book + historically published
       # folded Guide Cards (while unpublished draft guide cards stay strictly 403!).
       get "/api/v1/parent/students/#{student.id}/daily_reports",

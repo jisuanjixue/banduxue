@@ -259,27 +259,12 @@ module Mistakes
         normalized_entries.each do |entry|
           card = cards_by_mistake.fetch(entry[:mistake_record_id])
           ensure_card_editable!(card)
-          attrs = entry[:attrs]
+          extracted = extract_guide_texts(entry[:attrs], fallback_card: card)
 
-          step1 = (attrs.key?(:step1_focus) ? attrs[:step1_focus] : card.step1_focus).to_s.strip
-          step2 = (attrs.key?(:step2_hint) ? attrs[:step2_hint] : card.step2_hint).to_s.strip
-          step3 = (attrs.key?(:step3_mini_check) ? attrs[:step3_mini_check] : card.step3_mini_check).to_s.strip
-          answer = (attrs.key?(:folded_answer) ? attrs[:folded_answer] : card.folded_answer).to_s.strip
+          validate_guide_card_texts!(**extracted)
 
-          validate_guide_card_texts!(
-            step1_focus: step1,
-            step2_hint: step2,
-            step3_mini_check: step3,
-            folded_answer: answer
-          )
-
-          texts_to_moderate.concat([ step1, step2, step3, answer ])
-          prepared[entry[:mistake_record_id]] = {
-            step1_focus: step1,
-            step2_hint: step2,
-            step3_mini_check: step3,
-            folded_answer: answer
-          }
+          texts_to_moderate.concat(extracted.values)
+          prepared[entry[:mistake_record_id]] = extracted
         end
 
         if texts_to_moderate.any?
@@ -321,10 +306,11 @@ module Mistakes
           template = nil
           fallback_needed = false
 
-          step1 = (edit_attrs ? edit_attrs[:step1_focus] : card.step1_focus).to_s.strip
-          step2 = (edit_attrs ? edit_attrs[:step2_hint] : card.step2_hint).to_s.strip
-          step3 = (edit_attrs ? edit_attrs[:step3_mini_check] : card.step3_mini_check).to_s.strip
-          answer = (edit_attrs ? edit_attrs[:folded_answer] : card.folded_answer).to_s.strip
+          extracted = extract_guide_texts(edit_attrs || {}, fallback_card: card)
+          step1 = extracted[:step1_focus]
+          step2 = extracted[:step2_hint]
+          step3 = extracted[:step3_mini_check]
+          answer = extracted[:folded_answer]
 
           if step1.empty? || step2.empty? || step3.empty? || answer.empty?
             template ||= fallback_template_for(card.mistake_record)
@@ -354,8 +340,8 @@ module Mistakes
             update_attrs[:updated_by_user] = actor
           elsif fallback_needed
             update_attrs[:cache_eligible] = false
-            update_attrs[:fallback_reason] ||= MistakeGuideCard::FALLBACK_REASON_AI_TIMEOUT
-            update_attrs[:generated_at] ||= now
+            update_attrs[:fallback_reason] = card.fallback_reason.presence || MistakeGuideCard::FALLBACK_REASON_AI_TIMEOUT
+            update_attrs[:generated_at] = card.generated_at || now
           end
 
           card.update!(update_attrs)
@@ -914,6 +900,15 @@ module Mistakes
 
       def elapsed_ms(started_monotonic)
         ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_monotonic) * 1000).round
+      end
+
+      def extract_guide_texts(attrs, fallback_card: nil)
+        {
+          step1_focus: (attrs.key?(:step1_focus) ? attrs[:step1_focus] : fallback_card&.step1_focus).to_s.strip,
+          step2_hint: (attrs.key?(:step2_hint) ? attrs[:step2_hint] : fallback_card&.step2_hint).to_s.strip,
+          step3_mini_check: (attrs.key?(:step3_mini_check) ? attrs[:step3_mini_check] : fallback_card&.step3_mini_check).to_s.strip,
+          folded_answer: (attrs.key?(:folded_answer) ? attrs[:folded_answer] : fallback_card&.folded_answer).to_s.strip
+        }
       end
 
       def validate_guide_card_texts!(step1_focus:, step2_hint:, step3_mini_check:, folded_answer:)

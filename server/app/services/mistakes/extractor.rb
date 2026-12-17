@@ -106,6 +106,12 @@ module Mistakes
           includes: [ :media_asset, :requested_by_user, { student: { care_group: :lead_tutor_user } } ],
           log_tag: "Mistakes::Extractor",
           before_ai: ->(extraction) {
+            unless extraction.student&.in_care_on?(today: Date.current)
+              Ai::AsyncTaskRunner.halt! do |locked, _prep|
+                write_failed!(locked, code: "student_not_in_care", message: Mistakes::Book::IN_CARE_REQUIRED_MESSAGE)
+              end
+            end
+
             asset = extraction.media_asset
             unless asset&.file&.attached?
               Ai::AsyncTaskRunner.halt! do |locked, _prep|

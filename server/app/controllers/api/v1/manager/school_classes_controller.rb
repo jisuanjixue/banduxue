@@ -4,6 +4,7 @@ module Api
       class SchoolClassesController < BaseController
         # GET /api/v1/manager/campuses/:campus_id/school_classes
         def index
+          current_access.authorize_campus!(params[:campus_id])
           campus = Campus.find(params[:campus_id])
           classes = campus.school_classes.ordered
 
@@ -14,6 +15,7 @@ module Api
 
         # POST /api/v1/manager/campuses/:campus_id/school_classes
         def create
+          current_access.authorize_campus!(params[:campus_id])
           campus = Campus.find(params[:campus_id])
           attrs = school_class_params
           moderate_texts!(attrs[:school_name])
@@ -24,7 +26,7 @@ module Api
 
         # PATCH /api/v1/manager/school_classes/:id
         def update
-          school_class = SchoolClass.find(params[:id])
+          school_class = current_access.authorize_school_class!(params[:id])
           attrs = school_class_params
           moderate_texts!(attrs[:school_name])
           school_class.update!(attrs)

@@ -280,6 +280,12 @@ module PracticeSheets
           includes: [ :created_by_user, { student: [ :campus, :school_class, :bound_parents, { care_group: :lead_tutor_user } ] } ],
           log_tag: "PracticeSheets::Generator",
           before_ai: ->(sheet) {
+            unless sheet.student&.in_care_on?(today: Date.current)
+              Ai::AsyncTaskRunner.halt! do |locked, _prep|
+                write_failed!(locked, code: "student_not_in_care", message: IN_CARE_REQUIRED_MESSAGE)
+              end
+            end
+
             source_mistakes = load_source_mistakes(sheet)
             if source_mistakes.empty?
               Ai::AsyncTaskRunner.halt! do |locked, _prep|

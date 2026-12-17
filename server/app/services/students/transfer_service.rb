@@ -13,7 +13,8 @@ module Students
         target_campus_id:,
         target_school_class_id:,
         target_care_group_id:,
-        reason: nil
+        reason: nil,
+        extra_student_attrs: {}
       )
         unless access&.manager?
           raise Access::DeniedError.new(
@@ -95,9 +96,11 @@ module Students
           end
 
           student.update!(
-            campus_id: target_campus.id,
-            school_class_id: target_school_class.id,
-            care_group_id: target_care_group.id
+            extra_student_attrs.merge(
+              campus_id: target_campus.id,
+              school_class_id: target_school_class.id,
+              care_group_id: target_care_group.id
+            )
           )
 
           # Migrate unmastered MistakeRecords (including all active spaced-review queue items)

@@ -8,6 +8,7 @@ import { HabitPointRuleItem } from "../../types/incentive";
 import { MistakeRecordItem, MistakeStatus } from "../../types/mistake";
 import { buildDailyReportSharePayload } from "../../types/share";
 import { formatIsoDate } from "../../utils/date";
+import { buildGuideCardModalMistake } from "../../utils/mistakes";
 import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 Component({
@@ -651,35 +652,17 @@ Component({
       const targetMistake: MistakeRecordItem | null =
         fromExtracted ||
         (fromBundled && student
-          ? ({
+          ? buildGuideCardModalMistake({
               id: fromBundled.mistake_id,
-              student_id: student.id,
-              campus_id: student.campus_id,
-              daily_report_id: this.data.report?.id || null,
-              daily_report_photo_id: null,
-              mistake_extraction_id: null,
-              recorded_date: this.effectiveDate(),
+              studentId: student.id,
+              campusId: student.campus_id,
+              recordedDate: this.effectiveDate(),
               grade: student.grade,
               subject: fromBundled.subject as MistakeRecordItem["subject"],
-              question_summary: fromBundled.question_summary,
-              knowledge_tags: fromBundled.knowledge_tags,
-              cause_diagnosis: "",
-              status: "pending_correction",
-              status_label: "待订正",
-              next_status: "corrected_on_site",
-              next_status_label: "推进为：当场已订正",
-              status_updated_at: null,
-              status_updated_time_label: null,
-              status_updated_by_name: null,
-              updated_by_name: null,
-              source: "manual",
-              source_label: "错题记录",
-              source_media_asset_id: null,
-              source_photo: null,
-              created_at: null,
-              updated_at: null,
-              guide_card: fromBundled.guide_card
-            } as MistakeRecordItem)
+              questionSummary: fromBundled.question_summary,
+              knowledgeTags: fromBundled.knowledge_tags,
+              guideCard: fromBundled.guide_card
+            })
           : null);
       if (!targetMistake) {
         return;

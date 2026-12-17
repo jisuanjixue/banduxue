@@ -102,6 +102,16 @@ module GrowthReports
           includes: [ :campus, :operator_user, { student: [ :campus, :school_class, :bound_parents, { care_group: :lead_tutor_user } ] } ],
           log_tag: "GrowthReports::Publishing",
           before_ai: ->(report) {
+            unless report.student&.in_care_on?(today: Date.current)
+              Ai::AsyncTaskRunner.halt! do |locked, _prep|
+                locked.update!(
+                  status: GrowthReport::STATUS_AI_FALLBACK,
+                  ai_fallback_reason: "student_not_in_care",
+                  ai_fallback_message: IN_CARE_REQUIRED_MESSAGE.slice(0, 200)
+                )
+              end
+            end
+
             (report.stats_snapshot || {}).deep_symbolize_keys
           },
           ai_call: ->(report, stats) {

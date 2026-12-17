@@ -370,12 +370,12 @@
         </text>
       </view>
       <view class="loop-kpi-cell">
-        <text class="kpi-val {{loopMetrics.guide_card_fallback_rate_percent > 20 ? 'kpi-val-amber' : ''}} num">
-          {{loopMetrics.guide_card_fallback_rate_percent}}%
+        <text class="kpi-val {{loopMetrics.guide_card_timeout_fallback_rate_percent > 20 ? 'kpi-val-amber' : ''}} num">
+          {{loopMetrics.guide_card_timeout_fallback_rate_percent}}%
         </text>
-        <text class="kpi-lbl">讲题卡降级率</text>
+        <text class="kpi-lbl">讲题卡15秒降级率</text>
         <text class="loop-kpi-sub num">
-          缓存命中 {{loopMetrics.guide_card_cache_hit_rate_percent}}%（{{loopMetrics.guide_card_cache_hit_count}}/{{loopMetrics.guide_card_total_count}}）
+          总降级 {{loopMetrics.guide_card_fallback_rate_percent}}% · 缓存命中 {{loopMetrics.guide_card_cache_hit_rate_percent}}%
         </text>
       </view>
     </view>
@@ -403,7 +403,7 @@
           <view class="group-metrics-row num">
             <text>按时率 {{item.review_on_time_rate_percent}}%</text>
             <text>21天通关 {{item.mastery_graduation_rate_percent}}%</text>
-            <text>降级 {{item.guide_card_fallback_rate_percent}}%</text>
+            <text>15秒降级 {{item.guide_card_timeout_fallback_rate_percent}}%</text>
             <text>缓存命中 {{item.guide_card_cache_hit_rate_percent}}%</text>
           </view>
         </view>

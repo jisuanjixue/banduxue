@@ -3,6 +3,7 @@ import { MistakeRecordItem } from "../../types/mistake";
 import { PracticeSheetItem, PracticeSheetSourceMistake } from "../../types/practice-sheet";
 import { getTodayIsoDate } from "../../utils/date";
 import {
+  buildGuideCardModalMistake,
   formatReviewSettlementNotice,
   generateReviewIdempotencyKey
 } from "../../utils/mistakes";
@@ -477,35 +478,22 @@ Component({
         return;
       }
 
-      const targetMistake: MistakeRecordItem = {
+      const targetMistake = buildGuideCardModalMistake({
         id: source.id,
-        student_id: this.properties.studentId,
-        campus_id: sheet.campus_id,
-        daily_report_id: null,
-        daily_report_photo_id: null,
-        mistake_extraction_id: null,
-        recorded_date: sheet.practice_date,
+        studentId: this.properties.studentId,
+        campusId: sheet.campus_id,
+        recordedDate: sheet.practice_date,
         grade: this.properties.studentGrade,
         subject: source.subject,
-        question_summary: source.question_summary,
-        knowledge_tags: source.knowledge_tags,
-        cause_diagnosis: "",
+        questionSummary: source.question_summary,
+        knowledgeTags: source.knowledge_tags,
         status: source.status,
-        status_label: source.status_label,
-        next_status: source.status,
-        next_status_label: source.next_pass_stage_label || "",
-        status_updated_at: null,
-        status_updated_time_label: null,
-        status_updated_by_name: null,
-        updated_by_name: null,
-        source: "manual",
-        source_label: "巩固练习卷关联错题",
-        source_media_asset_id: null,
-        source_photo: null,
-        created_at: null,
-        updated_at: null,
-        guide_card: source.guide_card || null
-      };
+        statusLabel: source.status_label,
+        nextStatus: source.status,
+        nextStatusLabel: source.next_pass_stage_label || "",
+        sourceLabel: "巩固练习卷关联错题",
+        guideCard: source.guide_card
+      });
 
       this.setData({
         guideCardModalVisible: true,

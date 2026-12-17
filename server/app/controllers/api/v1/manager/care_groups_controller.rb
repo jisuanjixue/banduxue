@@ -4,6 +4,7 @@ module Api
       class CareGroupsController < BaseController
         # GET /api/v1/manager/campuses/:campus_id/care_groups
         def index
+          current_access.authorize_campus!(params[:campus_id])
           campus = Campus.find(params[:campus_id])
           groups = campus.care_groups.includes(:lead_tutor_user).ordered
 
@@ -14,6 +15,7 @@ module Api
 
         # POST /api/v1/manager/campuses/:campus_id/care_groups
         def create
+          current_access.authorize_campus!(params[:campus_id])
           campus = Campus.find(params[:campus_id])
           attrs = care_group_params
           moderate_texts!(attrs[:name], attrs[:grade_band_description])
@@ -24,7 +26,7 @@ module Api
 
         # PATCH /api/v1/manager/care_groups/:id
         def update
-          care_group = CareGroup.find(params[:id])
+          care_group = current_access.authorize_care_group!(params[:id])
           attrs = care_group_params
           moderate_texts!(attrs[:name], attrs[:grade_band_description])
           care_group.update!(attrs)

@@ -21,6 +21,7 @@
     <scroll-view class="campus-scroll" scroll-x="{{true}}" enable-flex="{{true}}">
       <view class="campus-pill-row">
         <view
+          wx:if="{{canViewAllCampuses}}"
           class="campus-pill {{selectedCampusId === 0 ? 'campus-pill-active' : ''}}"
           data-id="0"
           hover-class="btn-hover"
@@ -318,6 +319,93 @@
           <text>实到 {{item.arrived_count}}/{{item.total_in_care}}</text>
           <text>日报 {{item.sent_report_count}}/{{item.expected_report_count}}（{{item.report_send_rate_percent}}%）</text>
           <text>已读 {{item.parent_read_count}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- V2.5 辅学闭环执行质量与讲题卡降级指标（严格内嵌于既有督办看板，不新增底部 Tab） -->
+  <view class="card loop-card">
+    <view class="card-header">
+      <view>
+        <text class="card-title">辅学闭环执行质量</text>
+        <text class="card-sub num">
+          统计周期：{{loopMetrics.period_start_date}} 至 {{loopMetrics.period_end_date}}
+        </text>
+      </view>
+      <text class="tag tag-green num">近 {{periodDays}} 天</text>
+    </view>
+
+    <view class="period-row">
+      <view
+        wx:for="{{periodOptions}}"
+        wx:key="days"
+        class="period-pill {{periodDays === item.days ? 'period-pill-active' : ''}}"
+        hover-class="btn-hover"
+        data-days="{{item.days}}"
+        bindtap="onSelectPeriod"
+      >
+        <text class="num">{{item.label}}</text>
+      </view>
+    </view>
+
+    <view class="loop-kpi-grid">
+      <view class="loop-kpi-cell">
+        <text class="kpi-val kpi-val-forest num">{{loopMetrics.review_on_time_rate_percent}}%</text>
+        <text class="kpi-lbl">复测按时率</text>
+        <text class="loop-kpi-sub num">已完成 {{loopMetrics.completed_review_events_count}} 次</text>
+      </view>
+      <view class="loop-kpi-cell">
+        <text class="kpi-val {{loopMetrics.overdue_backlog_count > 0 ? 'kpi-val-amber' : 'kpi-val-forest'}} num">
+          {{loopMetrics.overdue_backlog_count}}
+        </text>
+        <text class="kpi-lbl">当前逾期积压</text>
+        <text class="loop-kpi-sub num">今日到期 {{loopMetrics.due_today_count}} 题</text>
+      </view>
+      <view class="loop-kpi-cell">
+        <text class="kpi-val kpi-val-forest num">{{loopMetrics.mastery_graduation_rate_percent}}%</text>
+        <text class="kpi-lbl">21天通关率</text>
+        <text class="loop-kpi-sub num">
+          通关 {{loopMetrics.graduated_21d_count}}/{{loopMetrics.stage_3_review_attempts_count}}
+        </text>
+      </view>
+      <view class="loop-kpi-cell">
+        <text class="kpi-val {{loopMetrics.guide_card_fallback_rate_percent > 20 ? 'kpi-val-amber' : ''}} num">
+          {{loopMetrics.guide_card_fallback_rate_percent}}%
+        </text>
+        <text class="kpi-lbl">讲题卡降级率</text>
+        <text class="loop-kpi-sub num">
+          缓存命中 {{loopMetrics.guide_card_cache_hit_rate_percent}}%（{{loopMetrics.guide_card_cache_hit_count}}/{{loopMetrics.guide_card_total_count}}）
+        </text>
+      </view>
+    </view>
+
+    <view
+      wx:if="{{canViewAllCampuses && campusComparisons.length > 1 && selectedCampusId === 0}}"
+      class="campus-compare-wrap"
+    >
+      <text class="field-label">多校区辅学交付横向对比（点击校区可切换单校查看）</text>
+      <view class="campus-compare-list">
+        <view
+          wx:for="{{campusComparisons}}"
+          wx:key="campus_id"
+          class="campus-compare-row"
+          hover-class="btn-hover"
+          data-id="{{item.campus_id}}"
+          bindtap="onSelectCampus"
+        >
+          <view class="campus-compare-head">
+            <text class="group-name">{{item.campus_name}}</text>
+            <text class="tag num {{item.overdue_backlog_count > 0 ? 'tag-amber' : 'tag-green'}}">
+              逾期积压 {{item.overdue_backlog_count}} 题
+            </text>
+          </view>
+          <view class="group-metrics-row num">
+            <text>按时率 {{item.review_on_time_rate_percent}}%</text>
+            <text>21天通关 {{item.mastery_graduation_rate_percent}}%</text>
+            <text>降级 {{item.guide_card_fallback_rate_percent}}%</text>
+            <text>缓存命中 {{item.guide_card_cache_hit_rate_percent}}%</text>
+          </view>
         </view>
       </view>
     </view>

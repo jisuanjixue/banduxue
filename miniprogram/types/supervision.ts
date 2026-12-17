@@ -87,15 +87,59 @@ export interface SupervisionUnreadReportItem extends SupervisionStudentBase {
   has_bound_parents: boolean;
 }
 
+export interface LearningLoopMetrics {
+  period_days: number;
+  period_start_date: string;
+  period_end_date: string;
+  completed_review_events_count: number;
+  overdue_backlog_count: number;
+  due_today_count: number;
+  review_on_time_rate_percent: number;
+  stage_3_review_attempts_count: number;
+  graduated_21d_count: number;
+  mastery_graduation_rate_percent: number;
+  guide_card_total_count: number;
+  guide_card_fallback_count: number;
+  guide_card_fallback_rate_percent: number;
+  guide_card_timeout_fallback_count: number;
+  guide_card_timeout_fallback_rate_percent: number;
+  guide_card_cache_hit_count: number;
+  guide_card_cache_hit_rate_percent: number;
+}
+
+export interface CampusLearningLoopComparison {
+  campus_id: number;
+  campus_name: string;
+  completed_review_events_count: number;
+  overdue_backlog_count: number;
+  due_today_count: number;
+  review_on_time_rate_percent: number;
+  stage_3_review_attempts_count: number;
+  graduated_21d_count: number;
+  mastery_graduation_rate_percent: number;
+  guide_card_total_count: number;
+  guide_card_fallback_count: number;
+  guide_card_fallback_rate_percent: number;
+  guide_card_timeout_fallback_count: number;
+  guide_card_timeout_fallback_rate_percent: number;
+  guide_card_cache_hit_count: number;
+  guide_card_cache_hit_rate_percent: number;
+}
+
 export interface ManagerSupervisionDashboardPayload {
   report_date: string;
+  period_days?: number;
   is_today: boolean;
+  scope_mode?: "brand_owner" | "campus_manager";
+  can_view_all_campuses?: boolean;
   selected_campus_id: number | null;
   selected_campus_name: string;
   selected_care_group_id: number | null;
   selected_care_group_name: string | null;
   campuses: SupervisionCampusOption[];
   summary: SupervisionSummary;
+  learning_loop_metrics?: LearningLoopMetrics;
+  campus_comparisons?: CampusLearningLoopComparison[];
   care_groups: SupervisionCareGroupProgress[];
   unsent_arrived_students: SupervisionUnsentStudentItem[];
   unread_sent_reports: SupervisionUnreadReportItem[];

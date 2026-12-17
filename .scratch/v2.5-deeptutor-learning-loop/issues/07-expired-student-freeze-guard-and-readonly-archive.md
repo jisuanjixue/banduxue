@@ -4,10 +4,14 @@
 
 **Blocked by:** 03: 纯 PostgreSQL 三层学情记忆（L1/L2/L3）、双区隔离学员辅学画像与提示词注入, 04: 防剧透启发式讲题卡按需异步生成、内容哈希缓存与 15 秒超时降级, 05: 发日报/发卷打包人工确认门禁、家长端折叠答案视图与 Variant A 4-Tab 护栏
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 学员生命周期流转为「已到期」后，每日复测队列扫描任务与每周 L3 画像异步刷新任务均自动跳过该学员，并标记画像冻结状态，确保定时任务期间 `FakeAiAdapter` 零调用
-- [ ] 辅导老师尝试对已到期学员提交巩固练习卷反向勾错结算、单题手动复测标记或手动触发新讲题卡生成时，服务端返回明确状态拒绝码且零 `FakeAiAdapter` 调用
-- [ ] 已到期学员的已绑定家长访问「错题档案」与历史已发布的每日学情日报/巩固练习卷时，仍可正常只读查阅历史上已放行的「防剧透启发式讲题卡」（参考答案保持默认折叠）
-- [ ] 所辖校区店长与品牌负责人仍可只读审计已到期学员的历史 L1/L2/L3 三层学情记忆与双区画像档案，学员续费恢复「在托」后自动解除冻结恢复正常闭环
-- [ ] 双向阻断与只读放行行为均经注入 `FakeAiAdapter` 的禁网 Rails HTTP JSON 集成测试验证通过
+- [x] 学员生命周期流转为「已到期」后，每日复测队列扫描任务与每周 L3 画像异步刷新任务均自动跳过该学员，并标记画像冻结状态，确保定时任务期间 `FakeAiAdapter` 零调用
+- [x] 辅导老师尝试对已到期学员提交巩固练习卷反向勾错结算、单题手动复测标记或手动触发新讲题卡生成时，服务端返回明确状态拒绝码且零 `FakeAiAdapter` 调用
+- [x] 已到期学员的已绑定家长访问「错题档案」与历史已发布的每日学情日报/巩固练习卷时，仍可正常只读查阅历史上已放行的「防剧透启发式讲题卡」（参考答案保持默认折叠）
+- [x] 所辖校区店长与品牌负责人仍可只读审计已到期学员的历史 L1/L2/L3 三层学情记忆与双区画像档案，学员续费恢复「在托」后自动解除冻结恢复正常闭环
+- [x] 双向阻断与只读放行行为均经注入 `FakeAiAdapter` 的禁网 Rails HTTP JSON 集成测试验证通过
+
+## Comments
+
+- Resolved on integration branch `feat/v2.5-deeptutor-learning-loop` via `a6afbb0` / `45f4ca1` (Ticket 07) and `1bd4100` (dual-axis `/code-review` fixes adding execution-time `in_care_on?` guards across all queued AI jobs). Verified by full Rails suite (`117 runs, 4028 assertions, 0 failures, 0 errors, 0 skips`) and Mini Program `tsc --noEmit` + `test:utils` (`18/18` passing).

@@ -18,6 +18,8 @@ module Api
         def create
           attrs = student_params
           current_access.authorize_campus!(attrs[:campus_id]) if attrs[:campus_id].present?
+          current_access.authorize_care_group!(attrs[:care_group_id]) if attrs[:care_group_id].present?
+          current_access.authorize_school_class!(attrs[:school_class_id]) if attrs[:school_class_id].present?
           moderate_texts!(attrs[:full_name], attrs[:nickname])
           student = Student.create!(attrs)
 
@@ -44,6 +46,8 @@ module Api
             )
             render json: result, status: :ok
           else
+            current_access.authorize_care_group!(attrs[:care_group_id]) if attrs[:care_group_id].present?
+            current_access.authorize_school_class!(attrs[:school_class_id]) if attrs[:school_class_id].present?
             student.update!(attrs)
             render json: { student: Students::Serializer.call(student) }, status: :ok
           end

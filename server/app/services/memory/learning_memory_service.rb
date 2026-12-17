@@ -84,6 +84,38 @@ module Memory
           end
       end
 
+      # Buffers L2 bucket updates across multi-record transactions (extraction/settlement/purge)
+      # so each affected (subject, knowledge_code) bucket is rebuilt exactly once after L1 writes.
+      def with_coalesced_snapshot_sync(now: Time.current)
+        if Thread.current[:banduxue_l2_sync_frame]
+          return yield
+        end
+
+        frame = {
+          buckets_by_student_id: Hash.new { |h, k| h[k] = [] },
+          students_by_id: {},
+          now: now
+        }
+        Thread.current[:banduxue_l2_sync_frame] = frame
+        result = yield
+        flush_coalesced_frame!(frame)
+        result
+      ensure
+        Thread.current[:banduxue_l2_sync_frame] = nil if defined?(frame) && Thread.current[:banduxue_l2_sync_frame].equal?(frame)
+      end
+
+      def enqueue_or_sync_snapshot_buckets!(student:, buckets:, now: Time.current)
+        list = Array(buckets).compact
+        return if student.nil? || list.empty?
+
+        if (frame = Thread.current[:banduxue_l2_sync_frame])
+          frame[:buckets_by_student_id][student.id].concat(list)
+          frame[:students_by_id][student.id] ||= student
+        else
+          sync_snapshot_buckets!(student: student, buckets: list, now: now)
+        end
+      end
+
       # Incrementally syncs L2 StudentKnowledgeSnapshot bucket(s) impacted by a single MistakeRecord.
       # When subject or knowledge_tags change on update, both previous and current buckets are rebuilt.
       def sync_snapshots_for_mistake!(mistake_record, previous_subject: nil, previous_knowledge_tags: nil, now: Time.current)
@@ -121,8 +153,13 @@ module Memory
         unique_buckets = Array(buckets).compact.uniq { |b| [ b[:subject], b[:knowledge_code] ] }
         return if unique_buckets.empty?
 
-        all_mistakes = student.mistake_records.order(recorded_date: :desc, id: :desc).to_a
-        grouped_mistakes = all_mistakes.group_by do |rec|
+        # Restrict SQL to ONLY the affected subjects rather than loading the student's entire history.
+        affected_subjects = unique_buckets.map { |b| b[:subject] }.compact.uniq
+        scoped_mistakes = student.mistake_records
+          .where(subject: affected_subjects)
+          .order(recorded_date: :desc, id: :desc)
+          .to_a
+        grouped_mistakes = scoped_mistakes.group_by do |rec|
           ident = knowledge_identity_for(rec)
           [ ident[:subject], ident[:knowledge_code] ]
         end
@@ -225,7 +262,7 @@ module Memory
         ActiveRecord::Base.transaction do
           profile = find_or_create_profile!(student: student)
           profile.lock!
-          profile.unfreeze_profile! if profile.frozen_at.present?
+          profile.unfreeze_profile!
 
           previous_notes = profile.manual_notes.to_s
           version_before = profile.manual_lock_version.to_i
@@ -306,7 +343,7 @@ module Memory
         ActiveRecord::Base.transaction do
           profile = find_or_create_profile!(student: student)
           profile.lock!
-          profile.unfreeze_profile! if profile.frozen_at.present?
+          profile.unfreeze_profile!
 
           matched_obs = Array(profile.ai_summary&.dig("observations")).find do |obs|
             obs.is_a?(Hash) && (obs["key"].to_s == clean_key || obs[:key].to_s == clean_key)
@@ -572,6 +609,15 @@ module Memory
           feedbacks: feedbacks,
           today: today
         )
+      end
+
+      def flush_coalesced_frame!(frame)
+        frame[:buckets_by_student_id].each do |student_id, buckets|
+          student = frame[:students_by_id][student_id] || Student.find_by(id: student_id)
+          next if student.nil?
+
+          sync_snapshot_buckets!(student: student, buckets: buckets, now: frame[:now])
+        end
       end
 
       def compute_mastery_score(mistakes:, pass_count:, fail_count:)

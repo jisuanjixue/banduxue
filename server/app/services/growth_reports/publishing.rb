@@ -99,19 +99,18 @@ module GrowthReports
           model_class: GrowthReport,
           record_id: growth_report_id,
           expected_status: GrowthReport::STATUS_AI_GENERATING,
-          includes: [ :campus, :operator_user, { student: [ :campus, :school_class, :bound_parents, { care_group: :lead_tutor_user } ] } ],
+          includes: [ :campus, :operator_user ],
+          preload_student_context: true,
+          require_in_care: true,
+          on_not_in_care: ->(locked, _prep) {
+            locked.update!(
+              status: GrowthReport::STATUS_AI_FALLBACK,
+              ai_fallback_reason: "student_not_in_care",
+              ai_fallback_message: IN_CARE_REQUIRED_MESSAGE.slice(0, 200)
+            )
+          },
           log_tag: "GrowthReports::Publishing",
           before_ai: ->(report) {
-            unless report.student&.in_care_on?(today: Date.current)
-              Ai::AsyncTaskRunner.halt! do |locked, _prep|
-                locked.update!(
-                  status: GrowthReport::STATUS_AI_FALLBACK,
-                  ai_fallback_reason: "student_not_in_care",
-                  ai_fallback_message: IN_CARE_REQUIRED_MESSAGE.slice(0, 200)
-                )
-              end
-            end
-
             (report.stats_snapshot || {}).deep_symbolize_keys
           },
           ai_call: ->(report, stats) {
@@ -127,6 +126,7 @@ module GrowthReports
             AiGateway.compose_educational_content(
               task: :growth_report,
               prompt: prompt,
+              student: student,
               context: {
                 student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student),
                 grade: student.grade,

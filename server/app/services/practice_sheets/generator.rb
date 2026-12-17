@@ -197,9 +197,11 @@ module PracticeSheets
           )
         end
 
-        prepared_edits = Mistakes::SocraticGuideService.prepare_bundled_edits!(
+        guide_bundle_plan = Mistakes::GuideCardBundle.prepare(
           student: student,
           actor: actor,
+          published_via: MistakeGuideCard::PUBLISHED_VIA_PRACTICE_SHEET,
+          raw_mistake_ids: guide_card_mistake_ids,
           raw_edits: guide_card_edits
         )
 
@@ -216,34 +218,8 @@ module PracticeSheets
             )
           end
 
-          sheet_source_ids = Array(locked_sheet.source_mistake_ids).map(&:to_i).uniq
-          target_mistake_ids =
-            if guide_card_mistake_ids.nil?
-              sheet_source_ids
-            else
-              explicit = Array(guide_card_mistake_ids).map(&:to_i).select(&:positive?).uniq
-              if (explicit - sheet_source_ids).any?
-                raise DomainError.new(
-                  code: "invalid_mistake_selection",
-                  message: "打包放行的错题必须属于当前巩固练习卷"
-                )
-              end
-              explicit
-            end
-
-          if (prepared_edits.keys - target_mistake_ids).any?
-            raise DomainError.new(
-              code: "invalid_mistake_selection",
-              message: "微调的讲题卡未包含在本次打包放行列表中"
-            )
-          end
-
-          published_cards = Mistakes::SocraticGuideService.publish_bundled_in_transaction!(
-            student: student,
-            mistake_ids: target_mistake_ids,
-            actor: actor,
-            published_via: MistakeGuideCard::PUBLISHED_VIA_PRACTICE_SHEET,
-            prepared_edits: prepared_edits,
+          published_cards = guide_bundle_plan.commit_for_practice_sheet!(
+            practice_sheet: locked_sheet,
             now: now
           )
 
@@ -277,15 +253,14 @@ module PracticeSheets
           record_id: practice_sheet_id,
           claim_from_status: PracticeSheet::STATUS_QUEUED,
           expected_status: PracticeSheet::STATUS_GENERATING,
-          includes: [ :created_by_user, { student: [ :campus, :school_class, :bound_parents, { care_group: :lead_tutor_user } ] } ],
+          includes: [ :created_by_user ],
+          preload_student_context: true,
+          require_in_care: true,
+          on_not_in_care: ->(locked, _prep) {
+            write_failed!(locked, code: "student_not_in_care", message: IN_CARE_REQUIRED_MESSAGE)
+          },
           log_tag: "PracticeSheets::Generator",
           before_ai: ->(sheet) {
-            unless sheet.student&.in_care_on?(today: Date.current)
-              Ai::AsyncTaskRunner.halt! do |locked, _prep|
-                write_failed!(locked, code: "student_not_in_care", message: IN_CARE_REQUIRED_MESSAGE)
-              end
-            end
-
             source_mistakes = load_source_mistakes(sheet)
             if source_mistakes.empty?
               Ai::AsyncTaskRunner.halt! do |locked, _prep|
@@ -299,6 +274,7 @@ module PracticeSheets
             AiGateway.compose_educational_content(
               task: :practice_sheet_variants,
               prompt: build_variant_prompt(student: student, source_mistakes: source_mistakes, question_count: sheet.question_count),
+              student: student,
               context: {
                 student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student),
                 grade: student.grade,

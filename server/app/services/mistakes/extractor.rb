@@ -103,15 +103,14 @@ module Mistakes
           record_id: extraction_id,
           claim_from_status: MistakeExtraction::STATUS_QUEUED,
           expected_status: MistakeExtraction::STATUS_PROCESSING,
-          includes: [ :media_asset, :requested_by_user, { student: { care_group: :lead_tutor_user } } ],
+          includes: [ :media_asset, :requested_by_user ],
+          preload_student_context: true,
+          require_in_care: true,
+          on_not_in_care: ->(locked, _prep) {
+            write_failed!(locked, code: "student_not_in_care", message: Mistakes::Book::IN_CARE_REQUIRED_MESSAGE)
+          },
           log_tag: "Mistakes::Extractor",
           before_ai: ->(extraction) {
-            unless extraction.student&.in_care_on?(today: Date.current)
-              Ai::AsyncTaskRunner.halt! do |locked, _prep|
-                write_failed!(locked, code: "student_not_in_care", message: Mistakes::Book::IN_CARE_REQUIRED_MESSAGE)
-              end
-            end
-
             asset = extraction.media_asset
             unless asset&.file&.attached?
               Ai::AsyncTaskRunner.halt! do |locked, _prep|
@@ -131,6 +130,7 @@ module Mistakes
               task: :extract_mistakes,
               images: [ image_payload ],
               prompt: build_vision_prompt(student: student),
+              student: student,
               context: {
                 student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student),
                 grade: student.grade
@@ -165,34 +165,31 @@ module Mistakes
           on_commit: ->(locked, normalized, _extra, _prep) {
             now = Time.current
             grade = locked.student.grade
-            created_records = normalized.map do |item|
-              MistakeRecord.create!(
-                campus_id: locked.campus_id,
-                student_id: locked.student_id,
-                daily_report_id: locked.daily_report_id,
-                daily_report_photo_id: locked.daily_report_photo_id,
-                mistake_extraction_id: locked.id,
-                source_media_asset_id: locked.media_asset_id,
-                recorded_date: locked.recorded_date,
-                grade: grade,
-                subject: item[:subject],
-                question_summary: item[:question_summary],
-                knowledge_tags: item[:knowledge_tags],
-                cause_diagnosis: item[:cause_diagnosis],
-                status: MistakeRecord::STATUS_PENDING,
-                status_updated_at: now,
-                status_updated_by_user_id: locked.requested_by_user_id,
-                source: MistakeRecord::SOURCE_AI_VISION,
-                created_by_user_id: locked.requested_by_user_id,
-                updated_by_user_id: locked.requested_by_user_id
-              )
+            created_records = []
+            Memory::LearningMemoryService.with_coalesced_snapshot_sync(now: now) do
+              created_records = normalized.map do |item|
+                MistakeRecord.create!(
+                  campus_id: locked.campus_id,
+                  student_id: locked.student_id,
+                  daily_report_id: locked.daily_report_id,
+                  daily_report_photo_id: locked.daily_report_photo_id,
+                  mistake_extraction_id: locked.id,
+                  source_media_asset_id: locked.media_asset_id,
+                  recorded_date: locked.recorded_date,
+                  grade: grade,
+                  subject: item[:subject],
+                  question_summary: item[:question_summary],
+                  knowledge_tags: item[:knowledge_tags],
+                  cause_diagnosis: item[:cause_diagnosis],
+                  status: MistakeRecord::STATUS_PENDING,
+                  status_updated_at: now,
+                  status_updated_by_user_id: locked.requested_by_user_id,
+                  source: MistakeRecord::SOURCE_AI_VISION,
+                  created_by_user_id: locked.requested_by_user_id,
+                  updated_by_user_id: locked.requested_by_user_id
+                )
+              end
             end
-
-            Memory::LearningMemoryService.sync_snapshots_for_mistakes!(
-              student: locked.student,
-              mistake_records: created_records,
-              now: now
-            )
 
             locked.update!(
               status: MistakeExtraction::STATUS_SUCCEEDED,

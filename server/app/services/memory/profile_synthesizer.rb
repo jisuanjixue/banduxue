@@ -1,11 +1,9 @@
-require "timeout"
-
 module Memory
-  # Weekly & on-demand asynchronous L3 AI Zone synthesizer.
+  # Weekly & on-demand asynchronous L3 AI Zone synthesizer running through Ai::AsyncTaskRunner.
   # Aggregates last 28d L2 StudentKnowledgeSnapshots + last 14d L1 raw facts (MistakeReviewEvents,
   # MistakeRecords, DailyReports, Attendance, and teacher StudentProfileFeedbacks), scrubs ALL
-  # minor PII before invoking AiGateway under a strict 15s timeout, grounds every observation to
-  # real student-owned L2/L1 evidence IDs, and writes ONLY through `profile.write_ai_zone!`.
+  # minor PII via AiGateway, grounds every observation to real student-owned L2/L1 evidence IDs,
+  # and writes ONLY through `profile.write_ai_zone!`.
   #
   # On 15s timeout, upstream error, moderation rejection, or invalid JSON: logs a warning and
   # skips cleanly WITHOUT overwriting any existing `ai_summary` and NEVER touching `manual_notes`.
@@ -19,14 +17,8 @@ module Memory
         ref_date = Input::IsoDate.parse!(reference_date, default: Date.current)
         now = Time.current
 
-        # Freeze profiles of expired and archived students without touching AI or manual content.
-        inactive_ids = Student.effectively_expired(today: ref_date).pluck(:id) +
-          Student.archived.pluck(:id)
-        inactive_ids.uniq!
-
-        StudentTutoringProfile.where(student_id: inactive_ids, frozen_at: nil).find_each do |profile|
-          profile.freeze_profile!(at: now)
-        end
+        # Freeze profiles of expired and archived students via the centralized model authority.
+        inactive_ids = StudentTutoringProfile.freeze_inactive_students!(today: ref_date, at: now)
 
         refreshed_count = 0
         skipped_error_count = 0
@@ -51,140 +43,156 @@ module Memory
 
       def refresh_student!(student_id:, reference_date: Date.current)
         ref_date = Input::IsoDate.parse!(reference_date, default: Date.current)
-        student = Student.includes(:campus, :school_class, :care_group, :bound_parents).find_by(id: student_id)
-        return { status: "skipped_missing", student_id: student_id } if student.nil?
 
-        unless student.in_care_on?(today: ref_date)
-          existing = StudentTutoringProfile.find_by(student_id: student.id)
-          existing&.freeze_profile!(at: Time.current)
-          return { status: "skipped_inactive", student_id: student.id }
-        end
+        Ai::AsyncTaskRunner.run_for_student(
+          student_id: student_id,
+          reference_date: ref_date,
+          log_tag: "Memory::ProfileSynthesizer",
+          on_missing: ->(missing_id) {
+            { status: "skipped_missing", student_id: missing_id }
+          },
+          on_not_in_care: ->(inactive_student) {
+            StudentTutoringProfile.find_by(student_id: inactive_student.id)&.freeze_profile!(at: Time.current)
+            { status: "skipped_inactive", student_id: inactive_student.id }
+          },
+          before_ai: ->(student) {
+            ref_time = ref_date.in_time_zone(Display::Formatting::TIME_ZONE).end_of_day
+            l2_snapshots = student.student_knowledge_snapshots
+              .recent_within(L2_WINDOW_DAYS, as_of: ref_time)
+              .weakest_first
+              .limit(12)
+              .to_a
+            l1_events = student.mistake_review_events
+              .where("recorded_at >= ?", ref_time - L1_WINDOW_DAYS.days)
+              .recent_first
+              .limit(30)
+              .to_a
+            l1_mistakes = student.mistake_records
+              .where("recorded_date >= ?", ref_date - L1_WINDOW_DAYS.days)
+              .recent_first
+              .limit(20)
+              .to_a
+            l1_feedbacks = student.student_profile_feedbacks
+              .recent_within(L1_WINDOW_DAYS, as_of: ref_time)
+              .recent_first
+              .limit(15)
+              .to_a
+            l1_reports = student.daily_reports
+              .where(report_date: (ref_date - L1_WINDOW_DAYS.days)..ref_date)
+              .order(report_date: :desc, id: :desc)
+              .limit(10)
+              .to_a
+            l1_attendance_records = student.attendance_records
+              .where(attendance_date: (ref_date - L1_WINDOW_DAYS.days)..ref_date)
+              .order(attendance_date: :desc, id: :desc)
+              .limit(20)
+              .to_a
+            l1_homework_tasks = student.student_homework_tasks
+              .where(homework_date: (ref_date - L1_WINDOW_DAYS.days)..ref_date)
+              .order(homework_date: :desc, id: :desc)
+              .limit(30)
+              .to_a
+            attendance_days_14d = l1_attendance_records.count(&:arrived_or_departed?)
 
-        ref_time = ref_date.in_time_zone(Display::Formatting::TIME_ZONE).end_of_day
-        l2_snapshots = student.student_knowledge_snapshots
-          .recent_within(L2_WINDOW_DAYS, as_of: ref_time)
-          .weakest_first
-          .limit(12)
-          .to_a
-        l1_events = student.mistake_review_events
-          .where("recorded_at >= ?", ref_time - L1_WINDOW_DAYS.days)
-          .recent_first
-          .limit(30)
-          .to_a
-        l1_mistakes = student.mistake_records
-          .where("recorded_date >= ?", ref_date - L1_WINDOW_DAYS.days)
-          .recent_first
-          .limit(20)
-          .to_a
-        l1_feedbacks = student.student_profile_feedbacks
-          .recent_within(L1_WINDOW_DAYS, as_of: ref_time)
-          .recent_first
-          .limit(15)
-          .to_a
-        l1_reports = student.daily_reports
-          .where(report_date: (ref_date - L1_WINDOW_DAYS.days)..ref_date)
-          .order(report_date: :desc, id: :desc)
-          .limit(10)
-          .to_a
-        l1_attendance_records = student.attendance_records
-          .where(attendance_date: (ref_date - L1_WINDOW_DAYS.days)..ref_date)
-          .order(attendance_date: :desc, id: :desc)
-          .limit(20)
-          .to_a
-        l1_homework_tasks = student.student_homework_tasks
-          .where(homework_date: (ref_date - L1_WINDOW_DAYS.days)..ref_date)
-          .order(homework_date: :desc, id: :desc)
-          .limit(30)
-          .to_a
-        attendance_days_14d = l1_attendance_records.count(&:arrived_or_departed?)
+            prompt = build_synthesis_prompt(
+              student: student,
+              l2_snapshots: l2_snapshots,
+              l1_events: l1_events,
+              l1_mistakes: l1_mistakes,
+              l1_feedbacks: l1_feedbacks,
+              l1_reports: l1_reports,
+              l1_attendance_records: l1_attendance_records,
+              l1_homework_tasks: l1_homework_tasks,
+              attendance_days_14d: attendance_days_14d,
+              reference_date: ref_date
+            )
 
-        prompt = build_synthesis_prompt(
-          student: student,
-          l2_snapshots: l2_snapshots,
-          l1_events: l1_events,
-          l1_mistakes: l1_mistakes,
-          l1_feedbacks: l1_feedbacks,
-          l1_reports: l1_reports,
-          l1_attendance_records: l1_attendance_records,
-          l1_homework_tasks: l1_homework_tasks,
-          attendance_days_14d: attendance_days_14d,
-          reference_date: ref_date
+            context = build_scrubbed_context(
+              student: student,
+              l2_snapshots: l2_snapshots,
+              l1_events: l1_events,
+              l1_feedbacks: l1_feedbacks,
+              l1_reports: l1_reports,
+              l1_attendance_records: l1_attendance_records,
+              l1_homework_tasks: l1_homework_tasks,
+              attendance_days_14d: attendance_days_14d
+            )
+
+            {
+              l2_snapshots: l2_snapshots,
+              l1_events: l1_events,
+              l1_mistakes: l1_mistakes,
+              l1_feedbacks: l1_feedbacks,
+              prompt: prompt,
+              context: context
+            }
+          },
+          ai_call: ->(student, prep) {
+            AiGateway.compose_educational_content(
+              task: :student_tutoring_profile,
+              prompt: prep[:prompt],
+              system_prompt: system_prompt_text,
+              context: prep[:context],
+              student: student,
+              response_format: :json
+            )
+          },
+          parse_result: ->(student, raw_result, prep) {
+            normalized_summary, evidence_refs = parse_and_ground_result!(
+              raw_result: raw_result,
+              student: student,
+              l2_snapshots: prep[:l2_snapshots],
+              l1_events: prep[:l1_events],
+              l1_mistakes: prep[:l1_mistakes],
+              l1_feedbacks: prep[:l1_feedbacks],
+              reference_date: ref_date
+            )
+            { summary: normalized_summary, evidence_refs: evidence_refs }
+          },
+          moderate_texts: ->(_student, parsed, _prep) {
+            summary = parsed[:summary]
+            [
+              summary["headline"],
+              summary["learning_rhythm"],
+              summary["care_tips"],
+              *summary["observations"].flat_map { |o| [ o["title"], o["detail"] ] }
+            ]
+          },
+          moderation_context: ->(student, _prep) {
+            {
+              user: nil,
+              student: student,
+              campus_id: student.campus_id,
+              allow_deferred_when_no_openid: true
+            }
+          },
+          on_commit: ->(fresh_student, parsed, _extra, _prep) {
+            now = Time.current
+            profile = Memory::LearningMemoryService.find_or_create_profile!(student: fresh_student)
+            profile.lock!
+            profile.unfreeze_profile!
+            profile.write_ai_zone!(
+              ai_summary: parsed[:summary],
+              ai_evidence_refs: parsed[:evidence_refs],
+              refreshed_at: now
+            )
+            { status: "refreshed", student_id: fresh_student.id }
+          },
+          on_failure: ->(failure_kind, error, _prep) {
+            case failure_kind
+            when :timeout
+              Rails.logger.warn("[Memory::ProfileSynthesizer] student_id=#{student_id} 15s timeout skipped without overwriting existing AI summary: #{error.message}")
+              { status: "skipped_error", error_code: "ai_timeout", student_id: student_id }
+            when :content_safety
+              Rails.logger.warn("[Memory::ProfileSynthesizer] student_id=#{student_id} skipped (#{error.class}): #{error.message}")
+              { status: "skipped_error", error_code: "ai_invalid_or_rejected", student_id: student_id }
+            else
+              code = error.is_a?(AiGateway::Error) ? "ai_invalid_or_rejected" : "unexpected_error"
+              Rails.logger.warn("[Memory::ProfileSynthesizer] student_id=#{student_id} skipped (#{error.class}): #{error.message}")
+              { status: "skipped_error", error_code: code, student_id: student_id }
+            end
+          }
         )
-
-        context = build_scrubbed_context(
-          student: student,
-          l2_snapshots: l2_snapshots,
-          l1_events: l1_events,
-          l1_feedbacks: l1_feedbacks,
-          l1_reports: l1_reports,
-          l1_attendance_records: l1_attendance_records,
-          l1_homework_tasks: l1_homework_tasks,
-          attendance_days_14d: attendance_days_14d
-        )
-
-        # Enforce strict 15-second ADR-0002 hard timeout around AiGateway call only.
-        raw_result = Timeout.timeout(AiGateway.timeout_seconds, AiGateway::TimeoutError) do
-          AiGateway.compose_educational_content(
-            task: :student_tutoring_profile,
-            prompt: prompt,
-            system_prompt: system_prompt_text,
-            context: context,
-            response_format: :json
-          )
-        end
-
-        normalized_summary, evidence_refs = parse_and_ground_result!(
-          raw_result: raw_result,
-          student: student,
-          l2_snapshots: l2_snapshots,
-          l1_events: l1_events,
-          l1_mistakes: l1_mistakes,
-          l1_feedbacks: l1_feedbacks,
-          reference_date: ref_date
-        )
-
-        # Post-AI content safety moderation (allows deferred when unattended background job has no openid).
-        texts_to_check = [
-          normalized_summary["headline"],
-          normalized_summary["learning_rhythm"],
-          normalized_summary["care_tips"],
-          *normalized_summary["observations"].flat_map { |o| [ o["title"], o["detail"] ] }
-        ]
-        Security::ContentModerationGuard.verify_texts!(
-          values: texts_to_check,
-          user: nil,
-          student: student,
-          campus_id: student.campus_id,
-          allow_deferred_when_no_openid: true
-        )
-
-        now = Time.current
-        ActiveRecord::Base.transaction do
-          fresh_student = Student.find(student.id)
-          unless fresh_student.in_care_on?(today: ref_date)
-            return { status: "skipped_inactive", student_id: student.id }
-          end
-
-          profile = Memory::LearningMemoryService.find_or_create_profile!(student: fresh_student)
-          profile.lock!
-          profile.unfreeze_profile! if profile.frozen_at.present?
-          profile.write_ai_zone!(
-            ai_summary: normalized_summary,
-            ai_evidence_refs: evidence_refs,
-            refreshed_at: now
-          )
-        end
-
-        { status: "refreshed", student_id: student.id }
-      rescue AiGateway::TimeoutError => e
-        Rails.logger.warn("[Memory::ProfileSynthesizer] student_id=#{student_id} 15s timeout skipped without overwriting existing AI summary: #{e.message}")
-        { status: "skipped_error", error_code: "ai_timeout", student_id: student_id }
-      rescue AiGateway::InvalidResponseError, AiGateway::Error, Security::ContentModerationGuard::RejectedError => e
-        Rails.logger.warn("[Memory::ProfileSynthesizer] student_id=#{student_id} skipped (#{e.class}): #{e.message}")
-        { status: "skipped_error", error_code: "ai_invalid_or_rejected", student_id: student_id }
-      rescue StandardError => e
-        Rails.logger.warn("[Memory::ProfileSynthesizer] student_id=#{student_id} unexpected error skipped (#{e.class}): #{e.message}")
-        { status: "skipped_error", error_code: "unexpected_error", student_id: student_id }
       end
 
       private

@@ -4,8 +4,7 @@ module Api
       class CareGroupsController < BaseController
         # GET /api/v1/manager/campuses/:campus_id/care_groups
         def index
-          current_access.authorize_campus!(params[:campus_id])
-          campus = Campus.find(params[:campus_id])
+          campus = load_authorized_campus!
           groups = campus.care_groups.includes(:lead_tutor_user).ordered
 
           render json: {
@@ -15,8 +14,7 @@ module Api
 
         # POST /api/v1/manager/campuses/:campus_id/care_groups
         def create
-          current_access.authorize_campus!(params[:campus_id])
-          campus = Campus.find(params[:campus_id])
+          campus = load_authorized_campus!
           attrs = care_group_params
           moderate_texts!(attrs[:name], attrs[:grade_band_description])
           care_group = campus.care_groups.create!(attrs)

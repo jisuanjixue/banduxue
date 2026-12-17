@@ -182,175 +182,6 @@ module Mistakes
         }
       end
 
-      # Returns bundled Socratic guide card previews linked to a DailyReport (either attached
-      # directly to the report OR extracted/logged for the student on that report_date).
-      def bundled_guide_cards_for_daily_report(student:, report:, report_date:)
-        scope = student.mistake_records
-          .includes(:mistake_guide_card, mistake_guide_card: [ :updated_by_user, :approved_by_user ])
-          .joins(:mistake_guide_card)
-
-        scope =
-          if report&.id.present?
-            scope.where("mistake_records.daily_report_id = ? OR mistake_records.recorded_date = ?", report.id, report_date)
-          else
-            scope.where(recorded_date: report_date)
-          end
-
-        scope.order(:id).map do |mistake|
-          {
-            mistake_id: mistake.id,
-            subject: mistake.subject,
-            question_summary: mistake.question_summary,
-            knowledge_tags: Array(mistake.knowledge_tags),
-            guide_card: Mistakes::Serializers.guide_card(mistake.mistake_guide_card, audience: :staff)
-          }
-        end
-      end
-
-      # Validates & moderates optional inline guide card edits submitted during bundled DailyReport
-      # or PracticeSheet confirmation BEFORE opening the publishing DB transaction.
-      def prepare_bundled_edits!(student:, actor:, raw_edits:)
-        return {} if raw_edits.blank?
-
-        unless raw_edits.is_a?(Array)
-          raise DomainError.new(
-            code: "invalid_guide_card_edits",
-            message: "打包确认的讲题卡微调列表格式无效"
-          )
-        end
-
-        normalized_entries = raw_edits.map do |entry|
-          unless entry.respond_to?(:to_h) || entry.is_a?(Hash)
-            raise DomainError.new(
-              code: "invalid_guide_card_edits",
-              message: "打包确认的讲题卡微调项格式无效"
-            )
-          end
-
-          raw = (entry.respond_to?(:to_unsafe_h) ? entry.to_unsafe_h : entry.to_h).deep_stringify_keys
-          mistake_id = raw["mistake_record_id"] || raw["mistake_id"]
-          parsed_id = Integer(mistake_id.to_s, 10)
-          raise DomainError.new(code: "invalid_guide_card_edits", message: "讲题卡微调项缺少有效的错题编号") if parsed_id <= 0
-
-          {
-            mistake_record_id: parsed_id,
-            attrs: raw.slice("step1_focus", "step2_hint", "step3_mini_check", "folded_answer").symbolize_keys
-          }
-        rescue ArgumentError, TypeError
-          raise DomainError.new(code: "invalid_guide_card_edits", message: "讲题卡微调项缺少有效的错题编号")
-        end
-
-        ids = normalized_entries.map { |e| e[:mistake_record_id] }.uniq
-        cards_by_mistake = MistakeGuideCard
-          .includes(:mistake_record)
-          .where(student_id: student.id, mistake_record_id: ids)
-          .index_by(&:mistake_record_id)
-
-        if cards_by_mistake.size != ids.size
-          raise DomainError.new(
-            code: "guide_card_not_found",
-            message: "打包微调的部分讲题卡不存在或不属于当前学员"
-          )
-        end
-
-        prepared = {}
-        texts_to_moderate = []
-
-        normalized_entries.each do |entry|
-          card = cards_by_mistake.fetch(entry[:mistake_record_id])
-          ensure_card_editable!(card)
-          extracted = extract_guide_texts(entry[:attrs], fallback_card: card)
-
-          validate_guide_card_texts!(**extracted)
-
-          texts_to_moderate.concat(extracted.values)
-          prepared[entry[:mistake_record_id]] = extracted
-        end
-
-        if texts_to_moderate.any?
-          Security::ContentModerationGuard.verify_texts!(
-            values: texts_to_moderate,
-            user: actor,
-            student: student,
-            campus_id: student.campus_id
-          )
-        end
-
-        prepared
-      end
-
-      # Atomically locks & transitions linked unpublished MistakeGuideCards to `published`
-      # inside the caller's DailyReport confirm_send! or PracticeSheet confirm_publish! transaction.
-      # Idempotently skips cards already in `published` state and fills deterministic 3-step
-      # fallback text if any linked card is still queued/generating so parent release never stalls.
-      def publish_bundled_in_transaction!(student:, mistake_ids:, actor:, published_via:, prepared_edits: {}, now: Time.current)
-        unless MistakeGuideCard::PUBLISHED_VIAS.include?(published_via.to_s)
-          raise ArgumentError, "Unsupported published_via: #{published_via}"
-        end
-
-        ids = Array(mistake_ids).map(&:to_i).select(&:positive?).uniq
-        return [] if ids.empty?
-
-        cards = MistakeGuideCard
-          .includes(:mistake_record)
-          .where(student_id: student.id, mistake_record_id: ids)
-          .order(:id)
-          .lock
-          .to_a
-
-        published_cards = []
-        cards.each do |card|
-          next if card.published?
-
-          edit_attrs = prepared_edits[card.mistake_record_id]
-          template = nil
-          fallback_needed = false
-
-          extracted = extract_guide_texts(edit_attrs || {}, fallback_card: card)
-          step1 = extracted[:step1_focus]
-          step2 = extracted[:step2_hint]
-          step3 = extracted[:step3_mini_check]
-          answer = extracted[:folded_answer]
-
-          if step1.empty? || step2.empty? || step3.empty? || answer.empty?
-            template ||= fallback_template_for(card.mistake_record)
-            step1 = template[:step1_focus] if step1.empty?
-            step2 = template[:step2_hint] if step2.empty?
-            step3 = template[:step3_mini_check] if step3.empty?
-            answer = template[:folded_answer] if answer.empty?
-            fallback_needed = true
-          end
-
-          update_attrs = {
-            status: MistakeGuideCard::STATUS_PUBLISHED,
-            step1_focus: step1,
-            step2_hint: step2,
-            step3_mini_check: step3,
-            folded_answer: answer,
-            answer_default_folded: true,
-            approved_by_user: actor,
-            approved_at: now,
-            published_via: published_via.to_s
-          }
-
-          if edit_attrs.present?
-            update_attrs[:manually_edited] = true
-            update_attrs[:cache_eligible] = false
-            update_attrs[:fallback_reason] = nil
-            update_attrs[:updated_by_user] = actor
-          elsif fallback_needed
-            update_attrs[:cache_eligible] = false
-            update_attrs[:fallback_reason] = card.fallback_reason.presence || MistakeGuideCard::FALLBACK_REASON_AI_TIMEOUT
-            update_attrs[:generated_at] = card.generated_at || now
-          end
-
-          card.update!(update_attrs)
-          published_cards << card
-        end
-
-        published_cards
-      end
-
       # Staff POST /api/v1/staff/students/:student_id/mistakes/:mistake_id/guide_card
       # Manual on-demand trigger protected by real-time server-clock in-care guard.
       def generate_manual!(access:, actor:, student_id:, mistake_id:)
@@ -582,19 +413,32 @@ module Mistakes
           record_id: guide_card_id,
           claim_from_status: MistakeGuideCard::STATUS_QUEUED,
           expected_status: MistakeGuideCard::STATUS_GENERATING,
-          includes: [
-            :created_by_user,
-            :updated_by_user,
-            :mistake_record,
-            { student: [ :campus, :school_class, :bound_parents, { care_group: :lead_tutor_user } ] }
-          ],
+          includes: [ :created_by_user, :updated_by_user, :mistake_record ],
+          preload_student_context: true,
+          require_in_care: true,
+          on_not_in_care: ->(locked, _prep) {
+            template = fallback_template_for(locked.mistake_record)
+            locked.update!(
+              status: MistakeGuideCard::STATUS_AI_FALLBACK,
+              cache_hit: false,
+              cache_eligible: false,
+              fallback_reason: MistakeGuideCard::FALLBACK_REASON_STUDENT_NOT_IN_CARE,
+              step1_focus: locked.step1_focus.presence || template[:step1_focus],
+              step2_hint: locked.step2_hint.presence || template[:step2_hint],
+              step3_mini_check: locked.step3_mini_check.presence || template[:step3_mini_check],
+              folded_answer: locked.folded_answer.presence || template[:folded_answer],
+              answer_default_folded: true,
+              generation_duration_ms: elapsed_ms(started_monotonic),
+              generated_at: Time.current
+            )
+          },
           log_tag: "Mistakes::SocraticGuideService",
           before_ai: ->(card) {
             student = card.student
             mistake = card.mistake_record
-            if student.nil? || mistake.nil? || !student.in_care_on?(today: Date.current)
+            if mistake.nil?
               Ai::AsyncTaskRunner.halt! do |locked, _prep|
-                template = fallback_template_for(mistake)
+                template = fallback_template_for(nil)
                 locked.update!(
                   status: MistakeGuideCard::STATUS_AI_FALLBACK,
                   cache_hit: false,
@@ -656,13 +500,15 @@ module Mistakes
               prompt_bundle: prompt_bundle
             }
           },
-          ai_call: ->(_card, prep) {
+          ai_call: ->(card, prep) {
             bundle = prep[:prompt_bundle]
             AiGateway.compose_educational_content(
               task: :socratic_guide_card,
               system_prompt: bundle[:system_prompt],
               prompt: bundle[:prompt],
               context: bundle[:context],
+              student: card.student,
+              neutral_student: true,
               response_format: :json
             )
           },
@@ -770,25 +616,60 @@ module Mistakes
         }
       end
 
+      def ensure_card_editable!(card)
+        if card.published?
+          raise DomainError.new(
+            code: "guide_card_already_published",
+            message: "该启发式讲题卡已确认放行给家长，锁定快照不可再修改"
+          )
+        end
+        if card.in_flight?
+          raise DomainError.new(
+            code: "guide_card_generating",
+            message: "启发式讲题卡正在生成中，请稍候完成后再编辑"
+          )
+        end
+      end
+
+      def extract_guide_texts(attrs, fallback_card: nil)
+        {
+          step1_focus: (attrs.key?(:step1_focus) ? attrs[:step1_focus] : fallback_card&.step1_focus).to_s.strip,
+          step2_hint: (attrs.key?(:step2_hint) ? attrs[:step2_hint] : fallback_card&.step2_hint).to_s.strip,
+          step3_mini_check: (attrs.key?(:step3_mini_check) ? attrs[:step3_mini_check] : fallback_card&.step3_mini_check).to_s.strip,
+          folded_answer: (attrs.key?(:folded_answer) ? attrs[:folded_answer] : fallback_card&.folded_answer).to_s.strip
+        }
+      end
+
+      def validate_guide_card_texts!(step1_focus:, step2_hint:, step3_mini_check:, folded_answer:)
+        if step1_focus.empty? || step2_hint.empty? || step3_mini_check.empty? || folded_answer.empty?
+          raise DomainError.new(
+            code: "invalid_guide_card_content",
+            message: "三步启发引导（圈题眼、提示思路、同类小检验）与折叠参考答案均不能为空"
+          )
+        end
+
+        if step1_focus.length > MistakeGuideCard::MAX_STEP_LENGTH ||
+           step2_hint.length > MistakeGuideCard::MAX_STEP_LENGTH ||
+           step3_mini_check.length > MistakeGuideCard::MAX_STEP_LENGTH
+          raise DomainError.new(
+            code: "guide_card_step_too_long",
+            message: "每步启发引导文本最多 #{MistakeGuideCard::MAX_STEP_LENGTH} 字"
+          )
+        end
+
+        if folded_answer.length > MistakeGuideCard::MAX_ANSWER_LENGTH
+          raise DomainError.new(
+            code: "guide_card_answer_too_long",
+            message: "折叠参考答案最多 #{MistakeGuideCard::MAX_ANSWER_LENGTH} 字"
+          )
+        end
+      end
+
       private
 
-      # Scrubs all minor PII AND replaces BOTH student.full_name and student.nickname
-      # with the neutral placeholder ("该学员") so guide card prompts and outputs stay
-      # completely student-agnostic and safe across brand cache boundaries.
+      # Delegates neutral scrubbing to the authoritative Privacy::MinorTextScrubber seam.
       def scrub_neutral_text(raw_text, student:, max_length: nil)
-        scrubbed = Privacy::MinorTextScrubber.scrub_for_ai(raw_text.to_s, student: student)
-        return "" if scrubbed.empty?
-
-        neutral = Privacy::MinorTextScrubber::STUDENT_PLACEHOLDER
-        [ student&.full_name, student&.nickname ]
-          .filter_map { |name| name.to_s.strip.presence }
-          .uniq
-          .sort_by { |name| -name.length }
-          .each do |name|
-            scrubbed = scrubbed.gsub(name, neutral)
-          end
-
-        max_length.present? ? scrubbed.slice(0, max_length.to_i) : scrubbed
+        Privacy::MinorTextScrubber.scrub_neutral(raw_text, student: student, max_length: max_length)
       end
 
       def canonical_hash_fragment(raw_text, student:)
@@ -875,21 +756,6 @@ module Mistakes
         scrub_neutral_text(value, student: student, max_length: max_len)
       end
 
-      def ensure_card_editable!(card)
-        if card.published?
-          raise DomainError.new(
-            code: "guide_card_already_published",
-            message: "该启发式讲题卡已确认放行给家长，锁定快照不可再修改"
-          )
-        end
-        if card.in_flight?
-          raise DomainError.new(
-            code: "guide_card_generating",
-            message: "启发式讲题卡正在生成中，请稍候完成后再编辑"
-          )
-        end
-      end
-
       def resolve_fallback_reason(failure_kind:, error:)
         return MistakeGuideCard::FALLBACK_REASON_AI_TIMEOUT if failure_kind == :timeout
         return MistakeGuideCard::FALLBACK_REASON_CONTENT_SAFETY if failure_kind == :content_safety
@@ -900,40 +766,6 @@ module Mistakes
 
       def elapsed_ms(started_monotonic)
         ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_monotonic) * 1000).round
-      end
-
-      def extract_guide_texts(attrs, fallback_card: nil)
-        {
-          step1_focus: (attrs.key?(:step1_focus) ? attrs[:step1_focus] : fallback_card&.step1_focus).to_s.strip,
-          step2_hint: (attrs.key?(:step2_hint) ? attrs[:step2_hint] : fallback_card&.step2_hint).to_s.strip,
-          step3_mini_check: (attrs.key?(:step3_mini_check) ? attrs[:step3_mini_check] : fallback_card&.step3_mini_check).to_s.strip,
-          folded_answer: (attrs.key?(:folded_answer) ? attrs[:folded_answer] : fallback_card&.folded_answer).to_s.strip
-        }
-      end
-
-      def validate_guide_card_texts!(step1_focus:, step2_hint:, step3_mini_check:, folded_answer:)
-        if step1_focus.empty? || step2_hint.empty? || step3_mini_check.empty? || folded_answer.empty?
-          raise DomainError.new(
-            code: "invalid_guide_card_content",
-            message: "三步启发引导（圈题眼、提示思路、同类小检验）与折叠参考答案均不能为空"
-          )
-        end
-
-        if step1_focus.length > MistakeGuideCard::MAX_STEP_LENGTH ||
-           step2_hint.length > MistakeGuideCard::MAX_STEP_LENGTH ||
-           step3_mini_check.length > MistakeGuideCard::MAX_STEP_LENGTH
-          raise DomainError.new(
-            code: "guide_card_step_too_long",
-            message: "每步启发引导文本最多 #{MistakeGuideCard::MAX_STEP_LENGTH} 字"
-          )
-        end
-
-        if folded_answer.length > MistakeGuideCard::MAX_ANSWER_LENGTH
-          raise DomainError.new(
-            code: "guide_card_answer_too_long",
-            message: "折叠参考答案最多 #{MistakeGuideCard::MAX_ANSWER_LENGTH} 字"
-          )
-        end
       end
     end
   end

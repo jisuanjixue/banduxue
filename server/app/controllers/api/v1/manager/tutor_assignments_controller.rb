@@ -4,12 +4,10 @@ module Api
       class TutorAssignmentsController < BaseController
         # GET /api/v1/manager/tutor_assignments
         def index
-          scope = TutorAssignment.includes(:campus, :care_group, user: :user_roles).ordered
+          scope = current_access.tutor_assignments.includes(:campus, :care_group, user: :user_roles).ordered
           if params[:campus_id].present?
-            current_access.authorize_campus!(params[:campus_id])
-            scope = scope.where(campus_id: params[:campus_id])
-          else
-            scope = scope.where(campus_id: current_access.allowed_campus_ids)
+            campus = load_authorized_campus!
+            scope = scope.where(campus_id: campus.id)
           end
 
           render json: {
@@ -19,9 +17,8 @@ module Api
 
         # POST /api/v1/manager/tutor_assignments
         def create
-          current_access.authorize_campus!(params[:campus_id], message: "当前店长无权为未授权校区添加辅导老师白名单")
-          campus = Campus.find(params[:campus_id])
-          care_group = params[:care_group_id].present? ? CareGroup.find(params[:care_group_id]) : nil
+          campus = load_authorized_campus!(params[:campus_id], message: "当前店长无权为未授权校区添加辅导老师白名单")
+          care_group = params[:care_group_id].present? ? current_access.authorize_care_group!(params[:care_group_id]) : nil
           moderate_texts!(params[:tutor_name])
 
           active = params.key?(:active) ? ActiveModel::Type::Boolean.new.cast(params[:active]) : true
@@ -38,11 +35,13 @@ module Api
 
         # PATCH /api/v1/manager/tutor_assignments/:id
         def update
-          assignment = TutorAssignment.find(params[:id])
-          current_access.authorize_campus!(assignment.campus_id, message: "当前店长无权修改其他校区的辅导老师白名单")
+          assignment = current_access.load_tutor_assignment!(params[:id], message: "当前店长无权修改其他校区的辅导老师白名单")
           attrs = update_params
           if attrs[:campus_id].present?
             current_access.authorize_campus!(attrs[:campus_id], message: "当前店长无权将辅导老师调拨至未授权校区")
+          end
+          if attrs[:care_group_id].present?
+            current_access.authorize_care_group!(attrs[:care_group_id])
           end
           moderate_texts!(attrs[:tutor_name])
 

@@ -110,11 +110,14 @@ module Acquisition
 
       # Manager TrialPass management list (Manager Tab 3 `试托线索` upper half).
       def manager_index(access:, status: nil, campus_id: nil, query: nil)
-        unless access.manager?
-          raise Access::DeniedError.new(code: "forbidden_role", message: "仅店长视角可管理《试托体验卡》与老带新转化台账")
+        access.require_manager!(message: "仅店长视角可管理《试托体验卡》与老带新转化台账")
+
+        cid = campus_id.to_i
+        if cid.positive?
+          access.authorize_campus!(cid, message: "当前店长仅可查看获授权校区的《试托体验卡》")
         end
 
-        all_passes = TrialPass.with_associations.recent_first.to_a
+        all_passes = access.trial_passes.with_associations.recent_first.to_a
         filtered = all_passes
 
         normalized_status = status.to_s.strip
@@ -150,11 +153,13 @@ module Acquisition
 
       # Manager redeems a TrialPass on-site by ID or by verification code (issued -> redeemed).
       def redeem!(access:, actor:, trial_pass_id: nil, code: nil)
-        unless access.manager?
-          raise Access::DeniedError.new(code: "forbidden_role", message: "仅店长视角可核销《试托体验卡》")
-        end
+        access.require_manager!(message: "仅店长视角可核销《试托体验卡》")
 
-        target = locate_trial_pass!(trial_pass_id: trial_pass_id, code: code)
+        target = access.load_trial_pass!(
+          trial_pass_id: trial_pass_id,
+          code: code,
+          message: "当前店长无权核销其他校区的《试托体验卡》"
+        )
 
         ActiveRecord::Base.transaction do
           locked = TrialPass.lock.find(target.id)
@@ -181,14 +186,12 @@ module Acquisition
       # Manager confirms enrollment conversion (redeemed -> converted) and atomically settles
       # optional referrer Student care expiry extension and/or HabitPoints reward.
       def convert!(access:, actor:, trial_pass_id:, reward_extend_days: nil, reward_habit_points: nil, reward_note: nil)
-        unless access.manager?
-          raise Access::DeniedError.new(code: "forbidden_role", message: "仅店长视角可确认《试托体验卡》报名转化与发放转介绍奖励")
-        end
+        access.require_manager!(message: "仅店长视角可确认《试托体验卡》报名转化与发放转介绍奖励")
 
-        target = TrialPass.find_by(id: trial_pass_id)
-        if target.nil?
-          raise DomainError.new(code: "trial_pass_not_found", message: "未找到对应的《试托体验卡》记录", status: :not_found)
-        end
+        target = access.load_trial_pass!(
+          trial_pass_id: trial_pass_id,
+          message: "当前店长无权确认其他校区《试托体验卡》的报名转化"
+        )
 
         extend_days = parse_non_negative_int!(
           reward_extend_days.nil? ? (target.referred? ? TrialPass::DEFAULT_REFERRAL_EXTEND_DAYS : 0) : reward_extend_days,
@@ -239,6 +242,8 @@ module Acquisition
           reward_ledger = nil
 
           if locked.referred? && (extend_days.positive? || bonus_points.positive?)
+            # Cross-campus same-brand referrals settle the referrer student's reward inside this
+            # transaction without exposing the referrer's campus profile to the target campus manager.
             ref_student = Student.lock.find_by(id: locked.referrer_student_id)
             if ref_student.nil? || ref_student.lifecycle_status == Student::ARCHIVED
               raise DomainError.new(
@@ -329,29 +334,6 @@ module Acquisition
       end
 
       private
-
-      def locate_trial_pass!(trial_pass_id:, code:)
-        if trial_pass_id.present?
-          pass = TrialPass.find_by(id: trial_pass_id)
-          return pass if pass.present?
-
-          raise DomainError.new(code: "trial_pass_not_found", message: "未找到对应的《试托体验卡》记录", status: :not_found)
-        end
-
-        cleaned_code = code.to_s.strip.upcase
-        if cleaned_code.empty?
-          raise DomainError.new(code: "missing_code", message: "请输入或扫描电子核销码")
-        end
-
-        pass = TrialPass.find_by(code: cleaned_code)
-        return pass if pass.present?
-
-        raise DomainError.new(
-          code: "trial_pass_not_found",
-          message: "未找到核销码「#{cleaned_code}」对应的《试托体验卡》，请核对后重试",
-          status: :not_found
-        )
-      end
 
       def parse_non_negative_int!(raw_value, max:, code:, message:)
         val = raw_value.is_a?(Integer) ? raw_value : Integer(raw_value.to_s.strip, 10)

@@ -33,6 +33,12 @@ module Access
       active_role == User::PARENT
     end
 
+    def require_manager!(message: "仅店长视角可执行该操作")
+      return true if manager?
+
+      raise Access::DeniedError.new(code: "forbidden_role", message: message)
+    end
+
     # Authoritative Campus IDs accessible under the active role.
     def allowed_campus_ids
       return @allowed_campus_ids if defined?(@allowed_campus_ids)
@@ -90,6 +96,33 @@ module Access
       return Campus.none if allowed_campus_ids.empty?
 
       Campus.where(id: allowed_campus_ids).ordered
+    end
+
+    def tutor_assignments
+      return TutorAssignment.all if brand_owner?
+      return TutorAssignment.where(campus_id: allowed_campus_ids) if manager? || tutor?
+
+      TutorAssignment.none
+    end
+
+    def trial_passes
+      return TrialPass.none unless manager?
+      return TrialPass.all if brand_owner?
+      return TrialPass.none if allowed_campus_ids.empty?
+
+      TrialPass.where(campus_id: allowed_campus_ids)
+    end
+
+    def guest_leads
+      return GuestLead.none unless manager?
+      return GuestLead.all if brand_owner?
+      return GuestLead.none if allowed_campus_ids.empty?
+
+      # Scoped Managers only see leads referred from their campuses or carrying a TrialPass
+      # for their campuses; unassigned organic leads stay Brand-Owner-only (ADR-0008).
+      GuestLead.where(referrer_campus_id: allowed_campus_ids).or(
+        GuestLead.where(id: TrialPass.where(campus_id: allowed_campus_ids).select(:guest_lead_id))
+      )
     end
 
     def available_care_groups
@@ -190,6 +223,48 @@ module Access
       return true if campus_allowed?(campus_id)
 
       raise Access::DeniedError.new(code: "campus_access_denied", message: message)
+    end
+
+    def load_campus!(campus_id, message: "当前账号无权查看或操作该校区的数据")
+      authorize_campus!(campus_id, message: message)
+      Campus.find(campus_id)
+    end
+
+    def load_tutor_assignment!(assignment_id, message: "当前店长无权修改其他校区的辅导老师白名单")
+      assignment = TutorAssignment.find(assignment_id)
+      authorize_campus!(assignment.campus_id, message: message)
+      assignment
+    end
+
+    def load_trial_pass!(trial_pass_id: nil, code: nil, message: "当前店长仅可查看或操作获授权校区的《试托体验卡》")
+      require_manager!(message: "仅店长视角可操作《试托体验卡》")
+
+      pass =
+        if trial_pass_id.present?
+          found = TrialPass.find_by(id: trial_pass_id)
+          if found.nil?
+            raise DomainError.new(code: "trial_pass_not_found", message: "未找到对应的《试托体验卡》记录", status: :not_found)
+          end
+          found
+        else
+          cleaned_code = code.to_s.strip.upcase
+          if cleaned_code.empty?
+            raise DomainError.new(code: "missing_code", message: "请输入或扫描电子核销码")
+          end
+
+          found = TrialPass.find_by(code: cleaned_code)
+          if found.nil?
+            raise DomainError.new(
+              code: "trial_pass_not_found",
+              message: "未找到核销码「#{cleaned_code}」对应的《试托体验卡》，请核对后重试",
+              status: :not_found
+            )
+          end
+          found
+        end
+
+      authorize_campus!(pass.campus_id, message: message)
+      pass
     end
 
     def authorize_care_group!(care_group_id)

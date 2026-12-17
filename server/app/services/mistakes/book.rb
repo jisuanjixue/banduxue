@@ -104,8 +104,6 @@ module Mistakes
               extraction.update!(extracted_count: new_count)
             end
           end
-
-          Memory::LearningMemoryService.sync_snapshots_for_mistake!(record, now: now)
         end
 
         Mistakes::SocraticGuideService.enqueue_if_top_weak_knowledge!(
@@ -150,7 +148,13 @@ module Mistakes
           texts_to_moderate.concat(tags)
         end
         if attributes.key?(:status)
-          apply_status_updates!(updates: updates, record: record, status: attributes[:status], actor: actor)
+          updates.merge!(
+            Mistakes::StateMachine.manual_status_attributes(
+              record: record,
+              status: attributes[:status],
+              actor: actor
+            )
+          )
         end
 
         if texts_to_moderate.any?
@@ -158,18 +162,8 @@ module Mistakes
         end
 
         updates[:updated_by_user] = actor
-        previous_subject = record.subject
-        previous_tags = Array(record.knowledge_tags).dup
         now = Time.current
-        ActiveRecord::Base.transaction do
-          record.update!(updates)
-          Memory::LearningMemoryService.sync_snapshots_for_mistake!(
-            record,
-            previous_subject: previous_subject,
-            previous_knowledge_tags: previous_tags,
-            now: now
-          )
-        end
+        record.update!(updates)
 
         reloaded = MistakeRecord.with_associations.find(record.id)
         if content_changed
@@ -188,12 +182,12 @@ module Mistakes
         student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         record = student.mistake_records.find(mistake_id)
-        updates = { updated_by_user: actor }
-        apply_status_updates!(updates: updates, record: record, status: status, actor: actor, force_stamp: true)
-        ActiveRecord::Base.transaction do
-          record.update!(updates)
-          Memory::LearningMemoryService.sync_snapshots_for_mistake!(record)
-        end
+        Mistakes::StateMachine.apply_manual_status!(
+          record: record,
+          status: status,
+          actor: actor,
+          force_stamp: true
+        )
 
         reloaded = MistakeRecord.with_associations.find(record.id)
         { mistake: Mistakes::Serializers.mistake(reloaded) }
@@ -261,23 +255,15 @@ module Mistakes
       # `contains_mistake` (ai_only: true) or deleting an unsent draft photo (ai_only: false).
       def purge_for_unsent_photo!(photo:, ai_only: false)
         ActiveRecord::Base.transaction do
-          target_scope = ai_only ? photo.mistake_records.where(source: MistakeRecord::SOURCE_AI_VISION) : photo.mistake_records
-          affected_buckets = target_scope.to_a.map { |rec| Memory::LearningMemoryService.knowledge_identity_for(rec) }
-
-          if ai_only
-            photo.mistake_records.where(source: MistakeRecord::SOURCE_AI_VISION).destroy_all
-            extraction = photo.mistake_extraction
-            extraction&.destroy! if extraction.present? && extraction.mistake_records.none?
-          else
-            photo.mistake_records.destroy_all
-            photo.mistake_extraction&.destroy!
-          end
-
-          if affected_buckets.any? && photo.daily_report&.student.present?
-            Memory::LearningMemoryService.sync_snapshot_buckets!(
-              student: photo.daily_report.student,
-              buckets: affected_buckets
-            )
+          Memory::LearningMemoryService.with_coalesced_snapshot_sync do
+            if ai_only
+              photo.mistake_records.where(source: MistakeRecord::SOURCE_AI_VISION).destroy_all
+              extraction = photo.mistake_extraction
+              extraction&.destroy! if extraction.present? && extraction.mistake_records.none?
+            else
+              photo.mistake_records.destroy_all
+              photo.mistake_extraction&.destroy!
+            end
           end
         end
       end
@@ -296,23 +282,17 @@ module Mistakes
         return [] if ids.empty?
 
         records = student.mistake_records.where(id: ids).order(:id).lock.to_a
-        records.each do |record|
-          updates = { updated_by_user: actor }
-          apply_status_updates!(
-            updates: updates,
-            record: record,
-            status: MistakeRecord::STATUS_MASTERED,
-            actor: actor,
-            force_stamp: true,
-            now: now
-          )
-          record.update!(updates)
+        Memory::LearningMemoryService.with_coalesced_snapshot_sync(now: now) do
+          records.each do |record|
+            Mistakes::StateMachine.apply_manual_status!(
+              record: record,
+              status: MistakeRecord::STATUS_MASTERED,
+              actor: actor,
+              force_stamp: true,
+              now: now
+            )
+          end
         end
-        Memory::LearningMemoryService.sync_snapshots_for_mistakes!(
-          student: student,
-          mistake_records: records,
-          now: now
-        )
         records
       end
 
@@ -342,46 +322,6 @@ module Mistakes
           result = result.with_knowledge_tag(knowledge_tag)
         end
         result
-      end
-
-      def apply_status_updates!(updates:, record:, status:, actor:, force_stamp: false, now: Time.current)
-        next_status = status.to_s.strip
-        validate_status!(next_status)
-        return unless force_stamp || next_status != record.status
-
-        updates[:status] = next_status
-        updates[:status_updated_at] = now
-        updates[:status_updated_by_user] = actor
-
-        # Sole-writer spaced-review schedule hook:
-        # - Entering corrected_on_site (or healing an unscheduled corrected record) enqueues
-        #   stage 1 with next_review_on = today + 3 days, preserving any existing active schedule
-        #   on repeat idempotent PATCH calls.
-        # - Returning to pending_correction clears the active schedule.
-        # - Direct transition to mastered marks stage 4 and clears next_review_on.
-        case next_status
-        when MistakeRecord::STATUS_CORRECTED
-          if record.status != MistakeRecord::STATUS_CORRECTED || !record.active_review_scheduled?
-            stage_1_days = MistakeRecord::REVIEW_INTERVAL_DAYS.fetch(MistakeRecord::REVIEW_STAGE_DAY_3)
-            updates[:review_stage] = MistakeRecord::REVIEW_STAGE_DAY_3
-            updates[:next_review_on] = now.in_time_zone.to_date + stage_1_days.days
-          end
-        when MistakeRecord::STATUS_PENDING
-          updates[:review_stage] = MistakeRecord::REVIEW_STAGE_UNSCHEDULED
-          updates[:next_review_on] = nil
-        when MistakeRecord::STATUS_MASTERED
-          updates[:review_stage] = MistakeRecord::REVIEW_STAGE_MASTERED
-          updates[:next_review_on] = nil
-        end
-      end
-
-      def validate_status!(status)
-        return if MistakeRecord::STATUSES.include?(status)
-
-        raise DomainError.new(
-          code: "invalid_mistake_status",
-          message: "错题状态仅支持待订正（pending_correction）、当场已订正（corrected_on_site）或巩固已通关（mastered）"
-        )
       end
     end
   end

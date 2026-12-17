@@ -36,37 +36,85 @@ class AiGateway
       adapter.respond_to?(:timeout_seconds) ? adapter.timeout_seconds : HARD_TIMEOUT_SECONDS
     end
 
-    def transcribe_voice(audio_bytes:, filename:, content_type:, language: "zh", prompt: nil, context: {})
+    def transcribe_voice(audio_bytes:, filename:, content_type:, language: "zh", prompt: nil, context: {}, student: nil, neutral_student: false)
+      scrubbed_prompt, _unused, scrubbed_context = scrub_outbound_inputs(
+        prompt: prompt,
+        system_prompt: nil,
+        context: context,
+        student: student,
+        neutral_student: neutral_student
+      )
+
       adapter.transcribe_voice(
         audio_bytes: audio_bytes,
         filename: filename,
         content_type: content_type,
         language: language,
-        prompt: prompt,
-        context: context
+        prompt: scrubbed_prompt,
+        context: scrubbed_context
       )
     end
 
-    def analyze_study_images(task:, images:, prompt: nil, context: {})
+    def analyze_study_images(task:, images:, prompt: nil, context: {}, student: nil, neutral_student: false)
+      scrubbed_prompt, _unused, scrubbed_context = scrub_outbound_inputs(
+        prompt: prompt,
+        system_prompt: nil,
+        context: context,
+        student: student,
+        neutral_student: neutral_student
+      )
+
       adapter.analyze_study_images(
         task: task,
         images: images,
-        prompt: prompt,
-        context: context
+        prompt: scrubbed_prompt,
+        context: scrubbed_context
       )
     end
 
-    def compose_educational_content(task:, prompt:, system_prompt: nil, context: {}, response_format: :json)
-      adapter.compose_educational_content(
-        task: task,
+    def compose_educational_content(task:, prompt:, system_prompt: nil, context: {}, response_format: :json, student: nil, neutral_student: false)
+      scrubbed_prompt, scrubbed_system_prompt, scrubbed_context = scrub_outbound_inputs(
         prompt: prompt,
         system_prompt: system_prompt,
         context: context,
+        student: student,
+        neutral_student: neutral_student
+      )
+
+      adapter.compose_educational_content(
+        task: task,
+        prompt: scrubbed_prompt,
+        system_prompt: scrubbed_system_prompt,
+        context: scrubbed_context,
         response_format: response_format
       )
     end
 
     private
+
+    def scrub_outbound_inputs(prompt:, system_prompt:, context:, student:, neutral_student:)
+      return [ prompt, system_prompt, context ] if student.nil?
+
+      scrub_str = ->(text) do
+        return nil if text.nil?
+
+        Privacy::MinorTextScrubber.scrub_ai_payload(
+          text.to_s,
+          student: student,
+          neutral_student: neutral_student
+        )
+      end
+
+      [
+        scrub_str.call(prompt),
+        scrub_str.call(system_prompt),
+        Privacy::MinorTextScrubber.scrub_ai_payload(
+          context || {},
+          student: student,
+          neutral_student: neutral_student
+        )
+      ]
+    end
 
     def build_default_adapter
       mode = Rails.configuration.x.banduxue.ai_adapter.to_sym

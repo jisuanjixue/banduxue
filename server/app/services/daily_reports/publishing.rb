@@ -152,19 +152,18 @@ module DailyReports
           model_class: DailyReport,
           record_id: daily_report_id,
           expected_status: DailyReport::STATUS_AI_GENERATING,
-          includes: [ :campus, :care_group, :voice_media_asset, :operator_user, { student: [ :campus, :school_class, :bound_parents, { care_group: :lead_tutor_user } ] } ],
+          includes: [ :campus, :care_group, :voice_media_asset, :operator_user ],
+          preload_student_context: true,
+          require_in_care: true,
+          on_not_in_care: ->(locked, _prep) {
+            locked.update!(
+              status: DailyReport::STATUS_AI_FALLBACK,
+              ai_fallback_reason: "student_not_in_care",
+              ai_fallback_message: IN_CARE_REQUIRED_MESSAGE.slice(0, 200)
+            )
+          },
           log_tag: "DailyReports::Publishing",
           before_ai: ->(report) {
-            unless report.student&.in_care_on?(today: Date.current)
-              Ai::AsyncTaskRunner.halt! do |locked, _prep|
-                locked.update!(
-                  status: DailyReport::STATUS_AI_FALLBACK,
-                  ai_fallback_reason: "student_not_in_care",
-                  ai_fallback_message: IN_CARE_REQUIRED_MESSAGE.slice(0, 200)
-                )
-              end
-            end
-
             load_daily_context(student: report.student, report_date: report.report_date)
           },
           ai_call: ->(report, context) {
@@ -184,6 +183,7 @@ module DailyReports
             ai_result = AiGateway.compose_educational_content(
               task: :daily_report,
               prompt: prompt,
+              student: student,
               context: {
                 student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student),
                 grade: student.grade,
@@ -334,9 +334,11 @@ module DailyReports
           )
         end
 
-        prepared_guide_edits = Mistakes::SocraticGuideService.prepare_bundled_edits!(
+        guide_bundle_plan = Mistakes::GuideCardBundle.prepare(
           student: student,
           actor: actor,
+          published_via: MistakeGuideCard::PUBLISHED_VIA_DAILY_REPORT,
+          raw_mistake_ids: guide_card_mistake_ids,
           raw_edits: guide_card_edits
         )
 
@@ -397,19 +399,9 @@ module DailyReports
             actor: actor
           )
 
-          target_guide_mistake_ids = resolve_bundled_guide_mistake_ids!(
-            student: student,
+          published_guide_cards = guide_bundle_plan.commit_for_daily_report!(
             report: report,
             report_date: report_date,
-            raw_ids: guide_card_mistake_ids,
-            prepared_edits: prepared_guide_edits
-          )
-          published_guide_cards = Mistakes::SocraticGuideService.publish_bundled_in_transaction!(
-            student: student,
-            mistake_ids: target_guide_mistake_ids,
-            actor: actor,
-            published_via: MistakeGuideCard::PUBLISHED_VIA_DAILY_REPORT,
-            prepared_edits: prepared_guide_edits,
             now: now
           )
         end
@@ -498,28 +490,6 @@ module DailyReports
         }
       end
 
-      def resolve_bundled_guide_mistake_ids!(student:, report:, report_date:, raw_ids:, prepared_edits:)
-        default_ids = Mistakes::SocraticGuideService
-          .bundled_guide_cards_for_daily_report(student: student, report: report, report_date: report_date)
-          .map { |item| item[:mistake_id].to_i }
-
-        if raw_ids.nil?
-          return (default_ids + prepared_edits.keys).uniq
-        end
-
-        explicit_ids = Array(raw_ids).map(&:to_i).select(&:positive?).uniq
-        if explicit_ids.any?
-          owned_count = student.mistake_records.where(id: explicit_ids).count
-          if owned_count != explicit_ids.size
-            raise DomainError.new(
-              code: "invalid_mistake_selection",
-              message: "打包放行包含不属于当前学员的错题记录"
-            )
-          end
-        end
-        (explicit_ids + prepared_edits.keys).uniq
-      end
-
       def build_staff_payload(student:, report_date:, report:, context: nil, habit_award: nil, published_guide_card_count: nil)
         ctx = context || load_daily_context(student: student, report_date: report_date)
         daily_state = ctx[:daily_state]
@@ -541,7 +511,7 @@ module DailyReports
             student: student,
             report_date: report_date
           ),
-          bundled_guide_cards: Mistakes::SocraticGuideService.bundled_guide_cards_for_daily_report(
+          bundled_guide_cards: Mistakes::GuideCardBundle.daily_report_previews(
             student: student,
             report: report,
             report_date: report_date
@@ -562,6 +532,7 @@ module DailyReports
           audio_bytes: audio_bytes,
           filename: asset.file.filename.to_s,
           content_type: asset.file.content_type.presence || "audio/mpeg",
+          student: student,
           context: { student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student), grade: student.grade }
         )
         result[:text].to_s.strip

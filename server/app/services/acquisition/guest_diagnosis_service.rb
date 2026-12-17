@@ -222,11 +222,9 @@ module Acquisition
 
       # Manager prospective leads feed (Manager Tab 3 `试托线索` lower half).
       def manager_index(access:, referral_type: nil, diagnosed_only: false)
-        unless access.manager?
-          raise Access::DeniedError.new(code: "forbidden_role", message: "仅店长视角可查看潜客手机号诊断线索")
-        end
+        access.require_manager!(message: "仅店长视角可查看潜客手机号诊断线索")
 
-        all_leads = GuestLead.with_associations.recent_activity_first.to_a
+        all_leads = access.guest_leads.with_associations.recent_activity_first.to_a
         filtered = all_leads
 
         case referral_type.to_s.strip

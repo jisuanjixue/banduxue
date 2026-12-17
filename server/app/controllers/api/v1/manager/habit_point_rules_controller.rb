@@ -3,17 +3,15 @@ module Api
     module Manager
       # Manager CRUD endpoints for Campus HabitPointRule quick tags.
       class HabitPointRulesController < Api::V1::Manager::BaseController
-        before_action :authorize_campus_scope!
-
         # GET /api/v1/manager/campuses/:campus_id/habit_point_rules
         def index
-          render json: Incentives::CampusConfigManager.list_rules(campus_id: params[:campus_id]), status: :ok
+          render json: Incentives::CampusConfigManager.list_rules(campus: load_authorized_campus!), status: :ok
         end
 
         # POST /api/v1/manager/campuses/:campus_id/habit_point_rules
         def create
           payload = Incentives::CampusConfigManager.create_rule!(
-            campus_id: params[:campus_id],
+            campus: load_authorized_campus!,
             actor: current_user,
             label: params[:label],
             points: params[:points],
@@ -32,7 +30,7 @@ module Api
           attrs[:position] = params[:position] if params.key?(:position)
 
           payload = Incentives::CampusConfigManager.update_rule!(
-            campus_id: params[:campus_id],
+            campus: load_authorized_campus!,
             rule_id: params[:id],
             actor: current_user,
             attributes: attrs
@@ -43,16 +41,10 @@ module Api
         # DELETE /api/v1/manager/campuses/:campus_id/habit_point_rules/:id
         def destroy
           payload = Incentives::CampusConfigManager.destroy_rule!(
-            campus_id: params[:campus_id],
+            campus: load_authorized_campus!,
             rule_id: params[:id]
           )
           render json: payload, status: :ok
-        end
-
-        private
-
-        def authorize_campus_scope!
-          current_access.authorize_campus!(params[:campus_id])
         end
       end
     end

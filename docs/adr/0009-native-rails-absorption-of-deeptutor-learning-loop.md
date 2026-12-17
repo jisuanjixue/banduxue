@@ -14,3 +14,10 @@
 
 - DeepTutor 的高重量多模态模块（Manim 数学动画、Audio Overview 音频播客、交互式 HTML 活书与桌面端）明确排除在伴读学路线图之外。
 - 后续若需引入更多社区教学剧本（如 `SKILL.md` 形式的苏格拉底引导或作文点评），统一转化为 Rails 8 版本受控的静态提示词策略模板并经 `AiGateway` 调用，保持确定性与可审计性。
+
+## V2.5 深化补充：讲题卡打包放行协议与纯序列化模块
+
+1. **打包放行协议由 `Mistakes::GuideCardBundle` 独占实现**：每日学情日报与巩固练习卷共用的「防剧透启发式讲题卡」两阶段打包放行（事务外微调校验与微信内容安全审核 + 事务内目标错题集合严格校验与行锁放行）统一收口至单一深度模块 `Mistakes::GuideCardBundle`；两渠道对超出本次目标集合的微调项一律严格拒绝并抛出 `invalid_mistake_selection`，严禁静默并集偷偷放行。
+2. **序列化模块严禁实时查库**：`DailyReports::Serializers.parent_report` 保持纯内存零 SQL 投影，所有已放行讲题卡计数由上层查询/发布模块经 `Mistakes::GuideCardBundle` 统一查询后显式注入。
+3. **错题状态与复测跃迁单一权威**：所有手动订正状态流转（保留错题本手动重开「巩固已通关」错题）与 3/7/21 天「巩固复测队列」跃迁统一收口至 `Mistakes::StateMachine`，撤销 `Mistakes::ReviewQueueService` 中的浅层透传入口。
+4. **L1→L2 投影内化于持久化接缝且严禁全学科拉库**：`MistakeRecord`（`after_save` / `after_destroy`）与 `MistakeReviewEvent`（`after_create`）在事务内自动登记并结合 `with_coalesced_snapshot_sync` 批合并刷新 L2 `StudentKnowledgeSnapshot`；严禁在业务写入口散落手工同步调用，且重算 SQL 严格按受影响 `subject` 裁剪，禁止加载无关学科历史错题。

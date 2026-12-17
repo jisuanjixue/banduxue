@@ -86,13 +86,7 @@ class Student < ApplicationRecord
       .where("care_expires_on < ?", today)
       .update_all(lifecycle_status: EXPIRED, updated_at: now)
 
-    inactive_ids = effectively_expired(today: today).pluck(:id) + archived.pluck(:id)
-    inactive_ids.uniq!
-    if inactive_ids.any?
-      StudentTutoringProfile.where(student_id: inactive_ids, frozen_at: nil).find_each do |profile|
-        profile.freeze_profile!(at: now)
-      end
-    end
+    StudentTutoringProfile.freeze_inactive_students!(today: today, at: now)
 
     updated_count
   end
@@ -168,11 +162,7 @@ class Student < ApplicationRecord
     profile = student_tutoring_profile
     return if profile.nil?
 
-    if in_care_on?(today: Date.current)
-      profile.unfreeze_profile! if profile.frozen_at.present?
-    elsif profile.frozen_at.nil?
-      profile.freeze_profile!(at: Time.current)
-    end
+    profile.sync_freeze_state!(student: self)
   end
 
   def normalize_fields

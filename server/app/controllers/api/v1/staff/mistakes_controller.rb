@@ -87,7 +87,7 @@ module Api
             message: "复测日期格式无效，请使用 YYYY-MM-DD 格式"
           )
 
-          payload = Mistakes::ReviewQueueService.record_manual_review!(
+          payload = Mistakes::ReviewSettlement.record_manual_review!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],

@@ -59,6 +59,8 @@ class MistakeRecord < ApplicationRecord
     REVIEW_STAGE_MASTERED => "巩固已通关"
   }.freeze
 
+  L2_SYNC_COLUMNS = %w[subject knowledge_tags status review_stage recorded_date campus_id].freeze
+
   belongs_to :campus
   belongs_to :student
   belongs_to :daily_report, optional: true
@@ -72,6 +74,8 @@ class MistakeRecord < ApplicationRecord
   has_one :mistake_guide_card, dependent: :destroy
 
   before_validation :normalize_fields
+  after_save :sync_l2_learning_memory_on_save
+  after_destroy :sync_l2_learning_memory_on_destroy
 
   validates :recorded_date, presence: true
   validates :grade, numericality: { only_integer: true, in: 1..6 }
@@ -241,6 +245,36 @@ class MistakeRecord < ApplicationRecord
   end
 
   private
+
+  def sync_l2_learning_memory_on_save
+    return unless previously_new_record? || (saved_changes.keys & L2_SYNC_COLUMNS).any?
+    return if student.nil?
+
+    buckets = [ Memory::LearningMemoryService.knowledge_identity_for(self) ]
+    if saved_change_to_subject? || saved_change_to_knowledge_tags?
+      prev_subject = saved_change_to_subject? ? subject_before_last_save : subject
+      prev_tags = saved_change_to_knowledge_tags? ? knowledge_tags_before_last_save : knowledge_tags
+      buckets << Memory::LearningMemoryService.extract_knowledge_identity(
+        subject: prev_subject.presence || subject,
+        knowledge_tags: prev_tags || knowledge_tags
+      )
+    end
+
+    Memory::LearningMemoryService.enqueue_or_sync_snapshot_buckets!(
+      student: student,
+      buckets: buckets,
+      now: updated_at || Time.current
+    )
+  end
+
+  def sync_l2_learning_memory_on_destroy
+    return if student.nil? || student.destroyed? || destroyed_by_association&.active_record == Student
+
+    Memory::LearningMemoryService.enqueue_or_sync_snapshot_buckets!(
+      student: student,
+      buckets: [ Memory::LearningMemoryService.knowledge_identity_for(self) ]
+    )
+  end
 
   def normalize_fields
     self.subject = subject.to_s.strip

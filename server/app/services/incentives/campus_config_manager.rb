@@ -2,16 +2,16 @@ module Incentives
   # Manager-only CRUD module for Campus HabitPointRule tags and HonorBadge thresholds.
   class CampusConfigManager
     class << self
-      def list_rules(campus_id:)
-        campus = Campus.find(campus_id)
+      def list_rules(campus: nil, campus_id: nil)
+        campus = resolve_campus!(campus: campus, campus_id: campus_id)
         {
           campus_id: campus.id,
           habit_point_rules: campus.habit_point_rules.ordered.map { |r| Incentives::Serializers.habit_rule(r) }
         }
       end
 
-      def create_rule!(campus_id:, actor:, label:, points:, position: nil, active: true)
-        campus = Campus.find(campus_id)
+      def create_rule!(actor:, label:, points:, campus: nil, campus_id: nil, position: nil, active: true)
+        campus = resolve_campus!(campus: campus, campus_id: campus_id)
         Security::ContentModerationGuard.verify_text!(content: label, user: actor)
 
         next_pos = position.nil? ? ((campus.habit_point_rules.maximum(:position) || 0) + 1) : position.to_i
@@ -24,8 +24,8 @@ module Incentives
         { habit_point_rule: Incentives::Serializers.habit_rule(rule) }
       end
 
-      def update_rule!(campus_id:, rule_id:, actor:, attributes:)
-        campus = Campus.find(campus_id)
+      def update_rule!(rule_id:, actor:, attributes:, campus: nil, campus_id: nil)
+        campus = resolve_campus!(campus: campus, campus_id: campus_id)
         rule = campus.habit_point_rules.find(rule_id)
 
         updates = {}
@@ -43,15 +43,15 @@ module Incentives
         { habit_point_rule: Incentives::Serializers.habit_rule(rule) }
       end
 
-      def destroy_rule!(campus_id:, rule_id:)
-        campus = Campus.find(campus_id)
+      def destroy_rule!(rule_id:, campus: nil, campus_id: nil)
+        campus = resolve_campus!(campus: campus, campus_id: campus_id)
         rule = campus.habit_point_rules.find(rule_id)
         rule.destroy!
         { deleted_id: rule.id }
       end
 
-      def list_badges(campus_id:)
-        campus = Campus.find(campus_id)
+      def list_badges(campus: nil, campus_id: nil)
+        campus = resolve_campus!(campus: campus, campus_id: campus_id)
         {
           campus_id: campus.id,
           available_icon_keys: HonorBadge::ICON_KEYS,
@@ -59,8 +59,8 @@ module Incentives
         }
       end
 
-      def create_badge!(campus_id:, actor:, name:, icon_key: "award", required_total_points:, description: "", position: nil, active: true)
-        campus = Campus.find(campus_id)
+      def create_badge!(actor:, name:, required_total_points:, campus: nil, campus_id: nil, icon_key: "award", description: "", position: nil, active: true)
+        campus = resolve_campus!(campus: campus, campus_id: campus_id)
         Security::ContentModerationGuard.verify_texts!(values: [ name, description ], user: actor)
 
         next_pos = position.nil? ? ((campus.honor_badges.maximum(:position) || 0) + 1) : position.to_i
@@ -79,8 +79,8 @@ module Incentives
         { honor_badge: Incentives::Serializers.honor_badge(badge) }
       end
 
-      def update_badge!(campus_id:, badge_id:, actor:, attributes:)
-        campus = Campus.find(campus_id)
+      def update_badge!(badge_id:, actor:, attributes:, campus: nil, campus_id: nil)
+        campus = resolve_campus!(campus: campus, campus_id: campus_id)
         badge = campus.honor_badges.find(badge_id)
 
         texts = []
@@ -110,8 +110,8 @@ module Incentives
         { honor_badge: Incentives::Serializers.honor_badge(badge) }
       end
 
-      def destroy_badge!(campus_id:, badge_id:)
-        campus = Campus.find(campus_id)
+      def destroy_badge!(badge_id:, campus: nil, campus_id: nil)
+        campus = resolve_campus!(campus: campus, campus_id: campus_id)
         badge = campus.honor_badges.find(badge_id)
         badge.destroy!
         { deleted_id: badge.id }
@@ -127,6 +127,10 @@ module Incentives
       end
 
       private
+
+      def resolve_campus!(campus:, campus_id:)
+        campus || Campus.find(campus_id)
+      end
 
       def cast_bool(val)
         ActiveModel::Type::Boolean.new.cast(val) == true

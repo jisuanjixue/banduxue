@@ -60,6 +60,40 @@ module Privacy
       max_length.present? ? text.slice(0, max_length.to_i) : text
     end
 
+    # Neutralized outbound scrubber: strips all minor PII AND replaces both `full_name` and
+    # `nickname` with `STUDENT_PLACEHOLDER` ("该学员") so cached/brand-shared prompts stay anonymous.
+    def scrub_neutral(raw_text, student:, max_length: nil)
+      scrubbed = scrub_for_ai(raw_text.to_s, student: student)
+      return "" if scrubbed.empty?
+
+      [ student&.full_name, student&.nickname ]
+        .filter_map { |name| name.to_s.strip.presence }
+        .uniq
+        .sort_by { |name| -name.length }
+        .each do |name|
+          scrubbed = scrubbed.gsub(name, STUDENT_PLACEHOLDER)
+        end
+
+      max_length.present? ? scrubbed.slice(0, max_length.to_i) : scrubbed
+    end
+
+    # Recursively scrubs all string values inside outbound AI payloads (prompts and nested
+    # context hashes/arrays) right before crossing the AiGateway adapter seam.
+    def scrub_ai_payload(value, student:, neutral_student: false)
+      case value
+      when String
+        neutral_student ? scrub_neutral(value, student: student) : scrub_for_ai(value, student: student)
+      when Array
+        value.map { |item| scrub_ai_payload(item, student: student, neutral_student: neutral_student) }
+      when Hash
+        value.each_with_object({}) do |(key, val), result|
+          result[key] = scrub_ai_payload(val, student: student, neutral_student: neutral_student)
+        end
+      else
+        value
+      end
+    end
+
     def strip_non_name_ai_pii(raw_text, student:)
       text = raw_text.to_s.strip
       return "" if text.empty?

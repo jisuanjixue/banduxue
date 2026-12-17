@@ -48,6 +48,7 @@ module Parent
         report: selected_report,
         today: today
       )
+      published_guide_count = selected_report ? Mistakes::GuideCardBundle.published_count_for_daily_report(selected_report) : 0
 
       {
         requested_date: requested_date.iso8601,
@@ -57,7 +58,8 @@ module Parent
         readonly_expired_notice: expired_notice,
         report: selected_report ? DailyReports::Serializers.parent_report(
           selected_report,
-          can_edit_next_day_note: can_edit_note
+          can_edit_next_day_note: can_edit_note,
+          published_guide_card_count: published_guide_count
         ) : nil,
         recent_reports: recent_reports.map { |r| DailyReports::Serializers.report_summary(r) }
       }

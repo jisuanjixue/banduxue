@@ -31,4 +31,18 @@ class MistakeReviewEvent < ApplicationRecord
 
   scope :recent_first, -> { order(recorded_at: :desc, id: :desc) }
   scope :chronological, -> { order(recorded_at: :asc, id: :asc) }
+
+  after_create :sync_l2_learning_memory_on_create
+
+  private
+
+  def sync_l2_learning_memory_on_create
+    return if student.nil? || mistake_record.nil?
+
+    Memory::LearningMemoryService.enqueue_or_sync_snapshot_buckets!(
+      student: student,
+      buckets: [ Memory::LearningMemoryService.knowledge_identity_for(mistake_record) ],
+      now: recorded_at || Time.current
+    )
+  end
 end

@@ -74,7 +74,7 @@ module Api
             message: "复测结算日期格式无效，请使用 YYYY-MM-DD 格式"
           )
 
-          payload = Mistakes::ReviewQueueService.settle_practice_sheet!(
+          payload = Mistakes::ReviewSettlement.settle_practice_sheet!(
             access: current_access,
             actor: current_user,
             student_id: params[:student_id],

@@ -12,6 +12,10 @@ module Api
         def require_manager_role!
           require_active_role!(User::MANAGER)
         end
+
+        def load_authorized_campus!(campus_id = params[:campus_id], message: "当前账号无权查看或操作该校区的数据")
+          current_access.load_campus!(campus_id, message: message)
+        end
       end
     end
   end

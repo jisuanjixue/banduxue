@@ -28,8 +28,7 @@ module Api
 
         # PATCH /api/v1/manager/campuses/:id
         def update
-          current_access.authorize_campus!(params[:id], message: "当前店长无权修改未授权校区信息")
-          campus = Campus.find(params[:id])
+          campus = load_authorized_campus!(params[:id], message: "当前店长无权修改未授权校区信息")
           attrs = campus_params
           moderate_texts!(attrs[:name], attrs[:address], attrs[:contact_phone])
           campus.update!(attrs)

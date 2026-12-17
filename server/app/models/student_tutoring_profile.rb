@@ -110,6 +110,26 @@ class StudentTutoringProfile < ApplicationRecord
     end
   end
 
+  # Authoritative batch sweep freezing L3 profiles of expired and archived students.
+  def self.freeze_inactive_students!(today: Date.current, at: Time.current)
+    inactive_ids = (Student.effectively_expired(today: today).pluck(:id) + Student.archived.pluck(:id)).uniq
+    if inactive_ids.any?
+      where(student_id: inactive_ids, frozen_at: nil).find_each do |profile|
+        profile.freeze_profile!(at: at)
+      end
+    end
+    inactive_ids
+  end
+
+  # Authoritative single-student freeze/unfreeze synchronization against current in-care status.
+  def sync_freeze_state!(student: self.student, today: Date.current, at: Time.current)
+    if student&.in_care_on?(today: today)
+      unfreeze_profile!
+    else
+      freeze_profile!(at: at)
+    end
+  end
+
   def reassign_campus!(new_campus_id)
     return self if campus_id == new_campus_id.to_i
 

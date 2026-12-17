@@ -41,8 +41,9 @@ module DailyReports
       }.merge(parent_feedback_fields(report))
     end
 
-    # Parent serializer: strictly excludes raw voice audio, raw voice_transcript, and raw tutor_notes.
-    def parent_report(report, can_edit_next_day_note: false)
+    # Pure zero-SQL parent serializer: strictly excludes raw voice audio/transcript and tutor notes,
+    # and expects callers to inject precomputed `published_guide_card_count` from Mistakes::GuideCardBundle.
+    def parent_report(report, can_edit_next_day_note: false, published_guide_card_count: 0)
       {
         id: report.id,
         student_id: report.student_id,
@@ -58,12 +59,7 @@ module DailyReports
         ai_advice: report.ai_advice.to_s,
         homework_summary_snapshot: report.homework_summary_snapshot || {},
         photos: report.daily_report_photos.map { |p| photo(p) },
-        published_guide_card_count: MistakeGuideCard.published
-          .joins(:mistake_record)
-          .where(student_id: report.student_id)
-          .where("mistake_records.daily_report_id = ? OR mistake_records.recorded_date = ?", report.id, report.report_date)
-          .distinct
-          .count,
+        published_guide_card_count: published_guide_card_count.to_i,
         awarded_habit_points: report.habit_point_ledger&.points_delta.to_i,
         awarded_habit_rules: Array(report.habit_point_ledger&.awarded_rules_snapshot),
         sent_by_name: Display::Formatting.user_name(report.sent_by_user, fallback: "辅导老师"),

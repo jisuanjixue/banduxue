@@ -60,6 +60,14 @@ module Manager
       care_groups = care_groups_scope.to_a
       care_groups_by_id = care_groups.index_by(&:id)
 
+      raw_group = @raw_care_group_id.to_s.strip
+      if @access && raw_group.present? && raw_group != "all"
+        existing_group = CareGroup.find_by(id: raw_group.to_i)
+        if existing_group.present? && !@access.campus_allowed?(existing_group.campus_id)
+          @access.authorize_care_group!(existing_group.id)
+        end
+      end
+
       selected_group = resolve_record!(care_groups, @raw_care_group_id, "所选晚托组不存在或不属于当前校区")
       tutors_by_group = CareGroup.responsible_tutors_by_group_id(care_groups)
 

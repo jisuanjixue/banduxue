@@ -38,7 +38,7 @@ module DailyReports
           student: DailyReports::Serializers.student_brief(student),
           requested_date: target_date&.iso8601,
           readonly_expired_notice: DailyReports::Serializers.expired_readonly_notice(student),
-          report: selected_report ? DailyReports::Serializers.parent_report(
+          report: selected_report ? serialize_parent_report(
             selected_report,
             can_edit_next_day_note: can_edit_next_day_note?(student: student, report: selected_report)
           ) : nil,
@@ -60,7 +60,7 @@ module DailyReports
         {
           student: DailyReports::Serializers.student_brief(student),
           readonly_expired_notice: DailyReports::Serializers.expired_readonly_notice(student),
-          report: DailyReports::Serializers.parent_report(
+          report: serialize_parent_report(
             report,
             can_edit_next_day_note: can_edit_next_day_note?(student: student, report: report)
           )
@@ -94,7 +94,7 @@ module DailyReports
         {
           student: DailyReports::Serializers.student_brief(student),
           readonly_expired_notice: nil,
-          report: DailyReports::Serializers.parent_report(
+          report: serialize_parent_report(
             reloaded,
             can_edit_next_day_note: can_edit_next_day_note?(student: student, report: reloaded)
           )
@@ -143,7 +143,7 @@ module DailyReports
         {
           student: DailyReports::Serializers.student_brief(student),
           readonly_expired_notice: nil,
-          report: DailyReports::Serializers.parent_report(
+          report: serialize_parent_report(
             reloaded,
             can_edit_next_day_note: true
           )
@@ -224,6 +224,15 @@ module DailyReports
       end
 
       private
+
+      def serialize_parent_report(report, can_edit_next_day_note:)
+        published_count = Mistakes::GuideCardBundle.published_count_for_daily_report(report)
+        DailyReports::Serializers.parent_report(
+          report,
+          can_edit_next_day_note: can_edit_next_day_note,
+          published_guide_card_count: published_count
+        )
+      end
 
       def latest_sent_report?(student:, report:)
         !DailyReport.sent

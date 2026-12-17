@@ -4,8 +4,7 @@ module Api
       class SchoolClassesController < BaseController
         # GET /api/v1/manager/campuses/:campus_id/school_classes
         def index
-          current_access.authorize_campus!(params[:campus_id])
-          campus = Campus.find(params[:campus_id])
+          campus = load_authorized_campus!
           classes = campus.school_classes.ordered
 
           render json: {
@@ -15,8 +14,7 @@ module Api
 
         # POST /api/v1/manager/campuses/:campus_id/school_classes
         def create
-          current_access.authorize_campus!(params[:campus_id])
-          campus = Campus.find(params[:campus_id])
+          campus = load_authorized_campus!
           attrs = school_class_params
           moderate_texts!(attrs[:school_name])
           school_class = campus.school_classes.create!(attrs)

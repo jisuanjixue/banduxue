@@ -10,8 +10,14 @@ module Students
         access&.authorize_campus!(campus_id.to_i)
         base_scope = base_scope.where(campus_id: campus_id)
       end
-      base_scope = base_scope.where(care_group_id: care_group_id) if care_group_id.present?
-      base_scope = base_scope.where(school_class_id: school_class_id) if school_class_id.present?
+      if care_group_id.present?
+        access&.authorize_care_group!(care_group_id.to_i)
+        base_scope = base_scope.where(care_group_id: care_group_id)
+      end
+      if school_class_id.present?
+        access&.authorize_school_class!(school_class_id.to_i)
+        base_scope = base_scope.where(school_class_id: school_class_id)
+      end
 
       all_students = base_scope.ordered(today: today).to_a
 

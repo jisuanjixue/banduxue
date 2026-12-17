@@ -1,7 +1,6 @@
 module Mistakes
-  # Focused collaborator owning atomic reverse-tick PracticeSheet review settlement,
+  # Deep domain module owning atomic reverse-tick PracticeSheet review settlement,
   # single-mistake manual review recording, and L1 immutable audit event persistence.
-  # Exposed publicly via Mistakes::ReviewQueueService.
   class ReviewSettlement
     IN_CARE_REQUIRED_MESSAGE = "该学员当前未处于在托状态，暂不可提交复测结算或复测记录"
 
@@ -101,80 +100,82 @@ module Mistakes
             advanced_to_day_21_count = 0
             mastered_count = 0
 
-            settleable_records.each do |record|
-              outcome = failed_set[record.id] ? MistakeReviewEvent::OUTCOME_FAILED : MistakeReviewEvent::OUTCOME_PASSED
-              transition = apply_review_transition!(
-                record: record,
-                outcome: outcome,
-                actor: actor,
-                today: target_date,
-                now: now
-              )
-              transitions << transition
+            Memory::LearningMemoryService.with_coalesced_snapshot_sync(now: now) do
+              settleable_records.each do |record|
+                outcome = failed_set[record.id] ? MistakeReviewEvent::OUTCOME_FAILED : MistakeReviewEvent::OUTCOME_PASSED
+                transition = Mistakes::StateMachine.apply_review_outcome!(
+                  record: record,
+                  outcome: outcome,
+                  actor: actor,
+                  today: target_date,
+                  now: now
+                )
+                transitions << transition
 
-              if outcome == MistakeReviewEvent::OUTCOME_FAILED
-                failed_count += 1
-              else
-                passed_count += 1
-                case transition[:stage_after]
-                when MistakeRecord::REVIEW_STAGE_DAY_3
-                  advanced_to_day_3_count += 1
-                when MistakeRecord::REVIEW_STAGE_DAY_7
-                  advanced_to_day_7_count += 1
-                when MistakeRecord::REVIEW_STAGE_DAY_21
-                  advanced_to_day_21_count += 1
-                when MistakeRecord::REVIEW_STAGE_MASTERED
-                  mastered_count += 1
+                if outcome == MistakeReviewEvent::OUTCOME_FAILED
+                  failed_count += 1
+                else
+                  passed_count += 1
+                  case transition[:stage_after]
+                  when MistakeRecord::REVIEW_STAGE_DAY_3
+                    advanced_to_day_3_count += 1
+                  when MistakeRecord::REVIEW_STAGE_DAY_7
+                    advanced_to_day_7_count += 1
+                  when MistakeRecord::REVIEW_STAGE_DAY_21
+                    advanced_to_day_21_count += 1
+                  when MistakeRecord::REVIEW_STAGE_MASTERED
+                    mastered_count += 1
+                  end
                 end
               end
-            end
 
-            settleable_ids = settleable_records.map(&:id)
-            summary = {
-              total_count: settleable_records.size,
-              passed_count: passed_count,
-              advanced_to_day_3_count: advanced_to_day_3_count,
-              advanced_to_day_7_count: advanced_to_day_7_count,
-              advanced_to_day_21_count: advanced_to_day_21_count,
-              mastered_count: mastered_count,
-              failed_count: failed_count,
-              skipped_mastered_count: already_mastered_records.size
-            }
+              settleable_ids = settleable_records.map(&:id)
+              summary = {
+                total_count: settleable_records.size,
+                passed_count: passed_count,
+                advanced_to_day_3_count: advanced_to_day_3_count,
+                advanced_to_day_7_count: advanced_to_day_7_count,
+                advanced_to_day_21_count: advanced_to_day_21_count,
+                mastered_count: mastered_count,
+                failed_count: failed_count,
+                skipped_mastered_count: already_mastered_records.size
+              }
 
-            batch = MistakeReviewBatch.create!(
-              campus_id: student.campus_id,
-              student_id: student.id,
-              practice_sheet_id: locked_sheet.id,
-              operator_user: actor,
-              idempotency_key: normalized_key,
-              total_count: summary[:total_count],
-              passed_count: summary[:passed_count],
-              failed_count: summary[:failed_count],
-              mastered_count: summary[:mastered_count],
-              summary_payload: summary.merge(
-                mistake_ids: settleable_ids,
-                failed_mistake_ids: settleable_ids & failed_ids,
-                skipped_mastered_mistake_ids: already_mastered_records.map(&:id)
-              ),
-              settled_at: now
-            )
-
-            transitions.each do |transition|
-              MistakeReviewEvent.create!(
+              batch = MistakeReviewBatch.create!(
                 campus_id: student.campus_id,
                 student_id: student.id,
-                mistake_record_id: transition[:record].id,
-                mistake_review_batch_id: batch.id,
                 practice_sheet_id: locked_sheet.id,
                 operator_user: actor,
-                stage_before: transition[:stage_before],
-                stage_after: transition[:stage_after],
-                status_before: transition[:status_before],
-                status_after: transition[:status_after],
-                outcome: transition[:outcome],
-                source: MistakeReviewEvent::SOURCE_PRACTICE_SHEET,
-                recorded_at: now
+                idempotency_key: normalized_key,
+                total_count: summary[:total_count],
+                passed_count: summary[:passed_count],
+                failed_count: summary[:failed_count],
+                mastered_count: summary[:mastered_count],
+                summary_payload: summary.merge(
+                  mistake_ids: settleable_ids,
+                  failed_mistake_ids: settleable_ids & failed_ids,
+                  skipped_mastered_mistake_ids: already_mastered_records.map(&:id)
+                ),
+                settled_at: now
               )
+
+              transitions.each do |transition|
+                MistakeReviewEvent.create!(
+                  campus_id: student.campus_id,
+                  student_id: student.id,
+                  mistake_record_id: transition[:record].id,
+                  mistake_review_batch_id: batch.id,
+                  practice_sheet_id: locked_sheet.id,
+                  operator_user: actor,
+                  stage_before: transition[:stage_before],
+                  stage_after: transition[:stage_after],
+                  status_before: transition[:status_before],
+                  status_after: transition[:status_after],
+                  outcome: transition[:outcome],
+                  source: MistakeReviewEvent::SOURCE_PRACTICE_SHEET,
+                  recorded_at: now
+                )
+              end
             end
 
             # Sync PracticeSheet#mastered_at stamp if all linked mistakes have now reached mastered.
@@ -182,12 +183,6 @@ module Mistakes
             if all_sheet_statuses.any? && all_sheet_statuses.all? { |st| st == MistakeRecord::STATUS_MASTERED }
               locked_sheet.update!(mastered_at: locked_sheet.mastered_at || now, mastered_by_user: locked_sheet.mastered_by_user || actor)
             end
-
-            Memory::LearningMemoryService.sync_snapshots_for_mistakes!(
-              student: student,
-              mistake_records: settleable_records,
-              now: now
-            )
           end
         rescue ActiveRecord::RecordNotUnique
           # Concurrent cross-request race on (student_id, idempotency_key): the failed transaction
@@ -238,31 +233,31 @@ module Mistakes
             )
           end
 
-          transition = apply_review_transition!(
-            record: record,
-            outcome: normalized_outcome,
-            actor: actor,
-            today: target_date,
-            now: now
-          )
+          Memory::LearningMemoryService.with_coalesced_snapshot_sync(now: now) do
+            transition = Mistakes::StateMachine.apply_review_outcome!(
+              record: record,
+              outcome: normalized_outcome,
+              actor: actor,
+              today: target_date,
+              now: now
+            )
 
-          event = MistakeReviewEvent.create!(
-            campus_id: student.campus_id,
-            student_id: student.id,
-            mistake_record_id: record.id,
-            mistake_review_batch_id: nil,
-            practice_sheet_id: nil,
-            operator_user: actor,
-            stage_before: transition[:stage_before],
-            stage_after: transition[:stage_after],
-            status_before: transition[:status_before],
-            status_after: transition[:status_after],
-            outcome: normalized_outcome,
-            source: MistakeReviewEvent::SOURCE_MANUAL,
-            recorded_at: now
-          )
-
-          Memory::LearningMemoryService.sync_snapshots_for_mistake!(record, now: now)
+            event = MistakeReviewEvent.create!(
+              campus_id: student.campus_id,
+              student_id: student.id,
+              mistake_record_id: record.id,
+              mistake_review_batch_id: nil,
+              practice_sheet_id: nil,
+              operator_user: actor,
+              stage_before: transition[:stage_before],
+              stage_after: transition[:stage_after],
+              status_before: transition[:status_before],
+              status_after: transition[:status_after],
+              outcome: normalized_outcome,
+              source: MistakeReviewEvent::SOURCE_MANUAL,
+              recorded_at: now
+            )
+          end
         end
 
         reloaded_mistake = MistakeRecord.with_associations.find(record.id)
@@ -275,83 +270,6 @@ module Mistakes
       end
 
       private
-
-      # Canonical spaced-review transition state machine shared by PracticeSheet settlement
-      # and single-mistake manual review:
-      # - passed: stage 0 -> stage 1 (+3d), stage 1 -> stage 2 (+7d), stage 2 -> stage 3 (+21d),
-      #           stage 3 -> stage 4 mastered (nil). Already-mastered records are strictly forbidden.
-      # - failed: stages 0..3 -> status pending_correction, stage 0, next_review_on nil, review_retry_count += 1
-      def apply_review_transition!(record:, outcome:, actor:, today:, now:)
-        stage_before = record.review_stage.to_i
-        status_before = record.status
-
-        if status_before == MistakeRecord::STATUS_MASTERED || stage_before >= MistakeRecord::REVIEW_STAGE_MASTERED
-          raise DomainError.new(
-            code: "mistake_not_in_review_queue",
-            message: "已处于“巩固已通关”状态的错题不可再次复测或降级"
-          )
-        end
-
-        if outcome == MistakeReviewEvent::OUTCOME_FAILED
-          stage_after = MistakeRecord::REVIEW_STAGE_UNSCHEDULED
-          status_after = MistakeRecord::STATUS_PENDING
-          next_review_on = nil
-
-          record.update!(
-            status: status_after,
-            review_stage: stage_after,
-            next_review_on: next_review_on,
-            review_retry_count: record.review_retry_count.to_i + 1,
-            last_reviewed_at: now,
-            status_updated_at: now,
-            status_updated_by_user: actor,
-            updated_by_user: actor
-          )
-        else
-          stage_after, status_after, next_review_on = next_passed_state(stage_before: stage_before, today: today)
-
-          record.update!(
-            status: status_after,
-            review_stage: stage_after,
-            next_review_on: next_review_on,
-            mastery_evidence_count: record.mastery_evidence_count.to_i + 1,
-            last_reviewed_at: now,
-            status_updated_at: now,
-            status_updated_by_user: actor,
-            updated_by_user: actor
-          )
-        end
-
-        {
-          record: record,
-          outcome: outcome,
-          stage_before: stage_before,
-          stage_after: stage_after,
-          status_before: status_before,
-          status_after: status_after
-        }
-      end
-
-      def next_passed_state(stage_before:, today:)
-        case stage_before
-        when MistakeRecord::REVIEW_STAGE_UNSCHEDULED
-          days = MistakeRecord::REVIEW_INTERVAL_DAYS.fetch(MistakeRecord::REVIEW_STAGE_DAY_3)
-          [ MistakeRecord::REVIEW_STAGE_DAY_3, MistakeRecord::STATUS_CORRECTED, today + days.days ]
-        when MistakeRecord::REVIEW_STAGE_DAY_3
-          days = MistakeRecord::REVIEW_INTERVAL_DAYS.fetch(MistakeRecord::REVIEW_STAGE_DAY_7)
-          [ MistakeRecord::REVIEW_STAGE_DAY_7, MistakeRecord::STATUS_CORRECTED, today + days.days ]
-        when MistakeRecord::REVIEW_STAGE_DAY_7
-          days = MistakeRecord::REVIEW_INTERVAL_DAYS.fetch(MistakeRecord::REVIEW_STAGE_DAY_21)
-          [ MistakeRecord::REVIEW_STAGE_DAY_21, MistakeRecord::STATUS_CORRECTED, today + days.days ]
-        when MistakeRecord::REVIEW_STAGE_DAY_21
-          [ MistakeRecord::REVIEW_STAGE_MASTERED, MistakeRecord::STATUS_MASTERED, nil ]
-        else
-          raise DomainError.new(
-            code: "mistake_not_in_review_queue",
-            message: "该错题当前复测档位不可继续推进"
-          )
-        end
-      end
 
       def build_replay_payload!(existing_batch:, sheet:, today:)
         if existing_batch.practice_sheet_id != sheet.id

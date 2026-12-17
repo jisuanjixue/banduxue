@@ -15,6 +15,16 @@ module Access
       active_role == User::MANAGER
     end
 
+    # When a Manager user has NO explicit ManagerCampusAssignment rows, they act as Brand Owner
+    # across all campuses (preserving full backwards compatibility with V1 single-role fixtures).
+    # Once >= 1 ManagerCampusAssignment row exists for the user, access is strictly limited to
+    # their active assigned campuses.
+    def brand_owner?
+      return false unless manager? && user.present?
+
+      !scoped_manager_assignments_configured?
+    end
+
     def tutor?
       active_role == User::TUTOR
     end
@@ -31,7 +41,7 @@ module Access
         if user.nil?
           []
         elsif manager?
-          Campus.pluck(:id)
+          brand_owner? ? Campus.pluck(:id) : active_manager_campus_ids
         elsif tutor?
           active_tutor_assignments.map(&:campus_id).uniq
         elsif parent?
@@ -76,29 +86,29 @@ module Access
     end
 
     def campuses
-      return Campus.ordered if manager?
+      return Campus.ordered if brand_owner?
       return Campus.none if allowed_campus_ids.empty?
 
       Campus.where(id: allowed_campus_ids).ordered
     end
 
     def available_care_groups
-      return CareGroup.includes(:campus).ordered if manager?
+      return CareGroup.includes(:campus).ordered if brand_owner?
       return CareGroup.none if allowed_campus_ids.empty?
 
       CareGroup.includes(:campus).where(campus_id: allowed_campus_ids).ordered
     end
 
     def available_school_classes
-      return SchoolClass.includes(:campus).ordered if manager?
+      return SchoolClass.includes(:campus).ordered if brand_owner?
       return SchoolClass.none if allowed_campus_ids.empty?
 
       SchoolClass.includes(:campus).where(campus_id: allowed_campus_ids).ordered
     end
 
     def students
-      return Student.all if manager?
-      return Student.where(campus_id: allowed_campus_ids) if tutor?
+      return Student.all if brand_owner?
+      return Student.where(campus_id: allowed_campus_ids) if manager? || tutor?
       return Student.where(id: bound_student_ids) if parent?
 
       Student.none
@@ -106,7 +116,7 @@ module Access
 
     def campus_allowed?(campus_id)
       return false if campus_id.blank?
-      return true if manager?
+      return true if brand_owner?
 
       allowed_campus_ids.include?(campus_id.to_i)
     end
@@ -120,9 +130,9 @@ module Access
     def student_accessible?(student)
       return false if student.nil? || user.nil?
 
-      if manager?
+      if brand_owner?
         true
-      elsif tutor?
+      elsif manager? || tutor?
         campus_allowed?(student.campus_id)
       elsif parent?
         bound_student_ids.include?(student.id)
@@ -134,9 +144,9 @@ module Access
     def media_accessible?(media_asset)
       return false if media_asset.nil? || user.nil? || active_role.blank?
 
-      if manager?
+      if brand_owner?
         true
-      elsif tutor?
+      elsif manager? || tutor?
         scoped_campus_id = media_asset.campus_id || media_asset.student&.campus_id
         if scoped_campus_id.present?
           campus_allowed?(scoped_campus_id)
@@ -176,7 +186,7 @@ module Access
       end
     end
 
-    def authorize_campus!(campus_id, message: "当前辅导老师无权查看或操作该校区的数据")
+    def authorize_campus!(campus_id, message: "当前账号无权查看或操作该校区的数据")
       return true if campus_allowed?(campus_id)
 
       raise Access::DeniedError.new(code: "campus_access_denied", message: message)
@@ -209,7 +219,12 @@ module Access
     def authorize_student!(student, message: nil)
       return true if student_accessible?(student)
 
-      if tutor?
+      if manager?
+        raise Access::DeniedError.new(
+          code: "campus_access_denied",
+          message: message || "当前店长仅可查看或操作获授权校区的数据"
+        )
+      elsif tutor?
         raise Access::DeniedError.new(
           code: "campus_access_denied",
           message: message || "严禁跨校区操作其他校区学员的数据"
@@ -232,10 +247,10 @@ module Access
       end
     end
 
-    def authorize_staff_student!(student, message: "辅导老师仅可为所属校区学员执行该操作")
-      if manager?
+    def authorize_staff_student!(student, message: "仅可操作所属获授权校区学员的数据")
+      if brand_owner?
         true
-      elsif tutor?
+      elsif manager? || tutor?
         return true if campus_allowed?(student.campus_id)
 
         raise Access::DeniedError.new(code: "campus_access_denied", message: message)
@@ -308,6 +323,24 @@ module Access
       @active_tutor_assignments =
         if tutor? && user.present?
           user.tutor_assignments.active.ordered.to_a
+        else
+          []
+        end
+    end
+
+    def scoped_manager_assignments_configured?
+      return @scoped_manager_assignments_configured if defined?(@scoped_manager_assignments_configured)
+
+      @scoped_manager_assignments_configured =
+        manager? && user.present? && user.manager_campus_assignments.exists?
+    end
+
+    def active_manager_campus_ids
+      return @active_manager_campus_ids if defined?(@active_manager_campus_ids)
+
+      @active_manager_campus_ids =
+        if manager? && user.present?
+          user.manager_campus_assignments.active.distinct.pluck(:campus_id)
         else
           []
         end

@@ -28,6 +28,7 @@ class Student < ApplicationRecord
   has_many :habit_point_ledgers, dependent: :destroy
   has_many :student_badges, dependent: :destroy
   has_many :growth_reports, dependent: :destroy
+  has_many :student_campus_transfers, dependent: :restrict_with_exception
 
   before_validation :normalize_fields
   before_validation :sync_lifecycle_with_expiry_date

@@ -9,6 +9,7 @@ class User < ApplicationRecord
 
   has_many :user_roles, dependent: :destroy
   has_many :user_sessions, dependent: :destroy
+  has_many :manager_campus_assignments, dependent: :destroy
   has_many :tutor_assignments, dependent: :destroy
   has_many :parent_student_bindings, dependent: :destroy
   has_many :bound_students, through: :parent_student_bindings, source: :student

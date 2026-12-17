@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_112000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -330,6 +330,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_110000) do
     t.index ["student_id"], name: "index_leave_requests_on_student_id"
   end
 
+  create_table "manager_campus_assignments", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "campus_id", null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campus_id"], name: "index_manager_campus_assignments_on_campus_id"
+    t.index ["user_id", "active"], name: "idx_manager_campus_assignments_user_active"
+    t.index ["user_id", "campus_id"], name: "index_manager_campus_assignments_on_user_id_and_campus_id", unique: true
+    t.index ["user_id"], name: "index_manager_campus_assignments_on_user_id"
+  end
+
   create_table "media_assets", force: :cascade do |t|
     t.bigint "uploaded_by_id", null: false
     t.bigint "owner_user_id", null: false
@@ -615,6 +627,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_110000) do
     t.index ["student_id"], name: "index_student_badges_on_student_id"
   end
 
+  create_table "student_campus_transfers", force: :cascade do |t|
+    t.bigint "student_id", null: false
+    t.bigint "from_campus_id", null: false
+    t.bigint "to_campus_id", null: false
+    t.bigint "from_school_class_id", null: false
+    t.bigint "to_school_class_id", null: false
+    t.bigint "from_care_group_id", null: false
+    t.bigint "to_care_group_id", null: false
+    t.bigint "transferred_by_user_id", null: false
+    t.string "reason", limit: 200, default: "", null: false
+    t.jsonb "migrated_counts", default: {}, null: false
+    t.datetime "transferred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["from_campus_id"], name: "index_student_campus_transfers_on_from_campus_id"
+    t.index ["from_care_group_id"], name: "index_student_campus_transfers_on_from_care_group_id"
+    t.index ["from_school_class_id"], name: "index_student_campus_transfers_on_from_school_class_id"
+    t.index ["student_id", "transferred_at"], name: "idx_student_campus_transfers_student_time"
+    t.index ["student_id"], name: "index_student_campus_transfers_on_student_id"
+    t.index ["to_campus_id"], name: "index_student_campus_transfers_on_to_campus_id"
+    t.index ["to_care_group_id"], name: "index_student_campus_transfers_on_to_care_group_id"
+    t.index ["to_school_class_id"], name: "index_student_campus_transfers_on_to_school_class_id"
+    t.index ["transferred_by_user_id"], name: "index_student_campus_transfers_on_transferred_by_user_id"
+  end
+
   create_table "student_homework_tasks", force: :cascade do |t|
     t.bigint "campus_id", null: false
     t.bigint "student_id", null: false
@@ -895,6 +932,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_110000) do
   add_foreign_key "leave_requests", "students"
   add_foreign_key "leave_requests", "users", column: "cancelled_by_user_id"
   add_foreign_key "leave_requests", "users", column: "requested_by_user_id"
+  add_foreign_key "manager_campus_assignments", "campuses"
+  add_foreign_key "manager_campus_assignments", "users"
   add_foreign_key "media_assets", "campuses"
   add_foreign_key "media_assets", "students"
   add_foreign_key "media_assets", "users", column: "owner_user_id"
@@ -951,6 +990,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_110000) do
   add_foreign_key "student_badges", "habit_point_ledgers", column: "source_ledger_id", on_delete: :nullify
   add_foreign_key "student_badges", "honor_badges", on_delete: :nullify
   add_foreign_key "student_badges", "students"
+  add_foreign_key "student_campus_transfers", "campuses", column: "from_campus_id"
+  add_foreign_key "student_campus_transfers", "campuses", column: "to_campus_id"
+  add_foreign_key "student_campus_transfers", "care_groups", column: "from_care_group_id"
+  add_foreign_key "student_campus_transfers", "care_groups", column: "to_care_group_id"
+  add_foreign_key "student_campus_transfers", "school_classes", column: "from_school_class_id"
+  add_foreign_key "student_campus_transfers", "school_classes", column: "to_school_class_id"
+  add_foreign_key "student_campus_transfers", "students"
+  add_foreign_key "student_campus_transfers", "users", column: "transferred_by_user_id"
   add_foreign_key "student_homework_tasks", "campuses"
   add_foreign_key "student_homework_tasks", "homework_items"
   add_foreign_key "student_homework_tasks", "students"

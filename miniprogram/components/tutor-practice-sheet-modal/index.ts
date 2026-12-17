@@ -1,4 +1,5 @@
 import { ApiClient } from "../../services/api";
+import { MistakeRecordItem } from "../../types/mistake";
 import { PracticeSheetItem, PracticeSheetSourceMistake } from "../../types/practice-sheet";
 import { getTodayIsoDate } from "../../utils/date";
 import {
@@ -49,9 +50,14 @@ Component({
     loading: false,
     busy: false,
     downloadingPdf: false,
+    publishingSheet: false,
     settling: false,
     isSettled: false,
     sheet: null as PracticeSheetItem | null,
+    guideCardsExpanded: false,
+    guideCardModalVisible: false,
+    guideCardMistake: null as MistakeRecordItem | null,
+    bundledGuideRows: [] as PracticeSheetSourceMistake[],
     failedIdsMap: {} as Record<number, boolean>,
     settlementRows: [] as SettlementMistakeRow[],
     passCount: 0,
@@ -71,8 +77,13 @@ Component({
           loading: false,
           busy: false,
           downloadingPdf: false,
+          publishingSheet: false,
           settling: false,
           isSettled: false,
+          guideCardsExpanded: false,
+          guideCardModalVisible: false,
+          guideCardMistake: null,
+          bundledGuideRows: [],
           failedIdsMap: {},
           settlementRows: [],
           passCount: 0,
@@ -162,9 +173,11 @@ Component({
       const settleableRows = settlementRows.filter((row) => !row.isMastered);
       const failedCount = settleableRows.filter((row) => row.flaggedFailed).length;
       const passCount = settleableRows.length - failedCount;
+      const bundledGuideRows = sourceMistakes.filter((item) => Boolean(item.guide_card));
       const patch: Record<string, unknown> = {
         sheet,
         isSettled,
+        bundledGuideRows,
         failedIdsMap: cleanMap,
         settlementRows,
         passCount,
@@ -449,6 +462,104 @@ Component({
           });
         },
         onFinally: () => this.setData({ settling: false })
+      });
+    },
+
+    onToggleGuideCardsPreview() {
+      this.setData({ guideCardsExpanded: !this.data.guideCardsExpanded });
+    },
+
+    onOpenGuideCardModal(event: WechatMiniprogram.BaseEvent) {
+      const mistakeId = Number(event.currentTarget.dataset.id || 0);
+      const sheet = this.data.sheet;
+      const source = this.data.bundledGuideRows.find((item) => item.id === mistakeId);
+      if (!mistakeId || !sheet || !source) {
+        return;
+      }
+
+      const targetMistake: MistakeRecordItem = {
+        id: source.id,
+        student_id: this.properties.studentId,
+        campus_id: sheet.campus_id,
+        daily_report_id: null,
+        daily_report_photo_id: null,
+        mistake_extraction_id: null,
+        recorded_date: sheet.practice_date,
+        grade: this.properties.studentGrade,
+        subject: source.subject,
+        question_summary: source.question_summary,
+        knowledge_tags: source.knowledge_tags,
+        cause_diagnosis: "",
+        status: source.status,
+        status_label: source.status_label,
+        next_status: source.status,
+        next_status_label: source.next_pass_stage_label || "",
+        status_updated_at: null,
+        status_updated_time_label: null,
+        status_updated_by_name: null,
+        updated_by_name: null,
+        source: "manual",
+        source_label: "巩固练习卷关联错题",
+        source_media_asset_id: null,
+        source_photo: null,
+        created_at: null,
+        updated_at: null,
+        guide_card: source.guide_card || null
+      };
+
+      this.setData({
+        guideCardModalVisible: true,
+        guideCardMistake: targetMistake
+      });
+    },
+
+    onCloseGuideCardModal() {
+      this.setData({
+        guideCardModalVisible: false,
+        guideCardMistake: null
+      });
+    },
+
+    onGuideCardUpdated() {
+      const sheetId = this.data.sheet?.id;
+      if (sheetId) {
+        this.loadSheetDetail(sheetId);
+      }
+    },
+
+    async onConfirmPublishSheet() {
+      const studentId = this.properties.studentId;
+      const sheet = this.data.sheet;
+      if (!studentId || !sheet || this.data.publishingSheet || this.data.settling || sheet.status !== "ready") {
+        return;
+      }
+
+      await getComponentAsyncController(this).run({
+        getContextKey: () => this.contextKey(),
+        onStart: () =>
+          this.setData({
+            publishingSheet: true,
+            errorMessage: "",
+            noticeMessage: ""
+          }),
+        task: () => ApiClient.confirmPublishPracticeSheet(studentId, sheet.id),
+        onSuccess: (res) => {
+          this.syncSheetState(res.practice_sheet);
+          const releasedCount = res.published_guide_card_count || 0;
+          this.setData({
+            noticeMessage:
+              releasedCount > 0
+                ? `已确认下发巩固练习卷，并同步放行 ${releasedCount} 张防剧透启发式讲题卡（家长端参考答案默认折叠）。`
+                : "已确认下发本份巩固练习卷并记录核验状态。"
+          });
+          this.triggerEvent("updated");
+        },
+        onError: (error) => {
+          this.setData({
+            errorMessage: formatApiError(error, "确认下发巩固练习卷失败，请稍后重试")
+          });
+        },
+        onFinally: () => this.setData({ publishingSheet: false })
       });
     },
 

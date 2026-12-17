@@ -3,6 +3,7 @@ import {
   ParentDailyOverviewPayload,
   ParentDailyReportsPayload,
   PinnedNextDayNote,
+  StaffDailyReportGuideCardEditInput,
   StaffDailyReportPayload
 } from "../../types/daily-report";
 import { ManagerSupervisionDashboardPayload } from "../../types/supervision";
@@ -100,6 +101,8 @@ export const dailyReportsSupervisionApi = {
       ai_detail?: string;
       ai_advice?: string;
       habit_rule_ids?: number[];
+      guide_card_mistake_ids?: number[];
+      guide_card_edits?: StaffDailyReportGuideCardEditInput[];
     }
   ): Promise<StaffDailyReportPayload> {
     return requestJson<StaffDailyReportPayload>({

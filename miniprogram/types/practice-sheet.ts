@@ -1,5 +1,6 @@
 import { DailyReportStudentBrief } from "./daily-report";
 import {
+  MistakeGuideCardItem,
   MistakeRecordItem,
   MistakeReviewBatchItem,
   MistakeReviewEventItem,
@@ -47,6 +48,15 @@ export interface PracticeSheetSourceMistake {
   mastery_evidence_count?: number;
   is_review_due?: boolean;
   is_review_overdue?: boolean;
+  guide_card?: MistakeGuideCardItem | null;
+}
+
+export interface BundledGuideCardsSummary {
+  total_count: number;
+  draft_count: number;
+  fallback_count: number;
+  published_count: number;
+  in_flight_count: number;
 }
 
 export interface PracticeSheetItem {
@@ -61,6 +71,10 @@ export interface PracticeSheetItem {
   error_code: string | null;
   error_message: string | null;
   can_retry: boolean;
+  is_published?: boolean;
+  published_at?: string | null;
+  published_by_name?: string | null;
+  bundled_guide_cards_summary?: BundledGuideCardsSummary;
   source_mistake_ids: number[];
   source_mistakes: PracticeSheetSourceMistake[];
   questions: PracticeSheetQuestion[];
@@ -84,6 +98,7 @@ export interface StaffPracticeSheetsPayload {
 export interface StaffPracticeSheetDetailPayload {
   student?: DailyReportStudentBrief;
   practice_sheet: PracticeSheetItem;
+  published_guide_card_count?: number;
 }
 
 export interface PracticeSheetBatchMasterPayload {

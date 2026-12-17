@@ -383,7 +383,10 @@ module Mistakes
         updated_mistakes = event_mistake_ids.filter_map { |mid| mistakes_by_id[mid] }
 
         source_ids = Array(reloaded_sheet.source_mistake_ids).map(&:to_i)
-        source_by_id = MistakeRecord.where(student_id: reloaded_sheet.student_id, id: source_ids).index_by(&:id)
+        source_by_id = MistakeRecord
+          .includes(mistake_guide_card: [ :updated_by_user, :approved_by_user ])
+          .where(student_id: reloaded_sheet.student_id, id: source_ids)
+          .index_by(&:id)
         source_mistakes = source_ids.filter_map { |mid| source_by_id[mid] }
 
         {

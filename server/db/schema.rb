@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -553,11 +553,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
     t.bigint "mastered_by_user_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "published_at"
+    t.bigint "published_by_user_id"
     t.index ["campus_id", "status"], name: "idx_practice_sheets_campus_status"
     t.index ["campus_id"], name: "index_practice_sheets_on_campus_id"
     t.index ["created_by_user_id"], name: "index_practice_sheets_on_created_by_user_id"
     t.index ["mastered_by_user_id"], name: "index_practice_sheets_on_mastered_by_user_id"
     t.index ["pdf_media_asset_id"], name: "index_practice_sheets_on_pdf_media_asset_id"
+    t.index ["published_by_user_id"], name: "index_practice_sheets_on_published_by_user_id"
     t.index ["student_id", "created_at"], name: "idx_practice_sheets_student_created"
     t.index ["student_id"], name: "index_practice_sheets_on_student_id"
   end
@@ -937,6 +940,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
   add_foreign_key "practice_sheets", "students"
   add_foreign_key "practice_sheets", "users", column: "created_by_user_id"
   add_foreign_key "practice_sheets", "users", column: "mastered_by_user_id"
+  add_foreign_key "practice_sheets", "users", column: "published_by_user_id"
   add_foreign_key "school_classes", "campuses"
   add_foreign_key "school_homework_lists", "campuses"
   add_foreign_key "school_homework_lists", "media_assets", column: "source_media_asset_id"

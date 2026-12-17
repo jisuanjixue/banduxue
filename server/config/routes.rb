@@ -118,6 +118,7 @@ Rails.application.routes.draw do
               post :retry
               post :batch_master
               post :settle_reviews
+              post :confirm_publish
             end
           end
           resource :habit_points, only: [ :show ], controller: "habit_points" do
@@ -154,7 +155,11 @@ Rails.application.routes.draw do
               put :next_day_note
             end
           end
-          resources :mistakes, only: [ :index, :show ], controller: "mistakes"
+          resources :mistakes, only: [ :index, :show ], controller: "mistakes" do
+            member do
+              get :guide_card
+            end
+          end
           resource :habit_points, only: [ :show ], controller: "habit_points"
           resources :growth_reports, only: [ :index, :show ], controller: "growth_reports"
           resources :referrals, only: [ :index ], controller: "referrals"

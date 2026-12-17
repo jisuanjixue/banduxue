@@ -1,5 +1,9 @@
 import { ApiClient } from "../../services/api";
-import { DailyReportRecord, StaffDailyReportPayload } from "../../types/daily-report";
+import {
+  BundledGuideCardEntry,
+  DailyReportRecord,
+  StaffDailyReportPayload
+} from "../../types/daily-report";
 import { HabitPointRuleItem } from "../../types/incentive";
 import { MistakeRecordItem, MistakeStatus } from "../../types/mistake";
 import { buildDailyReportSharePayload } from "../../types/share";
@@ -39,6 +43,10 @@ Component({
     aiAdvice: "",
     mistakeEditorVisible: false,
     editingMistake: null as MistakeRecordItem | null,
+    bundledGuideCards: [] as BundledGuideCardEntry[],
+    guideCardsExpanded: false,
+    guideCardModalVisible: false,
+    guideCardMistake: null as MistakeRecordItem | null,
     habitRulesView: [] as Array<HabitPointRuleItem & { selected: boolean }>,
     selectedHabitRuleIds: [] as number[],
     selectedHabitPointsTotal: 0,
@@ -67,7 +75,18 @@ Component({
         self._loadedKey = "";
         this.cleanupRecorder(true);
         getComponentAsyncController(this).dispose();
-        this.setData({ loading: false, busy: false, generating: false, sending: false, mistakeEditorVisible: false, editingMistake: null });
+        this.setData({
+          loading: false,
+          busy: false,
+          generating: false,
+          sending: false,
+          mistakeEditorVisible: false,
+          editingMistake: null,
+          bundledGuideCards: [],
+          guideCardsExpanded: false,
+          guideCardModalVisible: false,
+          guideCardMistake: null
+        });
       }
     }
   },
@@ -212,6 +231,7 @@ Component({
       const baseUpdate: Record<string, unknown> = {
         workspace: payload,
         report: rep,
+        bundledGuideCards: payload.bundled_guide_cards || [],
         isReadonly,
         isNonInCareReadonly: rep.status !== "sent" && nonInCare,
         habitRulesView,
@@ -503,7 +523,11 @@ Component({
           this.applyWorkspace(payload, { initialLoad: true });
           const award = payload.habit_award;
           const badgeNames = (award?.newly_unlocked_badges || []).map((b) => `“${b.name}”`).join("、");
+          const releasedGuides = payload.published_guide_card_count || 0;
           let notice = "已人工确认发送！微信服务号模板消息已异步推往全体已绑定家长。";
+          if (releasedGuides > 0) {
+            notice += ` 同步打包放行 ${releasedGuides} 张防剧透启发式讲题卡（家长端参考答案默认折叠）。`;
+          }
           if (award && award.awarded_points > 0) {
             notice += ` 同步原子入账习惯积分 +${award.awarded_points} 分（当前余额 ${award.balance_after} 分）`;
             if (badgeNames) {
@@ -607,6 +631,85 @@ Component({
           this.setData({ noticeMessage: `已将该错题状态更新为“${mistake.status_label}”。` });
         },
         "推进错题状态失败"
+      );
+    },
+
+    onToggleGuideCardsPreview() {
+      this.setData({ guideCardsExpanded: !this.data.guideCardsExpanded });
+    },
+
+    onOpenBundledGuideCardModal(event: WechatMiniprogram.BaseEvent) {
+      const mistakeId = Number(event.currentTarget.dataset.id || 0);
+      if (!mistakeId) {
+        return;
+      }
+      const fromExtracted = (this.data.report?.extracted_mistakes || []).find(
+        (m) => m.id === mistakeId
+      );
+      const fromBundled = this.data.bundledGuideCards.find((b) => b.mistake_id === mistakeId);
+      const student = this.data.workspace?.student;
+      const targetMistake: MistakeRecordItem | null =
+        fromExtracted ||
+        (fromBundled && student
+          ? ({
+              id: fromBundled.mistake_id,
+              student_id: student.id,
+              campus_id: student.campus_id,
+              daily_report_id: this.data.report?.id || null,
+              daily_report_photo_id: null,
+              mistake_extraction_id: null,
+              recorded_date: this.effectiveDate(),
+              grade: student.grade,
+              subject: fromBundled.subject as MistakeRecordItem["subject"],
+              question_summary: fromBundled.question_summary,
+              knowledge_tags: fromBundled.knowledge_tags,
+              cause_diagnosis: "",
+              status: "pending_correction",
+              status_label: "待订正",
+              next_status: "corrected_on_site",
+              next_status_label: "推进为：当场已订正",
+              status_updated_at: null,
+              status_updated_time_label: null,
+              status_updated_by_name: null,
+              updated_by_name: null,
+              source: "manual",
+              source_label: "错题记录",
+              source_media_asset_id: null,
+              source_photo: null,
+              created_at: null,
+              updated_at: null,
+              guide_card: fromBundled.guide_card
+            } as MistakeRecordItem)
+          : null);
+      if (!targetMistake) {
+        return;
+      }
+      this.setData({
+        guideCardModalVisible: true,
+        guideCardMistake: targetMistake
+      });
+    },
+
+    onCloseBundledGuideCardModal() {
+      this.setData({
+        guideCardModalVisible: false,
+        guideCardMistake: null
+      });
+    },
+
+    async onBundledGuideCardUpdated() {
+      const studentId = this.properties.studentId;
+      if (!studentId) {
+        return;
+      }
+      const targetDate = this.effectiveDate();
+      await this.runBusyAction(
+        () => ApiClient.fetchStaffDailyReport(studentId, targetDate),
+        (fresh) => {
+          this.applyWorkspace(fresh, { preserveDraftText: true });
+          this.setData({ noticeMessage: "已更新讲题卡微调内容，确认发送日报时将随单一并放行。" });
+        },
+        "刷新讲题卡预览失败"
       );
     }
   }

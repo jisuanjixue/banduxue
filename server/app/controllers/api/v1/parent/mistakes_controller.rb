@@ -24,6 +24,16 @@ module Api
           )
           render json: payload, status: :ok
         end
+
+        # GET /api/v1/parent/students/:student_id/mistakes/:id/guide_card
+        def guide_card
+          payload = Mistakes::Book.parent_guide_card(
+            access: current_access,
+            student_id: params[:student_id],
+            mistake_id: params[:id]
+          )
+          render json: payload, status: :ok
+        end
       end
     end
   end

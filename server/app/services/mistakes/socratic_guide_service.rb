@@ -182,6 +182,189 @@ module Mistakes
         }
       end
 
+      # Returns bundled Socratic guide card previews linked to a DailyReport (either attached
+      # directly to the report OR extracted/logged for the student on that report_date).
+      def bundled_guide_cards_for_daily_report(student:, report:, report_date:)
+        scope = student.mistake_records
+          .includes(:mistake_guide_card, mistake_guide_card: [ :updated_by_user, :approved_by_user ])
+          .joins(:mistake_guide_card)
+
+        scope =
+          if report&.id.present?
+            scope.where("mistake_records.daily_report_id = ? OR mistake_records.recorded_date = ?", report.id, report_date)
+          else
+            scope.where(recorded_date: report_date)
+          end
+
+        scope.order(:id).map do |mistake|
+          {
+            mistake_id: mistake.id,
+            subject: mistake.subject,
+            question_summary: mistake.question_summary,
+            knowledge_tags: Array(mistake.knowledge_tags),
+            guide_card: Mistakes::Serializers.guide_card(mistake.mistake_guide_card, audience: :staff)
+          }
+        end
+      end
+
+      # Validates & moderates optional inline guide card edits submitted during bundled DailyReport
+      # or PracticeSheet confirmation BEFORE opening the publishing DB transaction.
+      def prepare_bundled_edits!(student:, actor:, raw_edits:)
+        return {} if raw_edits.blank?
+
+        unless raw_edits.is_a?(Array)
+          raise DomainError.new(
+            code: "invalid_guide_card_edits",
+            message: "打包确认的讲题卡微调列表格式无效"
+          )
+        end
+
+        normalized_entries = raw_edits.map do |entry|
+          unless entry.respond_to?(:to_h) || entry.is_a?(Hash)
+            raise DomainError.new(
+              code: "invalid_guide_card_edits",
+              message: "打包确认的讲题卡微调项格式无效"
+            )
+          end
+
+          raw = (entry.respond_to?(:to_unsafe_h) ? entry.to_unsafe_h : entry.to_h).deep_stringify_keys
+          mistake_id = raw["mistake_record_id"] || raw["mistake_id"]
+          parsed_id = Integer(mistake_id.to_s, 10)
+          raise DomainError.new(code: "invalid_guide_card_edits", message: "讲题卡微调项缺少有效的错题编号") if parsed_id <= 0
+
+          {
+            mistake_record_id: parsed_id,
+            attrs: raw.slice("step1_focus", "step2_hint", "step3_mini_check", "folded_answer").symbolize_keys
+          }
+        rescue ArgumentError, TypeError
+          raise DomainError.new(code: "invalid_guide_card_edits", message: "讲题卡微调项缺少有效的错题编号")
+        end
+
+        ids = normalized_entries.map { |e| e[:mistake_record_id] }.uniq
+        cards_by_mistake = MistakeGuideCard
+          .includes(:mistake_record)
+          .where(student_id: student.id, mistake_record_id: ids)
+          .index_by(&:mistake_record_id)
+
+        if cards_by_mistake.size != ids.size
+          raise DomainError.new(
+            code: "guide_card_not_found",
+            message: "打包微调的部分讲题卡不存在或不属于当前学员"
+          )
+        end
+
+        prepared = {}
+        texts_to_moderate = []
+
+        normalized_entries.each do |entry|
+          card = cards_by_mistake.fetch(entry[:mistake_record_id])
+          ensure_card_editable!(card)
+          attrs = entry[:attrs]
+
+          step1 = (attrs.key?(:step1_focus) ? attrs[:step1_focus] : card.step1_focus).to_s.strip
+          step2 = (attrs.key?(:step2_hint) ? attrs[:step2_hint] : card.step2_hint).to_s.strip
+          step3 = (attrs.key?(:step3_mini_check) ? attrs[:step3_mini_check] : card.step3_mini_check).to_s.strip
+          answer = (attrs.key?(:folded_answer) ? attrs[:folded_answer] : card.folded_answer).to_s.strip
+
+          validate_guide_card_texts!(
+            step1_focus: step1,
+            step2_hint: step2,
+            step3_mini_check: step3,
+            folded_answer: answer
+          )
+
+          texts_to_moderate.concat([ step1, step2, step3, answer ])
+          prepared[entry[:mistake_record_id]] = {
+            step1_focus: step1,
+            step2_hint: step2,
+            step3_mini_check: step3,
+            folded_answer: answer
+          }
+        end
+
+        if texts_to_moderate.any?
+          Security::ContentModerationGuard.verify_texts!(
+            values: texts_to_moderate,
+            user: actor,
+            student: student,
+            campus_id: student.campus_id
+          )
+        end
+
+        prepared
+      end
+
+      # Atomically locks & transitions linked unpublished MistakeGuideCards to `published`
+      # inside the caller's DailyReport confirm_send! or PracticeSheet confirm_publish! transaction.
+      # Idempotently skips cards already in `published` state and fills deterministic 3-step
+      # fallback text if any linked card is still queued/generating so parent release never stalls.
+      def publish_bundled_in_transaction!(student:, mistake_ids:, actor:, published_via:, prepared_edits: {}, now: Time.current)
+        unless MistakeGuideCard::PUBLISHED_VIAS.include?(published_via.to_s)
+          raise ArgumentError, "Unsupported published_via: #{published_via}"
+        end
+
+        ids = Array(mistake_ids).map(&:to_i).select(&:positive?).uniq
+        return [] if ids.empty?
+
+        cards = MistakeGuideCard
+          .includes(:mistake_record)
+          .where(student_id: student.id, mistake_record_id: ids)
+          .order(:id)
+          .lock
+          .to_a
+
+        published_cards = []
+        cards.each do |card|
+          next if card.published?
+
+          edit_attrs = prepared_edits[card.mistake_record_id]
+          template = nil
+          fallback_needed = false
+
+          step1 = (edit_attrs ? edit_attrs[:step1_focus] : card.step1_focus).to_s.strip
+          step2 = (edit_attrs ? edit_attrs[:step2_hint] : card.step2_hint).to_s.strip
+          step3 = (edit_attrs ? edit_attrs[:step3_mini_check] : card.step3_mini_check).to_s.strip
+          answer = (edit_attrs ? edit_attrs[:folded_answer] : card.folded_answer).to_s.strip
+
+          if step1.empty? || step2.empty? || step3.empty? || answer.empty?
+            template ||= fallback_template_for(card.mistake_record)
+            step1 = template[:step1_focus] if step1.empty?
+            step2 = template[:step2_hint] if step2.empty?
+            step3 = template[:step3_mini_check] if step3.empty?
+            answer = template[:folded_answer] if answer.empty?
+            fallback_needed = true
+          end
+
+          update_attrs = {
+            status: MistakeGuideCard::STATUS_PUBLISHED,
+            step1_focus: step1,
+            step2_hint: step2,
+            step3_mini_check: step3,
+            folded_answer: answer,
+            answer_default_folded: true,
+            approved_by_user: actor,
+            approved_at: now,
+            published_via: published_via.to_s
+          }
+
+          if edit_attrs.present?
+            update_attrs[:manually_edited] = true
+            update_attrs[:cache_eligible] = false
+            update_attrs[:fallback_reason] = nil
+            update_attrs[:updated_by_user] = actor
+          elsif fallback_needed
+            update_attrs[:cache_eligible] = false
+            update_attrs[:fallback_reason] ||= MistakeGuideCard::FALLBACK_REASON_AI_TIMEOUT
+            update_attrs[:generated_at] ||= now
+          end
+
+          card.update!(update_attrs)
+          published_cards << card
+        end
+
+        published_cards
+      end
+
       # Staff POST /api/v1/staff/students/:student_id/mistakes/:mistake_id/guide_card
       # Manual on-demand trigger protected by real-time server-clock in-care guard.
       def generate_manual!(access:, actor:, student_id:, mistake_id:)

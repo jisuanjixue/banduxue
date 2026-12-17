@@ -30,6 +30,7 @@ class PracticeSheet < ApplicationRecord
   belongs_to :created_by_user, class_name: "User"
   belongs_to :pdf_media_asset, class_name: "MediaAsset", optional: true
   belongs_to :mastered_by_user, class_name: "User", optional: true
+  belongs_to :published_by_user, class_name: "User", optional: true
   has_many :mistake_review_batches, dependent: :restrict_with_exception
   has_many :mistake_review_events, dependent: :restrict_with_exception
 
@@ -45,7 +46,7 @@ class PracticeSheet < ApplicationRecord
 
   scope :recent_first, -> { order(created_at: :desc, id: :desc) }
   scope :with_associations, -> {
-    includes(:created_by_user, :mastered_by_user, :pdf_media_asset)
+    includes(:created_by_user, :mastered_by_user, :published_by_user, :pdf_media_asset)
   }
 
   def self.normalize_mistake_ids(raw_ids)
@@ -70,6 +71,10 @@ class PracticeSheet < ApplicationRecord
 
   def mastered?
     mastered_at.present?
+  end
+
+  def published?
+    published_at.present?
   end
 
   private

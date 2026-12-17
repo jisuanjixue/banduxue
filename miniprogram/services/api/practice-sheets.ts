@@ -1,3 +1,4 @@
+import { StaffDailyReportGuideCardEditInput } from "../../types/daily-report";
 import {
   PracticeSheetBatchMasterPayload,
   PracticeSheetSettleReviewsPayload,
@@ -73,6 +74,21 @@ export const practiceSheetsApi = {
     return requestJson<PracticeSheetSettleReviewsPayload>({
       method: "POST",
       path: `/staff/students/${studentId}/practice_sheets/${sheetId}/settle_reviews`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  confirmPublishPracticeSheet(
+    studentId: number,
+    sheetId: number,
+    payload: {
+      guide_card_mistake_ids?: number[];
+      guide_card_edits?: StaffDailyReportGuideCardEditInput[];
+    } = {}
+  ): Promise<StaffPracticeSheetDetailPayload> {
+    return requestJson<StaffPracticeSheetDetailPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/practice_sheets/${sheetId}/confirm_publish`,
       data: payload as Record<string, unknown>
     });
   }

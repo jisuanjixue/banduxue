@@ -8,7 +8,8 @@
 # Hard invariants:
 # - Parents NEVER see any status other than `published`.
 # - `answer_default_folded` is ALWAYS `true` so reference answers stay collapsed by default.
-# - Same-brand cache reuse ONLY matches non-fallback (`fallback_reason: nil`) draft/published cards.
+# - Same-brand cache reuse ONLY matches unedited, non-fallback, non-personalized
+#   (`cache_eligible: true`, `manually_edited: false`, `fallback_reason: nil`) draft/published cards.
 class MistakeGuideCard < ApplicationRecord
   DEFAULT_PROMPT_VERSION = "v1"
 
@@ -26,7 +27,7 @@ class MistakeGuideCard < ApplicationRecord
   ].freeze
   IN_FLIGHT_STATUSES = [ STATUS_QUEUED, STATUS_GENERATING ].freeze
   EDITABLE_STATUSES = [ STATUS_DRAFT, STATUS_AI_FALLBACK ].freeze
-  RETRYABLE_STATUSES = [ STATUS_AI_FALLBACK, STATUS_DRAFT ].freeze
+  RETRYABLE_STATUSES = [ STATUS_AI_FALLBACK ].freeze
   CACHEABLE_STATUSES = [ STATUS_DRAFT, STATUS_PUBLISHED ].freeze
 
   STATUS_LABELS = {
@@ -59,11 +60,25 @@ class MistakeGuideCard < ApplicationRecord
     PUBLISHED_VIA_PRACTICE_SHEET
   ].freeze
 
+  FALLBACK_REASON_AI_TIMEOUT = "ai_timeout"
+  FALLBACK_REASON_INVALID_RESPONSE = "invalid_response"
+  FALLBACK_REASON_CONTENT_SAFETY = "content_safety"
+  FALLBACK_REASON_AI_ERROR = "ai_error"
+  FALLBACK_REASON_STUDENT_NOT_IN_CARE = "student_not_in_care"
+  FALLBACK_REASONS = [
+    FALLBACK_REASON_AI_TIMEOUT,
+    FALLBACK_REASON_INVALID_RESPONSE,
+    FALLBACK_REASON_CONTENT_SAFETY,
+    FALLBACK_REASON_AI_ERROR,
+    FALLBACK_REASON_STUDENT_NOT_IN_CARE
+  ].freeze
+
   FALLBACK_REASON_LABELS = {
-    "ai_timeout" => "AI 生成超过 15 秒超时，已自动切换标准 3 步引导模板",
-    "invalid_response" => "AI 返回结构不完整，已自动切换标准 3 步引导模板",
-    "content_safety" => "AI 草稿未通过内容安全审核，已自动切换标准 3 步引导模板",
-    "ai_error" => "AI 服务暂时繁忙，已自动切换标准 3 步引导模板"
+    FALLBACK_REASON_AI_TIMEOUT => "AI 生成超过 15 秒超时，已自动切换标准 3 步引导模板",
+    FALLBACK_REASON_INVALID_RESPONSE => "AI 返回结构不完整，已自动切换标准 3 步引导模板",
+    FALLBACK_REASON_CONTENT_SAFETY => "AI 草稿未通过内容安全审核，已自动切换标准 3 步引导模板",
+    FALLBACK_REASON_AI_ERROR => "AI 服务暂时繁忙，已自动切换标准 3 步引导模板",
+    FALLBACK_REASON_STUDENT_NOT_IN_CARE => "学员当前未处于在托状态，已停止调用 AI 并保留标准引导模板"
   }.freeze
 
   MAX_STEP_LENGTH = 500
@@ -83,6 +98,7 @@ class MistakeGuideCard < ApplicationRecord
   validates :prompt_version, presence: true, length: { maximum: 24 }
   validates :content_hash, length: { maximum: 64 }, allow_blank: true
   validates :trigger_source, inclusion: { in: TRIGGER_SOURCES }
+  validates :fallback_reason, inclusion: { in: FALLBACK_REASONS }, allow_nil: true
   validates :published_via, inclusion: { in: PUBLISHED_VIAS }, allow_nil: true
   validates :answer_default_folded, inclusion: { in: [ true ] }
   validates :step1_focus, :step2_hint, :step3_mini_check, length: { maximum: MAX_STEP_LENGTH }
@@ -96,8 +112,10 @@ class MistakeGuideCard < ApplicationRecord
     where(
       content_hash: content_hash,
       prompt_version: prompt_version,
-      status: CACHEABLE_STATUSES,
-      fallback_reason: nil
+      cache_eligible: true,
+      manually_edited: false,
+      fallback_reason: nil,
+      status: CACHEABLE_STATUSES
     )
       .where.not(step1_focus: "")
       .where.not(step2_hint: "")

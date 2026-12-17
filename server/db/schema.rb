@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -395,9 +395,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_090000) do
     t.datetime "generated_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "manually_edited", default: false, null: false
+    t.boolean "cache_eligible", default: false, null: false
     t.index ["approved_by_user_id"], name: "index_mistake_guide_cards_on_approved_by_user_id"
     t.index ["campus_id", "student_id", "status"], name: "idx_mistake_guide_cards_campus_student_status"
     t.index ["campus_id"], name: "index_mistake_guide_cards_on_campus_id"
+    t.index ["content_hash", "prompt_version", "cache_eligible"], name: "idx_mistake_guide_cards_cache_eligible_lookup"
     t.index ["content_hash", "prompt_version", "status"], name: "idx_mistake_guide_cards_cache_lookup"
     t.index ["created_by_user_id"], name: "index_mistake_guide_cards_on_created_by_user_id"
     t.index ["mistake_record_id"], name: "index_mistake_guide_cards_on_mistake_record_id", unique: true

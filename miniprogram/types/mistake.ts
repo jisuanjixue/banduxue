@@ -40,6 +40,8 @@ export interface MistakeGuideCardItem {
   prompt_version: string;
   content_hash?: string | null;
   cache_hit?: boolean;
+  cache_eligible?: boolean;
+  manually_edited?: boolean;
   fallback_reason?: string | null;
   fallback_reason_label?: string | null;
   trigger_source?: MistakeGuideCardTriggerSource;

@@ -209,16 +209,16 @@
       <text>{{busy ? '正在生成讲题卡...' : '按需生成 3 步启发式讲题卡'}}</text>
     </button>
 
-    <view wx:elif="{{guideCard && canEdit}}" class="tgc-footer-grid">
+    <view wx:elif="{{guideCard && canEdit}}" class="tgc-footer-grid {{canRetry && guideCard.status === 'ai_fallback' ? '' : 'tgc-footer-single'}}">
       <button
-        wx:if="{{canRetry}}"
-        class="btn {{guideCard.status === 'ai_fallback' ? 'btn-amber' : 'btn-secondary'}}"
+        wx:if="{{canRetry && guideCard.status === 'ai_fallback'}}"
+        class="btn btn-amber"
         hover-class="btn-hover"
         disabled="{{busy}}"
         bindtap="onRetryGuideCard"
       >
-        <svg-icon name="refresh" color="{{guideCard.status === 'ai_fallback' ? '#78350F' : '#146C54'}}" size="26" />
-        <text>{{guideCard.status === 'ai_fallback' ? '异步重试 AI 生成' : '重新生成'}}</text>
+        <svg-icon name="refresh" color="#78350F" size="26" />
+        <text>异步重试 AI 生成</text>
       </button>
       <button
         class="btn btn-primary"

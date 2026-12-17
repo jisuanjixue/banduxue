@@ -51,7 +51,9 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
       assert_nil card["fallback_reason"]
       assert_equal true, card["answer_default_folded"]
       assert_equal true, card["can_edit"]
-      assert_equal true, card["can_retry"]
+      assert_equal false, card["can_retry"]
+      assert_equal true, card["cache_eligible"]
+      assert_equal false, card["manually_edited"]
       assert card["content_hash"].present?
       assert card["step1_focus"].present?
       assert card["step2_hint"].present?
@@ -65,6 +67,14 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
         as: :json
       assert_response :ok
       assert_equal card["id"], json_body.dig("guide_card", "id")
+      assert_equal 1, socratic_ai_calls.size
+
+      # Attempting to retry a ready `draft` card returns 422 (only `ai_fallback` is retryable)
+      post "/api/v1/staff/students/#{student.id}/mistakes/#{m1_id}/guide_card/retry",
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :unprocessable_entity
+      assert_equal "guide_card_not_retryable", json_body["code"]
       assert_equal 1, socratic_ai_calls.size
 
       # 3) Staff Mistake Book includes guide_card summary/detail for staff
@@ -111,6 +121,9 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
       assert_equal edited_step1, json_body.dig("guide_card", "step1_focus")
       assert_equal edited_answer, json_body.dig("guide_card", "folded_answer")
       assert_equal true, json_body.dig("guide_card", "answer_default_folded")
+      assert_equal true, json_body.dig("guide_card", "manually_edited")
+      assert_equal false, json_body.dig("guide_card", "cache_eligible")
+      assert_equal false, json_body.dig("guide_card", "can_retry")
 
       # 5) Draft guide card MUST remain completely omitted/invisible to bound Parent
       get "/api/v1/parent/students/#{student.id}/mistakes",
@@ -322,7 +335,7 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
     end
   end
 
-  test "same-brand content-hash cache reuses non-fallback cards across campuses with zero duplicate AI call and zero outbound PII even when full_name equals nickname" do
+  test "same-brand content-hash cache reuses unedited non-personalized cards across campuses with zero duplicate AI call and scrubs full_name and nickname to neutral label in prompts and AI outputs" do
     today = Date.new(2026, 12, 17)
     travel_to today.in_time_zone.change(hour: 18, min: 45) do
       fixture = setup_guide_card_fixture(today: today)
@@ -349,35 +362,6 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
         is_primary: true
       )
 
-      # Populate BOTH Manual Notes Zone and AI Auto Zone on TutoringProfile with intentional PII
-      profile = Memory::LearningMemoryService.find_or_create_profile!(student: same_name_student)
-      patch "/api/v1/staff/students/#{same_name_student.id}/tutoring_profile/manual_notes",
-        params: {
-          manual_notes: "林小溪来自第一实验小学3年级2班，在阳光实验总校写竖式需要先夸字迹再引导验算，妈妈电话13966668888。",
-          expected_lock_version: 0
-        },
-        headers: auth_headers(fixture[:tutor_a_token]),
-        as: :json
-      assert_response :ok
-
-      profile.reload.write_ai_zone!(
-        ai_summary: {
-          "headline" => "近期竖式乘法进位易遗漏",
-          "learning_rhythm" => "前半段专注度较高，后半段易跳步",
-          "care_tips" => "提示标出进位小数字",
-          "observations" => [
-            {
-              "key" => "obs_1",
-              "category" => "knowledge_weakness",
-              "title" => "竖式进位巩固",
-              "detail" => "需要强化两位数乘两位数进位标记"
-            }
-          ]
-        },
-        ai_evidence_refs: [],
-        refreshed_at: Time.current
-      )
-
       m_campus_a = create_mistake!(
         student: same_name_student,
         token: fixture[:tutor_a_token],
@@ -388,7 +372,8 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
         recorded_date: today
       )
 
-      # 1) First generation invokes AiGateway ONCE with ZERO outbound PII and Manual Notes prioritized over AI Auto Zone
+      # 1) First generation (no personal profile) invokes AiGateway ONCE with ZERO outbound PII,
+      #    neutral student label "该学员", and marks card cache_eligible: true
       AiGateway.adapter.calls.clear
       post "/api/v1/staff/students/#{same_name_student.id}/mistakes/#{m_campus_a}/guide_card",
         headers: auth_headers(fixture[:tutor_a_token]),
@@ -397,6 +382,8 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
       card_a = json_body["guide_card"]
       assert_equal "draft", card_a["status"]
       assert_equal false, card_a["cache_hit"]
+      assert_equal true, card_a["cache_eligible"]
+      assert_equal false, card_a["manually_edited"]
       assert_equal 1, socratic_ai_calls.size
 
       outbound_call = socratic_ai_calls.first
@@ -416,20 +403,13 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
       refute_match(/(?<!\d)1[3-9]\d{9}(?!\d)/, serialized_payload, "Outbound socratic_guide_card leaked raw 11-digit mobile")
       assert_equal "该学员", outbound_call.dig(:payload, :context, :student_nickname)
 
-      prompt_text = outbound_call.dig(:payload, :prompt).to_s
-      manual_idx = prompt_text.index("老师人工固定备注区")
-      ai_idx = prompt_text.index("AI 自动综合区")
-      assert_not_nil manual_idx, "Socratic guide prompt should include Manual Notes Zone"
-      assert_not_nil ai_idx, "Socratic guide prompt should include AI Auto Zone"
-      assert manual_idx < ai_idx, "Manual Notes Zone MUST appear strictly before AI Auto Zone"
-
-      # 2) Student B in Campus B (same brand!) logs the SAME mistake with Campus B's own student/school/phone PII
+      # 2) Student B in Campus B (distinct nickname "涵涵", same brand!) logs the SAME mistake with Campus B PII
       m_campus_b = create_mistake!(
         student: fixture[:stu_b1],
         token: fixture[:tutor_b_token],
         subject: "数学",
         knowledge_tags: [ "3年级数学", "两位数乘两位数", "周子涵竖式进位" ],
-        question_summary: "周子涵在星河实验小学3年级5班做 38 × 26 漏加进位，家长13899990000反馈",
+        question_summary: "涵涵在星河实验小学3年级5班做 38 × 26 漏加进位，家长13899990000反馈",
         cause_diagnosis: "计算粗心：周子涵在星河分校做竖式未标进位",
         recorded_date: today
       )
@@ -442,6 +422,7 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
       card_b = json_body["guide_card"]
       assert_equal "draft", card_b["status"]
       assert_equal true, card_b["cache_hit"]
+      assert_equal true, card_b["cache_eligible"]
       assert_nil card_b["fallback_reason"]
       assert_equal card_a["content_hash"], card_b["content_hash"]
       assert_equal card_a["step1_focus"], card_b["step1_focus"]
@@ -449,6 +430,159 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
       assert_equal card_a["step3_mini_check"], card_b["step3_mini_check"]
       assert_equal card_a["folded_answer"], card_b["folded_answer"]
       assert_equal 1, socratic_ai_calls.size, "Same-brand cache hit MUST NOT invoke AiGateway a second time"
+
+      # 3) Distinct full_name ("陈明轩") AND nickname ("轩轩") are BOTH scrubbed to "该学员"
+      #    in outbound prompt/context AND in AI response text if echoed back by the model!
+      AiGateway.adapter.calls.clear
+      AiGateway.adapter.stub_response(
+        :socratic_guide_card,
+        {
+          content: "{}",
+          data: {
+            step1_focus: "请先让陈明轩和轩轩用铅笔圈出原题里的关键数字。",
+            step2_hint: "引导轩轩先对齐数位再标出进位小数字。",
+            step3_mini_check: "请陈明轩独立完成 24 × 13 的小检验。",
+            folded_answer: "参考答案：轩轩核对原题与小检验得数即可。"
+          }
+        }
+      )
+      m_echo = create_mistake!(
+        student: fixture[:stu_a1],
+        token: fixture[:tutor_a_token],
+        subject: "数学",
+        knowledge_tags: [ "3年级数学", "竖式进位核对" ],
+        question_summary: "陈明轩（轩轩）计算 29 × 17 时进位漏加",
+        cause_diagnosis: "轩轩习惯漏标进位小数字",
+        recorded_date: today
+      )
+      post "/api/v1/staff/students/#{fixture[:stu_a1].id}/mistakes/#{m_echo}/guide_card",
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :created
+
+      echo_call = socratic_ai_calls.first
+      echo_outbound = JSON.generate(echo_call[:payload])
+      refute_includes echo_outbound, "陈明轩"
+      refute_includes echo_outbound, "轩轩"
+      assert_equal "该学员", echo_call.dig(:payload, :context, :student_nickname)
+
+      echo_card = json_body["guide_card"]
+      [ echo_card["step1_focus"], echo_card["step2_hint"], echo_card["step3_mini_check"], echo_card["folded_answer"] ].each do |field_text|
+        refute_includes field_text, "陈明轩", "AI output MUST scrub legal full_name"
+        refute_includes field_text, "轩轩", "AI output MUST scrub student nickname"
+        assert_includes field_text, "该学员"
+      end
+    end
+  end
+
+  test "student with personalized StudentTutoringProfile gets prioritized prompt injection with cache_eligible false so Student B never inherits personalized coaching via brand cache" do
+    today = Date.new(2026, 12, 17)
+    travel_to today.in_time_zone.change(hour: 18, min: 50) do
+      fixture = setup_guide_card_fixture(today: today)
+      stu_a = fixture[:stu_a1]
+      stu_b = fixture[:stu_b1]
+
+      # Populate BOTH Manual Notes Zone and AI Auto Zone on Student A's TutoringProfile with PII + nickname
+      profile = Memory::LearningMemoryService.find_or_create_profile!(student: stu_a)
+      patch "/api/v1/staff/students/#{stu_a.id}/tutoring_profile/manual_notes",
+        params: {
+          manual_notes: "陈明轩（轩轩）来自第一实验小学3年级2班，在阳光实验总校写竖式需要先夸字迹再引导验算，妈妈电话13912345678。",
+          expected_lock_version: 0
+        },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+
+      profile.reload.write_ai_zone!(
+        ai_summary: {
+          "headline" => "轩轩近期竖式乘法进位易遗漏",
+          "learning_rhythm" => "前半段专注度较高，后半段易跳步",
+          "care_tips" => "提示标出进位小数字",
+          "observations" => [
+            {
+              "key" => "obs_1",
+              "category" => "knowledge_weakness",
+              "title" => "竖式进位巩固",
+              "detail" => "需要强化两位数乘两位数进位标记"
+            }
+          ]
+        },
+        ai_evidence_refs: [],
+        refreshed_at: Time.current
+      )
+
+      m_a = create_mistake!(
+        student: stu_a,
+        token: fixture[:tutor_a_token],
+        subject: "数学",
+        knowledge_tags: [ "3年级数学", "两位数乘两位数" ],
+        question_summary: "计算 38 × 26 竖式十位漏加进位 4",
+        cause_diagnosis: "计算粗心：进位小数字未标出",
+        recorded_date: today
+      )
+
+      AiGateway.adapter.calls.clear
+      AiGateway.adapter.stub_response(
+        :socratic_guide_card,
+        {
+          content: "{}",
+          data: {
+            step1_focus: "【个性化定制引导】先肯定字迹工整，再圈出 38 × 26 的个位与十位数字。",
+            step2_hint: "【个性化定制思路】先标出进位小数字再相加。",
+            step3_mini_check: "【个性化定制检验】独立练习 27 × 14。",
+            folded_answer: "【个性化参考答案】38 × 26 = 988；27 × 14 = 378。"
+          }
+        }
+      )
+
+      post "/api/v1/staff/students/#{stu_a.id}/mistakes/#{m_a}/guide_card",
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :created
+      card_a = json_body["guide_card"]
+      assert_equal "draft", card_a["status"]
+      assert_equal false, card_a["cache_hit"]
+      assert_equal false, card_a["cache_eligible"],
+        "Personalized card generated with StudentTutoringProfile MUST have cache_eligible: false"
+      assert_equal 1, socratic_ai_calls.size
+
+      # Verify Manual Notes prioritized over AI Auto Zone AND zero PII (including nickname!)
+      outbound_call = socratic_ai_calls.first
+      serialized_payload = JSON.generate(outbound_call[:payload])
+      [ "陈明轩", "轩轩", fixture[:class_a].school_name, "3年级2班", fixture[:mom].phone_number, fixture[:campus_a].name ].each do |secret|
+        refute_includes serialized_payload, secret, "Personalized outbound prompt leaked PII: #{secret}"
+      end
+      assert_equal "该学员", outbound_call.dig(:payload, :context, :student_nickname)
+
+      prompt_text = outbound_call.dig(:payload, :prompt).to_s
+      manual_idx = prompt_text.index("老师人工固定备注区")
+      ai_idx = prompt_text.index("AI 自动综合区")
+      assert_not_nil manual_idx, "Personalized prompt must include Manual Notes Zone"
+      assert_not_nil ai_idx, "Personalized prompt must include AI Auto Zone"
+      assert manual_idx < ai_idx, "Manual Notes Zone MUST appear strictly before AI Auto Zone"
+
+      # Student B in Campus B (no personalized profile) logs the EXACT SAME scrubbed mistake
+      AiGateway.adapter.reset_simulations!
+      m_b = create_mistake!(
+        student: stu_b,
+        token: fixture[:tutor_b_token],
+        subject: "数学",
+        knowledge_tags: [ "3年级数学", "两位数乘两位数" ],
+        question_summary: "计算 38 × 26 竖式十位漏加进位 4",
+        cause_diagnosis: "计算粗心：进位小数字未标出",
+        recorded_date: today
+      )
+
+      post "/api/v1/staff/students/#{stu_b.id}/mistakes/#{m_b}/guide_card",
+        headers: auth_headers(fixture[:tutor_b_token]),
+        as: :json
+      assert_response :created
+      card_b = json_body["guide_card"]
+      assert_equal card_a["content_hash"], card_b["content_hash"]
+      assert_equal false, card_b["cache_hit"], "Student B MUST NOT inherit Student A's personalized card via brand cache"
+      assert_equal true, card_b["cache_eligible"]
+      assert_equal 2, socratic_ai_calls.size
+      refute_includes card_b["step1_focus"], "个性化定制引导"
     end
   end
 
@@ -574,20 +708,36 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
       assert_equal "content_safety", json_body.dig("guide_card", "fallback_reason")
       assert_includes json_body.dig("guide_card", "step1_focus"), "限定词"
 
-      # 4) Staff edits fallback template text and later runs async retry once AI recovers -> transitions to draft
+      # 4) Staff edits fallback template text on m_cn -> transitions cleanly to `draft`
+      #    (manually_edited: true, cache_eligible: false, fallback_reason: nil, can_retry: false),
+      #    so retrying the promoted draft is rejected with 422 while unedited ai_fallback m_en retries cleanly!
       AiGateway.adapter.reset_simulations!
+      edited_cn_step1 = "老师手工补充：请先圈出“孤”字右边的“瓜”并对比“狐”字偏旁。"
       patch "/api/v1/staff/students/#{student.id}/mistakes/#{m_cn}/guide_card",
         params: {
-          step1_focus: "老师手工补充：请先圈出“孤”字右边的“瓜”并对比“狐”字偏旁。"
+          step1_focus: edited_cn_step1
         },
         headers: auth_headers(fixture[:tutor_a_token]),
         as: :json
       assert_response :ok
-      assert_equal "ai_fallback", json_body.dig("guide_card", "status")
-      assert_equal "老师手工补充：请先圈出“孤”字右边的“瓜”并对比“狐”字偏旁。", json_body.dig("guide_card", "step1_focus")
+      assert_equal "draft", json_body.dig("guide_card", "status")
+      assert_equal "已就绪", json_body.dig("guide_card", "status_label")
+      assert_nil json_body.dig("guide_card", "fallback_reason")
+      assert_equal true, json_body.dig("guide_card", "manually_edited")
+      assert_equal false, json_body.dig("guide_card", "cache_eligible")
+      assert_equal false, json_body.dig("guide_card", "can_retry")
+      assert_equal edited_cn_step1, json_body.dig("guide_card", "step1_focus")
 
-      AiGateway.adapter.calls.clear
+      # Retrying the promoted draft card returns 422 (only ai_fallback is retryable)
       post "/api/v1/staff/students/#{student.id}/mistakes/#{m_cn}/guide_card/retry",
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :unprocessable_entity
+      assert_equal "guide_card_not_retryable", json_body["code"]
+
+      # Retrying unedited ai_fallback card m_en once AI recovers -> transitions to ready draft
+      AiGateway.adapter.calls.clear
+      post "/api/v1/staff/students/#{student.id}/mistakes/#{m_en}/guide_card/retry",
         headers: auth_headers(fixture[:tutor_a_token]),
         as: :json
       assert_response :ok
@@ -596,13 +746,344 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
       assert_equal "已就绪", retried["status_label"]
       assert_nil retried["fallback_reason"]
       assert_equal false, retried["cache_hit"]
+      assert_equal true, retried["cache_eligible"]
+      assert_equal false, retried["manually_edited"]
+      assert_equal false, retried["can_retry"]
       assert_equal 1, socratic_ai_calls.size
 
       # Still hidden from parent until explicit human publish gate
-      get "/api/v1/parent/students/#{student.id}/mistakes/#{m_cn}",
+      get "/api/v1/parent/students/#{student.id}/mistakes/#{m_en}",
         headers: auth_headers(fixture[:mom_token])
       assert_response :ok
       refute json_body["mistake"].key?("guide_card")
+    end
+  end
+
+  test "DailyReport photo upload with contains_mistake auto-triggers Top 3 weak guide card and 15s socratic timeout never blocks DailyReport draft or confirm_send" do
+    today = Date.new(2026, 12, 17)
+    travel_to today.in_time_zone.change(hour: 19, min: 15) do
+      fixture = setup_guide_card_fixture(today: today)
+      student = fixture[:stu_a1]
+
+      # Seed 2 prior mistakes on "两位数乘两位数" so it is deterministically in Top 3 weak points,
+      # while the other 2 extracted topics ("长方形周长变式", "古诗易错字") will have count=1 (not Top 3).
+      2.times do |idx|
+        MistakeRecord.create!(
+          campus: fixture[:campus_a],
+          student: student,
+          recorded_date: today - (idx + 1).days,
+          grade: 3,
+          subject: "数学",
+          question_summary: "历史两位数乘法竖式错题 #{idx + 1}",
+          knowledge_tags: [ "3年级数学", "两位数乘两位数" ],
+          cause_diagnosis: "计算习惯：进位漏加",
+          status: MistakeRecord::STATUS_PENDING,
+          status_updated_at: Time.current,
+          status_updated_by_user: fixture[:tutor_a],
+          source: MistakeRecord::SOURCE_MANUAL,
+          created_by_user: fixture[:tutor_a],
+          updated_by_user: fixture[:tutor_a]
+        )
+      end
+      Memory::LearningMemoryService.sync_snapshots_for_mistakes!(
+        student: student,
+        mistake_records: student.mistake_records.to_a,
+        now: Time.current
+      )
+
+      # Simulate 15s hard timeout ONLY on :socratic_guide_card while vision extraction and DailyReport AI remain healthy
+      AiGateway.adapter.calls.clear
+      AiGateway.adapter.simulate_timeout!(:socratic_guide_card)
+
+      photo = Rack::Test::UploadedFile.new(
+        StringIO.new(WechatGateway::FakeAdapter::MINIMAL_PNG_BYTES),
+        "image/png",
+        true,
+        original_filename: "daily_top_weak_socratic_case.png"
+      )
+      post "/api/v1/staff/students/#{student.id}/daily_report/photos",
+        params: {
+          report_date: today.iso8601,
+          file: photo,
+          contains_mistake: true
+        },
+        headers: auth_headers(fixture[:tutor_a_token])
+      assert_response :created
+      assert_equal "succeeded", json_body.dig("daily_report", "photos", 0, "mistake_extraction", "status")
+      assert_equal 3, json_body.dig("daily_report", "photos", 0, "mistake_extraction", "extracted_count")
+
+      # Verify ONLY the Top-3-weak extracted mistake ("两位数乘两位数") attempted guide card generation
+      # and landed cleanly in `ai_fallback` (zero 500, zero blocking!)
+      assert_equal 1, socratic_ai_calls.size
+      extracted_records = MistakeRecord.where(student: student, source: MistakeRecord::SOURCE_AI_VISION).order(:id).to_a
+      assert_equal 3, extracted_records.size
+
+      top_weak_rec = extracted_records.find { |r| Array(r.knowledge_tags).include?("两位数乘两位数") }
+      non_top_recs = extracted_records - [ top_weak_rec ]
+      assert_not_nil top_weak_rec
+
+      get "/api/v1/staff/students/#{student.id}/mistakes/#{top_weak_rec.id}/guide_card",
+        headers: auth_headers(fixture[:tutor_a_token])
+      assert_response :ok
+      fallback_card = json_body["guide_card"]
+      assert_not_nil fallback_card
+      assert_equal "ai_fallback", fallback_card["status"]
+      assert_equal "ai_timeout", fallback_card["fallback_reason"]
+      assert_equal "top_weak_knowledge", fallback_card["trigger_source"]
+      assert_equal false, fallback_card["cache_eligible"]
+      assert fallback_card["step1_focus"].present?
+
+      non_top_recs.each do |rec|
+        assert_nil MistakeGuideCard.find_by(mistake_record_id: rec.id),
+          "Non-Top-3 extracted mistake (#{rec.knowledge_tags.inspect}) must NOT auto-trigger guide card"
+      end
+
+      # DailyReport AI draft generation AND human confirm_send both proceed cleanly with ZERO blocking
+      post "/api/v1/staff/students/#{student.id}/daily_report/generate",
+        params: { report_date: today.iso8601 },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+      assert_equal "ready_for_review", json_body.dig("daily_report", "status")
+
+      post "/api/v1/staff/students/#{student.id}/daily_report/confirm_send",
+        params: { report_date: today.iso8601 },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+      assert_equal "sent", json_body.dig("daily_report", "status")
+
+      # Parent now sees sent DailyReport mistakes, but the ai_fallback guide card remains strictly hidden
+      get "/api/v1/parent/students/#{student.id}/mistakes/#{top_weak_rec.id}",
+        headers: auth_headers(fixture[:mom_token])
+      assert_response :ok
+      refute json_body["mistake"].key?("guide_card"), "Unpublished ai_fallback guide card must remain hidden from parents"
+    end
+  end
+
+  test "tutor edit on ai_fallback card promotes to manually_edited draft protected from PracticeSheet overwrite and excluded from brand cache for Student B" do
+    today = Date.new(2026, 12, 17)
+    travel_to today.in_time_zone.change(hour: 19, min: 20) do
+      fixture = setup_guide_card_fixture(today: today)
+      stu_a = fixture[:stu_a1]
+      stu_b = fixture[:stu_b1]
+
+      # 1) Create mistake for Student A and force initial card into ai_fallback via 15s timeout
+      m_a = create_mistake!(
+        student: stu_a,
+        token: fixture[:tutor_a_token],
+        subject: "数学",
+        knowledge_tags: [ "3年级数学", "两位数减法退位" ],
+        question_summary: "72 - 38 竖式借位后十位忘记减 1，算成 44。",
+        cause_diagnosis: "计算粗心：退位点未标注导致十位少减 1",
+        recorded_date: today
+      )
+      AiGateway.adapter.simulate_timeout!(:socratic_guide_card)
+      post "/api/v1/staff/students/#{stu_a.id}/mistakes/#{m_a}/guide_card",
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :created
+      assert_equal "ai_fallback", json_body.dig("guide_card", "status")
+
+      # 2) Tutor A manually edits the ai_fallback card -> promotes to `draft` with manually_edited: true, cache_eligible: false
+      AiGateway.adapter.reset_simulations!
+      tutor_step1 = "【李老师人工精修第一步】请学员先在十位 7 的头顶画一个小退位点，圈出个位 2 减 8 不够减。"
+      tutor_step2 = "【李老师人工精修第二步】先算 12 - 8，再提醒自己十位借走 1 后剩下 6 减 3。"
+      tutor_step3 = "【李老师人工精修第三步】同类小检验：列竖式算 63 - 27 并标出退位点。"
+      tutor_answer = "【李老师人工精修参考答案】原题 72 - 38 = 34；小检验 63 - 27 = 36。"
+
+      patch "/api/v1/staff/students/#{stu_a.id}/mistakes/#{m_a}/guide_card",
+        params: {
+          step1_focus: tutor_step1,
+          step2_hint: tutor_step2,
+          step3_mini_check: tutor_step3,
+          folded_answer: tutor_answer
+        },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+      edited = json_body["guide_card"]
+      assert_equal "draft", edited["status"]
+      assert_nil edited["fallback_reason"]
+      assert_equal true, edited["manually_edited"]
+      assert_equal false, edited["cache_eligible"]
+      assert_equal false, edited["can_retry"]
+
+      # 3) Selecting m_a into a PracticeSheet MUST NOT re-trigger AI or overwrite Tutor A's manual edits!
+      AiGateway.adapter.calls.clear
+      post "/api/v1/staff/students/#{stu_a.id}/practice_sheets",
+        params: { mistake_ids: [ m_a ], question_count: 5, practice_date: today.iso8601 },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :created
+      assert_equal "ready", json_body.dig("practice_sheet", "status")
+      assert_empty socratic_ai_calls, "PracticeSheet MUST NOT re-enqueue a tutor-edited card"
+
+      get "/api/v1/staff/students/#{stu_a.id}/mistakes/#{m_a}/guide_card",
+        headers: auth_headers(fixture[:tutor_a_token])
+      assert_response :ok
+      assert_equal "draft", json_body.dig("guide_card", "status")
+      assert_equal tutor_step1, json_body.dig("guide_card", "step1_focus")
+      assert_equal tutor_step2, json_body.dig("guide_card", "step2_hint")
+      assert_equal tutor_step3, json_body.dig("guide_card", "step3_mini_check")
+      assert_equal tutor_answer, json_body.dig("guide_card", "folded_answer")
+
+      # 4) Student B in Campus B logs the EXACT SAME scrubbed mistake -> MUST NOT receive Tutor A's edited text via cache!
+      m_b = create_mistake!(
+        student: stu_b,
+        token: fixture[:tutor_b_token],
+        subject: "数学",
+        knowledge_tags: [ "3年级数学", "两位数减法退位" ],
+        question_summary: "72 - 38 竖式借位后十位忘记减 1，算成 44。",
+        cause_diagnosis: "计算粗心：退位点未标注导致十位少减 1",
+        recorded_date: today
+      )
+      AiGateway.adapter.calls.clear
+      post "/api/v1/staff/students/#{stu_b.id}/mistakes/#{m_b}/guide_card",
+        headers: auth_headers(fixture[:tutor_b_token]),
+        as: :json
+      assert_response :created
+      card_b = json_body["guide_card"]
+      assert_equal edited["content_hash"], card_b["content_hash"]
+      assert_equal false, card_b["cache_hit"], "Tutor-edited Card A MUST NEVER be reused as brand cache for Student B"
+      assert_equal true, card_b["cache_eligible"]
+      assert_equal 1, socratic_ai_calls.size
+      refute_includes card_b["step1_focus"], "李老师人工精修"
+
+      # 5) Defensive invariant: even if a manually_edited card hits on_failure during background execution,
+      #    its 3-step tutor-edited text is NEVER overwritten by the fallback template!
+      card_a_record = MistakeGuideCard.find(edited["id"])
+      card_a_record.update!(status: MistakeGuideCard::STATUS_QUEUED)
+      AiGateway.adapter.simulate_timeout!(:socratic_guide_card)
+      Mistakes::SocraticGuideService.execute!(guide_card_id: card_a_record.id, bypass_cache: true)
+      card_a_record.reload
+      assert_equal MistakeGuideCard::STATUS_AI_FALLBACK, card_a_record.status
+      assert_equal tutor_step1, card_a_record.step1_focus
+      assert_equal tutor_step2, card_a_record.step2_hint
+      assert_equal tutor_step3, card_a_record.step3_mini_check
+      assert_equal tutor_answer, card_a_record.folded_answer
+    end
+  end
+
+  test "editing MistakeRecord content updates unpublished guide card content_hash without clobbering manual text and triggers Top 3 weak auto-generation when updated tags enter Top 3" do
+    today = Date.new(2026, 12, 17)
+    travel_to today.in_time_zone.change(hour: 19, min: 25) do
+      fixture = setup_guide_card_fixture(today: today)
+      stu_a = fixture[:stu_a1]
+
+      # 1) Create mistake + generate unedited cacheable guide card -> editing MistakeRecord summary
+      #    updates content_hash and flips cache_eligible true -> false (preventing stale cache hits!)
+      m_unedited = create_mistake!(
+        student: stu_a,
+        token: fixture[:tutor_a_token],
+        subject: "数学",
+        knowledge_tags: [ "3年级数学", "笔算除法试商" ],
+        question_summary: "84 ÷ 4 竖式忘记写个位商 1。",
+        cause_diagnosis: "计算习惯：数位未对齐",
+        recorded_date: today
+      )
+      post "/api/v1/staff/students/#{stu_a.id}/mistakes/#{m_unedited}/guide_card",
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :created
+      unedited_old_hash = json_body.dig("guide_card", "content_hash")
+      assert_equal true, json_body.dig("guide_card", "cache_eligible")
+
+      patch "/api/v1/staff/students/#{stu_a.id}/mistakes/#{m_unedited}",
+        params: { question_summary: "96 ÷ 3 竖式忘记写个位商 2。" },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+      refute_equal unedited_old_hash, json_body.dig("mistake", "guide_card", "content_hash")
+      assert_equal false, json_body.dig("mistake", "guide_card", "cache_eligible"),
+        "Editing mistake content must clear cache_eligible on stale unpublished card"
+
+      # 1b) Create mistake + generate guide card + tutor-edit it -> editing MistakeRecord summary
+      #     updates content_hash without clobbering manually_edited text!
+      m_edit = create_mistake!(
+        student: stu_a,
+        token: fixture[:tutor_a_token],
+        subject: "数学",
+        knowledge_tags: [ "3年级数学", "估算与口算" ],
+        question_summary: "估算 49 × 6 错估成 240。",
+        cause_diagnosis: "计算习惯：未把 49 四舍五入为 50",
+        recorded_date: today
+      )
+      post "/api/v1/staff/students/#{stu_a.id}/mistakes/#{m_edit}/guide_card",
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :created
+      old_hash = json_body.dig("guide_card", "content_hash")
+      assert_equal true, json_body.dig("guide_card", "cache_eligible")
+
+      manual_step1 = "【保留手工文本】先圈出接近整十的数字 49。"
+      patch "/api/v1/staff/students/#{stu_a.id}/mistakes/#{m_edit}/guide_card",
+        params: { step1_focus: manual_step1 },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+
+      # Update MistakeRecord question_summary -> content_hash updates, cache_eligible stays false, manual text preserved!
+      patch "/api/v1/staff/students/#{stu_a.id}/mistakes/#{m_edit}",
+        params: { question_summary: "估算 59 × 6 错估成 300（正确约 360）。" },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+      updated_card = json_body.dig("mistake", "guide_card")
+      assert_not_nil updated_card
+      refute_equal old_hash, updated_card["content_hash"]
+      assert_equal false, updated_card["cache_eligible"]
+      assert_equal manual_step1, updated_card["step1_focus"], "Mistake content edit MUST NOT clobber manually_edited guide card text"
+
+      # 2) Seed 2 mistakes on "小数加减对齐" so it becomes a Top 3 weak point, create an un-carded mistake
+      #    with a different tag (no card), then PATCH its knowledge_tags onto "小数加减对齐" -> auto-enqueues!
+      2.times do |idx|
+        MistakeRecord.create!(
+          campus: fixture[:campus_a],
+          student: stu_a,
+          recorded_date: today - (idx + 1).days,
+          grade: 3,
+          subject: "数学",
+          question_summary: "小数加减历史错题 #{idx + 1}",
+          knowledge_tags: [ "3年级数学", "小数加减对齐" ],
+          cause_diagnosis: "小数点未对齐",
+          status: MistakeRecord::STATUS_PENDING,
+          status_updated_at: Time.current,
+          status_updated_by_user: fixture[:tutor_a],
+          source: MistakeRecord::SOURCE_MANUAL,
+          created_by_user: fixture[:tutor_a],
+          updated_by_user: fixture[:tutor_a]
+        )
+      end
+      Memory::LearningMemoryService.sync_snapshots_for_mistakes!(
+        student: stu_a,
+        mistake_records: stu_a.mistake_records.to_a,
+        now: Time.current
+      )
+
+      AiGateway.adapter.calls.clear
+      m_retag = create_mistake!(
+        student: stu_a,
+        token: fixture[:tutor_a_token],
+        subject: "数学",
+        knowledge_tags: [ "3年级数学", "时间换算" ],
+        question_summary: "3.5 + 1.25 错算成 1.60（小数点未对齐）。",
+        cause_diagnosis: "数位对齐习惯薄弱",
+        recorded_date: today
+      )
+      assert_empty socratic_ai_calls
+      assert_nil MistakeGuideCard.find_by(mistake_record_id: m_retag)
+
+      patch "/api/v1/staff/students/#{stu_a.id}/mistakes/#{m_retag}",
+        params: { knowledge_tags: [ "3年级数学", "小数加减对齐" ] },
+        headers: auth_headers(fixture[:tutor_a_token]),
+        as: :json
+      assert_response :ok
+      assert_equal 1, socratic_ai_calls.size
+      retagged_card = json_body.dig("mistake", "guide_card")
+      assert_not_nil retagged_card
+      assert_equal "draft", retagged_card["status"]
+      assert_equal "top_weak_knowledge", retagged_card["trigger_source"]
     end
   end
 

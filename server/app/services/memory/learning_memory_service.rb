@@ -12,6 +12,8 @@ module Memory
     }.freeze
 
     GENERIC_GRADE_SUBJECT_TAG_RE = /\A(?:[1-6]|[一二三四五六])年级(?:语文|数学|英语)\z/
+    TOP_WEAK_LIMIT = 3
+    MIN_RECURRING_MISTAKES_FOR_WEAK = 2
 
     SUPPORTED_EVIDENCE_TYPES = %w[
       knowledge_snapshot
@@ -44,6 +46,42 @@ module Memory
           subject: mistake_record.subject,
           knowledge_tags: mistake_record.knowledge_tags
         )
+      end
+
+      # Deterministically identifies the student's current Top N recurring weak knowledge points
+      # from L2 StudentKnowledgeSnapshot rows (total_mistakes_count >= 2 OR review_fail_count > 0,
+      # still unmastered with mastery_score < 100), ranked weakest first.
+      def top_weak_knowledge_keys_for(student, limit: TOP_WEAK_LIMIT, as_of: Time.current)
+        return [] if student.nil?
+
+        student.student_knowledge_snapshots
+          .recent_within(Memory::ProfileSynthesizer::L2_WINDOW_DAYS, as_of: as_of)
+          .where("total_mistakes_count >= ? OR review_fail_count > ?", MIN_RECURRING_MISTAKES_FOR_WEAK, 0)
+          .where("mastery_score < ?", 100.0)
+          .order(mastery_score: :asc, total_mistakes_count: :desc, review_fail_count: :desc, id: :asc)
+          .limit(limit)
+          .pluck(:subject, :knowledge_code)
+      end
+
+      # Returns true when the student has non-empty personalized tutoring profile content
+      # (Manual Notes Zone or AI Auto-Synthesized Zone) that makes AI prompts student-specific.
+      def personalized_profile_present?(student)
+        return false if student.nil?
+
+        profile = StudentTutoringProfile.find_by(student_id: student.id)
+        return false if profile.nil?
+        return true if profile.manual_notes.to_s.strip.present?
+
+        ai_summary = (profile.ai_summary || {}).deep_stringify_keys
+        ai_summary["headline"].to_s.strip.present? ||
+          ai_summary["learning_rhythm"].to_s.strip.present? ||
+          ai_summary["care_tips"].to_s.strip.present? ||
+          Array(ai_summary["observations"]).any? do |obs|
+            obs.is_a?(Hash) && (
+              (obs["title"] || obs[:title]).to_s.strip.present? ||
+              (obs["detail"] || obs[:detail]).to_s.strip.present?
+            )
+          end
       end
 
       # Incrementally syncs L2 StudentKnowledgeSnapshot bucket(s) impacted by a single MistakeRecord.
@@ -306,16 +344,21 @@ module Memory
       # Guarantees that "老师人工固定备注区" ALWAYS appears first with explicit higher priority
       # than "AI 自动综合区", and strips all minor PII (full_name, school_class, parent phones,
       # raw 11-digit mobile numbers, and campus name).
-      def prompt_context_for(student, reference_date: Date.current)
+      def prompt_context_for(student, reference_date: Date.current, include_weak_snapshots: true)
         return "" if student.nil?
 
         profile = StudentTutoringProfile.find_by(student_id: student.id)
         ref_time = reference_date.in_time_zone(Display::Formatting::TIME_ZONE).end_of_day
-        weak_snapshots = student.student_knowledge_snapshots
-          .recent_within(Memory::ProfileSynthesizer::L2_WINDOW_DAYS, as_of: ref_time)
-          .weakest_first
-          .limit(4)
-          .to_a
+        weak_snapshots =
+          if include_weak_snapshots
+            student.student_knowledge_snapshots
+              .recent_within(Memory::ProfileSynthesizer::L2_WINDOW_DAYS, as_of: ref_time)
+              .weakest_first
+              .limit(4)
+              .to_a
+          else
+            []
+          end
 
         manual_text = Privacy::MinorTextScrubber.scrub_for_ai(profile&.manual_notes.to_s, student: student)
         ai_summary = (profile&.ai_summary || {}).deep_stringify_keys

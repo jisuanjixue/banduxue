@@ -124,22 +124,28 @@ module Mistakes
         record = student.mistake_records.find(mistake_id)
         updates = {}
         texts_to_moderate = []
+        content_changed = false
 
         if attributes.key?(:subject)
-          updates[:subject] = attributes[:subject].to_s.strip
+          val = attributes[:subject].to_s.strip
+          content_changed ||= (val != record.subject)
+          updates[:subject] = val
         end
         if attributes.key?(:question_summary)
           val = attributes[:question_summary].to_s.strip
+          content_changed ||= (val != record.question_summary)
           updates[:question_summary] = val
           texts_to_moderate << val
         end
         if attributes.key?(:cause_diagnosis)
           val = attributes[:cause_diagnosis].to_s.strip
+          content_changed ||= (val != record.cause_diagnosis)
           updates[:cause_diagnosis] = val
           texts_to_moderate << val
         end
         if attributes.key?(:knowledge_tags)
           tags = MistakeRecord.sanitize_tags(attributes[:knowledge_tags])
+          content_changed ||= (tags != Array(record.knowledge_tags))
           updates[:knowledge_tags] = tags
           texts_to_moderate.concat(tags)
         end
@@ -154,16 +160,27 @@ module Mistakes
         updates[:updated_by_user] = actor
         previous_subject = record.subject
         previous_tags = Array(record.knowledge_tags).dup
+        now = Time.current
         ActiveRecord::Base.transaction do
           record.update!(updates)
           Memory::LearningMemoryService.sync_snapshots_for_mistake!(
             record,
             previous_subject: previous_subject,
-            previous_knowledge_tags: previous_tags
+            previous_knowledge_tags: previous_tags,
+            now: now
           )
         end
 
         reloaded = MistakeRecord.with_associations.find(record.id)
+        if content_changed
+          Mistakes::SocraticGuideService.handle_mistake_updated!(
+            mistake: reloaded,
+            actor: actor,
+            as_of: now
+          )
+          reloaded = MistakeRecord.with_associations.find(record.id)
+        end
+
         { mistake: Mistakes::Serializers.mistake(reloaded) }
       end
 

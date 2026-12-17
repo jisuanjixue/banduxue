@@ -198,6 +198,8 @@ module Mistakes
         prompt_version: card.prompt_version,
         content_hash: card.content_hash,
         cache_hit: card.cache_hit,
+        cache_eligible: card.cache_eligible,
+        manually_edited: card.manually_edited,
         fallback_reason: card.fallback_reason,
         fallback_reason_label: card.fallback_reason_label,
         trigger_source: card.trigger_source,

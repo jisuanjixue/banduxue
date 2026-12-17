@@ -13,8 +13,6 @@ module Mistakes
     IN_CARE_REQUIRED_MESSAGE = "该学员当前未处于在托状态，暂不可生成、编辑或重试防剧透启发式讲题卡"
     PROMPT_CONFIG_PATH = Rails.root.join("config/ai_prompts/socratic_guide_v1.yml")
     FALLBACK_TEMPLATES_PATH = Rails.root.join("config/ai_prompts/socratic_fallback_templates.yml")
-    TOP_WEAK_LIMIT = 3
-    MIN_RECURRING_MISTAKES_FOR_WEAK = 2
 
     class << self
       def prompt_config(version = MistakeGuideCard::DEFAULT_PROMPT_VERSION)
@@ -56,53 +54,24 @@ module Mistakes
         Digest::SHA256.hexdigest(material)
       end
 
-      # Deterministically identifies the student's current Top 3 recurring weak knowledge points
-      # from L2 StudentKnowledgeSnapshot rows (total_mistakes_count >= 2 OR review_fail_count > 0,
-      # still unmastered with mastery_score < 100), ranked weakest first.
-      def top_weak_knowledge_keys_for(student, as_of: Time.current)
-        return [] if student.nil?
-
-        student.student_knowledge_snapshots
-          .recent_within(Memory::ProfileSynthesizer::L2_WINDOW_DAYS, as_of: as_of)
-          .where("total_mistakes_count >= ? OR review_fail_count > ?", MIN_RECURRING_MISTAKES_FOR_WEAK, 0)
-          .where("mastery_score < ?", 100.0)
-          .order(mastery_score: :asc, total_mistakes_count: :desc, review_fail_count: :desc, id: :asc)
-          .limit(TOP_WEAK_LIMIT)
-          .pluck(:subject, :knowledge_code)
-      end
-
       # Auto-trigger whitelist #1: called post-commit after MistakeRecord creation/extraction.
-      # Enqueues guide card generation ONLY when the mistake hits the student's Top 3 weak
-      # knowledge points; ordinary single mistakes trigger ZERO AI calls. Never raises or blocks.
+      # Delegates to `enqueue_for_top_weak_mistakes!` so ordinary single mistakes trigger ZERO AI calls.
       def enqueue_if_top_weak_knowledge!(mistake_record:, actor: nil, as_of: Time.current)
         return nil if mistake_record.nil?
 
-        student = mistake_record.student
-        return nil unless student&.in_care_on?(today: Date.current)
-        return nil if mistake_record.mistake_guide_card.present?
-
-        identity = Memory::LearningMemoryService.knowledge_identity_for(mistake_record)
-        top_keys = top_weak_knowledge_keys_for(student, as_of: as_of)
-        return nil unless top_keys.include?([ identity[:subject], identity[:knowledge_code] ])
-
-        enqueue_for_mistake!(
-          mistake_record: mistake_record,
-          trigger_source: MistakeGuideCard::TRIGGER_TOP_WEAK,
+        enqueue_for_top_weak_mistakes!(
+          student: mistake_record.student,
+          mistake_records: [ mistake_record ],
           actor: actor,
-          bypass_cache: false
-        )
-      rescue StandardError => e
-        Rails.logger.warn(
-          "[Mistakes::SocraticGuideService] top_weak auto-enqueue skipped for mistake_id=#{mistake_record&.id}: #{e.class}: #{e.message}"
-        )
-        nil
+          as_of: as_of
+        ).first
       end
 
       def enqueue_for_top_weak_mistakes!(student:, mistake_records:, actor: nil, as_of: Time.current)
         records = Array(mistake_records).compact
         return [] if student.nil? || records.empty? || !student.in_care_on?(today: Date.current)
 
-        top_keys = top_weak_knowledge_keys_for(student, as_of: as_of)
+        top_keys = Memory::LearningMemoryService.top_weak_knowledge_keys_for(student, as_of: as_of)
         return [] if top_keys.empty?
 
         records.filter_map do |record|
@@ -125,6 +94,49 @@ module Mistakes
         []
       end
 
+      # Post-commit hook invoked by `Mistakes::Book#update!` when mistake content changes
+      # (`subject`, `question_summary`, `cause_diagnosis`, or `knowledge_tags`):
+      # 1. If an unpublished card exists whose canonical content_hash changed, updates its
+      #    `content_hash` and clears `cache_eligible` without clobbering manual text.
+      # 2. If no card exists yet and the updated tags now hit the student's Top 3 weak
+      #    knowledge points, triggers on-demand async generation.
+      def handle_mistake_updated!(mistake:, actor: nil, as_of: Time.current)
+        return nil if mistake.nil?
+
+        card = MistakeGuideCard.find_by(mistake_record_id: mistake.id)
+        if card.present?
+          return card if card.published?
+
+          new_hash = compute_content_hash(
+            mistake_record: mistake,
+            prompt_version: card.prompt_version
+          )
+          if card.content_hash != new_hash
+            ActiveRecord::Base.transaction(requires_new: true) do
+              locked = MistakeGuideCard.lock.find(card.id)
+              next if locked.published?
+
+              locked.update!(
+                content_hash: new_hash,
+                cache_eligible: false
+              )
+            end
+          end
+          return MistakeGuideCard.find(card.id)
+        end
+
+        enqueue_if_top_weak_knowledge!(
+          mistake_record: mistake,
+          actor: actor,
+          as_of: as_of
+        )
+      rescue StandardError => e
+        Rails.logger.warn(
+          "[Mistakes::SocraticGuideService] handle_mistake_updated! skipped for mistake_id=#{mistake&.id}: #{e.class}: #{e.message}"
+        )
+        nil
+      end
+
       # Auto-trigger whitelist #2: called after PracticeSheet creation for selected mistakes
       # lacking a ready/published (or in-flight) guide card. Never raises or blocks sheet creation.
       def enqueue_for_practice_sheet!(practice_sheet:, actor: nil)
@@ -143,7 +155,7 @@ module Mistakes
 
         mistakes.filter_map do |mistake|
           existing = mistake.mistake_guide_card
-          next if existing.present? && !existing.ai_fallback?
+          next if existing.present? && (!existing.ai_fallback? || existing.manually_edited?)
 
           enqueue_for_mistake!(
             mistake_record: mistake,
@@ -231,18 +243,7 @@ module Mistakes
             http_status: :not_found
           )
         end
-        if card.published?
-          raise DomainError.new(
-            code: "guide_card_already_published",
-            message: "该启发式讲题卡已确认放行给家长，锁定快照不可再修改"
-          )
-        end
-        if card.in_flight?
-          raise DomainError.new(
-            code: "guide_card_generating",
-            message: "启发式讲题卡正在生成中，请稍候完成后再编辑"
-          )
-        end
+        ensure_card_editable!(card)
 
         next_step1 = attributes.key?(:step1_focus) ? attributes[:step1_focus].to_s.strip : card.step1_focus.to_s.strip
         next_step2 = attributes.key?(:step2_hint) ? attributes[:step2_hint].to_s.strip : card.step2_hint.to_s.strip
@@ -265,21 +266,39 @@ module Mistakes
 
         ActiveRecord::Base.transaction do
           locked = MistakeGuideCard.lock.find(card.id)
-          if locked.published?
-            raise DomainError.new(
-              code: "guide_card_already_published",
-              message: "该启发式讲题卡已确认放行给家长，锁定快照不可再修改"
-            )
+          ensure_card_editable!(locked)
+
+          final_step1 = attributes.key?(:step1_focus) ? next_step1 : locked.step1_focus.to_s.strip
+          final_step2 = attributes.key?(:step2_hint) ? next_step2 : locked.step2_hint.to_s.strip
+          final_step3 = attributes.key?(:step3_mini_check) ? next_step3 : locked.step3_mini_check.to_s.strip
+          final_answer = attributes.key?(:folded_answer) ? next_answer : locked.folded_answer.to_s.strip
+
+          validate_guide_card_texts!(
+            step1_focus: final_step1,
+            step2_hint: final_step2,
+            step3_mini_check: final_step3,
+            folded_answer: final_answer
+          )
+
+          # Tutor-edited cards NEVER enter shared brand cache, and manually saving an
+          # `ai_fallback` card promotes it to a ready `draft` so PracticeSheet selection
+          # will never overwrite tutor edits.
+          update_attrs = {
+            step1_focus: final_step1,
+            step2_hint: final_step2,
+            step3_mini_check: final_step3,
+            folded_answer: final_answer,
+            answer_default_folded: true,
+            manually_edited: true,
+            cache_eligible: false,
+            updated_by_user: actor
+          }
+          if locked.ai_fallback?
+            update_attrs[:status] = MistakeGuideCard::STATUS_DRAFT
+            update_attrs[:fallback_reason] = nil
           end
 
-          locked.update!(
-            step1_focus: next_step1,
-            step2_hint: next_step2,
-            step3_mini_check: next_step3,
-            folded_answer: next_answer,
-            answer_default_folded: true,
-            updated_by_user: actor
-          )
+          locked.update!(update_attrs)
         end
 
         reloaded = MistakeGuideCard.includes(:updated_by_user, :approved_by_user).find(card.id)
@@ -290,7 +309,7 @@ module Mistakes
       end
 
       # Staff POST /api/v1/staff/students/:student_id/mistakes/:mistake_id/guide_card/retry
-      # Explicitly retries generation for an `ai_fallback` or `draft` card (bypasses cache).
+      # Explicitly retries generation ONLY for an `ai_fallback` card (bypasses cache).
       def retry_for_staff!(access:, actor:, student_id:, mistake_id:)
         student = access.load_staff_student!(
           student_id,
@@ -310,7 +329,7 @@ module Mistakes
         unless card.can_retry?
           raise DomainError.new(
             code: "guide_card_not_retryable",
-            message: "仅降级模板或草稿状态的启发式讲题卡支持异步重试生成"
+            message: "仅降级模板状态的启发式讲题卡支持异步重试生成"
           )
         end
 
@@ -343,6 +362,7 @@ module Mistakes
               prompt_version: prompt_version,
               content_hash: hash,
               cache_hit: false,
+              cache_eligible: false,
               fallback_reason: nil,
               trigger_source: trigger_source,
               answer_default_folded: true,
@@ -358,6 +378,8 @@ module Mistakes
               prompt_version: prompt_version,
               content_hash: hash,
               cache_hit: false,
+              cache_eligible: false,
+              manually_edited: false,
               fallback_reason: nil,
               trigger_source: trigger_source,
               answer_default_folded: true,
@@ -407,7 +429,8 @@ module Mistakes
                 locked.update!(
                   status: MistakeGuideCard::STATUS_AI_FALLBACK,
                   cache_hit: false,
-                  fallback_reason: "student_not_in_care",
+                  cache_eligible: false,
+                  fallback_reason: MistakeGuideCard::FALLBACK_REASON_STUDENT_NOT_IN_CARE,
                   step1_focus: locked.step1_focus.presence || template[:step1_focus],
                   step2_hint: locked.step2_hint.presence || template[:step2_hint],
                   step3_mini_check: locked.step3_mini_check.presence || template[:step3_mini_check],
@@ -423,8 +446,9 @@ module Mistakes
               mistake_record: mistake,
               prompt_version: card.prompt_version
             )
+            personalized = Memory::LearningMemoryService.personalized_profile_present?(student)
 
-            unless bypass_cache
+            unless bypass_cache || personalized
               cached = MistakeGuideCard
                 .cache_candidates(content_hash: content_hash, prompt_version: card.prompt_version)
                 .where.not(id: card.id)
@@ -435,6 +459,8 @@ module Mistakes
                     status: MistakeGuideCard::STATUS_DRAFT,
                     content_hash: content_hash,
                     cache_hit: true,
+                    cache_eligible: true,
+                    manually_edited: false,
                     fallback_reason: nil,
                     step1_focus: cached.step1_focus,
                     step2_hint: cached.step2_hint,
@@ -448,9 +474,17 @@ module Mistakes
               end
             end
 
+            prompt_bundle = build_scrubbed_prompt_bundle(
+              student: student,
+              mistake: mistake,
+              prompt_version: card.prompt_version,
+              include_personal_memory: personalized
+            )
+
             {
               content_hash: content_hash,
-              prompt_bundle: build_scrubbed_prompt_bundle(student: student, mistake: mistake, prompt_version: card.prompt_version)
+              cache_eligible: !prompt_bundle[:personalized],
+              prompt_bundle: prompt_bundle
             }
           },
           ai_call: ->(_card, prep) {
@@ -482,6 +516,8 @@ module Mistakes
               status: MistakeGuideCard::STATUS_DRAFT,
               content_hash: prep[:content_hash],
               cache_hit: false,
+              cache_eligible: prep[:cache_eligible] == true,
+              manually_edited: false,
               fallback_reason: nil,
               step1_focus: parsed[:step1_focus],
               step2_hint: parsed[:step2_hint],
@@ -500,16 +536,18 @@ module Mistakes
               mistake_record: mistake,
               prompt_version: locked.prompt_version
             )
+            preserve_manual = locked.manually_edited?
 
             locked.update!(
               status: MistakeGuideCard::STATUS_AI_FALLBACK,
               content_hash: hash,
               cache_hit: false,
+              cache_eligible: false,
               fallback_reason: reason,
-              step1_focus: template[:step1_focus],
-              step2_hint: template[:step2_hint],
-              step3_mini_check: template[:step3_mini_check],
-              folded_answer: template[:folded_answer],
+              step1_focus: preserve_manual ? (locked.step1_focus.presence || template[:step1_focus]) : template[:step1_focus],
+              step2_hint: preserve_manual ? (locked.step2_hint.presence || template[:step2_hint]) : template[:step2_hint],
+              step3_mini_check: preserve_manual ? (locked.step3_mini_check.presence || template[:step3_mini_check]) : template[:step3_mini_check],
+              folded_answer: preserve_manual ? (locked.folded_answer.presence || template[:folded_answer]) : template[:folded_answer],
               answer_default_folded: true,
               generation_duration_ms: elapsed_ms(started_monotonic),
               generated_at: Time.current
@@ -565,27 +603,41 @@ module Mistakes
 
       private
 
-      def canonical_hash_fragment(raw_text, student:)
+      # Scrubs all minor PII AND replaces BOTH student.full_name and student.nickname
+      # with the neutral placeholder ("该学员") so guide card prompts and outputs stay
+      # completely student-agnostic and safe across brand cache boundaries.
+      def scrub_neutral_text(raw_text, student:, max_length: nil)
         scrubbed = Privacy::MinorTextScrubber.scrub_for_ai(raw_text.to_s, student: student)
         return "" if scrubbed.empty?
 
-        nick = student&.nickname.to_s.strip
-        if nick.present?
-          scrubbed = scrubbed.gsub(nick, Privacy::MinorTextScrubber::STUDENT_PLACEHOLDER)
-        end
+        neutral = Privacy::MinorTextScrubber::STUDENT_PLACEHOLDER
+        [ student&.full_name, student&.nickname ]
+          .filter_map { |name| name.to_s.strip.presence }
+          .uniq
+          .sort_by { |name| -name.length }
+          .each do |name|
+            scrubbed = scrubbed.gsub(name, neutral)
+          end
+
+        max_length.present? ? scrubbed.slice(0, max_length.to_i) : scrubbed
+      end
+
+      def canonical_hash_fragment(raw_text, student:)
+        scrubbed = scrub_neutral_text(raw_text, student: student)
+        return "" if scrubbed.empty?
 
         scrubbed.gsub(/\s+/, " ").strip.downcase
       end
 
-      def build_scrubbed_prompt_bundle(student:, mistake:, prompt_version:)
+      def build_scrubbed_prompt_bundle(student:, mistake:, prompt_version:, include_personal_memory: nil)
         cfg = prompt_config(prompt_version)
-        scrubbed_summary = Privacy::MinorTextScrubber.scrub_for_ai(mistake.question_summary, student: student)
-        scrubbed_cause = Privacy::MinorTextScrubber.scrub_for_ai(mistake.cause_diagnosis, student: student)
+        scrubbed_summary = scrub_neutral_text(mistake.question_summary, student: student)
+        scrubbed_cause = scrub_neutral_text(mistake.cause_diagnosis, student: student)
         scrubbed_tags = Array(mistake.knowledge_tags)
-          .map { |t| Privacy::MinorTextScrubber.scrub_for_ai(t, student: student) }
+          .map { |t| scrub_neutral_text(t, student: student) }
           .reject(&:empty?)
 
-        system_prompt = Privacy::MinorTextScrubber.scrub_for_ai(cfg["system_prompt"].to_s, student: student)
+        system_prompt = scrub_neutral_text(cfg["system_prompt"].to_s, student: student)
         rendered_user_prompt = format(
           cfg["user_prompt_template"].to_s,
           grade: student.grade,
@@ -596,7 +648,8 @@ module Mistakes
           cause_diagnosis: scrubbed_cause
         ).strip
 
-        memory_context = Memory::LearningMemoryService.prompt_context_for(student)
+        has_personal = include_personal_memory.nil? ? Memory::LearningMemoryService.personalized_profile_present?(student) : include_personal_memory
+        memory_context = has_personal ? Memory::LearningMemoryService.prompt_context_for(student) : ""
         combined_prompt =
           if memory_context.present?
             "#{rendered_user_prompt}\n\n#{memory_context}"
@@ -605,10 +658,11 @@ module Mistakes
           end
 
         {
+          personalized: memory_context.present?,
           system_prompt: system_prompt,
-          prompt: Privacy::MinorTextScrubber.scrub_for_ai(combined_prompt, student: student),
+          prompt: scrub_neutral_text(combined_prompt, student: student),
           context: {
-            student_nickname: Privacy::MinorTextScrubber.safe_ai_student_label(student),
+            student_nickname: Privacy::MinorTextScrubber::STUDENT_PLACEHOLDER,
             grade: student.grade,
             subject: mistake.subject,
             prompt_version: prompt_version,
@@ -649,15 +703,30 @@ module Mistakes
       def sanitize_ai_field(value, student:, max_len:)
         return "" unless value.is_a?(String)
 
-        Privacy::MinorTextScrubber.scrub_for_ai(value, student: student, max_length: max_len)
+        scrub_neutral_text(value, student: student, max_length: max_len)
+      end
+
+      def ensure_card_editable!(card)
+        if card.published?
+          raise DomainError.new(
+            code: "guide_card_already_published",
+            message: "该启发式讲题卡已确认放行给家长，锁定快照不可再修改"
+          )
+        end
+        if card.in_flight?
+          raise DomainError.new(
+            code: "guide_card_generating",
+            message: "启发式讲题卡正在生成中，请稍候完成后再编辑"
+          )
+        end
       end
 
       def resolve_fallback_reason(failure_kind:, error:)
-        return "ai_timeout" if failure_kind == :timeout
-        return "content_safety" if failure_kind == :content_safety
-        return "invalid_response" if error.is_a?(AiGateway::InvalidResponseError)
+        return MistakeGuideCard::FALLBACK_REASON_AI_TIMEOUT if failure_kind == :timeout
+        return MistakeGuideCard::FALLBACK_REASON_CONTENT_SAFETY if failure_kind == :content_safety
+        return MistakeGuideCard::FALLBACK_REASON_INVALID_RESPONSE if error.is_a?(AiGateway::InvalidResponseError)
 
-        "ai_error"
+        MistakeGuideCard::FALLBACK_REASON_AI_ERROR
       end
 
       def elapsed_ms(started_monotonic)

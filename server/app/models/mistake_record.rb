@@ -69,6 +69,7 @@ class MistakeRecord < ApplicationRecord
   belongs_to :created_by_user, class_name: "User"
   belongs_to :updated_by_user, class_name: "User"
   has_many :mistake_review_events, dependent: :restrict_with_exception
+  has_one :mistake_guide_card, dependent: :destroy
 
   before_validation :normalize_fields
 
@@ -87,7 +88,14 @@ class MistakeRecord < ApplicationRecord
 
   scope :recent_first, -> { order(recorded_date: :desc, id: :desc) }
   scope :with_associations, -> {
-    includes(:source_media_asset, :status_updated_by_user, :created_by_user, :updated_by_user, :daily_report)
+    includes(
+      :source_media_asset,
+      :status_updated_by_user,
+      :created_by_user,
+      :updated_by_user,
+      :daily_report,
+      mistake_guide_card: [ :updated_by_user, :approved_by_user ]
+    )
   }
   # Hard DailyReport human-in-the-loop gate: mistakes extracted from an unsent DailyReport
   # photo remain hidden from parents until the report is confirmed & sent.

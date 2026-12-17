@@ -81,7 +81,9 @@ Component({
     editorMode: "create" as "create" | "edit",
     editingMistake: null as MistakeRecordItem | null,
     editingExtractionId: 0,
-    editingPhotoUrl: ""
+    editingPhotoUrl: "",
+    guideCardModalVisible: false,
+    guideCardMistake: null as MistakeRecordItem | null
   },
 
   observers: {
@@ -282,6 +284,8 @@ Component({
         practiceSheets: [],
         practiceModalVisible: false,
         practiceModalSheetId: 0,
+        guideCardModalVisible: false,
+        guideCardMistake: null,
         noticeMessage: "",
         errorMessage: ""
       });
@@ -547,6 +551,28 @@ Component({
 
     onCloseEditor() {
       this.setData({ editorVisible: false, editingMistake: null });
+    },
+
+    onOpenGuideCard(event: WechatMiniprogram.BaseEvent) {
+      const mistakeId = Number(event.currentTarget.dataset.id || 0);
+      const item = this.data.mistakes.find((m) => m.id === mistakeId);
+      if (!item) {
+        return;
+      }
+      this.setData({
+        guideCardModalVisible: true,
+        guideCardMistake: item,
+        errorMessage: "",
+        noticeMessage: ""
+      });
+    },
+
+    onCloseGuideCardModal() {
+      this.setData({ guideCardModalVisible: false, guideCardMistake: null });
+    },
+
+    onGuideCardUpdated() {
+      this.loadStudentMistakes(this.data.selectedStudentId, { silent: true });
     },
 
     onMistakeEditorSaved(event: WechatMiniprogram.CustomEvent<{ mode?: string }>) {

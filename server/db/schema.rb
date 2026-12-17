@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -369,6 +369,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_150000) do
     t.index ["requested_by_user_id"], name: "index_mistake_extractions_on_requested_by_user_id"
     t.index ["student_id", "created_at"], name: "idx_mistake_extractions_student_created"
     t.index ["student_id"], name: "index_mistake_extractions_on_student_id"
+  end
+
+  create_table "mistake_guide_cards", force: :cascade do |t|
+    t.bigint "campus_id", null: false
+    t.bigint "student_id", null: false
+    t.bigint "mistake_record_id", null: false
+    t.string "status", limit: 24, default: "queued", null: false
+    t.string "prompt_version", limit: 24, default: "v1", null: false
+    t.string "content_hash", limit: 64
+    t.boolean "cache_hit", default: false, null: false
+    t.string "fallback_reason", limit: 64
+    t.string "trigger_source", limit: 32, default: "manual", null: false
+    t.text "step1_focus", default: "", null: false
+    t.text "step2_hint", default: "", null: false
+    t.text "step3_mini_check", default: "", null: false
+    t.text "folded_answer", default: "", null: false
+    t.boolean "answer_default_folded", default: true, null: false
+    t.integer "generation_duration_ms"
+    t.bigint "created_by_user_id"
+    t.bigint "updated_by_user_id"
+    t.bigint "approved_by_user_id"
+    t.datetime "approved_at"
+    t.string "published_via", limit: 32
+    t.datetime "generated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["approved_by_user_id"], name: "index_mistake_guide_cards_on_approved_by_user_id"
+    t.index ["campus_id", "student_id", "status"], name: "idx_mistake_guide_cards_campus_student_status"
+    t.index ["campus_id"], name: "index_mistake_guide_cards_on_campus_id"
+    t.index ["content_hash", "prompt_version", "status"], name: "idx_mistake_guide_cards_cache_lookup"
+    t.index ["created_by_user_id"], name: "index_mistake_guide_cards_on_created_by_user_id"
+    t.index ["mistake_record_id"], name: "index_mistake_guide_cards_on_mistake_record_id", unique: true
+    t.index ["student_id", "status"], name: "idx_mistake_guide_cards_student_status"
+    t.index ["student_id"], name: "index_mistake_guide_cards_on_student_id"
+    t.index ["updated_by_user_id"], name: "index_mistake_guide_cards_on_updated_by_user_id"
   end
 
   create_table "mistake_records", force: :cascade do |t|
@@ -864,6 +899,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_150000) do
   add_foreign_key "mistake_extractions", "media_assets"
   add_foreign_key "mistake_extractions", "students"
   add_foreign_key "mistake_extractions", "users", column: "requested_by_user_id"
+  add_foreign_key "mistake_guide_cards", "campuses"
+  add_foreign_key "mistake_guide_cards", "mistake_records"
+  add_foreign_key "mistake_guide_cards", "students"
+  add_foreign_key "mistake_guide_cards", "users", column: "approved_by_user_id"
+  add_foreign_key "mistake_guide_cards", "users", column: "created_by_user_id"
+  add_foreign_key "mistake_guide_cards", "users", column: "updated_by_user_id"
   add_foreign_key "mistake_records", "campuses"
   add_foreign_key "mistake_records", "daily_report_photos", on_delete: :nullify
   add_foreign_key "mistake_records", "daily_reports", on_delete: :nullify

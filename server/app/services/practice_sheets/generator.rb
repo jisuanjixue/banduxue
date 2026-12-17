@@ -84,6 +84,10 @@ module PracticeSheets
         )
 
         PracticeSheets::GenerateJob.perform_later(practice_sheet_id: sheet.id)
+        Mistakes::SocraticGuideService.enqueue_for_practice_sheet!(
+          practice_sheet: sheet,
+          actor: actor
+        )
         reloaded = PracticeSheet.with_associations.find(sheet.id)
         {
           practice_sheet: PracticeSheets::Serializers.practice_sheet(
@@ -118,6 +122,10 @@ module PracticeSheets
         )
 
         PracticeSheets::GenerateJob.perform_later(practice_sheet_id: sheet.id)
+        Mistakes::SocraticGuideService.enqueue_for_practice_sheet!(
+          practice_sheet: sheet,
+          actor: actor
+        )
         reloaded = PracticeSheet.with_associations.find(sheet.id)
         {
           practice_sheet: PracticeSheets::Serializers.practice_sheet(

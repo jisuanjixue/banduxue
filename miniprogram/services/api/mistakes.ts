@@ -6,6 +6,7 @@ import {
   MistakeSubject,
   ParentMistakesPayload,
   StaffManualMistakeReviewPayload,
+  StaffMistakeGuideCardPayload,
   StaffMistakesPayload,
   StaffReviewQueuePayload
 } from "../../types/mistake";
@@ -129,6 +130,54 @@ export const mistakesApi = {
       method: "POST",
       path: `/staff/students/${studentId}/mistakes/${mistakeId}/review`,
       data: payload as Record<string, unknown>
+    });
+  },
+
+  fetchStaffMistakeGuideCard(
+    studentId: number,
+    mistakeId: number
+  ): Promise<StaffMistakeGuideCardPayload> {
+    return requestJson<StaffMistakeGuideCardPayload>({
+      method: "GET",
+      path: `/staff/students/${studentId}/mistakes/${mistakeId}/guide_card`
+    });
+  },
+
+  generateStaffMistakeGuideCard(
+    studentId: number,
+    mistakeId: number
+  ): Promise<StaffMistakeGuideCardPayload> {
+    return requestJson<StaffMistakeGuideCardPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/mistakes/${mistakeId}/guide_card`
+    });
+  },
+
+  updateStaffMistakeGuideCard(
+    studentId: number,
+    mistakeId: number,
+    payload: {
+      step1_focus?: string;
+      step2_hint?: string;
+      step3_mini_check?: string;
+      folded_answer?: string;
+    }
+  ): Promise<StaffMistakeGuideCardPayload> {
+    return requestJson<StaffMistakeGuideCardPayload>({
+      method: "POST",
+      overrideMethod: "PATCH",
+      path: `/staff/students/${studentId}/mistakes/${mistakeId}/guide_card`,
+      data: payload as Record<string, unknown>
+    });
+  },
+
+  retryStaffMistakeGuideCard(
+    studentId: number,
+    mistakeId: number
+  ): Promise<StaffMistakeGuideCardPayload> {
+    return requestJson<StaffMistakeGuideCardPayload>({
+      method: "POST",
+      path: `/staff/students/${studentId}/mistakes/${mistakeId}/guide_card/retry`
     });
   },
 

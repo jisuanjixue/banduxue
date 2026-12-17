@@ -1,0 +1,8 @@
+{
+  "component": true,
+  "styleIsolation": "apply-shared",
+  "usingComponents": {
+    "overlay-sheet": "../overlay-sheet/index",
+    "svg-icon": "../svg-icon/index"
+  }
+}

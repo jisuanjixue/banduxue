@@ -71,19 +71,21 @@ class AiGateway
     end
 
     def compose_educational_content(task:, prompt:, system_prompt: nil, context: {}, response_format: :json)
+      task_sym = task.to_sym
       record_call(
         :compose_educational_content,
-        task: task.to_sym,
+        task: task_sym,
         prompt: prompt,
         system_prompt: system_prompt,
         context: context,
         response_format: response_format
       )
-      raise_if_simulated!(:compose_educational_content)
+      raise_if_simulated!(:compose_educational_content, task: task_sym)
+      return @stubbed_responses[task_sym].deep_dup if @stubbed_responses.key?(task_sym)
       return @stubbed_responses[:compose_educational_content].deep_dup if @stubbed_responses.key?(:compose_educational_content)
 
       nickname = context[:student_nickname].presence || "学员"
-      case task.to_sym
+      case task_sym
       when :daily_report
         return build_daily_report_response(nickname: nickname, context: context)
       when :practice_sheet_variants
@@ -92,6 +94,8 @@ class AiGateway
         return build_growth_report_response(nickname: nickname, context: context)
       when :student_tutoring_profile
         return build_student_tutoring_profile_response(nickname: nickname, context: context)
+      when :socratic_guide_card
+        return build_socratic_guide_card_response(context: context)
       end
 
       summary = "#{nickname}今日晚托整体表现稳健，已按计划推进各项作业与习惯巩固。"
@@ -330,12 +334,52 @@ class AiGateway
       }
     end
 
+    def build_socratic_guide_card_response(context:)
+      subject = (context[:subject] || context["subject"]).to_s.presence || "数学"
+      tags = Array(context[:knowledge_tags] || context["knowledge_tags"]).reject(&:blank?)
+      core_tag = tags.last.presence || "#{subject}核心知识点"
+
+      data =
+        case subject
+        when "语文"
+          {
+            step1_focus: "请先请学员指读本题与“#{core_tag}”相关的字词或句段，用铅笔圈出容易混淆的偏旁、关键指令词或标点位置，暂不直接翻看原答案。",
+            step2_hint: "引导学员结合偏旁表意或上下文语境，口头说出为什么容易写混以及正确辨析的口诀，再在草稿本上工整书空两遍。",
+            step3_mini_check: "同类小检验：合上错题本，请学员用刚刚辨析好的字词或句式口头造 1 个生活短句并独立听写一次，自己检查笔画与标点。",
+            folded_answer: "【参考答案与核对要点】请对照原错题记录核对正确字形、偏旁与词义；同类小检验只要学员听写笔画无误、造句符合词义即可给予正向肯定。"
+          }
+        when "英语"
+          {
+            step1_focus: "请先请学员完整朗读原题句子，圈出围绕“#{core_tag}”的主语人称、单复数或时间线索词，先找出句中关键提示。",
+            step2_hint: "引导学员对比对应的句型搭配或自然拼读规则，自己判断空缺处应该用哪种词形，再把句子连读一遍检查语法通顺度。",
+            step3_mini_check: "同类小检验：把句中主语或时间词换成一个熟悉词汇，请学员口头说出变化后的完整英文短句并检查首字母大写与标点。",
+            folded_answer: "【参考答案与核对要点】请对照原错题记录核对正确词形与拼写细节；确认学员能讲清“看主语/看时间词”的判断规律即可。"
+          }
+        else
+          {
+            step1_focus: "请先请学员慢读原题两遍，围绕“#{core_tag}”用铅笔圈出所有已知数字、单位以及“一共、至少、剩余”等限定词，并用自己的话复述所求问题。",
+            step2_hint: "引导学员先在草稿纸上画简单示意图或列出分步思路，强调“标出进退位小数字、对齐数位、先列步再验算”，切勿直接提示最终得数。",
+            step3_mini_check: "同类小检验：把原题里的关键数字换成一组更小的相近整数，请学员独立说清第一步和第二步思路并口头或列竖式算出结果。",
+            folded_answer: "【参考答案与核对要点】请对照原错题记录核对规范列式与正确得数；完成后请学员用逆运算验算同类小检验结果，确认真正掌握。"
+          }
+        end
+
+      {
+        content: JSON.generate(data),
+        data: data,
+        model: "fake/Qwen2.5-72B",
+        adapter: adapter_name
+      }
+    end
+
     def record_call(method_name, payload)
       @calls << { method: method_name, payload: payload, called_at: Time.current }
     end
 
-    def raise_if_simulated!(method_name, filename: "")
-      failure = @simulated_failures[method_name] || @simulated_failures[:all]
+    def raise_if_simulated!(method_name, filename: "", task: nil)
+      failure = (task.present? ? @simulated_failures[task.to_sym] : nil) ||
+        @simulated_failures[method_name] ||
+        @simulated_failures[:all]
       raise failure if failure
 
       lower = filename.to_s.downcase

@@ -18,6 +18,48 @@ export type MistakeExtractionStatus =
   | "empty"
   | "resolved_manual";
 
+export type MistakeGuideCardStatus =
+  | "queued"
+  | "generating"
+  | "draft"
+  | "ai_fallback"
+  | "published";
+
+export type MistakeGuideCardTriggerSource =
+  | "top_weak_knowledge"
+  | "practice_sheet"
+  | "manual";
+
+export interface MistakeGuideCardItem {
+  id: number;
+  campus_id?: number;
+  student_id?: number;
+  mistake_record_id: number;
+  status: MistakeGuideCardStatus;
+  status_label: string;
+  prompt_version: string;
+  content_hash?: string | null;
+  cache_hit?: boolean;
+  fallback_reason?: string | null;
+  fallback_reason_label?: string | null;
+  trigger_source?: MistakeGuideCardTriggerSource;
+  trigger_source_label?: string;
+  step1_focus: string;
+  step2_hint: string;
+  step3_mini_check: string;
+  folded_answer: string;
+  answer_default_folded: boolean;
+  generation_duration_ms?: number | null;
+  can_edit?: boolean;
+  can_retry?: boolean;
+  updated_by_name?: string | null;
+  approved_by_name?: string | null;
+  approved_at?: string | null;
+  published_via?: string | null;
+  generated_at?: string | null;
+  updated_at?: string | null;
+}
+
 export interface MistakePhotoAsset {
   media_asset_id: number;
   storage_public: boolean;
@@ -86,6 +128,8 @@ export interface MistakeRecordItem {
   overdue_days?: number;
   // Parent gentle progress wording (never exposes overdue countdowns)
   review_progress_label?: string;
+  // Spoiler-Free Socratic Guide Card (staff sees all states; parent ONLY sees published cards)
+  guide_card?: MistakeGuideCardItem | null;
 }
 
 export interface MistakeSummary {
@@ -226,4 +270,10 @@ export interface MistakeReviewSettlementSummary {
 export interface StaffManualMistakeReviewPayload {
   mistake: MistakeRecordItem;
   event: MistakeReviewEventItem;
+}
+
+export interface StaffMistakeGuideCardPayload {
+  mistake_id: number;
+  mistake?: MistakeRecordItem;
+  guide_card: MistakeGuideCardItem | null;
 }

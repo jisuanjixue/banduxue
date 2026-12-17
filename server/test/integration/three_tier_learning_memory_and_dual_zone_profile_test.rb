@@ -851,7 +851,7 @@ class ThreeTierLearningMemoryAndDualZoneProfileTest < ActionDispatch::Integratio
         c[:method] == :compose_educational_content &&
           c.dig(:payload, :context, :student_nickname) == "该学员"
       end
-      assert_equal %i[daily_report growth_report practice_sheet_variants student_tutoring_profile].sort,
+      assert_equal %i[daily_report growth_report practice_sheet_variants socratic_guide_card student_tutoring_profile].sort,
         same_student_calls.map { |c| c.dig(:payload, :task) }.uniq.sort
 
       AiGateway.adapter.calls.each do |call|

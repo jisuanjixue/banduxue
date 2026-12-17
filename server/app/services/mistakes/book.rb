@@ -108,6 +108,12 @@ module Mistakes
           Memory::LearningMemoryService.sync_snapshots_for_mistake!(record, now: now)
         end
 
+        Mistakes::SocraticGuideService.enqueue_if_top_weak_knowledge!(
+          mistake_record: record,
+          actor: actor,
+          as_of: now
+        )
+
         reloaded = MistakeRecord.with_associations.find(record.id)
         { mistake: Mistakes::Serializers.mistake(reloaded) }
       end

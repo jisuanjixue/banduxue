@@ -63,10 +63,13 @@ module Mistakes
       }
 
       if audience.to_sym == :parent
-        payload.merge(
+        parent_extra = {
           review_progress_label: record.parent_progress_label,
           mastery_evidence_count: record.mastery_evidence_count
-        )
+        }
+        published_card = guide_card(record.mistake_guide_card, audience: :parent)
+        parent_extra[:guide_card] = published_card if published_card.present?
+        payload.merge(parent_extra)
       else
         payload.merge(
           review_stage: record.review_stage,
@@ -80,7 +83,8 @@ module Mistakes
           review_state: record.review_state(today),
           is_review_due: record.review_due?(today),
           is_review_overdue: record.review_overdue?(today),
-          overdue_days: record.overdue_days(today)
+          overdue_days: record.overdue_days(today),
+          guide_card: guide_card(record.mistake_guide_card, audience: :staff)
         )
       end
     end
@@ -156,6 +160,62 @@ module Mistakes
         outcome: event.outcome,
         source: event.source,
         recorded_at: event.recorded_at&.iso8601
+      }
+    end
+
+    # Serializes a MistakeGuideCard for either :staff (full draft/fallback/cache metadata)
+    # or :parent (ONLY when published; strictly returns nil for queued/generating/draft/ai_fallback,
+    # always enforces answer_default_folded: true, and strips internal staff/fallback metadata).
+    def guide_card(card, audience: :staff)
+      return nil if card.nil?
+
+      if audience.to_sym == :parent
+        return nil unless card.published?
+
+        return {
+          id: card.id,
+          mistake_record_id: card.mistake_record_id,
+          status: card.status,
+          status_label: card.status_label,
+          prompt_version: card.prompt_version,
+          step1_focus: card.step1_focus,
+          step2_hint: card.step2_hint,
+          step3_mini_check: card.step3_mini_check,
+          folded_answer: card.folded_answer,
+          answer_default_folded: true,
+          published_via: card.published_via,
+          approved_at: card.approved_at&.iso8601
+        }
+      end
+
+      {
+        id: card.id,
+        campus_id: card.campus_id,
+        student_id: card.student_id,
+        mistake_record_id: card.mistake_record_id,
+        status: card.status,
+        status_label: card.status_label,
+        prompt_version: card.prompt_version,
+        content_hash: card.content_hash,
+        cache_hit: card.cache_hit,
+        fallback_reason: card.fallback_reason,
+        fallback_reason_label: card.fallback_reason_label,
+        trigger_source: card.trigger_source,
+        trigger_source_label: card.trigger_source_label,
+        step1_focus: card.step1_focus,
+        step2_hint: card.step2_hint,
+        step3_mini_check: card.step3_mini_check,
+        folded_answer: card.folded_answer,
+        answer_default_folded: card.answer_default_folded,
+        generation_duration_ms: card.generation_duration_ms,
+        can_edit: card.editable?,
+        can_retry: card.can_retry?,
+        updated_by_name: card.updated_by_user ? Display::Formatting.user_name(card.updated_by_user, fallback: "辅导老师") : nil,
+        approved_by_name: card.approved_by_user ? Display::Formatting.user_name(card.approved_by_user, fallback: "辅导老师") : nil,
+        approved_at: card.approved_at&.iso8601,
+        published_via: card.published_via,
+        generated_at: card.generated_at&.iso8601,
+        updated_at: card.updated_at&.iso8601
       }
     end
 

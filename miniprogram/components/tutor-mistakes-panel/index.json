@@ -4,6 +4,7 @@
   "usingComponents": {
     "svg-icon": "../svg-icon/index",
     "mistake-editor-modal": "../mistake-editor-modal/index",
-    "tutor-practice-sheet-modal": "../tutor-practice-sheet-modal/index"
+    "tutor-practice-sheet-modal": "../tutor-practice-sheet-modal/index",
+    "tutor-guide-card-modal": "../tutor-guide-card-modal/index"
   }
 }

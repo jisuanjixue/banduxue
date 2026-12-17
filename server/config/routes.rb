@@ -109,6 +109,9 @@ Rails.application.routes.draw do
               patch :status, action: :update_status
               post :review
             end
+            resource :guide_card, only: [ :show, :create, :update ], controller: "mistake_guide_cards" do
+              post :retry
+            end
           end
           resources :practice_sheets, only: [ :index, :show, :create ], controller: "practice_sheets" do
             member do

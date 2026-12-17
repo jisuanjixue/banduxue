@@ -312,6 +312,29 @@
       </view>
     </view>
 
+    <view class="tm-guide-strip">
+      <view class="tm-guide-status-wrap">
+        <svg-icon name="sparkles" color="#146C54" size="26" />
+        <text class="tm-guide-label">防剧透启发式讲题卡</text>
+        <text
+          wx:if="{{item.guide_card}}"
+          class="tag {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : (item.guide_card.status === 'queued' || item.guide_card.status === 'generating' ? 'tag-amber' : 'tag-green')}}"
+        >
+          {{item.guide_card.status_label}}
+        </text>
+        <text wx:else class="tag tag-gray">按需未生成</text>
+      </view>
+      <button
+        class="btn {{item.guide_card && item.guide_card.status === 'ai_fallback' ? 'btn-amber' : 'btn-secondary'}} tm-guide-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        data-id="{{item.id}}"
+        bindtap="onOpenGuideCard"
+      >
+        <text>{{item.guide_card ? (item.guide_card.status === 'ai_fallback' ? '查看/重试' : '预览/微调') : '生成讲题卡'}}</text>
+      </button>
+    </view>
+
     <text class="tm-audit num">
       状态更新：{{item.status_updated_time_label || '--:--'}} · {{item.status_updated_by_name}}
     </text>
@@ -392,5 +415,15 @@
     bind:updated="onPracticeModalUpdated"
     bind:mastered="onPracticeModalMastered"
     bind:settled="onPracticeModalSettled"
+  />
+
+  <!-- Variant A 防剧透启发式讲题卡预览、三步微调与异步重试抽屉 -->
+  <tutor-guide-card-modal
+    visible="{{guideCardModalVisible}}"
+    studentId="{{selectedStudentId}}"
+    studentName="{{selectedStudent ? selectedStudent.nickname : ''}}"
+    mistake="{{guideCardMistake}}"
+    bind:close="onCloseGuideCardModal"
+    bind:updated="onGuideCardUpdated"
   />
 </view>

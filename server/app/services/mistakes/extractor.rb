@@ -93,7 +93,12 @@ module Mistakes
 
       # Executed by Mistakes::ExtractFromPhotoJob under Solid Queue via Ai::AsyncTaskRunner.
       def execute!(extraction_id:)
-        Ai::AsyncTaskRunner.run(
+        committed_records = []
+        committed_student = nil
+        committed_actor = nil
+        committed_at = nil
+
+        outcome = Ai::AsyncTaskRunner.run(
           model_class: MistakeExtraction,
           record_id: extraction_id,
           claim_from_status: MistakeExtraction::STATUS_QUEUED,
@@ -190,12 +195,28 @@ module Mistakes
               error_message: nil,
               completed_at: now
             )
+
+            committed_records = created_records
+            committed_student = locked.student
+            committed_actor = locked.requested_by_user
+            committed_at = now
           },
           on_failure: ->(locked, failure_kind, error, _prep) {
             code, message = extraction_failure_for(failure_kind: failure_kind, error: error)
             write_failed!(locked, code: code, message: message)
           }
         )
+
+        if outcome == :committed && committed_records.any?
+          Mistakes::SocraticGuideService.enqueue_for_top_weak_mistakes!(
+            student: committed_student,
+            mistake_records: committed_records,
+            actor: committed_actor,
+            as_of: committed_at || Time.current
+          )
+        end
+
+        outcome
       end
 
       private

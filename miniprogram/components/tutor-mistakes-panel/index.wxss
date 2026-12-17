@@ -381,3 +381,36 @@
   width: 196rpx;
   flex-shrink: 0;
 }
+
+.tm-guide-strip {
+  padding: 14rpx 16rpx;
+  border-radius: var(--radius-sm);
+  border: 2rpx solid var(--border-subtle);
+  background-color: var(--surface-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.tm-guide-status-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.tm-guide-label {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+
+.tm-guide-btn {
+  min-height: 88rpx;
+  padding: 0 22rpx;
+  font-size: 24rpx;
+  flex-shrink: 0;
+}

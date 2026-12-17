@@ -32,6 +32,7 @@ class Student < ApplicationRecord
 
   before_validation :normalize_fields
   before_validation :sync_lifecycle_with_expiry_date
+  after_save :sync_tutoring_profile_freeze_state, if: -> { saved_change_to_lifecycle_status? || saved_change_to_care_expires_on? }
 
   validates :full_name, presence: true, length: { maximum: 40 }
   validates :nickname, presence: true, length: { maximum: 20 }
@@ -77,10 +78,23 @@ class Student < ApplicationRecord
   }
 
   # Idempotent batch sweep persisted by the scheduled daily Students::ExpirySweepJob.
+  # Transitions overdue in-care students to expired AND stamps `frozen_at` on L3
+  # StudentTutoringProfile rows for any expired/archived student without touching zone content.
   def self.refresh_expired_statuses!(today: Date.current)
-    where(lifecycle_status: IN_CARE)
+    now = Time.current
+    updated_count = where(lifecycle_status: IN_CARE)
       .where("care_expires_on < ?", today)
-      .update_all(lifecycle_status: EXPIRED, updated_at: Time.current)
+      .update_all(lifecycle_status: EXPIRED, updated_at: now)
+
+    inactive_ids = effectively_expired(today: today).pluck(:id) + archived.pluck(:id)
+    inactive_ids.uniq!
+    if inactive_ids.any?
+      StudentTutoringProfile.where(student_id: inactive_ids, frozen_at: nil).find_each do |profile|
+        profile.freeze_profile!(at: now)
+      end
+    end
+
+    updated_count
   end
 
   # Real-time effective lifecycle status: treats overdue in_care records as expired
@@ -149,6 +163,17 @@ class Student < ApplicationRecord
   end
 
   private
+
+  def sync_tutoring_profile_freeze_state
+    profile = student_tutoring_profile
+    return if profile.nil?
+
+    if in_care_on?(today: Date.current)
+      profile.unfreeze_profile! if profile.frozen_at.present?
+    elsif profile.frozen_at.nil?
+      profile.freeze_profile!(at: Time.current)
+    end
+  end
 
   def normalize_fields
     self.full_name = full_name.to_s.strip

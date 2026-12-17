@@ -123,6 +123,7 @@ module Memory
         student: Students::Serializer.brief(student, today: today, include_contact_phone: true),
         readonly_frozen: readonly_frozen,
         frozen_at: profile&.frozen_at&.iso8601,
+        readonly_expired_notice: readonly_frozen ? Students::Serializer.expired_readonly_notice(student, archive_label: "历史三层学情记忆与双区学员辅学画像档案", today: today) : nil,
         manual_zone: {
           title: "老师人工固定备注区",
           priority_notice: "最高优先级 · AI 定时刷新绝不覆盖，拼装日报/周报/练习卷提示词时优先遵照",
@@ -341,6 +342,8 @@ module Memory
       {
         student: Students::Serializer.brief(student, today: today, include_contact_phone: true),
         readonly_frozen: readonly_frozen,
+        frozen_at: profile&.frozen_at&.iso8601,
+        readonly_expired_notice: readonly_frozen ? Students::Serializer.expired_readonly_notice(student, archive_label: "历史三层学情记忆与双区学员辅学画像档案", today: today) : nil,
         filters: {
           snapshot_id: snapshot_id,
           insight_key: insight_key,
@@ -349,6 +352,7 @@ module Memory
         },
         l3_profile: {
           id: profile&.id,
+          frozen_at: profile&.frozen_at&.iso8601,
           ai_version: profile&.ai_version.to_i,
           ai_refreshed_at: profile&.ai_refreshed_at&.iso8601,
           manual_lock_version: profile&.manual_lock_version.to_i,

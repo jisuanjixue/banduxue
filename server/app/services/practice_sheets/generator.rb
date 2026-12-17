@@ -143,7 +143,8 @@ module PracticeSheets
         student = access.load_staff_student!(
           student_id,
           require_in_care: true,
-          in_care_message: IN_CARE_REQUIRED_MESSAGE
+          in_care_message: IN_CARE_REQUIRED_MESSAGE,
+          today: Date.current
         )
 
         sheet = student.practice_sheets.find(sheet_id)

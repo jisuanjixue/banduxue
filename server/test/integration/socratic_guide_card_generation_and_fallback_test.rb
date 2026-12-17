@@ -847,7 +847,7 @@ class SocraticGuideCardGenerationAndFallbackTest < ActionDispatch::IntegrationTe
       assert_equal "ready_for_review", json_body.dig("daily_report", "status")
 
       post "/api/v1/staff/students/#{student.id}/daily_report/confirm_send",
-        params: { report_date: today.iso8601 },
+        params: { report_date: today.iso8601, guide_card_mistake_ids: [] },
         headers: auth_headers(fixture[:tutor_a_token]),
         as: :json
       assert_response :ok

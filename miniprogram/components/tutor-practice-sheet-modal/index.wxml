@@ -90,9 +90,51 @@
   <block wx:else>
     <view class="ps-meta-strip">
       <text class="tag tag-green num">{{sheet.question_count}} 道变式题 · A4 PDF 就绪</text>
+      <text wx:if="{{sheet.is_published}}" class="tag tag-green">已确认下发并放行</text>
+      <text wx:else class="tag tag-amber">待确认下发</text>
       <text wx:if="{{isSettled}}" class="tag tag-green">已完成复测结算</text>
       <text wx:elif="{{sheet.all_source_mistakes_mastered}}" class="tag tag-green">关联错题已全部通关</text>
       <text wx:else class="tag tag-amber num">关联 {{sheet.source_mistake_ids.length}} 道错题待结算</text>
+    </view>
+
+    <!-- 随卷打包放行防剧透启发式讲题卡折叠预览区 -->
+    <view wx:if="{{bundledGuideRows.length > 0}}" class="ps-guide-box">
+      <view
+        class="ps-guide-toggle"
+        hover-class="btn-hover"
+        bindtap="onToggleGuideCardsPreview"
+      >
+        <view class="ps-guide-toggle-copy">
+          <svg-icon name="sparkles" color="#146C54" size="28" />
+          <text class="ps-settle-title num">
+            随卷打包讲题卡（{{bundledGuideRows.length}} 张）
+          </text>
+        </view>
+        <text class="tag tag-green">{{guideCardsExpanded ? '收起抽检' : '展开抽检微调'}}</text>
+      </view>
+
+      <view wx:if="{{guideCardsExpanded}}" class="ps-guide-list">
+        <view wx:for="{{bundledGuideRows}}" wx:key="id" class="ps-guide-item">
+          <view class="ps-guide-head">
+            <text class="ps-settle-meta">【{{item.subject}}】{{item.question_summary}}</text>
+            <text class="tag {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : 'tag-green'}}">
+              {{item.guide_card.status_label}}
+            </text>
+          </view>
+          <text class="ps-settle-tip">1. 圈题眼：{{item.guide_card.step1_focus}}</text>
+          <text class="ps-settle-tip">2. 提示思路：{{item.guide_card.step2_hint}}</text>
+          <text class="ps-settle-tip">3. 小检验：{{item.guide_card.step3_mini_check}}</text>
+          <button
+            wx:if="{{item.guide_card.can_edit}}"
+            class="btn btn-secondary ps-guide-edit-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onOpenGuideCardModal"
+          >
+            <text>抽检与微调讲题卡</text>
+          </button>
+        </view>
+      </view>
     </view>
 
     <!-- 已完成结算态：只读结算摘要（禁止重复结算提交） -->
@@ -214,28 +256,52 @@
     <text>{{errorMessage}}</text>
   </view>
 
-  <!-- 底部并排双主操作按钮（仅 A4 PDF 就绪后展示） -->
-  <view wx:if="{{sheet && sheet.status === 'ready'}}" slot="footer" class="ps-footer">
+  <!-- 底部操作区：确认下发并打包放行 + 打印 + 反向勾错一键结算 -->
+  <view wx:if="{{sheet && sheet.status === 'ready'}}" slot="footer" class="ps-footer-stack">
     <button
-      class="btn btn-secondary ps-footer-btn"
+      wx:if="{{!sheet.is_published}}"
+      class="btn btn-amber btn-block"
       hover-class="btn-hover"
-      disabled="{{downloadingPdf || settling}}"
-      bindtap="onOpenPdfForPrint"
+      disabled="{{publishingSheet || settling || downloadingPdf}}"
+      bindtap="onConfirmPublishSheet"
     >
-      <svg-icon name="printer" color="#146C54" size="28" />
-      <text>{{downloadingPdf ? '正在打开PDF...' : '微信打开连打印机'}}</text>
-    </button>
-
-    <button
-      class="btn btn-primary ps-footer-btn"
-      hover-class="btn-hover"
-      disabled="{{settling || downloadingPdf || isSettled || sheet.all_source_mistakes_mastered}}"
-      bindtap="onSettleReviews"
-    >
-      <svg-icon name="check" color="#FFFFFF" size="28" />
+      <svg-icon name="shield" color="#78350F" size="28" />
       <text class="num">
-        {{isSettled ? '本卷已完成复测结算' : (sheet.all_source_mistakes_mastered ? '已全部巩固已通关' : (settling ? '正在提交复测结算...' : (failedCount > 0 ? '提交结算(仍错' + failedCount + '题)' : '默认全对·一键结算(' + passCount + '题)')))}}
+        {{publishingSheet ? '正在确认下发并放行...' : (bundledGuideRows.length > 0 ? '确认下发练习卷并打包放行 ' + bundledGuideRows.length + ' 张讲题卡' : '确认下发本份巩固练习卷')}}
       </text>
     </button>
+
+    <view class="ps-footer">
+      <button
+        class="btn btn-secondary ps-footer-btn"
+        hover-class="btn-hover"
+        disabled="{{downloadingPdf || settling || publishingSheet}}"
+        bindtap="onOpenPdfForPrint"
+      >
+        <svg-icon name="printer" color="#146C54" size="28" />
+        <text>{{downloadingPdf ? '正在打开PDF...' : '微信打开连打印机'}}</text>
+      </button>
+
+      <button
+        class="btn btn-primary ps-footer-btn"
+        hover-class="btn-hover"
+        disabled="{{settling || downloadingPdf || publishingSheet || isSettled || sheet.all_source_mistakes_mastered}}"
+        bindtap="onSettleReviews"
+      >
+        <svg-icon name="check" color="#FFFFFF" size="28" />
+        <text class="num">
+          {{isSettled ? '本卷已完成复测结算' : (sheet.all_source_mistakes_mastered ? '已全部巩固已通关' : (settling ? '正在提交复测结算...' : (failedCount > 0 ? '提交结算(仍错' + failedCount + '题)' : '默认全对·一键结算(' + passCount + '题)')))}}
+        </text>
+      </button>
+    </view>
   </view>
 </overlay-sheet>
+
+<tutor-guide-card-modal
+  visible="{{guideCardModalVisible}}"
+  studentId="{{studentId}}"
+  studentName="{{studentName}}"
+  mistake="{{guideCardMistake}}"
+  bind:close="onCloseGuideCardModal"
+  bind:updated="onGuideCardUpdated"
+/>

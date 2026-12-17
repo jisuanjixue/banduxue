@@ -307,8 +307,8 @@ module DailyReports
         build_staff_payload(student: student, report_date: report_date, report: reload_report(report.id))
       end
 
-      def confirm_send!(access:, actor:, student_id:, report_date:, ai_highlight: nil, ai_detail: nil, ai_advice: nil, habit_rule_ids: nil)
-        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
+      def confirm_send!(access:, actor:, student_id:, report_date:, ai_highlight: nil, ai_detail: nil, ai_advice: nil, habit_rule_ids: nil, guide_card_mistake_ids: nil, guide_card_edits: nil)
+        student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE, today: Date.current)
 
         report = find_or_create_editable_report!(student: student, report_date: report_date, actor: actor)
         candidate_highlight = (ai_highlight.nil? ? report.ai_highlight : ai_highlight).to_s.strip
@@ -324,8 +324,16 @@ module DailyReports
           )
         end
 
+        prepared_guide_edits = Mistakes::SocraticGuideService.prepare_bundled_edits!(
+          student: student,
+          actor: actor,
+          raw_edits: guide_card_edits
+        )
+
         context = load_daily_context(student: student, report_date: report_date)
         habit_award = nil
+        published_guide_cards = []
+        now = Time.current
 
         ActiveRecord::Base.transaction do
           student.lock!
@@ -369,7 +377,7 @@ module DailyReports
             homework_summary_snapshot: context[:homework_summary],
             operator_user: actor,
             sent_by_user: actor,
-            sent_at: Time.current
+            sent_at: now
           )
 
           habit_award = Incentives::HabitPointsService.award_for_daily_report!(
@@ -377,6 +385,22 @@ module DailyReports
             daily_report: report,
             rules: validated_rules,
             actor: actor
+          )
+
+          target_guide_mistake_ids = resolve_bundled_guide_mistake_ids!(
+            student: student,
+            report: report,
+            report_date: report_date,
+            raw_ids: guide_card_mistake_ids,
+            prepared_edits: prepared_guide_edits
+          )
+          published_guide_cards = Mistakes::SocraticGuideService.publish_bundled_in_transaction!(
+            student: student,
+            mistake_ids: target_guide_mistake_ids,
+            actor: actor,
+            published_via: MistakeGuideCard::PUBLISHED_VIA_DAILY_REPORT,
+            prepared_edits: prepared_guide_edits,
+            now: now
           )
         end
 
@@ -387,7 +411,8 @@ module DailyReports
           report_date: report_date,
           report: reload_report(report.id),
           context: context,
-          habit_award: habit_award
+          habit_award: habit_award,
+          published_guide_card_count: published_guide_cards.size
         )
       end
 
@@ -463,7 +488,29 @@ module DailyReports
         }
       end
 
-      def build_staff_payload(student:, report_date:, report:, context: nil, habit_award: nil)
+      def resolve_bundled_guide_mistake_ids!(student:, report:, report_date:, raw_ids:, prepared_edits:)
+        default_ids = Mistakes::SocraticGuideService
+          .bundled_guide_cards_for_daily_report(student: student, report: report, report_date: report_date)
+          .map { |item| item[:mistake_id].to_i }
+
+        if raw_ids.nil?
+          return (default_ids + prepared_edits.keys).uniq
+        end
+
+        explicit_ids = Array(raw_ids).map(&:to_i).select(&:positive?).uniq
+        if explicit_ids.any?
+          owned_count = student.mistake_records.where(id: explicit_ids).count
+          if owned_count != explicit_ids.size
+            raise DomainError.new(
+              code: "invalid_mistake_selection",
+              message: "打包放行包含不属于当前学员的错题记录"
+            )
+          end
+        end
+        (explicit_ids + prepared_edits.keys).uniq
+      end
+
+      def build_staff_payload(student:, report_date:, report:, context: nil, habit_award: nil, published_guide_card_count: nil)
         ctx = context || load_daily_context(student: student, report_date: report_date)
         daily_state = ctx[:daily_state]
         attendance_record = ctx[:attendance_record]
@@ -484,9 +531,15 @@ module DailyReports
             student: student,
             report_date: report_date
           ),
+          bundled_guide_cards: Mistakes::SocraticGuideService.bundled_guide_cards_for_daily_report(
+            student: student,
+            report: report,
+            report_date: report_date
+          ),
           share_card: report&.sent? ? DailyReports::Serializers.share_card(student: student, report: report) : nil
         }
         payload[:habit_award] = habit_award unless habit_award.nil?
+        payload[:published_guide_card_count] = published_guide_card_count unless published_guide_card_count.nil?
         payload
       end
 

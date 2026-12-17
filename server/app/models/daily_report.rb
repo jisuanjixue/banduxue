@@ -69,14 +69,18 @@ class DailyReport < ApplicationRecord
       :operator_user, :sent_by_user, :voice_media_asset, :habit_point_ledger,
       :next_day_note_acknowledged_by_user,
       daily_report_photos: [ :media_asset, :mistake_extraction ],
-      mistake_records: [ :source_media_asset, :status_updated_by_user, :created_by_user, :updated_by_user ]
+      mistake_records: [
+        :source_media_asset, :status_updated_by_user, :created_by_user, :updated_by_user,
+        { mistake_guide_card: [ :updated_by_user, :approved_by_user ] }
+      ]
     )
   }
   scope :with_engagement_associations, -> {
     includes(
       :sent_by_user, :campus, :habit_point_ledger,
       :next_day_note_acknowledged_by_user,
-      daily_report_photos: :media_asset
+      daily_report_photos: :media_asset,
+      mistake_records: :mistake_guide_card
     )
   }
 

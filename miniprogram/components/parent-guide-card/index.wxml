@@ -1,0 +1,85 @@
+<!-- Variant A 家长端防剧透启发式讲题卡（三步引导 + 底部参考答案默认折叠需二次点击展开，零自由聊天窗） -->
+<view wx:if="{{card && card.status === 'published'}}" class="pgc-card">
+  <view class="pgc-header">
+    <view class="pgc-title-row">
+      <svg-icon name="sparkles" color="#146C54" size="28" />
+      <text class="pgc-title">防剧透启发式讲题卡（3 步引导）</text>
+    </view>
+    <text class="tag tag-green">老师已核验放行</text>
+  </view>
+
+  <view class="pgc-steps">
+    <view class="pgc-step">
+      <view class="pgc-step-head">
+        <text class="pgc-step-badge num">1</text>
+        <text class="pgc-step-label">圈题眼与已知条件</text>
+      </view>
+      <text class="pgc-step-text">{{card.step1_focus}}</text>
+    </view>
+
+    <view class="pgc-step">
+      <view class="pgc-step-head">
+        <text class="pgc-step-badge num">2</text>
+        <text class="pgc-step-label">提示思路或核心公式</text>
+      </view>
+      <text class="pgc-step-text">{{card.step2_hint}}</text>
+    </view>
+
+    <view class="pgc-step">
+      <view class="pgc-step-head">
+        <text class="pgc-step-badge num">3</text>
+        <text class="pgc-step-label">同类小检验</text>
+      </view>
+      <text class="pgc-step-text">{{card.step3_mini_check}}</text>
+    </view>
+  </view>
+
+  <!-- 独立参考答案折叠区：默认严密折叠，需二次点击确认展开防学员偷瞄 -->
+  <view class="pgc-answer-box">
+    <button
+      wx:if="{{answerRevealStep === 0}}"
+      class="btn btn-amber btn-block pgc-toggle-btn"
+      hover-class="btn-hover"
+      bindtap="onRequestRevealAnswer"
+    >
+      <svg-icon name="bookOpen" color="#78350F" size="28" />
+      <text>参考答案已折叠 · 点击准备核对</text>
+    </button>
+
+    <view wx:elif="{{answerRevealStep === 1}}" class="pgc-confirm-box">
+      <text class="pgc-confirm-tip">
+        为防止学员一眼看到答案直接照抄，请确认已完成前三步口头启发后再次点击展开。
+      </text>
+      <view class="pgc-confirm-actions">
+        <button
+          class="btn btn-secondary pgc-action-btn"
+          hover-class="btn-hover"
+          bindtap="onFoldAnswer"
+        >
+          <text>先不展开</text>
+        </button>
+        <button
+          class="btn btn-primary pgc-action-btn"
+          hover-class="btn-hover"
+          bindtap="onConfirmRevealAnswer"
+        >
+          <text>二次确认展开答案</text>
+        </button>
+      </view>
+    </view>
+
+    <view wx:elif="{{answerRevealStep === 2}}" class="pgc-revealed-box">
+      <view class="pgc-revealed-head">
+        <text class="pgc-revealed-title">底部参考答案（仅供家长核对）</text>
+        <view
+          class="pgc-fold-btn"
+          hover-class="btn-hover"
+          bindtap="onFoldAnswer"
+        >
+          <text>收起折叠</text>
+        </view>
+      </view>
+      <text class="pgc-revealed-text">{{card.folded_answer}}</text>
+    </view>
+  </view>
+</view>

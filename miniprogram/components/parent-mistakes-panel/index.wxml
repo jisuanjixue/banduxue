@@ -103,9 +103,14 @@
   <view wx:for="{{mistakes}}" wx:key="id" class="card pm-mistake-card">
     <view class="card-header">
       <text class="pm-card-heading num">【{{item.subject}}】{{item.recorded_date}}</text>
-      <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
-        {{item.status_label}}
-      </text>
+      <view class="pm-status-badges">
+        <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
+          {{item.review_progress_label || item.status_label}}
+        </text>
+        <text wx:if="{{item.mastery_evidence_count > 0}}" class="tag tag-green num">
+          {{item.mastery_evidence_count}} 次复测印证
+        </text>
+      </view>
     </view>
 
     <text class="pm-summary">{{item.question_summary}}</text>
@@ -139,6 +144,8 @@
         <text>点击放大查看含错题作业原图（私有加密）</text>
       </view>
     </view>
+
+    <parent-guide-card wx:if="{{item.guide_card}}" card="{{item.guide_card}}" />
 
     <view class="pm-audit-line num">
       <text>状态更新：{{item.status_updated_time_label || '--:--'}} · {{item.status_updated_by_name}}</text>

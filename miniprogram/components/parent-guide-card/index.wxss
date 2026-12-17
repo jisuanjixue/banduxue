@@ -1,0 +1,155 @@
+.pgc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  padding: 18rpx;
+  border-radius: var(--radius-md);
+  border: 2rpx solid var(--forest-primary);
+  background-color: var(--forest-soft);
+  box-sizing: border-box;
+}
+
+.pgc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
+}
+
+.pgc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.pgc-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.pgc-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.pgc-step {
+  padding: 14rpx 16rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  border: 2rpx solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.pgc-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.pgc-step-badge {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--forest-primary);
+  color: var(--surface);
+  font-size: 22rpx;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pgc-step-label {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--forest-primary);
+}
+
+.pgc-step-text {
+  font-size: 26rpx;
+  color: var(--ink-strong);
+  line-height: 1.55;
+}
+
+.pgc-answer-box {
+  padding-top: 6rpx;
+}
+
+.pgc-toggle-btn {
+  min-height: 88rpx;
+}
+
+.pgc-confirm-box {
+  padding: 16rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--amber-soft);
+  border: 2rpx solid var(--amber-warm);
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.pgc-confirm-tip {
+  font-size: 24rpx;
+  color: var(--amber-ink);
+  line-height: 1.5;
+}
+
+.pgc-confirm-actions {
+  display: flex;
+  gap: 12rpx;
+}
+
+.pgc-action-btn {
+  flex: 1;
+  min-height: 88rpx;
+  font-size: 24rpx;
+}
+
+.pgc-revealed-box {
+  padding: 16rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  border: 2rpx solid var(--amber-warm);
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.pgc-revealed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
+}
+
+.pgc-revealed-title {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--amber-ink);
+}
+
+.pgc-fold-btn {
+  min-height: 88rpx;
+  padding: 0 20rpx;
+  border-radius: var(--radius-pill);
+  border: 2rpx solid var(--border-strong);
+  background-color: var(--surface-subtle);
+  color: var(--ink-strong);
+  font-size: 24rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pgc-revealed-text {
+  font-size: 26rpx;
+  color: var(--ink-strong);
+  line-height: 1.55;
+}

@@ -11,7 +11,10 @@ module PracticeSheets
         sheets = student.practice_sheets.with_associations.recent_first.limit(20).to_a
 
         all_mistake_ids = sheets.flat_map { |s| Array(s.source_mistake_ids).map(&:to_i) }.uniq
-        mistakes_by_id = MistakeRecord.where(student_id: student.id, id: all_mistake_ids).index_by(&:id)
+        mistakes_by_id = MistakeRecord
+          .includes(mistake_guide_card: [ :updated_by_user, :approved_by_user ])
+          .where(student_id: student.id, id: all_mistake_ids)
+          .index_by(&:id)
         latest_batches_by_sheet = MistakeReviewBatch
           .where(practice_sheet_id: sheets.map(&:id))
           .includes(:operator_user)
@@ -174,6 +177,98 @@ module PracticeSheets
         }
       end
 
+      # Explicit human-in-the-loop gate confirming & publishing a ready PracticeSheet along with
+      # its linked Socratic Guide Cards (`published_via: practice_sheet`) in a single atomic transaction
+      # and emitting at most 1 consolidated WeChat Service Account notification.
+      def confirm_publish!(access:, actor:, student_id:, sheet_id:, guide_card_mistake_ids: nil, guide_card_edits: nil)
+        student = access.load_staff_student!(
+          student_id,
+          require_in_care: true,
+          in_care_message: IN_CARE_REQUIRED_MESSAGE,
+          today: Date.current
+        )
+
+        sheet = student.practice_sheets.find(sheet_id)
+        unless sheet.ready?
+          raise DomainError.new(
+            code: "sheet_not_ready",
+            message: "仅已完成生成的巩固练习卷支持确认下发并放行讲题卡"
+          )
+        end
+
+        prepared_edits = Mistakes::SocraticGuideService.prepare_bundled_edits!(
+          student: student,
+          actor: actor,
+          raw_edits: guide_card_edits
+        )
+
+        now = Time.current
+        published_cards = []
+        should_notify = false
+
+        ActiveRecord::Base.transaction do
+          locked_sheet = PracticeSheet.lock.find(sheet.id)
+          unless locked_sheet.ready?
+            raise DomainError.new(
+              code: "sheet_not_ready",
+              message: "仅已完成生成的巩固练习卷支持确认下发并放行讲题卡"
+            )
+          end
+
+          sheet_source_ids = Array(locked_sheet.source_mistake_ids).map(&:to_i).uniq
+          target_mistake_ids =
+            if guide_card_mistake_ids.nil?
+              sheet_source_ids
+            else
+              explicit = Array(guide_card_mistake_ids).map(&:to_i).select(&:positive?).uniq
+              if (explicit - sheet_source_ids).any?
+                raise DomainError.new(
+                  code: "invalid_mistake_selection",
+                  message: "打包放行的错题必须属于当前巩固练习卷"
+                )
+              end
+              explicit
+            end
+
+          if (prepared_edits.keys - target_mistake_ids).any?
+            raise DomainError.new(
+              code: "invalid_mistake_selection",
+              message: "微调的讲题卡未包含在本次打包放行列表中"
+            )
+          end
+
+          published_cards = Mistakes::SocraticGuideService.publish_bundled_in_transaction!(
+            student: student,
+            mistake_ids: target_mistake_ids,
+            actor: actor,
+            published_via: MistakeGuideCard::PUBLISHED_VIA_PRACTICE_SHEET,
+            prepared_edits: prepared_edits,
+            now: now
+          )
+
+          was_published = locked_sheet.published?
+          unless was_published
+            locked_sheet.update!(published_at: now, published_by_user: actor)
+            should_notify = true
+          end
+        end
+
+        if should_notify
+          PracticeSheets::SendNotificationJob.perform_later(practice_sheet_id: sheet.id)
+        end
+
+        reloaded_sheet = PracticeSheet.with_associations.find(sheet.id)
+        latest_batch = reloaded_sheet.mistake_review_batches.includes(:operator_user).recent_first.first
+        {
+          practice_sheet: PracticeSheets::Serializers.practice_sheet(
+            reloaded_sheet,
+            source_mistakes: load_source_mistakes(reloaded_sheet),
+            latest_review_batch: latest_batch
+          ),
+          published_guide_card_count: published_cards.size
+        }
+      end
+
       # Executed asynchronously by PracticeSheets::GenerateJob under Solid Queue via Ai::AsyncTaskRunner.
       def execute!(practice_sheet_id:)
         Ai::AsyncTaskRunner.run(
@@ -291,7 +386,10 @@ module PracticeSheets
       # Preserves the exact prioritized source_mistake_ids ordering (due/overdue review items first).
       def load_source_mistakes(sheet)
         ids = Array(sheet.source_mistake_ids).map(&:to_i)
-        by_id = MistakeRecord.where(student_id: sheet.student_id, id: ids).index_by(&:id)
+        by_id = MistakeRecord
+          .includes(mistake_guide_card: [ :updated_by_user, :approved_by_user ])
+          .where(student_id: sheet.student_id, id: ids)
+          .index_by(&:id)
         ids.filter_map { |mid| by_id[mid] }
       end
 

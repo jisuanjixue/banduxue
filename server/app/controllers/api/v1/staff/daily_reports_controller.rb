@@ -123,7 +123,9 @@ module Api
             ai_highlight: params.key?(:ai_highlight) ? params[:ai_highlight] : nil,
             ai_detail: params.key?(:ai_detail) ? params[:ai_detail] : nil,
             ai_advice: params.key?(:ai_advice) ? params[:ai_advice] : nil,
-            habit_rule_ids: params.key?(:habit_rule_ids) ? params[:habit_rule_ids] : nil
+            habit_rule_ids: params.key?(:habit_rule_ids) ? params[:habit_rule_ids] : nil,
+            guide_card_mistake_ids: params.key?(:guide_card_mistake_ids) ? params[:guide_card_mistake_ids] : nil,
+            guide_card_edits: params.key?(:guide_card_edits) ? params[:guide_card_edits] : nil
           )
           render json: payload, status: :ok
         end

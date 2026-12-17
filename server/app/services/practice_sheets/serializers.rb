@@ -12,6 +12,7 @@ module PracticeSheets
       mistakes = Array(source_mistakes)
 
       all_mastered = mistakes.any? && mistakes.all? { |m| m.status == MistakeRecord::STATUS_MASTERED }
+      cards = mistakes.filter_map(&:mistake_guide_card)
 
       {
         id: sheet.id,
@@ -25,6 +26,16 @@ module PracticeSheets
         error_code: sheet.error_code,
         error_message: sheet.error_message,
         can_retry: sheet.can_retry?,
+        is_published: sheet.published?,
+        published_at: sheet.published_at&.iso8601,
+        published_by_name: sheet.published_by_user ? Display::Formatting.user_name(sheet.published_by_user, fallback: "辅导老师") : nil,
+        bundled_guide_cards_summary: {
+          total_count: cards.size,
+          draft_count: cards.count(&:draft?),
+          fallback_count: cards.count(&:ai_fallback?),
+          published_count: cards.count(&:published?),
+          in_flight_count: cards.count(&:in_flight?)
+        },
         source_mistake_ids: Array(sheet.source_mistake_ids).map(&:to_i),
         source_mistakes: mistakes.map { |m| source_mistake_brief(m, today: today) },
         questions: Array(sheet.questions),
@@ -55,7 +66,8 @@ module PracticeSheets
         review_retry_count: record.review_retry_count,
         mastery_evidence_count: record.mastery_evidence_count,
         is_review_due: record.review_due?(today),
-        is_review_overdue: record.review_overdue?(today)
+        is_review_overdue: record.review_overdue?(today),
+        guide_card: Mistakes::Serializers.guide_card(record.mistake_guide_card, audience: :staff)
       }
     end
   end

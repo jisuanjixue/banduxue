@@ -263,3 +263,59 @@ test("zero emojis, zero stale off-token hexes, and zero throwaway prototype or V
     "prototypes/miniprogram-ui must be archived to branch prototype/miniprogram-ui and removed from main"
   );
 });
+
+test("Variant A 4-Tab ceiling, zero minor login or free AI chat window, and default-folded parent guide card hold", () => {
+  // 1) Server WorkspaceNavigation & role-tabbar strictly enforce 4-Tab ceiling (0 tabs for guest)
+  const navPath = path.join(REPO_ROOT, "server", "app", "services", "identity", "workspace_navigation.rb");
+  const navContent = fs.readFileSync(navPath, "utf8");
+  const tabBlocks = [...navContent.matchAll(/tabs:\s*\[([\s\S]*?)\]/g)];
+  assert.equal(tabBlocks.length, 4, "Expected exactly 4 role navigation definitions");
+
+  for (const [idx, match] of tabBlocks.entries()) {
+    const tabEntries = [...match[1].matchAll(/\{\s*key:\s*"([^"]+)",\s*label:\s*"([^"]+)"/g)];
+    if (idx < 3) {
+      assert.equal(tabEntries.length, 4, `Non-guest role #${idx + 1} must maintain strict 4-Tab structure`);
+    } else {
+      assert.equal(tabEntries.length, 0, "Guest perspective must render zero bottom tabs");
+    }
+    for (const [, key, label] of tabEntries) {
+      assert.doesNotMatch(
+        `${key} ${label}`,
+        /刷题|自由问答|自由聊天|AI聊天|AI对话|学员登录|flashcard|chat_window/i,
+        `Forbidden 5th drill/chat/student-login tab detected: ${key} (${label})`
+      );
+    }
+  }
+
+  // 2) Production Mini Program files never introduce standalone student login or free multi-turn minor AI chat UI
+  const uiFiles = [
+    ...walkMiniprogramFiles([".wxml", ".ts"]),
+    ...walkFiles(path.join(MINIPROGRAM_ROOT, "utils"), [".ts"])
+  ];
+  const forbiddenUiHits = [];
+  const forbiddenRe = /学员独立登录|学生账号登录|自由多轮.*聊天|AI聊天窗|free_ai_chat|student_login/i;
+  for (const file of uiFiles) {
+    const rel = relativeToMiniprogram(file);
+    const lines = fs.readFileSync(file, "utf8").split("\n");
+    lines.forEach((line, idx) => {
+      if (forbiddenRe.test(line)) {
+        forbiddenUiHits.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      }
+    });
+  }
+  assert.deepEqual(forbiddenUiHits, [], `Forbidden student login or minor chat UI found:\n${forbiddenUiHits.join("\n")}`);
+
+  // 3) Parent Guide Card component enforces 3 separated Socratic steps, default-folded double-tap answer, and zero chat inputs
+  const pgcDir = path.join(MINIPROGRAM_ROOT, "components", "parent-guide-card");
+  const pgcTs = fs.readFileSync(path.join(pgcDir, "index.ts"), "utf8");
+  const pgcWxml = fs.readFileSync(path.join(pgcDir, "index.wxml"), "utf8");
+  const pmWxml = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "components", "parent-mistakes-panel", "index.wxml"), "utf8");
+
+  assert.match(pgcTs, /answerRevealStep:\s*0/, "Parent guide card must default to folded step 0");
+  assert.match(pgcWxml, /card\.step1_focus/);
+  assert.match(pgcWxml, /card\.step2_hint/);
+  assert.match(pgcWxml, /card\.step3_mini_check/);
+  assert.match(pgcWxml, /answerRevealStep === 2[\s\S]*card\.folded_answer/);
+  assert.doesNotMatch(pgcWxml, /<(?:input|textarea)\b/i, "Parent guide card must stay read-only with zero chat inputs");
+  assert.match(pmWxml, /<parent-guide-card\b/);
+});

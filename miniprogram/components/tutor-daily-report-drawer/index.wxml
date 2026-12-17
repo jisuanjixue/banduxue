@@ -287,6 +287,46 @@
           />
         </view>
 
+        <!-- 打包审核折叠预览区：关联防剧透启发式讲题卡（随确认发送日报一并锁定放行） -->
+        <view wx:if="{{bundledGuideCards.length > 0}}" class="drawer-section">
+          <view
+            class="dr-guide-toggle"
+            hover-class="btn-hover"
+            bindtap="onToggleGuideCardsPreview"
+          >
+            <view class="dr-guide-toggle-copy">
+              <svg-icon name="sparkles" color="#146C54" size="28" />
+              <text class="field-label num">
+                随日报打包放行讲题卡（{{bundledGuideCards.length}} 张）
+              </text>
+            </view>
+            <text class="tag tag-green">{{guideCardsExpanded ? '收起抽检' : '展开抽检微调'}}</text>
+          </view>
+
+          <view wx:if="{{guideCardsExpanded}}" class="dr-guide-list">
+            <view wx:for="{{bundledGuideCards}}" wx:key="mistake_id" class="dr-guide-item">
+              <view class="dr-guide-head">
+                <text class="dr-mistake-sub">【{{item.subject}}】{{item.question_summary}}</text>
+                <text class="tag {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : 'tag-green'}}">
+                  {{item.guide_card.status_label}}
+                </text>
+              </view>
+              <text class="dr-guide-step">1. 圈题眼：{{item.guide_card.step1_focus}}</text>
+              <text class="dr-guide-step">2. 提示思路：{{item.guide_card.step2_hint}}</text>
+              <text class="dr-guide-step">3. 小检验：{{item.guide_card.step3_mini_check}}</text>
+              <button
+                wx:if="{{!isReadonly}}"
+                class="btn btn-secondary dr-guide-edit-btn"
+                hover-class="btn-hover"
+                data-id="{{item.mistake_id}}"
+                bindtap="onOpenBundledGuideCardModal"
+              >
+                <text>抽检与微调</text>
+              </button>
+            </view>
+          </view>
+        </view>
+
         <!-- Variant A 底部圆角可勾选习惯积分快捷胶囊（随日报确认发送原子入账） -->
         <view wx:if="{{!isReadonly && habitRulesView.length > 0}}" class="drawer-section">
           <view class="habit-head-row">
@@ -381,4 +421,13 @@
   mistake="{{editingMistake}}"
   bind:close="onCloseDrawerMistakeEdit"
   bind:saved="onDrawerMistakeSaved"
+/>
+
+<tutor-guide-card-modal
+  visible="{{guideCardModalVisible}}"
+  studentId="{{studentId}}"
+  studentName="{{workspace ? workspace.student.full_name : ''}}"
+  mistake="{{guideCardMistake}}"
+  bind:close="onCloseBundledGuideCardModal"
+  bind:updated="onBundledGuideCardUpdated"
 />

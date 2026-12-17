@@ -173,3 +173,10 @@
   border-top: 2rpx solid var(--border-subtle);
   padding-top: 12rpx;
 }
+
+.pm-status-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8rpx;
+}

@@ -58,6 +58,7 @@ module DailyReports
         ai_advice: report.ai_advice.to_s,
         homework_summary_snapshot: report.homework_summary_snapshot || {},
         photos: report.daily_report_photos.map { |p| photo(p) },
+        published_guide_card_count: report.mistake_records.count { |m| m.mistake_guide_card&.published? },
         awarded_habit_points: report.habit_point_ledger&.points_delta.to_i,
         awarded_habit_rules: Array(report.habit_point_ledger&.awarded_rules_snapshot),
         sent_by_name: Display::Formatting.user_name(report.sent_by_user, fallback: "辅导老师"),

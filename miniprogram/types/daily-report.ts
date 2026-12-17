@@ -1,7 +1,7 @@
 import { ParentAttendancePayload } from "./attendance";
 import { StudentHomeworkSummary } from "./homework";
 import { AwardedHabitRuleSnapshot, HabitAwardResult, HabitPointRuleItem } from "./incentive";
-import { MistakeExtractionItem, MistakeRecordItem } from "./mistake";
+import { MistakeExtractionItem, MistakeGuideCardItem, MistakeRecordItem } from "./mistake";
 
 export type DailyReportStatus =
   | "collecting"
@@ -58,6 +58,7 @@ export interface DailyReportRecord {
   used_standard_template?: boolean;
   homework_summary_snapshot: Partial<StudentHomeworkSummary>;
   photos: DailyReportPhotoItem[];
+  published_guide_card_count?: number;
   extracted_mistakes?: MistakeRecordItem[];
   selected_habit_rule_ids?: number[];
   awarded_habit_points?: number;
@@ -123,6 +124,22 @@ export interface DailyReportSummaryItem {
   sent_by_name: string | null;
 }
 
+export interface BundledGuideCardEntry {
+  mistake_id: number;
+  subject: string;
+  question_summary: string;
+  knowledge_tags: string[];
+  guide_card: MistakeGuideCardItem;
+}
+
+export interface StaffDailyReportGuideCardEditInput {
+  mistake_record_id: number;
+  step1_focus?: string;
+  step2_hint?: string;
+  step3_mini_check?: string;
+  folded_answer?: string;
+}
+
 export interface StaffDailyReportPayload {
   report_date: string;
   student: DailyReportStudentBrief;
@@ -135,8 +152,10 @@ export interface StaffDailyReportPayload {
   homework_summary: StudentHomeworkSummary;
   available_habit_rules?: HabitPointRuleItem[];
   daily_report: DailyReportRecord;
+  bundled_guide_cards?: BundledGuideCardEntry[];
   share_card: DailyReportShareCard | null;
   habit_award?: HabitAwardResult;
+  published_guide_card_count?: number;
 }
 
 export interface ParentDailyReportsPayload {

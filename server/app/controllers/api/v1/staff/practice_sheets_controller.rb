@@ -86,6 +86,19 @@ module Api
           )
           render json: payload, status: :ok
         end
+
+        # POST /api/v1/staff/students/:student_id/practice_sheets/:id/confirm_publish
+        def confirm_publish
+          payload = PracticeSheets::Generator.confirm_publish!(
+            access: current_access,
+            actor: current_user,
+            student_id: params[:student_id],
+            sheet_id: params[:id],
+            guide_card_mistake_ids: params.key?(:guide_card_mistake_ids) ? params[:guide_card_mistake_ids] : nil,
+            guide_card_edits: params.key?(:guide_card_edits) ? params[:guide_card_edits] : nil
+          )
+          render json: payload, status: :ok
+        end
       end
     end
   end

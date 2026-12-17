@@ -1,6 +1,8 @@
 import { ApiClient } from "../../services/api";
 import { ShareSheetPayload } from "../../types/share";
 import {
+  CampusLearningLoopComparison,
+  LearningLoopMetrics,
   ManagerSupervisionDashboardPayload,
   SupervisionCampusOption,
   SupervisionCareGroupProgress,
@@ -28,6 +30,32 @@ const EMPTY_SUMMARY: SupervisionSummary = {
   parent_read_rate_percent: 0
 };
 
+const EMPTY_LOOP_METRICS: LearningLoopMetrics = {
+  period_days: 7,
+  period_start_date: "",
+  period_end_date: "",
+  completed_review_events_count: 0,
+  overdue_backlog_count: 0,
+  due_today_count: 0,
+  review_on_time_rate_percent: 0,
+  stage_3_review_attempts_count: 0,
+  graduated_21d_count: 0,
+  mastery_graduation_rate_percent: 0,
+  guide_card_total_count: 0,
+  guide_card_fallback_count: 0,
+  guide_card_fallback_rate_percent: 0,
+  guide_card_timeout_fallback_count: 0,
+  guide_card_timeout_fallback_rate_percent: 0,
+  guide_card_cache_hit_count: 0,
+  guide_card_cache_hit_rate_percent: 0
+};
+
+const PERIOD_OPTIONS = [
+  { days: 7, label: "近 7 天" },
+  { days: 14, label: "近 14 天" },
+  { days: 30, label: "近 30 天" }
+];
+
 Component({
   properties: {
     refreshNonce: {
@@ -41,13 +69,19 @@ Component({
     errorMessage: "",
     todayDate: getTodayIsoDate(),
     selectedDate: getTodayIsoDate(),
+    periodDays: 7,
+    periodOptions: PERIOD_OPTIONS,
     isToday: true,
+    scopeMode: "brand_owner" as "brand_owner" | "campus_manager",
+    canViewAllCampuses: true,
     selectedCampusId: 0,
     selectedCampusName: "全部校区",
     selectedCareGroupId: 0,
     selectedCareGroupName: "",
     campuses: [] as SupervisionCampusOption[],
     summary: EMPTY_SUMMARY as SupervisionSummary,
+    loopMetrics: EMPTY_LOOP_METRICS as LearningLoopMetrics,
+    campusComparisons: [] as CampusLearningLoopComparison[],
     careGroups: [] as SupervisionCareGroupProgress[],
     unsentStudents: [] as SupervisionUnsentStudentItem[],
     unreadReports: [] as SupervisionUnreadReportItem[],
@@ -87,22 +121,34 @@ Component({
             campus_id: this.data.selectedCampusId > 0 ? this.data.selectedCampusId : undefined,
             care_group_id:
               this.data.selectedCareGroupId > 0 ? this.data.selectedCareGroupId : undefined,
-            date: this.data.selectedDate
+            date: this.data.selectedDate,
+            period_days: this.data.periodDays
           });
 
         if (!guard.isCurrent(token)) {
           return;
         }
 
+        const resolvedCampuses = payload.campuses || [];
+        const canViewAllCampuses = payload.can_view_all_campuses ?? true;
+        const resolvedCampusId =
+          payload.selected_campus_id ||
+          (!canViewAllCampuses && resolvedCampuses.length === 1 ? resolvedCampuses[0].id : 0);
+
         this.setData({
           selectedDate: payload.report_date,
+          periodDays: payload.period_days || this.data.periodDays,
           isToday: payload.is_today,
-          selectedCampusId: payload.selected_campus_id || 0,
+          scopeMode: payload.scope_mode || "brand_owner",
+          canViewAllCampuses,
+          selectedCampusId: resolvedCampusId,
           selectedCampusName: payload.selected_campus_name || "全部校区",
           selectedCareGroupId: payload.selected_care_group_id || 0,
           selectedCareGroupName: payload.selected_care_group_name || "",
-          campuses: payload.campuses || [],
+          campuses: resolvedCampuses,
           summary: payload.summary || EMPTY_SUMMARY,
+          loopMetrics: payload.learning_loop_metrics || EMPTY_LOOP_METRICS,
+          campusComparisons: payload.campus_comparisons || [],
           careGroups: payload.care_groups || [],
           unsentStudents: payload.unsent_arrived_students || [],
           unreadReports: payload.unread_sent_reports || [],
@@ -124,6 +170,9 @@ Component({
 
     onSelectCampus(event: WechatMiniprogram.TouchEvent) {
       const campusId = Number(event.currentTarget.dataset.id || 0);
+      if (campusId === 0 && !this.data.canViewAllCampuses) {
+        return;
+      }
       if (campusId === this.data.selectedCampusId && this.data.selectedCareGroupId === 0) {
         return;
       }
@@ -132,6 +181,15 @@ Component({
         selectedCareGroupId: 0,
         selectedCareGroupName: ""
       });
+      this.loadDashboard();
+    },
+
+    onSelectPeriod(event: WechatMiniprogram.TouchEvent) {
+      const days = Number(event.currentTarget.dataset.days || 7);
+      if (days === this.data.periodDays) {
+        return;
+      }
+      this.setData({ periodDays: days });
       this.loadDashboard();
     },
 

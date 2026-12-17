@@ -163,6 +163,7 @@ export const dailyReportsSupervisionApi = {
     campus_id?: number | null;
     care_group_id?: number | null;
     date?: string;
+    period_days?: number;
   } = {}): Promise<ManagerSupervisionDashboardPayload> {
     const query = buildQueryString(params as Record<string, unknown>);
     return requestJson<ManagerSupervisionDashboardPayload>({

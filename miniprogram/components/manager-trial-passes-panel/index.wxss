@@ -10,38 +10,54 @@
   gap: 16rpx;
 }
 
+.mtp-head {
+  margin-bottom: 0;
+}
+
+.mtp-head-copy {
+  flex: 1;
+  min-width: 0;
+}
+
 .mtp-refresh-btn {
-  padding: 0 20rpx;
+  width: 88rpx;
+  min-width: 88rpx;
+  height: 88rpx;
+  border-radius: var(--radius-sm);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-warm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
-.mtp-verify-row {
+/* 宽松拉宽的核销输入区 */
+.mtp-verify-block {
   display: flex;
-  align-items: center;
-  gap: 10rpx;
+  flex-direction: column;
+  gap: 12rpx;
 }
 
 .mtp-verify-input {
-  flex: 1;
-  min-width: 0;
-  min-height: 88rpx;
-  padding: 0 20rpx;
+  width: 100%;
+  min-height: 92rpx;
+  padding: 0 22rpx;
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline-strong);
-  background-color: var(--paper-tint);
-  font-size: 26rpx;
+  background-color: var(--paper-warm);
+  font-size: 28rpx;
   color: var(--ink-strong);
-  box-sizing: border-box;
 }
 
-.mtp-verify-btn {
-  padding: 0 22rpx;
-  flex-shrink: 0;
+.mtp-verify-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12rpx;
 }
 
-.mtp-scan-btn {
-  padding: 0 18rpx;
-  flex-shrink: 0;
+.mtp-icon-amber {
+  background-color: var(--amber-soft);
 }
 
 .mtp-list {
@@ -53,7 +69,7 @@
 .mtp-pass-card {
   display: flex;
   flex-direction: column;
-  gap: 12rpx;
+  gap: 14rpx;
 }
 
 .mtp-pass-main {
@@ -64,16 +80,13 @@
   gap: 6rpx;
 }
 
-.mtp-pass-title-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10rpx;
+.mtp-status-tag {
+  flex-shrink: 0;
 }
 
 .mtp-pass-code {
   font-size: 28rpx;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--amber-warm);
   letter-spacing: 2rpx;
 }
@@ -82,11 +95,10 @@
   display: flex;
   flex-direction: column;
   gap: 4rpx;
-  padding: 14rpx 18rpx;
+  padding: 16rpx 18rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-tint);
+  background-color: var(--paper-warm);
   border: 1rpx solid var(--hairline);
-  box-sizing: border-box;
 }
 
 .mtp-pass-meta-line {
@@ -95,36 +107,22 @@
   line-height: 1.5;
 }
 
-.mtp-ref-bar {
-  padding: 14rpx 18rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--forest-tint);
-  border: 1rpx solid var(--hairline-forest);
+.mtp-ref-bar,
+.mtp-reward-box {
   display: flex;
   align-items: center;
-  gap: 8rpx;
-  box-sizing: border-box;
+  gap: 10rpx;
 }
 
 .mtp-ref-text {
+  flex: 1;
   font-size: 24rpx;
   font-weight: 600;
   color: var(--forest-primary);
 }
 
-.mtp-reward-box {
-  padding: 14rpx 18rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--amber-tint);
-  border: 1rpx solid var(--hairline-amber);
-  border-left: 6rpx solid var(--amber-warm);
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  box-sizing: border-box;
-}
-
 .mtp-reward-text {
+  flex: 1;
   font-size: 24rpx;
   font-weight: 600;
   color: var(--amber-ink);
@@ -149,49 +147,36 @@
   display: flex;
   flex-direction: column;
   gap: 18rpx;
+  padding-bottom: 12rpx;
 }
 
 .mtp-modal-field {
   display: flex;
   flex-direction: column;
-  gap: 10rpx;
+  gap: 8rpx;
 }
 
-.mtp-preset-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10rpx;
-}
-
-.mtp-preset-row-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.mtp-preset-pill {
-  min-height: 88rpx;
-  border-radius: var(--radius-sm);
-  border: 1rpx solid var(--hairline-strong);
-  background-color: var(--surface);
-  color: var(--ink-strong);
-  font-size: 25rpx;
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
+.chip-wrap {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
+  flex-wrap: wrap;
+  gap: 4rpx 10rpx;
 }
 
-.mtp-preset-pill-active {
+.chip-hit.is-amber .chip-visual {
   background-color: var(--amber-warm);
   border-color: var(--amber-warm);
   color: var(--surface);
 }
 
 .mtp-empty-note {
-  padding: 14rpx 16rpx;
+  padding: 16rpx 18rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-tint);
+  background-color: var(--paper-warm);
   border: 1rpx solid var(--hairline);
-  box-sizing: border-box;
+}
+
+.mtp-footer-grid {
+  display: grid;
+  grid-template-columns: 0.72fr 1.28fr;
+  gap: 12rpx;
 }

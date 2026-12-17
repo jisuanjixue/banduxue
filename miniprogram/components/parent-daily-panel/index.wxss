@@ -4,15 +4,62 @@
   gap: 20rpx;
 }
 
-.status-card {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
+/* 消除全局 .card-header 下边距与外层 flex gap 的双重叠加 */
+.pdp-card-header {
+  margin-bottom: 0;
 }
 
 .status-title-col {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.status-title-col .card-sub {
+  margin-top: 0;
+}
+
+.status-badge {
+  flex-shrink: 0;
+}
+
+.pdp-feedback {
+  margin-top: 0;
+}
+
+.expired-readonly-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.expired-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.expired-banner-title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--amber-ink);
+}
+
+.expired-banner-copy {
+  font-size: 25rpx;
+  color: var(--amber-ink);
+  line-height: 1.55;
+}
+
+/* 顶部出勤卡：克制实用、弱阴影，衬托下方晚安信笺 */
+.status-card {
+  padding: 26rpx;
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
 }
 
 .date-toolbar {
@@ -31,7 +78,7 @@
   padding: 0 22rpx;
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline-strong);
-  background-color: var(--paper-tint);
+  background-color: var(--paper-warm);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -40,22 +87,22 @@
 
 .date-picker-text {
   flex: 1;
-  font-size: 28rpx;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 27rpx;
   font-weight: 600;
   color: var(--ink-strong);
 }
 
+button.btn.refresh-btn:not([size='mini']),
 .refresh-btn {
   flex-shrink: 0;
   padding: 0 24rpx;
 }
 
 .leave-active-box {
-  padding: 18rpx 20rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--paper-tint);
-  border: 1rpx solid var(--hairline);
-  border-left: 6rpx solid var(--forest-primary);
   display: flex;
   flex-direction: column;
   gap: 6rpx;
@@ -68,7 +115,7 @@
 }
 
 .leave-active-reason {
-  font-size: 26rpx;
+  font-size: 25rpx;
   color: var(--ink-secondary);
   line-height: 1.5;
 }
@@ -79,29 +126,30 @@
   gap: 12rpx;
 }
 
+/* 内嵌暖纸面板：去外圈硬描边，避免卡中套卡 */
 .leave-form-panel {
   padding: 22rpx;
   border-radius: var(--radius-sm);
   background-color: var(--paper-warm);
-  border: 1rpx solid var(--hairline);
+  border-top: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
+}
+
+.leave-form-panel .date-picker-box,
+.leave-reason-input {
+  background-color: var(--surface);
 }
 
 .form-gap {
   margin-top: 18rpx;
 }
 
-.quick-chips {
+/* .chip-hit 自带 88rpx 纵热区（62rpx 视觉胶囊），行距归零避免换行过疏 */
+.quick-chip-wrap {
   display: flex;
-  flex-direction: column;
-  gap: 10rpx;
-}
-
-.quick-chip-btn {
-  justify-content: flex-start;
-  font-size: 26rpx;
-  font-weight: 500;
+  flex-wrap: wrap;
+  gap: 0 10rpx;
 }
 
 .form-btn-row {
@@ -110,30 +158,341 @@
   gap: 12rpx;
 }
 
+button.btn.form-half-btn:not([size='mini']),
 .form-half-btn {
   flex: 1;
+  min-width: 0;
+  padding: 0 16rpx;
 }
 
-.timeline-card {
+/* 全屏主视觉：每日学情日报 · 暖宣纸晚安信笺 */
+.report-card {
+  border-top: 6rpx solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.report-card.is-published {
+  border-top-color: var(--forest-primary);
+}
+
+.report-ledger {
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--radius-sm);
+  background-color: var(--paper-warm);
+  border: 1rpx solid var(--hairline);
+  overflow: hidden;
+}
+
+.ledger-cell {
+  flex: 1;
+  min-width: 0;
+  padding: 18rpx 12rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+}
+
+.ledger-cell + .ledger-cell {
+  border-left: 1rpx solid var(--hairline);
+}
+
+.ledger-val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
+}
+
+.ledger-val {
+  font-size: 34rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink-strong);
+}
+
+.ledger-val-forest {
+  color: var(--forest-primary);
+}
+
+.ledger-val-amber {
+  color: var(--amber-warm);
+}
+
+.ledger-unit {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.ledger-lbl {
+  font-size: 22rpx;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.report-body-paper {
+  padding: 28rpx 26rpx 24rpx;
+  border-radius: var(--radius-md);
+  background-color: var(--paper-warm);
+  border: 1rpx solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 22rpx;
+}
+
+.letter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding-bottom: 16rpx;
+  border-bottom: 1rpx dashed var(--hairline-strong);
+}
+
+.letter-salutation {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.letter-salutation-text {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.letter-kicker {
+  font-size: 22rpx;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.report-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.report-block-divided {
+  padding-top: 20rpx;
+  border-top: 1rpx dashed var(--hairline);
+}
+
+.report-block-label {
+  padding-left: 16rpx;
+  border-left: 6rpx solid var(--forest-primary);
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--forest-primary);
+  line-height: 1.3;
+}
+
+.report-block-label-ink {
+  border-left-color: var(--forest-bright);
+  color: var(--ink-strong);
+}
+
+.report-block-label-amber {
+  border-left-color: var(--amber-warm);
+  color: var(--amber-ink);
+}
+
+/* 长辈晚间阅读友好字号与舒朗行距 */
+.report-block-text {
+  font-size: 30rpx;
+  color: var(--ink-strong);
+  line-height: 1.78;
+  letter-spacing: 0.4rpx;
+}
+
+.letter-signoff {
+  padding-top: 8rpx;
+  text-align: right;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+button.btn.poster-cta-btn:not([size='mini']),
+.poster-cta-btn {
+  font-weight: 700;
+}
+
+.report-photo-section {
   display: flex;
   flex-direction: column;
   gap: 12rpx;
 }
 
-.timeline-empty {
-  padding: 24rpx 20rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--paper-bg);
+.report-photo-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.report-photo-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.report-photo-title {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.report-photo-hint {
+  font-size: 22rpx;
+  color: var(--ink-muted);
+}
+
+.report-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14rpx;
 }
 
-.timeline-empty-text {
+.report-photo-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.report-photo-img {
+  width: 100%;
+  height: 196rpx;
+  border-radius: var(--radius-sm);
+  border: 1rpx solid var(--hairline);
+  box-shadow: var(--shadow-xs);
+  background-color: var(--surface-subtle);
+}
+
+.report-photo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6rpx;
+}
+
+.report-interaction-footer {
+  padding-top: 20rpx;
+  border-top: 1rpx solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.read-receipt-row {
+  padding: 12rpx 16rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--forest-tint);
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+}
+
+.read-receipt-icon {
+  margin-top: 4rpx;
+  flex-shrink: 0;
+}
+
+.read-receipt-text {
   flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--forest-primary);
+  line-height: 1.45;
+}
+
+.reaction-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+/* 显式匹配 button.btn:not([size='mini']) 特异性，覆盖 app.wxss 的 20rpx 圆角与 28rpx 内边距；按内容弹性分配宽度，让两枚默认感谢胶囊在 375px 单行均衡排布，超长文案亦可自动折行 */
+button.btn.reaction-pill:not([size='mini']),
+.reaction-pill {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 88rpx;
+  padding: 0 20rpx;
+  border-radius: var(--radius-pill);
+  font-size: 25rpx;
+  text-align: center;
+}
+
+.next-day-note-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.note-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12rpx;
+}
+
+.note-input {
+  flex: 1;
+  min-width: 0;
+}
+
+button.btn.note-submit-btn:not([size='mini']),
+.note-submit-btn {
+  flex-shrink: 0;
+  padding: 0 24rpx;
   font-size: 26rpx;
-  color: var(--ink-secondary);
-  line-height: 1.55;
+  white-space: nowrap;
+}
+
+.note-saved-meta {
+  padding: 14rpx 18rpx;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
+}
+
+.note-saved-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  color: inherit;
+  line-height: 1.45;
+}
+
+.history-strip {
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+}
+
+.history-label {
+  margin-bottom: 0;
+}
+
+/* 底部时间轴卡：静谧次级层级 */
+.timeline-card {
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
 }
 
 .timeline-list {
@@ -155,10 +514,11 @@
 }
 
 .timeline-dot {
-  width: 22rpx;
-  height: 22rpx;
+  width: 20rpx;
+  height: 20rpx;
   border-radius: var(--radius-pill);
-  margin-top: 8rpx;
+  margin-top: 10rpx;
+  flex-shrink: 0;
 }
 
 .timeline-dot-green {
@@ -171,6 +531,12 @@
   box-shadow: 0 0 0 6rpx var(--amber-soft);
 }
 
+.timeline-dot-coral,
+.timeline-dot-red {
+  background-color: var(--coral-mistake);
+  box-shadow: 0 0 0 6rpx var(--coral-soft);
+}
+
 .timeline-dot-gray {
   background-color: var(--ink-muted);
   box-shadow: 0 0 0 6rpx var(--surface-subtle);
@@ -181,15 +547,20 @@
   flex: 1;
   min-height: 44rpx;
   background-color: var(--hairline-strong);
-  margin: 8rpx 0;
+  margin: 10rpx 0;
 }
 
 .timeline-content {
   flex: 1;
+  min-width: 0;
   padding-bottom: 24rpx;
   display: flex;
   flex-direction: column;
   gap: 6rpx;
+}
+
+.timeline-row:last-child .timeline-content {
+  padding-bottom: 4rpx;
 }
 
 .timeline-title-row {
@@ -200,13 +571,16 @@
 }
 
 .timeline-title {
+  flex: 1;
+  min-width: 0;
   font-size: 28rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
 
 .timeline-time {
-  font-size: 26rpx;
+  flex-shrink: 0;
+  font-size: 25rpx;
   font-weight: 600;
   color: var(--forest-primary);
 }
@@ -214,235 +588,5 @@
 .timeline-detail {
   font-size: 26rpx;
   color: var(--ink-secondary);
-  line-height: 1.5;
-}
-
-.expired-readonly-banner {
-  padding: 22rpx 24rpx;
-  border-radius: var(--radius-md);
-  background-color: var(--amber-tint);
-  border: 1rpx solid var(--hairline-amber);
-  border-left: 6rpx solid var(--amber-warm);
-  box-shadow: var(--shadow-xs);
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
-}
-
-.expired-banner-head {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.expired-banner-title {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: var(--amber-ink);
-}
-
-.expired-banner-copy {
-  font-size: 26rpx;
-  color: var(--amber-ink);
-  line-height: 1.5;
-}
-
-.report-card {
-  display: flex;
-  flex-direction: column;
-  gap: 18rpx;
-}
-
-.report-metrics-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10rpx;
-}
-
-/* 晚安信笺式每日学情手账纸面 */
-.report-body-paper {
-  padding: 26rpx 24rpx;
-  border-radius: var(--radius-md);
-  background-color: var(--paper-warm);
-  border: 1rpx solid var(--hairline);
-  display: flex;
-  flex-direction: column;
-  gap: 22rpx;
-}
-
-.report-block {
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
-}
-
-.report-block-label {
-  padding-left: 14rpx;
-  border-left: 6rpx solid var(--forest-primary);
-  font-size: 26rpx;
-  font-weight: 700;
-  color: var(--forest-primary);
-  line-height: 1.3;
-}
-
-.report-block-text {
-  font-size: 28rpx;
-  color: var(--ink-strong);
-  line-height: 1.68;
-}
-
-.report-photo-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14rpx;
-}
-
-.report-photo-item {
-  width: 200rpx;
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
-}
-
-.report-photo-img {
-  width: 200rpx;
-  height: 200rpx;
-  border-radius: var(--radius-sm);
-  border: 1rpx solid var(--hairline);
-  box-shadow: var(--shadow-xs);
-  background-color: var(--surface-subtle);
-}
-
-.report-photo-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6rpx;
-}
-
-.report-pending-box {
-  padding: 20rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
-  display: flex;
-  align-items: flex-start;
-  gap: 12rpx;
-}
-
-.report-pending-copy {
-  flex: 1;
-  font-size: 26rpx;
-  color: var(--ink-secondary);
-  line-height: 1.5;
-}
-
-.history-strip {
-  padding-top: 16rpx;
-  border-top: 1rpx solid var(--hairline);
-  display: flex;
-  flex-direction: column;
-  gap: 10rpx;
-}
-
-.history-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10rpx;
-}
-
-.history-chip {
-  min-height: 88rpx;
-  padding: 0 24rpx;
-  border-radius: var(--radius-pill);
-  border: 1rpx solid var(--hairline-strong);
-  background-color: var(--surface);
-  color: var(--ink-secondary);
-  font-size: 25rpx;
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.history-chip-active {
-  border-color: var(--hairline-forest);
-  background-color: var(--forest-soft);
-  color: var(--forest-primary);
-}
-
-.report-interaction-footer {
-  padding-top: 18rpx;
-  border-top: 1rpx solid var(--hairline);
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-}
-
-.read-receipt-row {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.read-receipt-text {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: var(--forest-primary);
-}
-
-.reaction-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-}
-
-.reaction-pill {
-  flex: 1;
-  min-width: 240rpx;
-  min-height: 88rpx;
-  padding: 0 20rpx;
-  border-radius: var(--radius-pill);
-  font-size: 26rpx;
-}
-
-.next-day-note-box {
-  display: flex;
-  flex-direction: column;
-  gap: 10rpx;
-}
-
-.note-input-row {
-  display: flex;
-  align-items: stretch;
-  gap: 12rpx;
-}
-
-.note-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.note-submit-btn {
-  flex-shrink: 0;
-  padding: 0 24rpx;
-  font-size: 26rpx;
-}
-
-.note-saved-meta {
-  padding: 12rpx 16rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10rpx;
-}
-
-.note-saved-text {
-  flex: 1;
-  min-width: 0;
-  font-size: 24rpx;
-  color: var(--ink-secondary);
-  line-height: 1.45;
+  line-height: 1.55;
 }

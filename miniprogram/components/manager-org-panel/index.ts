@@ -8,6 +8,7 @@ import {
 } from "../../types/organization";
 
 type DrawerType = "" | "campus" | "school_class" | "care_group" | "tutor";
+type OrgSectionTab = "campus" | "tutors" | "incentives";
 
 interface TutorAssignmentView extends TutorAssignmentItem {
   isManagerDualRole: boolean;
@@ -30,6 +31,7 @@ const GRADE_LABELS = ["1 年级", "2 年级", "3 年级", "4 年级", "5 年级"
 
 Component({
   data: {
+    activeSection: "campus" as OrgSectionTab,
     loading: false,
     submitting: false,
     panelError: "",
@@ -84,6 +86,13 @@ Component({
   },
 
   methods: {
+    onSwitchSection(event: WechatMiniprogram.TouchEvent) {
+      const section = String(event.currentTarget.dataset.section || "");
+      if (section === "campus" || section === "tutors" || section === "incentives") {
+        this.setData({ activeSection: section });
+      }
+    },
+
     async loadAllOrganizationData(preferredCampusId?: number) {
       this.setData({ loading: true, panelError: "" });
       try {

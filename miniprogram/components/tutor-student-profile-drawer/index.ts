@@ -13,6 +13,8 @@ import {
   TutoringProfileManualZone
 } from "../../types/tutoring-profile";
 
+type ProfileSectionTab = "manual" | "ai" | "l2";
+
 const DEFAULT_FEEDBACK_TYPES: FeedbackTypeOption[] = [
   { code: "inaccurate", label: "判断有偏差" },
   { code: "outdated", label: "情况已变化" },
@@ -37,6 +39,7 @@ Component({
   },
 
   data: {
+    activeTab: "manual" as ProfileSectionTab,
     loading: false,
     savingManual: false,
     submittingFeedback: false,
@@ -72,6 +75,7 @@ Component({
         this.loadProfile(studentId);
       } else if (!visible) {
         this.setData({
+          activeTab: "manual",
           activeFeedbackKey: "",
           correctionNoteDraft: "",
           manualErrorMessage: "",
@@ -146,6 +150,20 @@ Component({
 
     onClose() {
       this.triggerEvent("close");
+    },
+
+    onSwitchTab(event: WechatMiniprogram.TouchEvent) {
+      const tab = String(event.currentTarget.dataset.tab || "");
+      if (tab !== "manual" && tab !== "ai" && tab !== "l2") {
+        return;
+      }
+      // 切换分段时同步收起上一视图展开的证据链面板，避免跨区混淆
+      this.setData({
+        activeTab: tab,
+        auditPanelVisible: false,
+        activeAuditTrace: null,
+        activeAuditSnapshot: null
+      });
     },
 
     onManualNotesInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {

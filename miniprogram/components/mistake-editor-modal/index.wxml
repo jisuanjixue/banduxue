@@ -1,4 +1,4 @@
-<!-- 共享 Variant A 错题详情编辑 / 手动补录底部抽屉（复用 overlay-sheet 深模块） -->
+<!-- 共享 Variant A 错题详情编辑 / 手动补录底部抽屉（去套娃表单 + 固定底部操作栏） -->
 <overlay-sheet
   visible="{{visible}}"
   mode="sheet"
@@ -9,31 +9,31 @@
   hasFooter="{{true}}"
   bind:close="onClose"
 >
-  <view wx:if="{{resolvedPhotoUrl}}" class="me-modal-photo">
-        <image
-          class="me-photo-thumb"
-          src="{{resolvedPhotoUrl}}"
-          mode="aspectFill"
-          bindtap="onPreviewPhoto"
-        />
-        <text class="card-sub">已自动关联原错题私有照片，点击缩略图可放大对照</text>
-      </view>
+  <view class="me-form-stack">
+    <view wx:if="{{resolvedPhotoUrl}}" class="me-modal-photo" hover-class="btn-hover" bindtap="onPreviewPhoto">
+      <image class="me-photo-thumb" src="{{resolvedPhotoUrl}}" mode="aspectFill" />
+      <text class="card-sub me-photo-caption">已自动关联原错题私有照片，点击可放大对照</text>
+      <svg-icon class="me-photo-arrow" name="chevronRight" color="#525E57" size="28" />
+    </view>
 
+    <view class="me-field-block">
       <text class="field-label">学科</text>
-      <view class="me-pill-row">
+      <view class="chip-wrap">
         <view
           wx:for="{{subjectEditOptions}}"
           wx:key="*this"
-          class="me-pill {{formSubject === item ? 'me-pill-active' : ''}}"
+          class="chip-hit {{formSubject === item ? 'is-active' : ''}}"
           hover-class="btn-hover"
           data-subject="{{item}}"
           bindtap="onPickSubject"
         >
-          <text>{{item}}</text>
+          <view class="chip-visual">{{item}}</view>
         </view>
       </view>
+    </view>
 
-      <text class="field-label me-field-gap">题干摘要</text>
+    <view class="me-field-block">
+      <text class="field-label">题干摘要</text>
       <textarea
         class="me-textarea"
         value="{{formSummary}}"
@@ -44,8 +44,10 @@
         bindinput="onFormInput"
       />
       <text wx:if="{{summaryError}}" class="me-field-error">{{summaryError}}</text>
+    </view>
 
-      <text class="field-label me-field-gap">小学知识点标签（多个标签用逗号分隔）</text>
+    <view class="me-field-block">
+      <text class="field-label">小学知识点标签（多个标签用逗号分隔）</text>
       <input
         class="input-box"
         value="{{formTagsText}}"
@@ -55,8 +57,10 @@
         bindinput="onFormInput"
       />
       <text wx:if="{{tagsError}}" class="me-field-error">{{tagsError}}</text>
+    </view>
 
-      <text class="field-label me-field-gap">错因诊断说明</text>
+    <view class="me-field-block">
+      <text class="field-label">错因诊断说明</text>
       <textarea
         class="me-textarea"
         value="{{formCause}}"
@@ -67,35 +71,46 @@
         bindinput="onFormInput"
       />
       <text wx:if="{{causeError}}" class="me-field-error">{{causeError}}</text>
+    </view>
 
-      <block wx:if="{{mode === 'edit'}}">
-        <text class="field-label me-field-gap">当前掌握状态</text>
-        <view class="me-pill-row">
-          <view
-            wx:for="{{statusEditOptions}}"
-            wx:key="key"
-            class="me-pill {{formStatus === item.key ? 'me-pill-active' : ''}}"
-            hover-class="btn-hover"
-            data-status="{{item.key}}"
-            bindtap="onPickStatus"
-          >
-            <text>{{item.label}}</text>
-          </view>
+    <view wx:if="{{mode === 'edit'}}" class="me-field-block">
+      <text class="field-label">当前掌握状态</text>
+      <view class="chip-wrap">
+        <view
+          wx:for="{{statusEditOptions}}"
+          wx:key="key"
+          class="chip-hit {{formStatus === item.key ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-status="{{item.key}}"
+          bindtap="onPickStatus"
+        >
+          <view class="chip-visual">{{item.label}}</view>
         </view>
-      </block>
-
-      <view wx:if="{{formError}}" class="inline-error">
-        <text>{{formError}}</text>
       </view>
+    </view>
 
-  <button
-    slot="footer"
-    class="btn btn-primary btn-block"
-    hover-class="btn-hover"
-    disabled="{{busy}}"
-    bindtap="onSubmit"
-  >
-    <svg-icon name="check" color="#FFFFFF" size="30" />
-    <text>{{mode === 'create' ? '确认补录到个人错题本' : '保存错题修正'}}</text>
-  </button>
+    <view wx:if="{{formError}}" class="inline-error me-feedback">
+      <text>{{formError}}</text>
+    </view>
+  </view>
+
+  <view slot="footer" class="me-footer-grid">
+    <button
+      class="btn btn-secondary me-footer-btn"
+      hover-class="btn-hover"
+      disabled="{{busy}}"
+      bindtap="onClose"
+    >
+      <text>取消</text>
+    </button>
+    <button
+      class="btn btn-primary me-footer-btn"
+      hover-class="btn-hover"
+      disabled="{{busy}}"
+      bindtap="onSubmit"
+    >
+      <svg-icon name="check" color="#FFFFFF" size="26" />
+      <text>{{mode === 'create' ? '确认补录错题' : '保存错题修正'}}</text>
+    </button>
+  </view>
 </overlay-sheet>

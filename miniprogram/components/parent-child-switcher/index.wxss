@@ -1,25 +1,16 @@
-.switcher-card {
-  padding: 16rpx 20rpx;
+.switcher-shell {
   display: flex;
   flex-direction: column;
-  gap: 14rpx;
-  box-shadow: var(--shadow-xs);
+  gap: 6rpx;
 }
 
-.pill-scroll {
-  width: 100%;
-  white-space: nowrap;
+.switcher-track {
+  padding-right: 8rpx;
 }
 
-.pill-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.child-pill {
-  min-height: 88rpx;
-  padding: 0 24rpx;
+.child-pill-visual {
+  height: 64rpx;
+  padding: 0 24rpx 0 20rpx;
   border-radius: var(--radius-pill);
   border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
@@ -30,38 +21,69 @@
   flex-shrink: 0;
 }
 
-.child-pill.is-active {
+.chip-hit.is-active .child-pill-visual {
   border-color: transparent;
   background: var(--hero-gradient);
   box-shadow: var(--shadow-btn-primary);
 }
 
+.child-dot-inner {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--forest-primary);
+  flex-shrink: 0;
+}
+
+.child-dot-inner.is-expired {
+  background-color: var(--amber-warm);
+}
+
+.chip-hit.is-active .child-dot-inner {
+  background-color: var(--hero-ink);
+}
+
+.chip-hit.is-active .child-dot-inner.is-expired {
+  background-color: var(--amber-soft);
+}
+
 .child-pill-name {
-  font-size: 28rpx;
+  font-size: 27rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
 
 .child-pill-meta {
-  font-size: 23rpx;
+  font-size: 22rpx;
   color: var(--ink-secondary);
 }
 
-.child-pill.is-active .child-pill-name,
-.child-pill.is-active .child-pill-meta {
-  color: var(--surface);
+.chip-hit.is-active .child-pill-name {
+  color: var(--hero-ink);
 }
 
-.expired-banner {
-  padding: 18rpx 20rpx;
-  border-radius: var(--radius-sm);
-  border: 1rpx solid var(--hairline-amber);
-  border-left: 6rpx solid var(--amber-warm);
-  background-color: var(--amber-tint);
+.chip-hit.is-active .child-pill-meta {
+  color: var(--hero-ink-soft);
+}
+
+/* 吸顶栏内保持紧凑高度，避免窄屏滚动时挤压正文视野 */
+.expired-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+  padding: 12rpx 16rpx;
+  margin-bottom: 10rpx;
+}
+
+.expired-strip-icon {
+  margin-top: 4rpx;
+  flex-shrink: 0;
 }
 
 .expired-banner-text {
-  font-size: 24rpx;
+  flex: 1;
+  min-width: 0;
+  font-size: 23rpx;
   color: var(--amber-ink);
   line-height: 1.5;
 }

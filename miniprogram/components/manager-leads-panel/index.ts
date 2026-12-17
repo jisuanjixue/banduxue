@@ -23,6 +23,7 @@ Component({
   },
 
   data: {
+    activeSection: "passes" as "passes" | "leads",
     loading: false,
     errorMessage: "",
     filterOptions: REFERRAL_FILTERS,
@@ -75,6 +76,13 @@ Component({
         },
         onFinally: () => this.setData({ loading: false })
       });
+    },
+
+    onSwitchSection(event: WechatMiniprogram.TouchEvent) {
+      const section = String(event.currentTarget.dataset.section || "");
+      if (section === "passes" || section === "leads") {
+        this.setData({ activeSection: section });
+      }
     },
 
     onRefreshLeads() {

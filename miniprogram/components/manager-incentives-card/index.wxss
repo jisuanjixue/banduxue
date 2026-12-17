@@ -1,7 +1,16 @@
 .mi-card {
   display: flex;
   flex-direction: column;
-  gap: 20rpx;
+  gap: 18rpx;
+}
+
+.mi-head {
+  margin-bottom: 0;
+}
+
+.mi-head-copy {
+  flex: 1;
+  min-width: 0;
 }
 
 .mi-sub {
@@ -9,7 +18,7 @@
   border-top: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
-  gap: 14rpx;
+  gap: 12rpx;
 }
 
 .mi-sub-head {
@@ -20,30 +29,38 @@
 }
 
 .mi-sub-title {
-  font-size: 28rpx;
+  font-size: 27rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
 
 .mi-add-btn {
-  padding: 0 22rpx;
+  min-height: 88rpx;
+  padding: 0 20rpx;
+  font-size: 25rpx;
+  flex-shrink: 0;
+}
+
+.mi-empty {
+  padding: 20rpx 12rpx;
 }
 
 .mi-list {
   display: flex;
   flex-direction: column;
-  gap: 14rpx;
 }
 
 .mi-row {
-  padding: 18rpx;
-  border-radius: var(--radius-sm);
-  border: 1rpx solid var(--hairline);
-  background-color: var(--paper-warm);
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
-  box-sizing: border-box;
+}
+
+.mi-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
 .mi-row-info {
@@ -76,50 +93,39 @@
   font-size: 25rpx;
 }
 
-.mi-empty {
-  padding: 12rpx 0;
-}
-
-.mi-gap {
-  margin-top: 18rpx;
-}
-
-.mi-icon-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12rpx;
-}
-
-.mi-icon-pill {
-  min-height: 88rpx;
-  border-radius: var(--radius-sm);
-  border: 1rpx solid var(--hairline-strong);
-  background-color: var(--surface);
-  color: var(--ink-strong);
-  font-size: 25rpx;
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
+.mi-modal-form {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8rpx;
+  flex-direction: column;
+  gap: 18rpx;
+  padding-bottom: 12rpx;
 }
 
-.mi-icon-pill-active {
-  background: var(--hero-gradient);
-  border-color: transparent;
-  color: var(--surface);
-  box-shadow: var(--shadow-btn-primary);
+.mi-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
 }
 
-.mi-save-btn {
-  margin-top: 22rpx;
+.mi-input {
+  background-color: var(--paper-warm);
+}
+
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4rpx 10rpx;
 }
 
 .mi-field-error {
   display: block;
-  margin-top: 8rpx;
+  margin-top: 4rpx;
   font-size: 24rpx;
   font-weight: 600;
   color: var(--coral-ink);
+}
+
+.mi-footer-grid {
+  display: grid;
+  grid-template-columns: 0.72fr 1.28fr;
+  gap: 12rpx;
 }

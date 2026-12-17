@@ -83,7 +83,9 @@ Component({
     editingExtractionId: 0,
     editingPhotoUrl: "",
     guideCardModalVisible: false,
-    guideCardMistake: null as MistakeRecordItem | null
+    guideCardMistake: null as MistakeRecordItem | null,
+    mistakeSheetVisible: false,
+    activeSheetMistake: null as MistakeCardView | null
   },
 
   observers: {
@@ -154,6 +156,8 @@ Component({
         hasAutoPreselectedForStudent: hasAutoPreselected,
         activeExtractions: payload.active_extractions || [],
         mistakes: views,
+        mistakeSheetVisible: false,
+        activeSheetMistake: null,
         selectedIdsMap: selectedMap,
         selectedMistakeIds,
         selectedCount: selectedMistakeIds.length
@@ -286,6 +290,8 @@ Component({
         practiceModalSheetId: 0,
         guideCardModalVisible: false,
         guideCardMistake: null,
+        mistakeSheetVisible: false,
+        activeSheetMistake: null,
         noticeMessage: "",
         errorMessage: ""
       });
@@ -478,9 +484,13 @@ Component({
     },
 
     // Single-mistake manual review pass/fail entrypoint for active review-queue mistakes.
-    async onRecordManualReview(event: WechatMiniprogram.BaseEvent) {
+    onRecordManualReview(event: WechatMiniprogram.BaseEvent) {
       const mistakeId = Number(event.currentTarget.dataset.id || 0);
       const outcome = String(event.currentTarget.dataset.outcome || "") as MistakeReviewOutcome;
+      this.recordManualReviewById(mistakeId, outcome);
+    },
+
+    async recordManualReviewById(mistakeId: number, outcome: MistakeReviewOutcome) {
       const studentId = this.data.selectedStudentId;
       if (!mistakeId || (outcome !== "passed" && outcome !== "failed") || !studentId || this.data.busy) {
         return;
@@ -536,6 +546,10 @@ Component({
 
     onOpenEditMistake(event: WechatMiniprogram.BaseEvent) {
       const mistakeId = Number(event.currentTarget.dataset.id || 0);
+      this.openEditMistakeById(mistakeId);
+    },
+
+    openEditMistakeById(mistakeId: number) {
       const item = this.data.mistakes.find((m) => m.id === mistakeId);
       if (!item) {
         return;
@@ -547,6 +561,47 @@ Component({
         editingExtractionId: 0,
         editingPhotoUrl: item.source_photo?.signed_url || ""
       });
+    },
+
+    onOpenMistakeSheet(event: WechatMiniprogram.TouchEvent) {
+      const mistakeId = Number(event.currentTarget.dataset.id || 0);
+      const item = this.data.mistakes.find((m) => m.id === mistakeId) || null;
+      if (!item) {
+        return;
+      }
+      this.setData({
+        activeSheetMistake: item,
+        mistakeSheetVisible: true
+      });
+    },
+
+    onCloseMistakeSheet() {
+      this.setData({ mistakeSheetVisible: false });
+    },
+
+    onTapMistakeSheetAction(event: WechatMiniprogram.TouchEvent) {
+      const action = String(event.currentTarget.dataset.action || "");
+      const item = this.data.activeSheetMistake;
+      if (!item) {
+        return;
+      }
+      this.setData({ mistakeSheetVisible: false });
+
+      if (action === "edit") {
+        this.openEditMistakeById(item.id);
+        return;
+      }
+      if (action === "review_passed") {
+        this.recordManualReviewById(item.id, "passed");
+        return;
+      }
+      if (action === "review_failed") {
+        this.recordManualReviewById(item.id, "failed");
+        return;
+      }
+      if (action === "preview_photo") {
+        previewSinglePhoto(item.source_photo?.signed_url || "");
+      }
     },
 
     onCloseEditor() {

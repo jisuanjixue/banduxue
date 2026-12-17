@@ -1,13 +1,13 @@
 <!-- Variant A 家长端 Tab 2：个人错题档案（支持在托与已到期只读期筛选翻阅） -->
 <view class="pm-shell">
   <!-- 已到期学员温情留存只读提示卡 -->
-  <view wx:if="{{readonlyExpiredNotice}}" class="card pm-expired-card">
-    <view class="card-header">
-      <view>
+  <view wx:if="{{readonlyExpiredNotice}}" class="stripe-box stripe-amber pm-expired-card">
+    <view class="card-header pm-card-header">
+      <view class="pm-title-col">
         <text class="card-title">{{readonlyExpiredNotice.title}}</text>
-        <text class="card-sub">{{readonlyExpiredNotice.message}}</text>
+        <text class="card-sub pm-expired-sub">{{readonlyExpiredNotice.message}}</text>
       </view>
-      <text class="tag tag-amber">历史只读</text>
+      <text class="tag tag-amber pm-badge">历史只读</text>
     </view>
     <button
       wx:if="{{readonlyExpiredNotice.contact_phone}}"
@@ -15,94 +15,126 @@
       hover-class="btn-hover"
       bindtap="onCallCampus"
     >
-      <svg-icon name="shield" color="#78350F" size="30" />
+      <svg-icon name="shield" color="#7C3806" size="30" />
       <text class="num">联系 {{readonlyExpiredNotice.campus_name}}（{{readonlyExpiredNotice.contact_phone}}）</text>
     </button>
   </view>
 
-  <!-- 顶部学科快捷筛选胶囊组（全部 / 数学 / 语文 / 英语）与掌握概览 -->
-  <view class="card">
-    <view class="card-header">
-      <view>
+  <!-- 顶部精简两行筛选区：1 行学科分段条 + 1 行横向状态与知识点胶囊 -->
+  <view class="card pm-filter-card">
+    <view class="card-header pm-card-header">
+      <view class="pm-title-col">
         <text class="card-title">
           {{studentNickname ? studentNickname + '（' + studentGrade + '年级）· 个人错题档案' : '个人错题档案'}}
         </text>
-        <text class="card-sub num">
-          累计 {{summary.total_count}} 道 · 待订正 {{summary.pending_count}} · 当场已订正 {{summary.corrected_count}} · 已通关 {{summary.mastered_count}}
-        </text>
       </view>
-      <text class="tag tag-green">只读档案</text>
+      <text class="tag tag-green pm-badge">只读档案</text>
     </view>
 
-    <view class="pm-filter-row">
+    <view class="pm-stat-strip num">
+      <view class="pm-stat-unit">
+        <text class="pm-stat-lbl">累计</text>
+        <text class="pm-stat-num">{{summary.total_count}}</text>
+      </view>
+      <view class="pm-stat-unit">
+        <text class="pm-stat-lbl">待订正</text>
+        <text class="pm-stat-num pm-stat-coral">{{summary.pending_count}}</text>
+      </view>
+      <view class="pm-stat-unit">
+        <text class="pm-stat-lbl">当场已订正</text>
+        <text class="pm-stat-num pm-stat-amber">{{summary.corrected_count}}</text>
+      </view>
+      <view class="pm-stat-unit">
+        <text class="pm-stat-lbl">已通关</text>
+        <text class="pm-stat-num pm-stat-forest">{{summary.mastered_count}}</text>
+      </view>
+    </view>
+
+    <view class="segmented-bar">
       <view
         wx:for="{{subjectOptions}}"
         wx:key="key"
-        class="pm-pill {{selectedSubject === item.key ? 'pm-pill-active' : ''}}"
+        class="seg-hit {{selectedSubject === item.key ? 'is-active' : ''}}"
         hover-class="btn-hover"
         data-key="{{item.key}}"
         bindtap="onSelectSubject"
       >
-        <text>{{item.label}}</text>
+        <view class="seg-visual">
+          <text>{{item.label}}</text>
+        </view>
       </view>
     </view>
 
-    <view class="pm-status-row">
-      <view
-        wx:for="{{statusOptions}}"
-        wx:key="key"
-        class="pm-status-chip {{selectedStatus === item.key ? 'pm-status-chip-active' : ''}}"
-        hover-class="btn-hover"
-        data-key="{{item.key}}"
-        bindtap="onSelectStatus"
-      >
-        <text>{{item.label}}</text>
-      </view>
-    </view>
+    <scroll-view scroll-x="true" enable-flex="true" show-scrollbar="{{false}}" class="chip-scroll">
+      <view class="chip-track pm-chip-track">
+        <view
+          wx:for="{{statusOptions}}"
+          wx:key="key"
+          class="chip-hit {{selectedStatus === item.key ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-key="{{item.key}}"
+          bindtap="onSelectStatus"
+        >
+          <view class="chip-visual">
+            <text>{{item.label}}</text>
+          </view>
+        </view>
 
-    <scroll-view wx:if="{{availableTags.length > 0}}" class="pm-tags-scroll" scroll-x="true">
-      <view class="pm-tags-track">
-        <view
-          class="pm-tag-chip {{selectedTag === '' ? 'pm-tag-chip-active' : ''}}"
-          hover-class="btn-hover"
-          data-tag=""
-          bindtap="onSelectTag"
-        >
-          <text>全部知识点</text>
-        </view>
-        <view
-          wx:for="{{availableTags}}"
-          wx:key="*this"
-          class="pm-tag-chip {{selectedTag === item ? 'pm-tag-chip-active' : ''}}"
-          hover-class="btn-hover"
-          data-tag="{{item}}"
-          bindtap="onSelectTag"
-        >
-          <text>{{item}}</text>
-        </view>
+        <block wx:if="{{availableTags.length > 0}}">
+          <view class="pm-strip-divider"></view>
+          <view
+            class="chip-hit pm-tag-hit {{selectedTag === '' ? 'is-active' : ''}}"
+            hover-class="btn-hover"
+            data-tag=""
+            bindtap="onSelectTag"
+          >
+            <view class="chip-visual">
+              <text>全部知识点</text>
+            </view>
+          </view>
+          <view
+            wx:for="{{availableTags}}"
+            wx:key="*this"
+            class="chip-hit pm-tag-hit {{selectedTag === item ? 'is-active' : ''}}"
+            hover-class="btn-hover"
+            data-tag="{{item}}"
+            bindtap="onSelectTag"
+          >
+            <view class="chip-visual">
+              <text>{{item}}</text>
+            </view>
+          </view>
+        </block>
       </view>
     </scroll-view>
   </view>
 
-  <view wx:if="{{errorMessage}}" class="inline-error">
+  <view wx:if="{{errorMessage}}" class="inline-error pm-error">
     <text>{{errorMessage}}</text>
   </view>
 
-  <view wx:if="{{loading && mistakes.length === 0}}" class="card">
-    <text class="card-sub">正在加载学员个人错题档案...</text>
+  <view wx:if="{{loading && mistakes.length === 0}}" class="card empty-state">
+    <view class="empty-state-icon">
+      <svg-icon name="clock" color="#525E57" size="38" />
+    </view>
+    <text class="empty-state-title">正在加载学员个人错题档案...</text>
   </view>
 
-  <view wx:elif="{{!loading && mistakes.length === 0}}" class="card">
-    <view class="pm-empty">
-      <svg-icon name="bookOpen" color="#4D6258" size="48" />
-      <text class="card-sub">当前筛选条件下暂无错题记录。</text>
+  <view wx:elif="{{!loading && mistakes.length === 0}}" class="card empty-state">
+    <view class="empty-state-icon">
+      <svg-icon name="bookOpen" color="#5A665F" size="40" />
     </view>
+    <text class="empty-state-title">当前筛选条件下暂无错题记录</text>
+    <text class="empty-state-desc">切换上方学科或状态胶囊即可查看其它记录</text>
   </view>
 
   <!-- 只读错题卡片流 -->
   <view wx:for="{{mistakes}}" wx:key="id" class="card pm-mistake-card">
-    <view class="card-header">
-      <text class="pm-card-heading num">【{{item.subject}}】{{item.recorded_date}}</text>
+    <view class="card-header pm-card-header pm-mistake-head">
+      <view class="pm-meta-lead">
+        <text class="pm-subject-mark">{{item.subject}}</text>
+        <text class="pm-date-text num">{{item.recorded_date}}</text>
+      </view>
       <view class="pm-status-badges">
         <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
           {{item.review_progress_label || item.status_label}}
@@ -115,40 +147,41 @@
 
     <text class="pm-summary">{{item.question_summary}}</text>
 
-    <view class="pm-cause-box">
-      <text class="pm-cause-label">错因解析：</text>
+    <!-- 朱砂红左色条清晰标注核心错因 -->
+    <view class="stripe-box stripe-coral pm-cause-box">
+      <text class="pm-cause-label">错因解析</text>
       <text class="pm-cause-text">{{item.cause_diagnosis}}</text>
     </view>
 
-    <view class="pm-tag-list">
+    <view wx:if="{{item.knowledge_tags && item.knowledge_tags.length > 0}}" class="pm-tag-list">
       <text wx:for="{{item.knowledge_tags}}" wx:for-item="tagText" wx:key="*this" class="tag tag-gray">
         {{tagText}}
       </text>
     </view>
 
-    <view wx:if="{{item.source_photo && item.source_photo.signed_url}}" class="pm-photo-row">
-      <image
-        class="pm-photo-thumb"
-        src="{{item.source_photo.signed_url}}"
-        mode="aspectFill"
-        data-url="{{item.source_photo.signed_url}}"
-        bindtap="onPreviewPhoto"
-      />
-      <view
-        class="pm-photo-btn"
-        hover-class="btn-hover"
-        data-url="{{item.source_photo.signed_url}}"
-        bindtap="onPreviewPhoto"
-      >
-        <svg-icon name="camera" color="#146C54" size="28" />
-        <text>点击放大查看含错题作业原图（私有加密）</text>
+    <!-- 整行可点击的原图预览入口 -->
+    <view
+      wx:if="{{item.source_photo && item.source_photo.signed_url}}"
+      class="pm-photo-row"
+      hover-class="btn-hover"
+      data-url="{{item.source_photo.signed_url}}"
+      bindtap="onPreviewPhoto"
+    >
+      <image class="pm-photo-thumb" src="{{item.source_photo.signed_url}}" mode="aspectFill" />
+      <view class="pm-photo-copy">
+        <view class="pm-photo-title-row">
+          <svg-icon name="camera" color="#135D49" size="26" />
+          <text class="pm-photo-title">查看含错题作业原图</text>
+        </view>
+        <text class="pm-photo-sub">私有加密 · 点击放大</text>
       </view>
+      <svg-icon class="pm-photo-arrow" name="chevronRight" color="#525E57" size="28" />
     </view>
 
     <parent-guide-card wx:if="{{item.guide_card}}" card="{{item.guide_card}}" />
 
     <view class="pm-audit-line num">
-      <text>状态更新：{{item.status_updated_time_label || '--:--'}} · {{item.status_updated_by_name}}</text>
+      <text>状态更新：{{item.status_updated_time_label || '--:--'}}{{item.status_updated_by_name ? ' · ' + item.status_updated_by_name : ''}}</text>
     </view>
   </view>
 </view>

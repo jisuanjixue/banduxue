@@ -1,25 +1,31 @@
-<view wx:if="{{students.length > 0}}" class="card switcher-card">
-  <scroll-view class="pill-scroll" scroll-x="true" enable-flex="true" show-scrollbar="{{false}}">
-    <view class="pill-row">
+<view wx:if="{{students.length > 0}}" class="switcher-shell">
+  <scroll-view class="chip-scroll" scroll-x="true" enable-flex="true" show-scrollbar="{{false}}">
+    <view class="chip-track switcher-track">
       <view
         wx:for="{{students}}"
         wx:key="id"
-        class="child-pill {{item.id === selectedStudentId ? 'is-active' : ''}}"
+        class="chip-hit {{item.id === selectedStudentId ? 'is-active' : ''}}"
         hover-class="btn-hover"
         data-id="{{item.id}}"
         bindtap="onSelectStudent"
       >
-        <text class="child-pill-name">{{item.nickname}}</text>
-        <text class="child-pill-meta num">
-          {{item.grade}}年级 · {{item.lifecycle_label}}
-        </text>
+        <view class="child-pill-visual">
+          <!-- 静态语义圆点区分在托与已到期状态，避免静谧书斋页出现闪烁干扰 -->
+          <view class="child-dot-inner {{item.lifecycle_status === 'expired' ? 'is-expired' : ''}}"></view>
+          <text class="child-pill-name">{{item.nickname}}</text>
+          <text class="child-pill-meta num">{{item.grade}}年级 · {{item.lifecycle_label}}</text>
+        </view>
       </view>
     </view>
   </scroll-view>
 
-  <view wx:if="{{selectedStudent && selectedStudent.lifecycle_status === 'expired'}}" class="expired-banner">
+  <view
+    wx:if="{{selectedStudent && selectedStudent.lifecycle_status === 'expired'}}"
+    class="stripe-box stripe-amber expired-strip"
+  >
+    <svg-icon class="expired-strip-icon" name="alert" color="#B45309" size="28" />
     <text class="expired-banner-text num">
-      温情留存只读模式：{{selectedStudent.nickname}}当前托管周期已于 {{selectedStudent.care_expires_on}} 结束。您仍可只读查阅历史档案，联系校区{{selectedStudent.campus_contact_phone ? '（' + selectedStudent.campus_contact_phone + '）' : ''}}续期即可恢复每日记录。
+      温情留存只读：{{selectedStudent.nickname}}当前托管周期已于 {{selectedStudent.care_expires_on}} 结束，仍可查阅历史档案；联系校区{{selectedStudent.campus_contact_phone ? '（' + selectedStudent.campus_contact_phone + '）' : ''}}续期即可恢复每日记录。
     </text>
   </view>
 </view>

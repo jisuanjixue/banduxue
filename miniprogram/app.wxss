@@ -1,59 +1,61 @@
 /* ==========================================================================
- * 伴读学微信小程序 — Variant A 「青松书斋」全局设计 Token 与基础组件原语
- * 护眼微绿底 #F4F7F4 · 纯白卡片 #FFFFFF · 松石墨绿 #146C54 · 暖琥珀 #B45309 · 朱砂红 #C83E37
- * 严格遵循 >= 44px (88rpx) 触控热区、tabular-nums 等宽数字、>= 4.5:1 对比度
+ * 伴读学微信小程序 — Variant A 「暖宣纸书斋 (Warm Stationery)」全局设计 Token 与布局原语
+ * 暖宣纸米白底 #F7F5F0 · 纯白浮层 #FFFFFF · 深松墨绿 #135D49 · 暖琥珀 #B45309 · 朱砂红 #C83E37
+ * 严格遵循 >= 44px (88rpx) 隐形触控热区、tabular-nums 等宽数字、>= 4.5:1 WCAG AA 对比度
  * ========================================================================== */
 
 page {
   /* 核心锁定语义色 Token（受自动化 UI 审计守护） */
-  --paper-bg: #F4F7F4;
+  --paper-bg: #F7F5F0;
   --surface: #FFFFFF;
-  --surface-subtle: #EFF4F0;
-  --forest-primary: #146C54;
-  --forest-hover: #0E523F;
-  --forest-soft: #E3F3ED;
+  --surface-subtle: #F1EEE7;
+  --forest-primary: #135D49;
+  --forest-hover: #0D4435;
+  --forest-soft: #E6F2EE;
   --amber-warm: #B45309;
-  --amber-soft: #FEF3C7;
-  --amber-ink: #78350F;
-  --amber-border: #F59E0B;
+  --amber-soft: #FEF5E1;
+  --amber-ink: #7C3806;
+  --amber-border: #E5A93B;
   --coral-mistake: #C83E37;
-  --coral-soft: #FEECEB;
-  --coral-ink: #8C221C;
+  --coral-soft: #FDECEB;
+  --coral-ink: #8E2520;
   --coral-border: #F2B8B5;
-  --ink-strong: #16231D;
-  --ink-secondary: #43574E;
-  --ink-muted: #4D6258;
-  --border-subtle: #D5E0D9;
-  --border-strong: #B8C9BF;
+  --ink-strong: #1C231F;
+  --ink-secondary: #525E57;
+  --ink-muted: #5A665F;
+  --border-subtle: #E5E0D5;
+  --border-strong: #CFC8BA;
 
-  /* 扩展高阶质感、手账纸面、Hero 渐变与自然弥散阴影 Token */
-  --forest-deep: #0E4F3D;
-  --forest-bright: #1C8064;
-  --hero-gradient: linear-gradient(135deg, #0E4F3D 0%, #146C54 58%, #1C8064 100%);
+  /* 扩展高阶质感、暖纸信笺、Hero 渐变与自然弥散阴影 Token */
+  --forest-deep: #0D4435;
+  --forest-bright: #1B755D;
+  --hero-gradient: linear-gradient(140deg, #0D4435 0%, #135D49 60%, #1B755D 100%);
   --hero-ink: #FFFFFF;
-  --hero-ink-soft: rgba(255, 255, 255, 0.86);
-  --hero-surface-glass: rgba(255, 255, 255, 0.14);
+  --hero-ink-soft: rgba(255, 255, 255, 0.88);
+  --hero-surface-glass: rgba(255, 255, 255, 0.16);
   --hero-border-glass: rgba(255, 255, 255, 0.24);
-  --paper-warm: #FAFBF8;
-  --paper-tint: #F6F9F6;
-  --forest-tint: #F0F9F5;
-  --amber-tint: #FFFBEB;
-  --coral-tint: #FFF5F5;
-  --surface-frosted: rgba(255, 255, 255, 0.94);
+  --paper-warm: #FCFBF8;
+  --paper-inset: #F1EEE7;
+  --paper-tint: #F7F5F0;
+  --forest-tint: #EFF7F4;
+  --amber-tint: #FFFBF0;
+  --coral-tint: #FFF6F5;
+  --surface-frosted: rgba(247, 245, 240, 0.92);
+  --surface-bar-frosted: rgba(255, 255, 255, 0.95);
 
-  --hairline: rgba(22, 35, 29, 0.07);
-  --hairline-strong: rgba(22, 35, 29, 0.14);
-  --hairline-forest: rgba(20, 108, 84, 0.22);
+  --hairline: rgba(28, 35, 31, 0.08);
+  --hairline-strong: rgba(28, 35, 31, 0.15);
+  --hairline-forest: rgba(19, 93, 73, 0.22);
   --hairline-amber: rgba(180, 83, 9, 0.24);
   --hairline-coral: rgba(200, 62, 55, 0.24);
 
-  --shadow-xs: 0 2rpx 8rpx rgba(22, 35, 29, 0.04);
-  --shadow-card: 0 8rpx 28rpx rgba(22, 35, 29, 0.05), 0 1rpx 4rpx rgba(22, 35, 29, 0.03);
-  --shadow-elevated: 0 14rpx 36rpx rgba(22, 35, 29, 0.08), 0 2rpx 8rpx rgba(22, 35, 29, 0.04);
-  --shadow-hero: 0 16rpx 36rpx rgba(20, 108, 84, 0.22), 0 4rpx 12rpx rgba(14, 79, 61, 0.12);
-  --shadow-btn-primary: 0 8rpx 20rpx rgba(20, 108, 84, 0.22);
-  --shadow-tabbar: 0 -8rpx 28rpx rgba(22, 35, 29, 0.06);
-  --shadow-sheet: 0 -16rpx 48rpx rgba(22, 35, 29, 0.16);
+  --shadow-xs: 0 2rpx 8rpx rgba(28, 35, 31, 0.04);
+  --shadow-card: 0 8rpx 28rpx rgba(28, 35, 31, 0.045), 0 1rpx 4rpx rgba(28, 35, 31, 0.03);
+  --shadow-elevated: 0 14rpx 36rpx rgba(28, 35, 31, 0.08), 0 2rpx 8rpx rgba(28, 35, 31, 0.04);
+  --shadow-hero: 0 16rpx 36rpx rgba(19, 93, 73, 0.22), 0 4rpx 12rpx rgba(13, 68, 53, 0.12);
+  --shadow-btn-primary: 0 8rpx 20rpx rgba(19, 93, 73, 0.22);
+  --shadow-tabbar: 0 -8rpx 24rpx rgba(28, 35, 31, 0.05);
+  --shadow-sheet: 0 -16rpx 48rpx rgba(28, 35, 31, 0.16);
 
   --radius-sm: 18rpx;
   --radius-md: 28rpx;
@@ -66,7 +68,7 @@ page {
   --z-sheet: 300;
   --z-modal: 400;
   --z-drawer-top: 500;
-  --backdrop-scrim: rgba(22, 35, 29, 0.56);
+  --backdrop-scrim: rgba(28, 35, 31, 0.52);
 
   background-color: var(--paper-bg);
   color: var(--ink-strong);
@@ -120,7 +122,7 @@ scroll-view {
   box-shadow: var(--shadow-card);
 }
 
-/* 签名深松石绿抬头卡片 */
+/* 签名深松墨绿抬头卡片 */
 .card-hero {
   background: var(--hero-gradient);
   border: 1rpx solid var(--hero-border-glass);
@@ -189,8 +191,11 @@ scroll-view {
   color: var(--ink-secondary);
 }
 
-/* >= 44px (88rpx) 触控高度，按压过渡柔和不抖动 */
-.btn {
+/* >= 44px (88rpx) 触控高度；显式覆盖微信 style:v2 的 184px 默认按钮宽度与置灰样式 */
+.btn,
+button.btn:not([size='mini']) {
+  width: auto;
+  max-width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -239,7 +244,38 @@ scroll-view {
   border-color: var(--hairline-coral);
 }
 
-.btn-block {
+button.btn[disabled]:not([type]),
+.btn[disabled] {
+  opacity: 0.5;
+}
+
+button.btn-primary[disabled]:not([type]) {
+  background: var(--hero-gradient);
+  color: var(--surface);
+}
+
+button.btn-secondary[disabled]:not([type]) {
+  background-color: var(--surface);
+  color: var(--ink-strong);
+}
+
+button.btn-soft-green[disabled]:not([type]) {
+  background-color: var(--forest-soft);
+  color: var(--forest-primary);
+}
+
+button.btn-amber[disabled]:not([type]) {
+  background-color: var(--amber-tint);
+  color: var(--amber-ink);
+}
+
+button.btn-danger[disabled]:not([type]) {
+  background-color: var(--coral-tint);
+  color: var(--coral-ink);
+}
+
+.btn-block,
+button.btn-block:not([size='mini']) {
   width: 100%;
 }
 
@@ -257,7 +293,7 @@ scroll-view {
   padding: 0 24rpx;
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline-strong);
-  background-color: var(--paper-tint);
+  background-color: var(--paper-warm);
   font-size: 28rpx;
   color: var(--ink-strong);
 }
@@ -354,4 +390,258 @@ scroll-view {
   border-color: transparent;
   color: var(--surface);
   box-shadow: var(--shadow-btn-primary);
+}
+
+.btn-soft-green {
+  background-color: var(--forest-soft);
+  color: var(--forest-primary);
+  border-color: var(--hairline-forest);
+}
+
+/* ==========================================================================
+ * ADR-0010 通用反堆叠布局原语：2x2 Bento、分段切换、隐形热区胶囊、3 槽动作栏、左侧语义条、空状态
+ * ========================================================================== */
+
+.bento-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+}
+
+.bento-tile {
+  padding: 24rpx 22rpx;
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  border: 1rpx solid var(--hairline);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.bento-tile-warm {
+  background-color: var(--paper-warm);
+  box-shadow: none;
+}
+
+.bento-val {
+  font-size: 42rpx;
+  font-weight: 700;
+  letter-spacing: -0.5rpx;
+  line-height: 1.15;
+  color: var(--ink-strong);
+}
+
+.bento-val-forest {
+  color: var(--forest-primary);
+}
+
+.bento-val-amber {
+  color: var(--amber-warm);
+}
+
+.bento-val-coral {
+  color: var(--coral-mistake);
+}
+
+.bento-lbl {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.bento-sub {
+  font-size: 22rpx;
+  color: var(--ink-muted);
+}
+
+/* 顶部分段切换器（Segmented Control） */
+.segmented-bar {
+  display: flex;
+  align-items: center;
+  padding: 6rpx;
+  border-radius: var(--radius-md);
+  background-color: var(--paper-inset);
+  gap: 6rpx;
+}
+
+.seg-hit {
+  flex: 1;
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.seg-visual {
+  width: 100%;
+  height: 68rpx;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.seg-hit.is-active .seg-visual {
+  background-color: var(--surface);
+  color: var(--forest-primary);
+  font-weight: 700;
+  box-shadow: var(--shadow-xs);
+}
+
+/* 无损 >= 88rpx 隐形触控热区 + 62rpx 精致内层视觉胶囊 */
+.chip-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.chip-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.chip-hit {
+  min-height: 88rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.chip-visual {
+  height: 62rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-pill);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 24rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  white-space: nowrap;
+}
+
+.chip-hit.is-active .chip-visual {
+  background-color: var(--forest-primary);
+  border-color: var(--forest-primary);
+  color: var(--surface);
+}
+
+/* 3 槽动作栏（2 核心按钮 + ··· 更多按钮）及底部动作菜单行 */
+.card-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding-top: 6rpx;
+}
+
+.card-action-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.more-icon-btn {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 20rpx;
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-warm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sheet-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.sheet-action-row {
+  min-height: 96rpx;
+  padding: 0 20rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--paper-warm);
+  border: 1rpx solid var(--hairline);
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+
+.sheet-action-row-danger {
+  background-color: var(--coral-tint);
+  border-color: var(--hairline-coral);
+  color: var(--coral-ink);
+}
+
+/* 左侧语义提示条 */
+.stripe-box {
+  padding: 18rpx 22rpx;
+  border-radius: var(--radius-sm);
+  font-size: 25rpx;
+  line-height: 1.55;
+}
+
+.stripe-forest {
+  background-color: var(--forest-tint);
+  border: 1rpx solid var(--hairline-forest);
+  border-left: 6rpx solid var(--forest-primary);
+  color: var(--ink-strong);
+}
+
+.stripe-amber {
+  background-color: var(--amber-soft);
+  border: 1rpx solid var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
+  color: var(--amber-ink);
+}
+
+.stripe-coral {
+  background-color: var(--coral-soft);
+  border: 1rpx solid var(--hairline-coral);
+  border-left: 6rpx solid var(--coral-mistake);
+  color: var(--coral-ink);
+}
+
+/* 统一矢量空状态 */
+.empty-state {
+  padding: 44rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14rpx;
+}
+
+.empty-state-icon {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--paper-inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-state-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.empty-state-desc {
+  font-size: 25rpx;
+  color: var(--ink-secondary);
+  line-height: 1.55;
 }

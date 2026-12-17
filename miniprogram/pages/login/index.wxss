@@ -1,130 +1,221 @@
-.login-hero {
+.login-shell {
+  background-color: var(--paper-bg);
+}
+
+.login-page-content {
+  flex: 1;
+  padding: 24rpx 36rpx calc(44rpx + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  gap: 24rpx;
+  justify-content: space-between;
+  gap: 48rpx;
+}
+
+.login-cover {
+  padding-top: 76rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 40rpx;
+}
+
+.login-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.login-crest {
+  width: 116rpx;
+  height: 116rpx;
+  border-radius: 32rpx;
+  background: var(--hero-gradient);
+  box-shadow: var(--shadow-hero), inset 0 1rpx 2rpx rgba(255, 255, 255, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .login-eyebrow {
-  display: inline-flex;
-  align-self: flex-start;
-  align-items: center;
   padding: 8rpx 20rpx;
   border-radius: var(--radius-pill);
-  background-color: var(--hero-surface-glass);
-  border: 1rpx solid var(--hero-border-glass);
+  background-color: var(--forest-soft);
+  border: 1rpx solid var(--hairline-forest);
 }
 
 .login-eyebrow-text {
   font-size: 22rpx;
-  font-weight: 600;
-  letter-spacing: 0.6rpx;
-  color: var(--hero-ink);
+  font-weight: 700;
+  color: var(--forest-primary);
+  letter-spacing: 1rpx;
 }
 
-.brand-row {
+.login-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.login-headline {
+  font-size: 56rpx;
+  font-weight: 700;
+  letter-spacing: -1rpx;
+  color: var(--ink-strong);
+  line-height: 1.15;
+}
+
+.login-headline-sub {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: var(--forest-primary);
+  line-height: 1.3;
+  letter-spacing: 0.4rpx;
+}
+
+.login-accent-rule {
+  width: 64rpx;
+  height: 6rpx;
+  margin: 8rpx 0 6rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--amber-border);
+}
+
+.login-lead {
+  font-size: 27rpx;
+  color: var(--ink-secondary);
+  line-height: 1.7;
+}
+
+.login-cta-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.login-cta-btn {
+  min-height: 104rpx;
+  border-radius: 26rpx;
+  font-size: 31rpx;
+  font-weight: 700;
+  letter-spacing: 0.4rpx;
+}
+
+/* 轻盈无框书斋脚注（直接落于暖宣纸底面，无沉重盒边框） */
+.login-footnote {
+  padding-top: 28rpx;
+  border-top: 1rpx solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.footnote-row {
   display: flex;
   align-items: flex-start;
-  gap: 22rpx;
+  gap: 12rpx;
 }
 
-.brand-icon-wrap {
-  width: 92rpx;
-  height: 92rpx;
-  border-radius: 24rpx;
-  background-color: var(--hero-surface-glass);
-  border: 1rpx solid var(--hero-border-glass);
+.footnote-icon {
+  padding-top: 4rpx;
+  flex-shrink: 0;
+}
+
+.footnote-text {
+  flex: 1;
+  font-size: 23rpx;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+
+/* 沉底低存在感联调折叠条 */
+.dev-collapse {
+  margin-top: auto;
+  border-radius: var(--radius-md);
+  border: 1rpx dashed var(--border-strong);
+  background-color: var(--paper-warm);
+  overflow: hidden;
+}
+
+.dev-toggle-hit {
+  min-height: 88rpx;
+  padding: 0 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.dev-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.dev-toggle-text {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.dev-toggle-state {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--forest-primary);
+}
+
+.dev-drawer-body {
+  padding: 0 20rpx 12rpx;
+  border-top: 1rpx solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+}
+
+.dev-account-row {
+  min-height: 88rpx;
+  padding: 14rpx 6rpx;
+  border-bottom: 1rpx solid var(--hairline);
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.dev-account-row:last-child {
+  border-bottom: none;
+}
+
+.dev-account-icon {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 16rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 
-.brand-copy {
+.dev-icon-forest {
+  background-color: var(--forest-soft);
+}
+
+.dev-icon-amber {
+  background-color: var(--amber-soft);
+}
+
+.dev-account-info {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8rpx;
+  gap: 2rpx;
 }
 
-.login-hero-title {
-  font-size: 38rpx;
-  font-weight: 700;
-  letter-spacing: 0.6rpx;
-  color: var(--hero-ink);
-  line-height: 1.3;
-}
-
-.login-hero-sub {
-  font-size: 25rpx;
-  color: var(--hero-ink-soft);
-  line-height: 1.45;
-}
-
-.intro-copy {
+.dev-account-name {
   font-size: 26rpx;
-  color: var(--hero-ink-soft);
-  line-height: 1.65;
-}
-
-.login-cta-btn {
-  min-height: 96rpx;
-  border-radius: 22rpx;
-  background-color: var(--surface);
-  color: var(--forest-primary);
-  font-size: 30rpx;
   font-weight: 700;
-  box-shadow: var(--shadow-elevated);
+  color: var(--ink-strong);
 }
 
-.guard-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.guard-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 16rpx;
-  padding: 16rpx 0;
-  border-top: 1rpx solid var(--hairline);
-}
-
-.guard-row:first-child {
-  border-top: none;
-  padding-top: 4rpx;
-}
-
-.guard-row:last-child {
-  padding-bottom: 4rpx;
-}
-
-.guard-icon-circle {
-  width: 48rpx;
-  height: 48rpx;
-  border-radius: var(--radius-pill);
-  background-color: var(--forest-tint);
-  border: 1rpx solid var(--hairline-forest);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-top: 2rpx;
-}
-
-.guard-text {
-  flex: 1;
-  font-size: 26rpx;
-  color: var(--ink-secondary);
-  line-height: 1.55;
-}
-
-.dev-card {
-  background-color: var(--paper-warm);
-}
-
-.dev-btn-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
+.dev-account-role {
+  font-size: 22rpx;
+  color: var(--ink-muted);
 }

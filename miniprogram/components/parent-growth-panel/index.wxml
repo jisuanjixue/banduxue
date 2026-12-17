@@ -1,13 +1,13 @@
-<!-- Variant A 家长端 Tab 3：成长积分（上半区周/月成长报告与田字格书写样本前后并排对比主卡，下半区习惯积分存折、双列勋章进度网格与红绿分色流水） -->
+<!-- Variant A 家长端 Tab 3：成长积分（上半区周/月成长报告与田字格书写样本书页对照主卡，下半区习惯积分存折、双列勋章墙与红绿分色流水） -->
 <view class="pg-shell">
   <!-- 已到期学员温情留存只读提示卡 -->
-  <view wx:if="{{readonlyExpiredNotice}}" class="card pg-expired-card">
-    <view class="card-header">
-      <view>
+  <view wx:if="{{readonlyExpiredNotice}}" class="stripe-box stripe-amber pg-expired-card">
+    <view class="card-header pg-card-header">
+      <view class="pg-title-col">
         <text class="card-title">{{readonlyExpiredNotice.title}}</text>
-        <text class="card-sub">{{readonlyExpiredNotice.message}}</text>
+        <text class="card-sub pg-expired-sub">{{readonlyExpiredNotice.message}}</text>
       </view>
-      <text class="tag tag-amber">历史只读</text>
+      <text class="tag tag-amber pg-badge">历史只读</text>
     </view>
     <button
       wx:if="{{readonlyExpiredNotice.contact_phone}}"
@@ -15,15 +15,15 @@
       hover-class="btn-hover"
       bindtap="onCallCampus"
     >
-      <svg-icon name="shield" color="#78350F" size="30" />
+      <svg-icon name="shield" color="#7C3806" size="30" />
       <text class="num">联系 {{readonlyExpiredNotice.campus_name}}（{{readonlyExpiredNotice.contact_phone}}）</text>
     </button>
   </view>
 
-  <!-- 上半区：周/月成长报告与书写样本前后并排对比主卡 -->
-  <view class="card pg-report-card">
-    <view class="card-header">
-      <view>
+  <!-- 上半区：周/月成长报告与书写样本前后书页对照主卡 -->
+  <view class="card pg-report-card {{activeGrowthReport ? 'is-published' : ''}}">
+    <view class="card-header pg-card-header">
+      <view class="pg-title-col">
         <text class="card-title">
           {{activeGrowthReport ? activeGrowthReport.title : '周/月成长报告 · 书写样本对比'}}
         </text>
@@ -34,98 +34,134 @@
           每周五与每月底汇总出勤、作业效率、错题攻克与书写进步前后对比
         </text>
       </view>
-      <text wx:if="{{activeGrowthReport}}" class="tag tag-green">已推送</text>
+      <text wx:if="{{activeGrowthReport}}" class="tag tag-green pg-badge">已推送</text>
     </view>
 
-    <!-- 多份历史周/月报告切换条 -->
-    <scroll-view wx:if="{{growthReports.length > 1}}" scroll-x class="pg-gr-tabs-scroll">
-      <view class="pg-gr-tabs-track">
+    <!-- 多份历史周/月报告单行横向切换 -->
+    <scroll-view
+      wx:if="{{growthReports.length > 1}}"
+      scroll-x="true"
+      enable-flex="true"
+      show-scrollbar="{{false}}"
+      class="chip-scroll"
+    >
+      <view class="chip-track pg-chip-track">
         <view
           wx:for="{{growthReports}}"
           wx:key="id"
-          class="pg-gr-tab-pill num {{activeGrowthReport && activeGrowthReport.id === item.id ? 'pg-gr-tab-pill-active' : ''}}"
+          class="chip-hit num {{activeGrowthReport && activeGrowthReport.id === item.id ? 'is-active' : ''}}"
           hover-class="btn-hover"
           data-id="{{item.id}}"
           bindtap="onSelectGrowthReport"
         >
-          <text>{{item.period_label}} {{item.period_end_on}}</text>
+          <view class="chip-visual">
+            <text>{{item.period_label}} {{item.period_end_on}}</text>
+          </view>
         </view>
       </view>
     </scroll-view>
 
-    <view wx:if="{{loading && !activeGrowthReport}}" class="pg-empty">
-      <text class="card-sub">正在加载学员周/月成长报告与书写样本对比...</text>
+    <view wx:if="{{loading && !activeGrowthReport}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#525E57" size="38" />
+      </view>
+      <text class="empty-state-title">正在加载学员成长报告与书写对比...</text>
     </view>
 
-    <view wx:elif="{{!activeGrowthReport}}" class="pg-empty-mini">
-      <text class="card-sub">
+    <view wx:elif="{{!activeGrowthReport}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="award" color="#5A665F" size="38" />
+      </view>
+      <text class="empty-state-title">暂未收到阶段成长报告</text>
+      <text class="empty-state-desc">
         暂未收到辅导老师确认推送的周度或月度成长报告，老师审核确认后将第一时间同步至此。
       </text>
     </view>
 
     <block wx:else>
-      <!-- 左右双栏等宽田字格背景框：入托初期基准样本 vs 最新工整样本 -->
-      <view class="hw-compare">
-        <view
-          class="hw-box"
-          hover-class="btn-hover"
-          data-url="{{activeGrowthReport.early_handwriting.signed_url}}"
-          bindtap="onPreviewHandwritingSamples"
-        >
-          <text class="hw-date num">
-            入托初期基准 · {{activeGrowthReport.early_handwriting && activeGrowthReport.early_handwriting.report_date ? activeGrowthReport.early_handwriting.report_date : '待采集'}}
-          </text>
-          <view class="hw-grid-paper">
-            <image
-              wx:if="{{activeGrowthReport.early_handwriting && activeGrowthReport.early_handwriting.signed_url}}"
-              class="hw-img"
-              src="{{activeGrowthReport.early_handwriting.signed_url}}"
-              mode="aspectFit"
-            />
-            <text wx:else class="hw-placeholder">暂未选定基准样本</text>
+      <!-- 展开书页式左右田字格对比：入托初期基准样本 vs 最新工整样本 -->
+      <view class="hw-section">
+        <view class="pg-section-head">
+          <view class="pg-section-title-row">
+            <svg-icon name="camera" color="#525E57" size="26" />
+            <text class="pg-gr-section-label">书写样本前后对照</text>
           </view>
+          <text class="pg-section-hint">点击高清预览</text>
         </view>
 
-        <view
-          class="hw-box hw-box-latest"
-          hover-class="btn-hover"
-          data-url="{{activeGrowthReport.latest_handwriting.signed_url}}"
-          bindtap="onPreviewHandwritingSamples"
-        >
-          <text class="hw-date hw-date-green num">
-            最新工整样本 · {{activeGrowthReport.latest_handwriting && activeGrowthReport.latest_handwriting.report_date ? activeGrowthReport.latest_handwriting.report_date : '待采集'}}
-          </text>
-          <view class="hw-grid-paper">
-            <image
-              wx:if="{{activeGrowthReport.latest_handwriting && activeGrowthReport.latest_handwriting.signed_url}}"
-              class="hw-img"
-              src="{{activeGrowthReport.latest_handwriting.signed_url}}"
-              mode="aspectFit"
-            />
-            <text wx:else class="hw-placeholder">暂未选定最新样本</text>
+        <view class="hw-book-spread">
+          <view
+            class="hw-page hw-page-left"
+            hover-class="btn-hover"
+            data-url="{{activeGrowthReport.early_handwriting.signed_url}}"
+            bindtap="onPreviewHandwritingSamples"
+          >
+            <text class="hw-page-title">入托初期基准</text>
+            <text class="hw-date num">
+              {{activeGrowthReport.early_handwriting && activeGrowthReport.early_handwriting.report_date ? activeGrowthReport.early_handwriting.report_date : '待采集'}}
+            </text>
+            <view class="hw-grid-paper">
+              <image
+                wx:if="{{activeGrowthReport.early_handwriting && activeGrowthReport.early_handwriting.signed_url}}"
+                class="hw-img"
+                src="{{activeGrowthReport.early_handwriting.signed_url}}"
+                mode="aspectFit"
+              />
+              <text wx:else class="hw-placeholder">暂未选定</text>
+            </view>
+          </view>
+
+          <view
+            class="hw-page hw-page-right"
+            hover-class="btn-hover"
+            data-url="{{activeGrowthReport.latest_handwriting.signed_url}}"
+            bindtap="onPreviewHandwritingSamples"
+          >
+            <text class="hw-page-title hw-page-title-green">最新工整样本</text>
+            <text class="hw-date hw-date-green num">
+              {{activeGrowthReport.latest_handwriting && activeGrowthReport.latest_handwriting.report_date ? activeGrowthReport.latest_handwriting.report_date : '待采集'}}
+            </text>
+            <view class="hw-grid-paper hw-grid-paper-latest">
+              <image
+                wx:if="{{activeGrowthReport.latest_handwriting && activeGrowthReport.latest_handwriting.signed_url}}"
+                class="hw-img"
+                src="{{activeGrowthReport.latest_handwriting.signed_url}}"
+                mode="aspectFit"
+              />
+              <text wx:else class="hw-placeholder">暂未选定</text>
+            </view>
           </view>
         </view>
       </view>
 
-      <!-- 核心效率与错题攻克摘要条 -->
-      <view class="pg-gr-kpi-grid">
-        <view class="pg-gr-kpi-cell">
-          <text class="pg-gr-kpi-val num">{{activeGrowthReport.stats_snapshot.attendance_days}} 天</text>
-          <text class="pg-gr-kpi-lbl">周期出勤</text>
+      <!-- 2x2 Bento 舒展效率与错题攻克指标格 -->
+      <view class="bento-grid-2">
+        <view class="bento-tile bento-tile-warm">
+          <view class="pg-bento-row num">
+            <text class="bento-val">{{activeGrowthReport.stats_snapshot.attendance_days}}</text>
+            <text class="pg-bento-unit">天</text>
+          </view>
+          <text class="bento-lbl">周期出勤</text>
         </view>
-        <view class="pg-gr-kpi-cell">
-          <text class="pg-gr-kpi-val num">{{activeGrowthReport.stats_snapshot.avg_daily_duration_minutes}} 分</text>
-          <text class="pg-gr-kpi-lbl">日均耗时</text>
+        <view class="bento-tile bento-tile-warm">
+          <view class="pg-bento-row num">
+            <text class="bento-val bento-val-forest">{{activeGrowthReport.stats_snapshot.avg_daily_duration_minutes}}</text>
+            <text class="pg-bento-unit">分钟</text>
+          </view>
+          <text class="bento-lbl">日均作业耗时</text>
         </view>
-        <view class="pg-gr-kpi-cell">
-          <text class="pg-gr-kpi-val pg-gr-kpi-green num">
+        <view class="bento-tile bento-tile-warm">
+          <text class="bento-val bento-val-forest num">
             {{activeGrowthReport.stats_snapshot.mastered_mistakes_count}}/{{activeGrowthReport.stats_snapshot.new_mistakes_count}}
           </text>
-          <text class="pg-gr-kpi-lbl">攻克/新增错题</text>
+          <text class="bento-lbl">攻克 / 新增错题</text>
         </view>
-        <view class="pg-gr-kpi-cell">
-          <text class="pg-gr-kpi-val pg-gr-kpi-amber num">+{{activeGrowthReport.stats_snapshot.earned_habit_points}}</text>
-          <text class="pg-gr-kpi-lbl">周期积分</text>
+        <view class="bento-tile bento-tile-warm">
+          <view class="pg-bento-row num">
+            <text class="bento-val bento-val-amber">+{{activeGrowthReport.stats_snapshot.earned_habit_points}}</text>
+            <text class="pg-bento-unit">分</text>
+          </view>
+          <text class="bento-lbl">本周期习惯积分</text>
         </view>
       </view>
 
@@ -161,9 +197,9 @@
           <view
             wx:for="{{activeGrowthReport.stats_snapshot.unlocked_badges}}"
             wx:key="student_badge_id"
-            class="pg-gr-unlocked-pill"
+            class="pg-gr-unlocked-mark"
           >
-            <svg-icon name="{{item.icon_key}}" color="#146C54" size="26" />
+            <svg-icon name="{{item.icon_key}}" color="#135D49" size="26" />
             <text>{{item.name}}</text>
           </view>
         </view>
@@ -172,18 +208,18 @@
       <!-- 阶段进步评语与下阶段陪伴建议 -->
       <view class="pg-gr-summary-box">
         <view class="pg-gr-summary-head">
-          <svg-icon name="sparkles" color="#146C54" size="28" />
+          <svg-icon name="sparkles" color="#135D49" size="28" />
           <text class="pg-gr-section-label">老师审核寄语与阶段进步总结</text>
         </view>
         <text class="pg-gr-summary-text">{{activeGrowthReport.ai_summary}}</text>
-        <text wx:if="{{activeGrowthReport.ai_advice}}" class="pg-gr-advice-text">
-          下阶段建议：{{activeGrowthReport.ai_advice}}
-        </text>
+        <view wx:if="{{activeGrowthReport.ai_advice}}" class="pg-gr-advice-box">
+          <text class="pg-gr-advice-text">下阶段建议：{{activeGrowthReport.ai_advice}}</text>
+        </view>
       </view>
 
       <!-- 主行动按钮：生成字迹进步海报 -->
       <button
-        class="btn btn-primary btn-block pg-gr-poster-btn"
+        class="btn btn-primary btn-block"
         hover-class="btn-hover"
         bindtap="onGeneratePoster"
       >
@@ -194,52 +230,73 @@
   </view>
 
   <!-- 下半区：习惯积分存折与荣誉勋章墙主卡 -->
-  <view class="card">
-    <view class="card-header">
-      <view>
-        <text class="card-title num">
-          {{studentNickname ? studentNickname + ' · ' : ''}}习惯积分存折（可用 {{balance}} 分）
+  <view class="card pg-passbook-card">
+    <view class="card-header pg-card-header">
+      <view class="pg-title-col">
+        <text class="card-title">
+          {{studentNickname ? studentNickname + ' · ' : ''}}习惯积分存折
         </text>
         <text class="card-sub">
           按时完成、字迹工整、主动订正均可攒习惯积分在线下换文具礼盒
         </text>
       </view>
-      <text class="tag tag-amber num">累计 +{{totalEarned}} 分</text>
     </view>
 
-    <view wx:if="{{loading && badges.length === 0 && ledgers.length === 0}}" class="pg-empty">
-      <text class="card-sub">正在加载学员习惯积分存折与荣誉勋章墙...</text>
+    <!-- 双列暖琥珀积分存折余额条 -->
+    <view class="pg-passbook-strip num">
+      <view class="pg-passbook-cell">
+        <text class="pg-passbook-lbl">当前可用积分</text>
+        <view class="pg-bento-row">
+          <text class="pg-passbook-balance">{{balance}}</text>
+          <text class="pg-passbook-unit">分</text>
+        </view>
+      </view>
+      <view class="pg-passbook-cell pg-passbook-cell-right">
+        <text class="pg-passbook-lbl">累计已赚取</text>
+        <view class="pg-bento-row">
+          <text class="pg-passbook-total">+{{totalEarned}}</text>
+          <text class="pg-passbook-unit">分</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{loading && badges.length === 0 && ledgers.length === 0}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#525E57" size="38" />
+      </view>
+      <text class="empty-state-title">正在加载习惯积分存折与勋章墙...</text>
     </view>
 
     <block wx:else>
-      <!-- 双列荣誉勋章进度网格（已点亮松石墨绿软底 / 待点亮标注差额分值） -->
+      <!-- 双列居中对称荣誉勋章墙（徽章 -> 名称 -> 说明 -> 底部齐平状态胶囊） -->
       <view wx:if="{{badges.length > 0}}" class="pg-badge-grid">
         <view
           wx:for="{{badges}}"
           wx:key="key"
           class="pg-badge-card {{item.unlocked ? 'pg-badge-unlocked' : 'pg-badge-locked'}}"
         >
-          <view class="pg-badge-top">
-            <view class="pg-badge-name-row">
-              <svg-icon
-                name="{{item.icon_key}}"
-                color="{{item.unlocked ? '#146C54' : '#4D6258'}}"
-                size="32"
-              />
-              <text class="pg-badge-name">{{item.name}}</text>
-            </view>
-            <text class="tag {{item.unlocked ? 'tag-green' : 'tag-gray'}} num">
-              {{item.unlocked ? '已点亮' : (item.remaining_points > 0 ? '差' + item.remaining_points + '分' : '待下次加分点亮')}}
-            </text>
+          <view class="pg-badge-emblem {{item.unlocked ? 'is-unlocked' : ''}}">
+            <svg-icon
+              name="{{item.icon_key}}"
+              color="{{item.unlocked ? '#135D49' : '#5A665F'}}"
+              size="36"
+            />
           </view>
+          <text class="pg-badge-name">{{item.name}}</text>
           <text class="pg-badge-desc num">
-            {{item.unlocked && item.unlocked_on ? '获得日期：' + item.unlocked_on : item.description}}
+            {{item.unlocked && item.unlocked_on ? '获得于 ' + item.unlocked_on : item.description}}
+          </text>
+          <text class="tag pg-badge-status {{item.unlocked ? 'tag-green' : 'tag-gray'}} num">
+            {{item.unlocked ? '已点亮' : (item.remaining_points > 0 ? '差 ' + item.remaining_points + ' 分' : '待下次加分点亮')}}
           </text>
         </view>
       </view>
 
-      <view wx:else class="pg-empty-mini">
-        <text class="card-sub">校区暂未配置阶段荣誉勋章，敬请期待。</text>
+      <view wx:else class="empty-state">
+        <view class="empty-state-icon">
+          <svg-icon name="award" color="#5A665F" size="36" />
+        </view>
+        <text class="empty-state-desc">校区暂未配置阶段荣誉勋章，敬请期待。</text>
       </view>
 
       <button
@@ -248,7 +305,7 @@
         hover-class="btn-hover"
         bindtap="onGenerateBadgePoster"
       >
-        <svg-icon name="award" color="#78350F" size="30" />
+        <svg-icon name="award" color="#7C3806" size="30" />
         <text>晒勋章进步海报（隐私脱敏）</text>
       </button>
 
@@ -277,7 +334,7 @@
     </block>
   </view>
 
-  <view wx:if="{{errorMessage}}" class="inline-error">
+  <view wx:if="{{errorMessage}}" class="inline-error pg-error">
     <text>{{errorMessage}}</text>
   </view>
 </view>

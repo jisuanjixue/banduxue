@@ -9,9 +9,12 @@ import {
 import { buildAttendanceSharePayload, buildInvitationSharePayload } from "../../types/share";
 import { StudentItem } from "../../types/student";
 
+type RosterStatusFilter = "all" | "pending" | "arrived" | "departed" | "leave";
+
 interface DecoratedRosterItem extends TutorRosterItem {
   selected: boolean;
   selectable_for_batch: boolean;
+  avatar_char: string;
 }
 
 Component({
@@ -40,7 +43,11 @@ Component({
     },
     expiringSoonStudents: [] as StudentItem[],
     expiredUninvitedStudents: [] as StudentItem[],
+    statusFilter: "all" as RosterStatusFilter,
     items: [] as DecoratedRosterItem[],
+    visibleItems: [] as DecoratedRosterItem[],
+    moreSheetVisible: false,
+    activeMoreStudent: null as DecoratedRosterItem | null,
     multiSelectMode: false,
     selectedStudentIds: [] as number[],
     selectedPendingCount: 0,
@@ -119,6 +126,7 @@ Component({
       );
       const nextSelectedIds = this.data.selectedStudentIds.filter((id) => validIds.has(id));
       const decorated = this.decorateItems(payload.items || [], nextSelectedIds);
+      const visibleItems = this.filterItemsByStatus(decorated, this.data.statusFilter);
       const counts = this.computeSelectedCounts(decorated);
 
       this.setData({
@@ -132,6 +140,9 @@ Component({
         expiringSoonStudents: payload.expiring_soon_students || [],
         expiredUninvitedStudents: payload.expired_uninvited_students || [],
         items: decorated,
+        visibleItems,
+        moreSheetVisible: false,
+        activeMoreStudent: null,
         selectedStudentIds: nextSelectedIds,
         selectedPendingCount: counts.pending,
         selectedArrivedCount: counts.arrived
@@ -143,8 +154,19 @@ Component({
       return items.map((item) => ({
         ...item,
         selected: selectedSet.has(item.student_id),
-        selectable_for_batch: item.status === "pending" || item.status === "arrived"
+        selectable_for_batch: item.status === "pending" || item.status === "arrived",
+        avatar_char: (item.full_name || item.nickname || "学").slice(0, 1)
       }));
+    },
+
+    filterItemsByStatus(
+      items: DecoratedRosterItem[],
+      filter: RosterStatusFilter
+    ): DecoratedRosterItem[] {
+      if (filter === "all") {
+        return items;
+      }
+      return items.filter((item) => item.status === filter);
     },
 
     computeSelectedCounts(items: DecoratedRosterItem[]): { pending: number; arrived: number } {
@@ -171,6 +193,9 @@ Component({
       }
       this.setData({
         selectedCareGroupIndex: idx,
+        statusFilter: "all",
+        moreSheetVisible: false,
+        activeMoreStudent: null,
         multiSelectMode: false,
         selectedStudentIds: [],
         selectedPendingCount: 0,
@@ -179,6 +204,26 @@ Component({
         errorMessage: ""
       });
       this.loadRoster(target.id);
+    },
+
+    onSelectStatusFilter(event: WechatMiniprogram.TouchEvent) {
+      const raw = String(event.currentTarget.dataset.status || "");
+      if (raw !== "pending" && raw !== "arrived" && raw !== "departed" && raw !== "leave") {
+        return;
+      }
+      // 再次点击当前已激活的状态块即可一键恢复全部名单
+      const nextFilter: RosterStatusFilter = this.data.statusFilter === raw ? "all" : raw;
+      this.setData({
+        statusFilter: nextFilter,
+        visibleItems: this.filterItemsByStatus(this.data.items, nextFilter)
+      });
+    },
+
+    onResetStatusFilter() {
+      this.setData({
+        statusFilter: "all",
+        visibleItems: this.data.items
+      });
     },
 
     onToggleMultiSelectMode() {
@@ -190,6 +235,7 @@ Component({
         multiSelectMode: next,
         selectedStudentIds: cleared,
         items: decorated,
+        visibleItems: this.filterItemsByStatus(decorated, this.data.statusFilter),
         selectedPendingCount: counts.pending,
         selectedArrivedCount: counts.arrived,
         noticeMessage: "",
@@ -211,6 +257,7 @@ Component({
       this.setData({
         selectedStudentIds: nextIds,
         items: decorated,
+        visibleItems: this.filterItemsByStatus(decorated, this.data.statusFilter),
         selectedPendingCount: counts.pending,
         selectedArrivedCount: counts.arrived
       });
@@ -333,6 +380,10 @@ Component({
 
     async onInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {
       const studentId = Number(event.currentTarget.dataset.id || 0);
+      await this.invitePrimaryParentById(studentId);
+    },
+
+    async invitePrimaryParentById(studentId: number) {
       if (!studentId || this.data.submitting) {
         return;
       }
@@ -344,6 +395,63 @@ Component({
         const message =
           error instanceof ApiRequestError ? error.message : "生成邀请卡片失败，请稍后重试";
         this.setData({ errorMessage: message });
+      }
+    },
+
+    onOpenMoreSheet(event: WechatMiniprogram.TouchEvent) {
+      const studentId = Number(event.currentTarget.dataset.id || 0);
+      const item = this.data.items.find((row) => row.student_id === studentId) || null;
+      if (!item) {
+        return;
+      }
+      this.setData({
+        activeMoreStudent: item,
+        moreSheetVisible: true
+      });
+    },
+
+    onCloseMoreSheet() {
+      this.setData({ moreSheetVisible: false });
+    },
+
+    onTapMoreAction(event: WechatMiniprogram.TouchEvent) {
+      const action = String(event.currentTarget.dataset.action || "");
+      const student = this.data.activeMoreStudent;
+      if (!student) {
+        return;
+      }
+      this.setData({ moreSheetVisible: false });
+
+      if (action === "share") {
+        this.triggerEvent("openshare", { payload: buildAttendanceSharePayload(student.share_card) });
+        return;
+      }
+      if (action === "redeem") {
+        this.setData({
+          redeemStudentId: student.student_id,
+          redeemStudentName: student.nickname,
+          redeemModalVisible: true
+        });
+        return;
+      }
+      if (action === "growth") {
+        this.setData({
+          growthStudentId: student.student_id,
+          growthStudentName: student.nickname,
+          growthDrawerVisible: true
+        });
+        return;
+      }
+      if (action === "profile") {
+        this.setData({
+          profileStudentId: student.student_id,
+          profileStudentName: student.nickname,
+          profileDrawerVisible: true
+        });
+        return;
+      }
+      if (action === "invite") {
+        this.invitePrimaryParentById(student.student_id);
       }
     },
 

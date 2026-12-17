@@ -5,6 +5,7 @@
   right: 0;
   z-index: var(--z-header);
   background-color: var(--surface-frosted);
+  -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
   border-bottom: 1rpx solid var(--hairline);
   box-shadow: var(--shadow-xs);
@@ -31,13 +32,20 @@
   justify-content: flex-start;
 }
 
-.role-pill {
+/* 44px 隐形触控热区包裹 30px 精致胶囊，与微信右上角原生 32px 胶囊视觉等高协调 */
+.role-pill-hit {
   display: inline-flex;
   align-items: center;
-  gap: 8rpx;
   min-height: 44px;
   height: 44px;
-  padding: 0 22rpx;
+}
+
+.role-pill-visual {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  height: 30px;
+  padding: 0 20rpx;
   border-radius: var(--radius-pill);
   border: 1rpx solid var(--hairline-forest);
   background-color: var(--forest-soft);

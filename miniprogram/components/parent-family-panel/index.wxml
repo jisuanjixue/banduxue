@@ -1,26 +1,35 @@
 <view class="family-stack">
   <!-- 上半区：家庭共享成员（最多 6 位家长） -->
-  <view class="card">
-    <view class="card-header">
-      <view>
+  <view class="card pf-members-card">
+    <view class="card-header pf-card-header">
+      <view class="pf-title-col">
         <text class="card-title">家庭共享成员（{{studentNickname}}）</text>
         <text class="card-sub">一人绑定，全家同步查收安全接送动态与每日学情日报</text>
       </view>
-      <text class="tag {{boundCount >= maxParents ? 'tag-amber' : 'tag-green'}} num">
+      <text class="tag pf-badge {{boundCount >= maxParents ? 'tag-amber' : 'tag-green'}} num">
         {{boundCount}}/{{maxParents}} 人
       </text>
     </view>
 
-    <view wx:if="{{loading}}" class="empty-hint">
-      <text>正在加载已绑定家庭成员...</text>
+    <view wx:if="{{loading}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#525E57" size="36" />
+      </view>
+      <text class="empty-state-title">正在加载已绑定家庭成员...</text>
     </view>
 
-    <view wx:elif="{{members.length === 0}}" class="empty-hint">
-      <text>暂无家庭成员记录。</text>
+    <view wx:elif="{{members.length === 0}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="users" color="#5A665F" size="38" />
+      </view>
+      <text class="empty-state-title">暂无家庭成员记录</text>
     </view>
 
     <view wx:else class="member-list">
-      <view wx:for="{{members}}" wx:key="id" class="member-row">
+      <view wx:for="{{members}}" wx:key="id" class="member-row {{item.is_primary ? 'is-primary' : ''}}">
+        <view class="member-avatar">
+          <svg-icon name="users" color="#135D49" size="30" />
+        </view>
         <view class="member-info">
           <view class="member-title-row">
             <text class="member-relation">{{item.relation_label}}</text>
@@ -43,11 +52,11 @@
       </view>
     </view>
 
-    <view wx:if="{{panelError}}" class="inline-error">
+    <view wx:if="{{panelError}}" class="inline-error pf-error">
       <text>{{panelError}}</text>
     </view>
 
-    <view wx:if="{{isPrimaryParent}}" class="invite-action-area">
+    <view wx:if="{{isPrimaryParent}}">
       <button
         wx:if="{{boundCount >= maxParents}}"
         class="btn btn-secondary btn-block"
@@ -74,65 +83,66 @@
 
   <!-- 下半区：赠同班好朋友试托体验卡 & 我的转介绍记录 -->
   <view class="card referral-card">
-    <view class="card-header">
-      <view>
+    <view class="card-header pf-card-header">
+      <view class="pf-title-col">
         <text class="card-title">赠同班好朋友：免费《试托体验卡》</text>
         <text class="card-sub">
           分享本人专属邀请卡片，好朋友到店正式报名后可获托管顺延或习惯积分奖励
         </text>
       </view>
-      <text class="tag tag-amber num">已转化 {{referralSummary.converted_count}} 位</text>
+      <text class="tag tag-amber pf-badge num">已转化 {{referralSummary.converted_count}} 位</text>
     </view>
 
-    <button
-      wx:if="{{canShareReferral && referralShareCard}}"
-      class="btn btn-amber btn-block"
-      hover-class="btn-hover"
-      bindtap="onShareTrialPassInvite"
-    >
-      <svg-icon name="share" color="#78350F" size="30" />
-      <text>邀请同班好朋友免费试托（转发微信卡片）</text>
-    </button>
-    <button
-      wx:if="{{canShareReferral && referralShareCard}}"
-      class="btn btn-primary btn-block"
-      hover-class="btn-hover"
-      bindtap="onOpenReferralPoster"
-    >
-      <svg-icon name="sparkles" color="#FFFFFF" size="30" />
-      <text>生成晒娃推荐码海报（隐私脱敏）</text>
-    </button>
+    <view wx:if="{{canShareReferral && referralShareCard}}" class="ref-cta-stack">
+      <button
+        class="btn btn-amber btn-block"
+        hover-class="btn-hover"
+        bindtap="onShareTrialPassInvite"
+      >
+        <svg-icon name="ticket" color="#7C3806" size="30" />
+        <text>邀请同班好朋友免费试托（转发微信卡片）</text>
+      </button>
+      <button
+        class="btn btn-primary btn-block"
+        hover-class="btn-hover"
+        bindtap="onOpenReferralPoster"
+      >
+        <svg-icon name="sparkles" color="#FFFFFF" size="30" />
+        <text>生成晒娃推荐码海报（隐私脱敏）</text>
+      </button>
+    </view>
+
     <view wx:if="{{!canShareReferral && !referralLoading}}" class="co-parent-note">
       <text>当前学员不在托，历史转介绍记录保留可查；续期恢复在托后即可继续分享邀请卡片。</text>
     </view>
 
-    <!-- 转介绍统计条 -->
-    <view class="ref-kpi-row">
-      <view class="ref-kpi-box">
-        <text class="ref-kpi-val num">{{referralSummary.issued_count}}</text>
+    <!-- 平展三列转介绍统计账本条 -->
+    <view class="ref-ledger num">
+      <view class="ref-ledger-cell">
+        <text class="ref-kpi-val">{{referralSummary.issued_count}}</text>
         <text class="ref-kpi-lbl">已领卡待到店</text>
       </view>
-      <view class="ref-kpi-box">
-        <text class="ref-kpi-val ref-kpi-amber num">{{referralSummary.redeemed_count}}</text>
+      <view class="ref-ledger-cell">
+        <text class="ref-kpi-val ref-kpi-amber">{{referralSummary.redeemed_count}}</text>
         <text class="ref-kpi-lbl">已到店体验</text>
       </view>
-      <view class="ref-kpi-box">
-        <text class="ref-kpi-val ref-kpi-green num">{{referralSummary.converted_count}}</text>
+      <view class="ref-ledger-cell">
+        <text class="ref-kpi-val ref-kpi-green">{{referralSummary.converted_count}}</text>
         <text class="ref-kpi-lbl">已报名转化</text>
       </view>
     </view>
 
     <view
       wx:if="{{referralSummary.total_reward_days > 0 || referralSummary.total_reward_points > 0}}"
-      class="ref-reward-banner"
+      class="stripe-box stripe-forest ref-reward-row"
     >
-      <svg-icon name="award" color="#146C54" size="28" />
+      <svg-icon class="ref-reward-icon" name="award" color="#135D49" size="28" />
       <text class="ref-reward-banner-text num">
         累计已获转介绍奖励：{{referralSummary.total_reward_days > 0 ? '顺延托管 ' + referralSummary.total_reward_days + ' 天' : ''}}{{referralSummary.total_reward_days > 0 && referralSummary.total_reward_points > 0 ? ' · ' : ''}}{{referralSummary.total_reward_points > 0 ? '习惯积分 +' + referralSummary.total_reward_points + ' 分' : ''}}
       </text>
     </view>
 
-    <view wx:if="{{referralError}}" class="inline-error">
+    <view wx:if="{{referralError}}" class="inline-error pf-error">
       <text>{{referralError}}</text>
     </view>
 
@@ -140,12 +150,21 @@
       <text>我的转介绍记录</text>
     </view>
 
-    <view wx:if="{{referralLoading && referrals.length === 0}}" class="empty-hint">
-      <text>正在加载转介绍进度...</text>
+    <view wx:if="{{referralLoading && referrals.length === 0}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#525E57" size="36" />
+      </view>
+      <text class="empty-state-title">正在加载转介绍进度...</text>
     </view>
 
-    <view wx:elif="{{referrals.length === 0}}" class="empty-hint">
-      <text>暂未有好朋友通过您的专属邀请卡片领卡，点击上方按钮即可一键转发给同班家长。</text>
+    <view wx:elif="{{referrals.length === 0}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="ticket" color="#5A665F" size="38" />
+      </view>
+      <text class="empty-state-title">暂未有好朋友领卡</text>
+      <text class="empty-state-desc">
+        点击上方按钮分享您的专属邀请卡片给同班家长，好友到店体验报名即可获得奖励。
+      </text>
     </view>
 
     <view wx:else class="ref-list">
@@ -159,12 +178,12 @@
               手机 {{item.masked_phone}} · 预约到店 {{item.planned_visit_date}}
             </text>
           </view>
-          <text class="tag {{item.status === 'converted' ? 'tag-green' : (item.status === 'redeemed' ? 'tag-amber' : 'tag-gray')}}">
+          <text class="tag pf-badge {{item.status === 'converted' ? 'tag-green' : (item.status === 'redeemed' ? 'tag-amber' : 'tag-gray')}}">
             {{item.status_label}}
           </text>
         </view>
 
-        <!-- 三步转介绍进度条 -->
+        <!-- 三步转介绍进度阶梯条 -->
         <view class="ref-stepper">
           <view class="ref-step {{item.progress_step >= 1 ? 'ref-step-done' : ''}}">
             <view class="ref-step-dot" />
@@ -183,7 +202,7 @@
         </view>
 
         <view wx:if="{{item.reward_note}}" class="ref-item-reward">
-          <svg-icon name="check" color="#146C54" size="24" />
+          <svg-icon name="check" color="#135D49" size="24" />
           <text class="ref-item-reward-text num">{{item.reward_note}}</text>
         </view>
       </view>

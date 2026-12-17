@@ -1,57 +1,93 @@
 <!-- 访客端《试托体验卡》纯展示与意图上报模块（1 属性 view + 1 事件 intent） -->
 <view wx:if="{{view}}" class="card gtp-card {{view.highlighted ? 'gtp-card-active' : ''}}">
-  <view class="card-header">
-    <view>
-      <text class="card-title">在线领取线下《试托体验卡》</text>
+  <view class="card-header gtp-card-head">
+    <view class="gtp-title-col">
+      <view class="gtp-title-row">
+        <svg-icon name="ticket" color="#B45309" size="34" />
+        <text class="card-title">在线领取《试托体验卡》</text>
+      </view>
       <text class="card-sub">
-        {{view.referrer ? '已锁定 ' + view.referrer.referrer_display_name + ' 推荐权益 · 预约到店免费体验晚托陪伴' : '填写孩子基础信息，免费领取电子核销码预约到店体验'}}
+        {{view.referrer ? '已锁定 ' + view.referrer.referrer_display_name + ' 推荐权益 · 到店免费体验晚托陪伴' : '填写孩子基础信息，免费领取电子核销码预约到店体验'}}
       </text>
     </view>
-    <text class="tag tag-amber num">{{view.viewPasses.length > 0 ? '已领 ' + view.viewPasses.length + ' 张' : '免费预约'}}</text>
+    <text class="tag tag-amber gtp-head-tag num">
+      {{view.viewPasses.length > 0 ? '已领 ' + view.viewPasses.length + ' 张' : '免费预约'}}
+    </text>
   </view>
 
-  <!-- 已领取的琥珀色电子凭证卡列表 -->
-  <view wx:if="{{view.viewPasses.length > 0}}" class="gtp-voucher-list">
-    <view wx:for="{{view.viewPasses}}" wx:key="id" class="gtp-voucher-card">
-      <view class="gtp-voucher-top">
+  <!-- 真实纸质门票票根电子凭证卡（两层扁平结构 + 精准居中半圆撕口） -->
+  <view wx:if="{{view.viewPasses.length > 0}}" class="gtp-ticket-list">
+    <view wx:for="{{view.viewPasses}}" wx:key="id" class="gtp-ticket">
+      <view class="gtp-ticket-head">
+        <view class="gtp-ticket-eyebrow-row">
+          <view class="gtp-ticket-brand">
+            <svg-icon name="ticket" color="#B45309" size="24" />
+            <text>伴读学 · 线下试托体验券</text>
+          </view>
+          <text class="tag {{item.status === 'converted' || item.status === 'redeemed' ? 'tag-green' : 'tag-amber'}} gtp-head-tag">
+            {{item.status_label}}
+          </text>
+        </view>
+
         <view class="gtp-voucher-code-block">
-          <text class="gtp-voucher-code-label">电子核销码（到店出示给店长扫码或输码核销）</text>
+          <text class="gtp-voucher-code-label">到店核销凭证码（扫码或输码核销）</text>
           <text class="gtp-voucher-code num">{{item.code}}</text>
         </view>
-        <text class="tag {{item.status === 'converted' ? 'tag-green' : (item.status === 'redeemed' ? 'tag-green' : 'tag-amber')}}">
-          {{item.status_label}}
-        </text>
       </view>
 
-      <view wx:if="{{item.barcode_uri}}" class="gtp-barcode-wrap">
-        <image
-          class="gtp-voucher-barcode"
-          src="{{item.barcode_uri}}"
-          mode="scaleToFill"
-        />
+      <!-- 精准落在琥珀抬头与暖纸票身交界处的左右半圆撕口 + 虚线 -->
+      <view class="gtp-ticket-perf">
+        <view class="gtp-notch-left"></view>
+        <view class="gtp-perf-line"></view>
+        <view class="gtp-notch-right"></view>
       </view>
 
-      <view class="gtp-voucher-meta">
-        <text class="gtp-voucher-line">
-          孩子信息：{{item.child_nickname}} · {{item.school_name}}（{{item.grade_label}}）
-        </text>
-        <text class="gtp-voucher-line num">
-          意向校区：{{item.campus_name || '伴读学晚托校区'}} · 预约到店：{{item.planned_visit_date}}
-        </text>
-        <text wx:if="{{item.referrer}}" class="gtp-voucher-ref">
-          推荐归因：{{item.referrer.referrer_display_name}}（到店报名后将自动记录老家长奖励）
-        </text>
-      </view>
+      <view class="gtp-ticket-body">
+        <view wx:if="{{item.barcode_uri}}" class="gtp-barcode-wrap">
+          <image
+            class="gtp-voucher-barcode"
+            src="{{item.barcode_uri}}"
+            mode="scaleToFill"
+          />
+        </view>
 
-      <button
-        class="btn btn-secondary btn-block gtp-copy-btn"
-        hover-class="btn-hover"
-        data-code="{{item.code}}"
-        bindtap="onCopyPassCode"
-      >
-        <svg-icon name="check" color="#146C54" size="28" />
-        <text class="num">复制核销码 {{item.code}}</text>
-      </button>
+        <!-- 登机牌式 2 列票根信息栏 -->
+        <view class="gtp-stub-grid">
+          <view class="gtp-stub-cell">
+            <text class="gtp-stub-lbl">体验学员</text>
+            <text class="gtp-stub-val">{{item.child_nickname}} · {{item.grade_label}}</text>
+          </view>
+          <view class="gtp-stub-cell">
+            <text class="gtp-stub-lbl">预约到店</text>
+            <text class="gtp-stub-val num">{{item.planned_visit_date}}</text>
+          </view>
+          <view class="gtp-stub-cell">
+            <text class="gtp-stub-lbl">就读小学</text>
+            <text class="gtp-stub-val">{{item.school_name}}</text>
+          </view>
+          <view class="gtp-stub-cell">
+            <text class="gtp-stub-lbl">意向校区</text>
+            <text class="gtp-stub-val">{{item.campus_name || '伴读学晚托校区'}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{item.referrer}}" class="stripe-box stripe-forest gtp-ref-strip">
+          <svg-icon name="users" color="#135D49" size="24" />
+          <text class="gtp-voucher-ref">
+            推荐归因：{{item.referrer.referrer_display_name}}（报名后自动记录老家长奖励）
+          </text>
+        </view>
+
+        <button
+          class="btn btn-secondary btn-block gtp-copy-btn"
+          hover-class="btn-hover"
+          data-code="{{item.code}}"
+          bindtap="onCopyPassCode"
+        >
+          <svg-icon name="check" color="#135D49" size="28" />
+          <text class="num">复制核销码 {{item.code}}</text>
+        </button>
+      </view>
     </view>
 
     <button
@@ -59,17 +95,17 @@
       hover-class="btn-hover"
       bindtap="onToggleExtraClaimForm"
     >
-      <svg-icon name="plus" color="#16231D" size="28" />
-      <text>{{view.showClaimFormWhenHasPass ? '收起领卡表单' : '为家里另一位孩子再领一张《试托体验卡》'}}</text>
+      <svg-icon name="{{view.showClaimFormWhenHasPass ? 'close' : 'plus'}}" color="#1C231F" size="26" />
+      <text>{{view.showClaimFormWhenHasPass ? '收起领卡表单' : '为家里另一位孩子再领一张'}}</text>
     </button>
   </view>
 
-  <!-- 极简领卡表单：未领卡时默认展开，已领卡时可按需展开 -->
+  <!-- 极简领卡表单：单行横向年级胶囊，未领卡时默认展开 -->
   <view wx:if="{{view.viewPasses.length === 0 || view.showClaimFormWhenHasPass}}" class="gtp-claim-form">
     <view class="gtp-form-field">
       <text class="field-label">孩子小名 / 昵称</text>
       <input
-        class="gtp-input"
+        class="input-box"
         type="text"
         maxlength="20"
         placeholder="例如：糖糖、豆豆"
@@ -81,7 +117,7 @@
     <view class="gtp-form-field">
       <text class="field-label">就读小学名称</text>
       <input
-        class="gtp-input"
+        class="input-box"
         type="text"
         maxlength="40"
         placeholder="例如：实验小学"
@@ -91,23 +127,27 @@
     </view>
 
     <view class="gtp-form-field">
-      <text class="field-label">当前年级（1–6 年级）</text>
-      <view class="gtp-grade-row">
-        <view
-          wx:for="{{view.gradeOptions}}"
-          wx:key="*this"
-          class="gtp-grade-pill num {{view.passGrade === item ? 'gtp-grade-pill-amber-active' : ''}}"
-          hover-class="btn-hover"
-          data-grade="{{item}}"
-          bindtap="onPickPassGrade"
-        >
-          <text>{{item}}年级</text>
+      <text class="field-label">当前年级（1–6 年级横向滑动）</text>
+      <scroll-view scroll-x="true" class="chip-scroll">
+        <view class="chip-track">
+          <view
+            wx:for="{{view.gradeOptions}}"
+            wx:key="*this"
+            class="chip-hit gtp-chip-amber num {{view.passGrade === item ? 'is-active' : ''}}"
+            hover-class="btn-hover"
+            data-grade="{{item}}"
+            bindtap="onPickPassGrade"
+          >
+            <view class="chip-visual">
+              <text>{{item}}年级</text>
+            </view>
+          </view>
         </view>
-      </view>
+      </scroll-view>
     </view>
 
     <view class="gtp-picker-grid">
-      <view class="gtp-form-field">
+      <view class="gtp-form-field gtp-grid-col">
         <text class="field-label">意向体验校区</text>
         <picker
           mode="selector"
@@ -115,14 +155,14 @@
           value="{{view.selectedCampusIndex}}"
           bindchange="onPassCampusChange"
         >
-          <view class="gtp-picker-box">
+          <view class="gtp-picker-box" hover-class="btn-hover">
             <text class="gtp-picker-text">{{view.campusNames[view.selectedCampusIndex] || '暂无开放校区'}}</text>
-            <svg-icon name="chevronRight" color="#43574E" size="26" />
+            <svg-icon name="chevronDown" color="#525E57" size="26" />
           </view>
         </picker>
       </view>
 
-      <view class="gtp-form-field">
+      <view class="gtp-form-field gtp-grid-col">
         <text class="field-label">意向到店日期</text>
         <picker
           mode="date"
@@ -131,9 +171,9 @@
           end="{{view.maxVisitDate}}"
           bindchange="onPassDateChange"
         >
-          <view class="gtp-picker-box">
+          <view class="gtp-picker-box" hover-class="btn-hover">
             <text class="gtp-picker-text num">{{view.plannedVisitDate}}</text>
-            <svg-icon name="chevronRight" color="#43574E" size="26" />
+            <svg-icon name="chevronDown" color="#525E57" size="26" />
           </view>
         </picker>
       </view>
@@ -148,25 +188,25 @@
 
     <button
       wx:if="{{!view.authenticated}}"
-      class="btn btn-amber btn-block"
+      class="btn btn-amber btn-block gtp-claim-btn"
       hover-class="btn-hover"
       open-type="getPhoneNumber"
       disabled="{{view.authorizing}}"
       bindgetphonenumber="onGetPhoneNumberAndClaim"
     >
-      <svg-icon name="award" color="#78350F" size="30" />
-      <text>{{view.authorizing ? '正在授权...' : '微信一键授权手机号 · 立即免费领卡预约'}}</text>
+      <svg-icon name="ticket" color="#7C3806" size="30" />
+      <text>{{view.authorizing ? '正在授权...' : '微信一键授权 · 免费领卡预约'}}</text>
     </button>
 
     <button
       wx:else
-      class="btn btn-amber btn-block"
+      class="btn btn-amber btn-block gtp-claim-btn"
       hover-class="btn-hover"
       disabled="{{view.claimingPass}}"
       bindtap="onClaimTrialPass"
     >
-      <svg-icon name="award" color="#78350F" size="30" />
-      <text>{{view.claimingPass ? '正在生成电子核销码...' : '立即免费领卡预约到店试托'}}</text>
+      <svg-icon name="ticket" color="#7C3806" size="30" />
+      <text>{{view.claimingPass ? '正在生成电子核销码...' : '立即免费领卡预约'}}</text>
     </button>
   </view>
 

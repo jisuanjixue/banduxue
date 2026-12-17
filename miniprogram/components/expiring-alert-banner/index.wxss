@@ -1,9 +1,6 @@
 .expiring-alert-card {
-  padding: 24rpx;
+  padding: 20rpx 22rpx;
   border-radius: var(--radius-md);
-  border: 1rpx solid var(--hairline-coral);
-  border-left: 6rpx solid var(--coral-mistake);
-  background-color: var(--coral-tint);
   box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
@@ -12,18 +9,33 @@
 
 .expiring-alert-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12rpx;
 }
 
+.expiring-alert-icon {
+  margin-top: 2rpx;
+  flex-shrink: 0;
+}
+
 .expiring-alert-title {
-  font-size: 27rpx;
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
   font-weight: 700;
   color: var(--coral-ink);
+  line-height: 1.45;
 }
 
 .expiring-alert-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 10rpx;
+}
+
+/* 在浅朱砂底横幅上改用纯白标签底，避免与横幅底色融为一体 */
+.expiring-student-tag {
+  background-color: var(--surface);
+  border-color: var(--hairline-coral);
+  color: var(--coral-ink);
 }

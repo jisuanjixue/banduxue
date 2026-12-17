@@ -1,13 +1,9 @@
 .pinned-note-banner {
-  padding: 18rpx 20rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--amber-tint);
-  border: 1rpx solid var(--hairline-amber);
-  border-left: 6rpx solid var(--amber-warm);
+  padding: 16rpx 18rpx;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12rpx;
+  gap: 14rpx;
 }
 
 .pinned-note-main {
@@ -15,20 +11,44 @@
   min-width: 0;
   display: flex;
   align-items: flex-start;
-  gap: 10rpx;
+  gap: 12rpx;
+}
+
+.pinned-note-icon {
+  padding-top: 2rpx;
+  flex-shrink: 0;
+}
+
+.pinned-note-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.pinned-note-label {
+  font-size: 23rpx;
+  font-weight: 700;
+  color: var(--amber-ink);
+  line-height: 1.35;
 }
 
 .pinned-note-text {
-  flex: 1;
   font-size: 26rpx;
-  font-weight: 700;
-  color: var(--amber-ink);
+  font-weight: 600;
+  color: var(--ink-strong);
   line-height: 1.45;
   word-break: break-word;
 }
 
+/* 匹配 button.btn:not([size='mini']) 特异性，与琥珀置顶条视觉协调 */
+button.btn.pinned-ack-btn:not([size='mini']),
 .pinned-ack-btn {
   flex-shrink: 0;
   padding: 0 22rpx;
   font-size: 25rpx;
+  border-color: var(--hairline-amber);
+  background-color: var(--surface);
+  color: var(--amber-ink);
 }

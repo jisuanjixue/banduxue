@@ -1,90 +1,15 @@
 .sticky-child-bar {
   position: sticky;
   z-index: 80;
-  padding: 14rpx 28rpx 4rpx;
-  background-color: var(--paper-bg);
+  padding: 6rpx 28rpx 4rpx;
+  background-color: var(--surface-frosted);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1rpx solid var(--hairline);
 }
 
-.ws-ribbon {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  padding: 16rpx 22rpx;
-  border-radius: var(--radius-md);
-  background-color: var(--surface);
-  border: 1rpx solid var(--hairline);
-  box-shadow: var(--shadow-xs);
-}
-
-.ws-ribbon-left {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 14rpx;
-}
-
-.ws-avatar {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: var(--radius-pill);
-  background-color: var(--forest-tint);
-  border: 1rpx solid var(--hairline-forest);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.ws-ribbon-copy {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2rpx;
-}
-
-.ws-ribbon-name {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: var(--ink-strong);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ws-ribbon-meta {
-  font-size: 23rpx;
-  color: var(--ink-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ws-switch-btn {
-  min-height: 88rpx;
-  padding: 0 22rpx;
-  border-radius: var(--radius-pill);
+.ws-icon-forest {
   background-color: var(--forest-soft);
-  border: 1rpx solid var(--hairline-forest);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8rpx;
-  flex-shrink: 0;
-}
-
-.ws-switch-label {
-  font-size: 24rpx;
-  font-weight: 700;
-  color: var(--forest-primary);
-}
-
-.guest-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 20rpx;
 }
 
 .section-copy {

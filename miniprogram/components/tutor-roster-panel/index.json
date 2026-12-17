@@ -3,6 +3,7 @@
   "styleIsolation": "apply-shared",
   "usingComponents": {
     "svg-icon": "../svg-icon/index",
+    "overlay-sheet": "../overlay-sheet/index",
     "expiring-alert-banner": "../expiring-alert-banner/index",
     "pinned-next-day-note-banner": "../pinned-next-day-note-banner/index",
     "tutor-daily-report-drawer": "../tutor-daily-report-drawer/index",

@@ -1,9 +1,9 @@
-<!-- 店长端校区习惯积分快捷标签与阶段荣誉勋章配置卡 -->
+<!-- 店长端校区习惯积分快捷标签与阶段荣誉勋章配置卡（吸底表单） -->
 <view wx:if="{{campusId}}" class="card mi-card">
-  <view class="card-header">
-    <view>
-      <text class="card-title">习惯积分规则与荣誉勋章配置</text>
-      <text class="card-sub">自定义本校区日报快捷加分项与阶段荣誉勋章累计正积分门槛</text>
+  <view class="card-header mi-head">
+    <view class="mi-head-copy">
+      <text class="card-title">习惯积分规则与荣誉勋章</text>
+      <text class="card-sub">自定义本校区日报快捷加分项与阶段荣誉勋章门槛</text>
     </view>
     <text class="tag tag-amber">激励配置</text>
   </view>
@@ -20,18 +20,18 @@
     <view class="mi-sub-head">
       <text class="mi-sub-title num">习惯积分快捷标签（{{rules.length}}）</text>
       <button
-        class="btn btn-secondary mi-add-btn"
+        class="btn btn-soft-green mi-add-btn"
         hover-class="btn-hover"
         disabled="{{busy}}"
         bindtap="onOpenCreateRule"
       >
-        <svg-icon name="plus" color="#146C54" size="26" />
+        <svg-icon name="plus" color="#135D49" size="26" />
         <text>新增标签</text>
       </button>
     </view>
 
-    <view wx:if="{{rules.length === 0}}" class="mi-empty">
-      <text class="card-sub">尚未配置习惯积分快捷标签。</text>
+    <view wx:if="{{rules.length === 0}}" class="empty-state mi-empty">
+      <text class="empty-state-desc">尚未配置习惯积分快捷标签。</text>
     </view>
 
     <view wx:else class="mi-list">
@@ -80,32 +80,32 @@
     <view class="mi-sub-head">
       <text class="mi-sub-title num">阶段荣誉勋章门槛（{{badges.length}}）</text>
       <button
-        class="btn btn-secondary mi-add-btn"
+        class="btn btn-soft-green mi-add-btn"
         hover-class="btn-hover"
         disabled="{{busy}}"
         bindtap="onOpenCreateBadge"
       >
-        <svg-icon name="plus" color="#146C54" size="26" />
+        <svg-icon name="plus" color="#135D49" size="26" />
         <text>新增勋章</text>
       </button>
     </view>
 
-    <view wx:if="{{badges.length === 0}}" class="mi-empty">
-      <text class="card-sub">尚未配置阶段荣誉勋章。</text>
+    <view wx:if="{{badges.length === 0}}" class="empty-state mi-empty">
+      <text class="empty-state-desc">尚未配置阶段荣誉勋章。</text>
     </view>
 
     <view wx:else class="mi-list">
       <view wx:for="{{badges}}" wx:key="id" class="mi-row">
         <view class="mi-row-info">
           <view class="mi-title-line">
-            <svg-icon name="{{item.icon_key}}" color="#146C54" size="30" />
+            <svg-icon name="{{item.icon_key}}" color="#135D49" size="30" />
             <text class="mi-row-title">{{item.name}}</text>
             <text class="tag tag-amber num">满 {{item.required_total_points}} 分解锁</text>
             <text class="tag {{item.active ? 'tag-green' : 'tag-gray'}}">
               {{item.active ? '已启用' : '已停用'}}
             </text>
           </view>
-          <text class="card-sub">{{item.description}}</text>
+          <text wx:if="{{item.description}}" class="card-sub">{{item.description}}</text>
         </view>
         <view class="mi-row-actions">
           <button
@@ -137,7 +137,7 @@
     </view>
   </view>
 
-  <!-- 底部抽屉表单弹窗（复用 overlay-sheet 基座） -->
+  <!-- 底部抽屉表单弹窗（固定吸底取消与保存栏） -->
   <overlay-sheet
     visible="{{!!modalType}}"
     mode="sheet"
@@ -145,12 +145,15 @@
     title="{{modalType === 'rule' ? (editingId ? '编辑习惯积分标签' : '新增习惯积分标签') : (editingId ? '编辑荣誉勋章' : '新增荣誉勋章')}}"
     closeAriaLabel="关闭激励配置弹窗"
     scrollable="{{true}}"
+    hasFooter="{{true}}"
     bind:close="onCloseModal"
   >
-    <block wx:if="{{modalType === 'rule'}}">
+    <view class="mi-modal-form">
+      <block wx:if="{{modalType === 'rule'}}">
+        <view class="mi-field">
           <text class="field-label">快捷标签名称（必填）</text>
           <input
-            class="input-box"
+            class="input-box mi-input"
             value="{{ruleLabel}}"
             maxlength="40"
             data-field="ruleLabel"
@@ -158,10 +161,12 @@
             bindinput="onFieldInput"
           />
           <text wx:if="{{ruleLabelError}}" class="mi-field-error">{{ruleLabelError}}</text>
+        </view>
 
-          <text class="field-label mi-gap">单次加分分值（1–100）</text>
+        <view class="mi-field">
+          <text class="field-label">单次加分分值（1–100）</text>
           <input
-            class="input-box num"
+            class="input-box mi-input num"
             type="number"
             value="{{rulePoints}}"
             maxlength="3"
@@ -170,12 +175,14 @@
             bindinput="onFieldInput"
           />
           <text wx:if="{{rulePointsError}}" class="mi-field-error">{{rulePointsError}}</text>
-        </block>
+        </view>
+      </block>
 
-        <block wx:else>
+      <block wx:else>
+        <view class="mi-field">
           <text class="field-label">荣誉勋章名称（必填）</text>
           <input
-            class="input-box"
+            class="input-box mi-input"
             value="{{badgeName}}"
             maxlength="40"
             data-field="badgeName"
@@ -183,25 +190,31 @@
             bindinput="onFieldInput"
           />
           <text wx:if="{{badgeNameError}}" class="mi-field-error">{{badgeNameError}}</text>
+        </view>
 
-          <text class="field-label mi-gap">勋章图标标识</text>
-          <view class="mi-icon-grid">
+        <view class="mi-field">
+          <text class="field-label">勋章图标标识</text>
+          <view class="chip-wrap">
             <view
               wx:for="{{badgeIconOptions}}"
               wx:key="key"
-              class="mi-icon-pill {{badgeIconKey === item.key ? 'mi-icon-pill-active' : ''}}"
+              class="chip-hit {{badgeIconKey === item.key ? 'is-active' : ''}}"
               hover-class="btn-hover"
               data-key="{{item.key}}"
               bindtap="onPickBadgeIcon"
             >
-              <svg-icon name="{{item.key}}" color="{{badgeIconKey === item.key ? '#FFFFFF' : '#146C54'}}" size="28" />
-              <text>{{item.label}}</text>
+              <view class="chip-visual">
+                <svg-icon name="{{item.key}}" color="{{badgeIconKey === item.key ? '#FFFFFF' : '#135D49'}}" size="24" />
+                <text>{{item.label}}</text>
+              </view>
             </view>
           </view>
+        </view>
 
-          <text class="field-label mi-gap">解锁所需累计正积分数（必填）</text>
+        <view class="mi-field">
+          <text class="field-label">解锁所需累计正积分数（必填）</text>
           <input
-            class="input-box num"
+            class="input-box mi-input num"
             type="number"
             value="{{badgePoints}}"
             maxlength="6"
@@ -210,30 +223,45 @@
             bindinput="onFieldInput"
           />
           <text wx:if="{{badgePointsError}}" class="mi-field-error">{{badgePointsError}}</text>
+        </view>
 
-          <text class="field-label mi-gap">勋章说明（选填）</text>
+        <view class="mi-field">
+          <text class="field-label">勋章说明（选填）</text>
           <input
-            class="input-box"
+            class="input-box mi-input"
             value="{{badgeDesc}}"
             maxlength="120"
             data-field="badgeDesc"
             placeholder="例如：累计获得 50 习惯积分即可点亮"
             bindinput="onFieldInput"
           />
-        </block>
-
-        <view wx:if="{{fieldError}}" class="inline-error">
-          <text>{{fieldError}}</text>
         </view>
+      </block>
 
-        <button
-          class="btn btn-primary btn-block mi-save-btn"
-          hover-class="btn-hover"
-          disabled="{{busy}}"
-          bindtap="onSubmitModal"
-        >
-          <svg-icon name="check" color="#FFFFFF" size="30" />
-          <text>确认保存配置</text>
-        </button>
+      <view wx:if="{{fieldError}}" class="inline-error">
+        <text>{{fieldError}}</text>
+      </view>
+    </view>
+
+    <!-- 固定吸底取消与保存栏 -->
+    <view slot="footer" class="mi-footer-grid">
+      <button
+        class="btn btn-secondary"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        bindtap="onCloseModal"
+      >
+        <text>取消</text>
+      </button>
+      <button
+        class="btn btn-primary"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        bindtap="onSubmitModal"
+      >
+        <svg-icon name="check" color="#FFFFFF" size="28" />
+        <text>{{busy ? '保存中...' : '确认保存配置'}}</text>
+      </button>
+    </view>
   </overlay-sheet>
 </view>

@@ -5,9 +5,11 @@
 }
 
 .toolbar-card {
+  padding: 24rpx 24rpx 22rpx;
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
+  gap: 14rpx;
 }
 
 .toolbar-head {
@@ -18,13 +20,25 @@
 }
 
 .toolbar-label {
+  flex: 1;
+  min-width: 0;
   margin-bottom: 0;
+}
+
+.toolbar-date,
+.batch-select-sub,
+.tr-feedback {
+  margin-top: 0;
+}
+
+.toolbar-date {
+  flex-shrink: 0;
 }
 
 .toolbar-controls {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: 14rpx;
 }
 
 .group-picker {
@@ -37,7 +51,7 @@
   padding: 0 22rpx;
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline-strong);
-  background-color: var(--paper-tint);
+  background-color: var(--paper-warm);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -45,7 +59,7 @@
 }
 
 .picker-text {
-  font-size: 28rpx;
+  font-size: 27rpx;
   font-weight: 600;
   color: var(--ink-strong);
   overflow: hidden;
@@ -53,62 +67,153 @@
   white-space: nowrap;
 }
 
+/* 显式匹配 button.btn:not([size='mini']) 特异性，避免被 app.wxss 的 28rpx 内边距覆盖 */
+button.btn.batch-top-btn:not([size='mini']),
 .batch-top-btn {
   flex-shrink: 0;
-  padding: 0 24rpx;
+  padding: 0 22rpx;
+  font-size: 26rpx;
 }
 
 .cover-audit-banner {
-  padding: 18rpx 22rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--amber-tint);
-  border: 1rpx solid var(--hairline-amber);
-  border-left: 6rpx solid var(--amber-warm);
   display: flex;
   align-items: flex-start;
   gap: 12rpx;
 }
 
+.cover-audit-icon {
+  margin-top: 2rpx;
+  flex-shrink: 0;
+}
+
 .cover-audit-text {
   flex: 1;
-  font-size: 26rpx;
+  min-width: 0;
+  font-size: 25rpx;
   font-weight: 600;
   color: var(--amber-ink);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
-.kpi-strip {
+/* 四状态色点快筛条（隐形 >= 88rpx 触控热区） */
+.status-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10rpx;
+}
+
+.status-dot-hit {
+  min-height: 88rpx;
   display: flex;
   align-items: stretch;
-  gap: 12rpx;
 }
 
-.kpi-cell {
+.status-dot-visual {
   flex: 1;
-  padding: 18rpx 8rpx;
+  padding: 14rpx 8rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-tint);
+  background-color: var(--paper-warm);
   border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 6rpx;
 }
 
-.kpi-val {
-  font-size: 36rpx;
-  font-weight: 700;
-  color: var(--ink-strong);
-  line-height: 1.2;
+.status-dot-hit.is-active-pending .status-dot-visual {
+  background-color: var(--amber-soft);
+  border-color: var(--amber-warm);
 }
 
-.kpi-val-green {
+.status-dot-hit.is-active-arrived .status-dot-visual {
+  background-color: var(--forest-soft);
+  border-color: var(--forest-primary);
+}
+
+.status-dot-hit.is-active-neutral .status-dot-visual {
+  background-color: var(--paper-inset);
+  border-color: var(--border-strong);
+}
+
+.status-dot-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.status-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.dot-pending {
+  background-color: var(--amber-warm);
+}
+
+.dot-arrived {
+  background-color: var(--forest-primary);
+}
+
+.dot-departed {
+  background-color: var(--ink-secondary);
+}
+
+.dot-leave {
+  background-color: var(--border-strong);
+}
+
+.status-dot-val {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+  line-height: 1.15;
+}
+
+.status-dot-val-amber {
+  color: var(--amber-warm);
+}
+
+.status-dot-val-forest {
   color: var(--forest-primary);
 }
 
-.kpi-lbl {
+.status-dot-lbl {
   font-size: 22rpx;
+  font-weight: 600;
   color: var(--ink-secondary);
+}
+
+.status-dot-hit.is-active-pending .status-dot-lbl {
+  color: var(--amber-ink);
+}
+
+.status-dot-hit.is-active-arrived .status-dot-lbl {
+  color: var(--forest-primary);
+}
+
+.status-dot-hit.is-active-neutral .status-dot-lbl {
+  color: var(--ink-strong);
+}
+
+.filter-active-bar {
+  padding: 0 10rpx 0 18rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--forest-tint);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.filter-active-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--forest-primary);
 }
 
 .toolbar-sub-actions {
@@ -117,13 +222,18 @@
   gap: 12rpx;
 }
 
+button.btn.sub-action-btn:not([size='mini']),
 .sub-action-btn {
   flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
 }
 
+button.btn.sub-action-refresh:not([size='mini']),
 .sub-action-refresh {
   flex-shrink: 0;
-  padding: 0 24rpx;
+  padding: 0 22rpx;
+  font-size: 26rpx;
 }
 
 .batch-select-bar {
@@ -137,13 +247,17 @@
 
 .batch-btn-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 12rpx;
 }
 
+button.btn.batch-half-btn:not([size='mini']),
 .batch-half-btn {
-  flex: 1;
-  padding: 0 16rpx;
-  font-size: 26rpx;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 14rpx;
+  font-size: 24rpx;
+  gap: 8rpx;
 }
 
 .section-empty-copy {
@@ -159,14 +273,20 @@
 }
 
 .roster-card {
+  padding: 26rpx 24rpx 22rpx;
   display: flex;
   flex-direction: column;
-  gap: 14rpx;
+  gap: 16rpx;
+}
+
+.roster-card-departed {
+  box-shadow: var(--shadow-xs);
 }
 
 .roster-card-leave {
   background-color: var(--paper-warm);
-  border-color: var(--hairline);
+  border: 1rpx dashed var(--border-strong);
+  box-shadow: none;
 }
 
 .leave-muted-title {
@@ -182,6 +302,11 @@
   display: flex;
   align-items: center;
   gap: 16rpx;
+}
+
+.select-row.is-selected {
+  background-color: var(--forest-tint);
+  border-color: var(--hairline-forest);
 }
 
 .check-box {
@@ -208,12 +333,66 @@
 }
 
 .roster-card-head {
-  margin-bottom: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14rpx;
+}
+
+.roster-identity {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+}
+
+.roster-avatar {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--forest-soft);
+  color: var(--forest-primary);
+  font-size: 30rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.roster-avatar-pending {
+  background-color: var(--amber-soft);
+  border: 1rpx solid var(--hairline-amber);
+  color: var(--amber-ink);
+}
+
+.roster-avatar-arrived {
+  background-color: var(--forest-soft);
+  border: 1rpx solid var(--hairline-forest);
+  color: var(--forest-primary);
+}
+
+.roster-avatar-departed {
+  background-color: var(--paper-inset);
+  color: var(--ink-secondary);
+}
+
+.roster-avatar-leave {
+  background-color: var(--paper-inset);
+  color: var(--ink-muted);
 }
 
 .student-meta {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.student-meta .card-sub {
+  margin-top: 0;
 }
 
 .student-name-line {
@@ -223,73 +402,117 @@
   gap: 10rpx;
 }
 
+.roster-status-tag {
+  flex-shrink: 0;
+}
+
+.report-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.roster-reaction-tag {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+}
+
 .leave-reason-box {
-  padding: 16rpx 18rpx;
+  padding: 14rpx 18rpx;
   border-radius: var(--radius-sm);
   background-color: var(--surface);
-  border: 1rpx solid var(--hairline);
+  border-left: 6rpx solid var(--border-strong);
   display: flex;
   flex-direction: column;
   gap: 4rpx;
 }
 
 .leave-reason-label {
-  font-size: 24rpx;
+  font-size: 23rpx;
   font-weight: 600;
   color: var(--ink-muted);
 }
 
 .leave-reason-text {
-  font-size: 26rpx;
+  font-size: 25rpx;
   color: var(--ink-secondary);
   line-height: 1.5;
 }
 
+/* 扁平化到离校审计行：去内嵌方框，仅用细虚线与上方内容分隔 */
 .audit-meta {
-  padding: 14rpx 18rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--paper-tint);
-  border: 1rpx solid var(--hairline);
+  padding-top: 12rpx;
+  border-top: 1rpx dashed var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 4rpx;
 }
 
 .audit-line {
-  font-size: 24rpx;
+  font-size: 23rpx;
   color: var(--ink-secondary);
   line-height: 1.45;
 }
 
-.action-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-}
-
-.action-btn-grow {
+/* 三槽主按钮紧凑留白，确保 375px 下“已离校签退 / 查看已发日报”等双按钮与 ··· 按钮单行不折行 */
+button.btn.roster-action-btn:not([size='mini']),
+.roster-action-btn {
   flex: 1;
-  min-width: 240rpx;
-}
-
-.action-btn-share {
-  flex: 1;
-  min-width: 220rpx;
-}
-
-.report-status-row {
-  margin-top: 8rpx;
-  display: flex;
-  flex-wrap: wrap;
+  min-width: 0;
+  padding: 0 14rpx;
+  font-size: 26rpx;
   gap: 8rpx;
+}
+
+/* 更多动作底部菜单项视觉布局 */
+.more-row-icon {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.more-row-icon-forest {
+  background-color: var(--forest-soft);
+}
+
+.more-row-icon-amber {
+  background-color: var(--amber-soft);
+}
+
+.more-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+  padding: 14rpx 0;
+}
+
+.more-row-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+
+.more-row-sub {
+  font-size: 22rpx;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.more-row-arrow {
+  flex-shrink: 0;
 }
 
 .expired-invite-box {
   padding: 20rpx 22rpx;
   border-radius: var(--radius-md);
-  background-color: var(--surface);
-  border: 1rpx solid var(--hairline);
-  box-shadow: var(--shadow-xs);
+  background-color: var(--amber-tint);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
@@ -298,7 +521,7 @@
 .expired-invite-title {
   font-size: 24rpx;
   font-weight: 600;
-  color: var(--ink-secondary);
+  color: var(--amber-ink);
   line-height: 1.45;
 }
 
@@ -307,6 +530,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
+}
+
+.expired-invite-row + .expired-invite-row {
+  padding-top: 12rpx;
+  border-top: 1rpx solid var(--hairline-amber);
 }
 
 .expired-invite-info {
@@ -325,10 +553,12 @@
 
 .expired-invite-meta {
   font-size: 22rpx;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
 
+button.btn.expired-invite-btn:not([size='mini']),
 .expired-invite-btn {
   flex-shrink: 0;
-  padding: 0 20rpx;
+  padding: 0 18rpx;
+  font-size: 24rpx;
 }

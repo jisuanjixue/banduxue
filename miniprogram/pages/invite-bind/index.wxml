@@ -2,20 +2,22 @@
   <app-header title="绑定学员家庭档案" showBack="{{true}}" />
 
   <view class="page-content">
-    <view wx:if="{{loading}}" class="card">
-      <text class="card-sub">正在核验邀请卡片...</text>
+    <view wx:if="{{loading}}" class="card empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#525E57" size="38" />
+      </view>
+      <text class="empty-state-title">正在核验邀请卡片...</text>
+      <text class="empty-state-desc">正在校验邀请有效期与校区档案信息</text>
     </view>
 
-    <view wx:elif="{{!preview || !preview.valid}}" class="card">
-      <view class="card-header">
-        <view>
-          <text class="card-title">绑定邀请暂不可用</text>
-          <text class="card-sub">{{preview && preview.reason ? preview.reason : '邀请链接无效或已过期'}}</text>
-        </view>
-        <text class="tag tag-red">无法绑定</text>
+    <view wx:elif="{{!preview || !preview.valid}}" class="card empty-state">
+      <view class="empty-state-icon empty-icon-coral">
+        <svg-icon name="alert" color="#C83E37" size="40" />
       </view>
+      <text class="empty-state-title">绑定邀请暂不可用</text>
+      <text class="empty-state-desc">{{preview && preview.reason ? preview.reason : '邀请链接无效或已过期'}}</text>
       <button
-        class="btn btn-secondary btn-block"
+        class="btn btn-secondary btn-block empty-action-btn"
         hover-class="btn-hover"
         bindtap="onGoHome"
       >
@@ -24,36 +26,44 @@
     </view>
 
     <view wx:else class="invite-stack">
-      <view class="card">
-        <view class="card-header">
-          <view>
-            <text class="card-title">{{preview.invitation_type_label}}</text>
-            <text class="card-sub">{{preview.campus_name}}</text>
+      <!-- 深松墨绿专属家庭邀请函 Hero 卡 -->
+      <view class="card-hero invite-hero">
+        <view class="invite-hero-head">
+          <view class="invite-seal-pill">
+            <svg-icon name="heart" color="#FFFFFF" size="24" />
+            <text>{{preview.invitation_type_label}}</text>
           </view>
-          <text class="tag tag-green num">
+          <text class="invite-hero-badge num">
             已绑定 {{preview.bound_count}}/{{preview.max_parents}} 人
           </text>
         </view>
-        <text class="invite-highlight">
-          即将绑定学员「{{preview.student_nickname}}」（{{preview.student_grade}}年级）
-        </text>
-        <text class="card-sub">
-          完成手机号授权与亲属称谓确认后，您即可解锁家长视角，实时查收托管动态与每日学情日报。
+
+        <view class="invite-student-plaque">
+          <text class="invite-plaque-label">{{preview.campus_name}}</text>
+          <text class="invite-highlight num">
+            {{preview.student_nickname}}（{{preview.student_grade}}年级）
+          </text>
+        </view>
+
+        <text class="invite-desc">
+          完成手机号授权与亲属称谓确认后，即可解锁家长视角，实时查收托管到离校动态与每日学情日报。
         </text>
       </view>
 
-      <view class="card">
+      <view class="card invite-form-card">
         <text class="field-label">请选择您与学员的称谓（必填）</text>
-        <view class="relation-chips">
+        <view class="relation-wrap">
           <view
             wx:for="{{relationPresets}}"
             wx:key="*this"
-            class="relation-chip {{relationLabel === item ? 'is-active' : ''}}"
+            class="chip-hit {{relationLabel === item ? 'is-active' : ''}}"
             hover-class="btn-hover"
             data-label="{{item}}"
             bindtap="onSelectRelation"
           >
-            <text>{{item}}</text>
+            <view class="chip-visual">
+              <text>{{item}}</text>
+            </view>
           </view>
         </view>
 
@@ -68,9 +78,9 @@
         <text wx:if="{{relationError}}" class="field-error">{{relationError}}</text>
 
         <view wx:if="{{!isAuthenticated}}" class="auth-block">
-          <text class="card-sub">请先授权微信绑定手机号以完成身份核验：</text>
+          <text class="card-sub">请授权微信绑定手机号完成身份核验：</text>
           <button
-            class="btn btn-primary btn-block"
+            class="btn btn-primary btn-block invite-cta-btn"
             hover-class="btn-hover"
             open-type="getPhoneNumber"
             disabled="{{submitting}}"
@@ -80,30 +90,39 @@
             <text>{{submitting ? '正在授权并绑定...' : '授权手机号并完成绑定'}}</text>
           </button>
 
-          <view wx:if="{{enableDevMockLogin}}" class="dev-mock-box">
-            <text class="field-label">开发联调模拟手机号</text>
-            <input
-              class="input-box num"
-              type="number"
-              maxlength="11"
-              value="{{devMockPhone}}"
-              placeholder="输入 11 位测试手机号"
-              bindinput="onDevPhoneInput"
-            />
-            <button
-              class="btn btn-amber btn-block"
-              hover-class="btn-hover"
-              disabled="{{submitting}}"
-              bindtap="onDevMockBind"
-            >
-              <text>开发联调：模拟该手机号授权并绑定</text>
-            </button>
+          <view wx:if="{{enableDevMockLogin}}" class="dev-collapse">
+            <view class="dev-toggle-hit" hover-class="btn-hover" bindtap="onToggleDevDrawer">
+              <view class="dev-toggle-left">
+                <svg-icon name="sliders" color="#5A665F" size="24" />
+                <text class="dev-toggle-text">本地开发联调模拟手机号绑定</text>
+              </view>
+              <text class="dev-toggle-state">{{devDrawerExpanded ? '收起' : '展开'}}</text>
+            </view>
+
+            <view wx:if="{{devDrawerExpanded}}" class="dev-drawer-body">
+              <input
+                class="input-box num"
+                type="number"
+                maxlength="11"
+                value="{{devMockPhone}}"
+                placeholder="输入 11 位测试手机号"
+                bindinput="onDevPhoneInput"
+              />
+              <button
+                class="btn btn-amber btn-block"
+                hover-class="btn-hover"
+                disabled="{{submitting}}"
+                bindtap="onDevMockBind"
+              >
+                <text>模拟该手机号授权并绑定</text>
+              </button>
+            </view>
           </view>
         </view>
 
         <view wx:else class="auth-block">
           <button
-            class="btn btn-primary btn-block"
+            class="btn btn-primary btn-block invite-cta-btn"
             hover-class="btn-hover"
             disabled="{{submitting}}"
             bindtap="onAcceptWithCurrentSession"

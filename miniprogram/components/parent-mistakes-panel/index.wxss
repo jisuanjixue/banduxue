@@ -4,139 +4,173 @@
   gap: 20rpx;
 }
 
+/* 消除全局 .card-header 下边距与外层 flex gap 的双重叠加 */
+.pm-card-header {
+  margin-bottom: 0;
+}
+
+.pm-title-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.pm-title-col .card-sub {
+  margin-top: 0;
+}
+
+.pm-badge {
+  flex-shrink: 0;
+}
+
+.pm-error {
+  margin-top: 0;
+}
+
 .pm-expired-card {
-  background-color: var(--amber-tint);
-  border-color: var(--hairline-amber);
-  border-left: 6rpx solid var(--amber-warm);
+  padding: 24rpx;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
 }
 
-.pm-filter-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12rpx;
-  margin-top: 12rpx;
+.pm-expired-sub {
+  color: var(--amber-ink);
 }
 
-.pm-pill {
-  min-height: 88rpx;
-  border-radius: var(--radius-sm);
-  border: 1rpx solid var(--hairline-strong);
-  background-color: var(--surface);
-  color: var(--ink-strong);
-  font-size: 28rpx;
-  font-weight: 600;
+/* 底部留白 14rpx 叠加 .chip-hit 下方 13rpx 隐形热区，视觉与顶边 24rpx 保持均衡，提升首屏错题可见面积 */
+.pm-filter-card {
+  padding: 24rpx 24rpx 14rpx;
   box-shadow: var(--shadow-xs);
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  gap: 12rpx;
 }
 
-.pm-pill-active {
-  background: var(--hero-gradient);
-  border-color: transparent;
-  color: var(--surface);
-  box-shadow: var(--shadow-btn-primary);
-}
-
-.pm-status-row {
+.pm-stat-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 12rpx;
-  margin-top: 16rpx;
+  align-items: baseline;
+  gap: 8rpx 20rpx;
 }
 
-.pm-status-chip {
-  min-height: 88rpx;
-  padding: 0 24rpx;
-  border-radius: var(--radius-pill);
-  border: 1rpx solid var(--hairline);
-  background-color: var(--paper-tint);
-  color: var(--ink-secondary);
-  font-size: 24rpx;
-  font-weight: 600;
+.pm-stat-unit {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  align-items: baseline;
+  gap: 6rpx;
 }
 
-.pm-status-chip-active {
-  background-color: var(--forest-soft);
-  border-color: var(--hairline-forest);
+.pm-stat-lbl {
+  font-size: 23rpx;
+  color: var(--ink-secondary);
+}
+
+.pm-stat-num {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.pm-stat-coral {
+  color: var(--coral-mistake);
+}
+
+.pm-stat-amber {
+  color: var(--amber-warm);
+}
+
+.pm-stat-forest {
   color: var(--forest-primary);
 }
 
-.pm-tags-scroll {
-  width: 100%;
-  margin-top: 16rpx;
-  white-space: nowrap;
+.pm-chip-track {
+  padding-right: 8rpx;
 }
 
-.pm-tags-track {
-  display: inline-flex;
-  gap: 12rpx;
-  padding-bottom: 4rpx;
+.pm-strip-divider {
+  width: 2rpx;
+  height: 30rpx;
+  background-color: var(--hairline-strong);
+  margin: 0 4rpx;
+  flex-shrink: 0;
 }
 
-.pm-tag-chip {
-  min-height: 88rpx;
-  padding: 0 22rpx;
-  border-radius: var(--radius-pill);
-  border: 1rpx solid var(--hairline);
-  background-color: var(--surface);
-  color: var(--ink-secondary);
-  font-size: 24rpx;
-  box-shadow: var(--shadow-xs);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pm-tag-chip-active {
-  background-color: var(--amber-tint);
-  border-color: var(--hairline-amber);
-  color: var(--amber-ink);
-  font-weight: 600;
-}
-
-.pm-empty {
-  padding: 28rpx 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16rpx;
+.pm-tag-hit.is-active .chip-visual {
+  background-color: var(--amber-warm);
+  border-color: var(--amber-warm);
+  color: var(--surface);
 }
 
 .pm-mistake-card {
+  padding: 28rpx 26rpx 24rpx;
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
+  gap: 18rpx;
 }
 
-.pm-card-heading {
-  font-size: 30rpx;
+.pm-mistake-head {
+  align-items: center;
+  gap: 12rpx;
+}
+
+.pm-meta-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  flex-shrink: 0;
+}
+
+.pm-subject-mark {
+  padding: 4rpx 14rpx;
+  border-radius: 10rpx;
+  background-color: var(--paper-inset);
+  font-size: 24rpx;
   font-weight: 700;
   color: var(--ink-strong);
+}
+
+.pm-date-text {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.pm-status-badges {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8rpx;
 }
 
 .pm-summary {
-  font-size: 28rpx;
+  font-size: 30rpx;
+  font-weight: 600;
   color: var(--ink-strong);
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 .pm-cause-box {
-  padding: 18rpx 20rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--coral-tint);
-  border: 1rpx solid var(--hairline-coral);
-  border-left: 6rpx solid var(--coral-mistake);
-  color: var(--coral-ink);
-  font-size: 26rpx;
-  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
 }
 
+/* 在 --coral-soft 浅底上采用 --coral-ink 确保 >= 4.5:1 对比度 */
 .pm-cause-label {
+  font-size: 23rpx;
   font-weight: 700;
+  color: var(--coral-ink);
+}
+
+.pm-cause-text {
+  font-size: 27rpx;
+  color: var(--coral-ink);
+  line-height: 1.6;
 }
 
 .pm-tag-list {
@@ -149,41 +183,57 @@
   display: flex;
   align-items: center;
   gap: 16rpx;
-  padding: 14rpx;
+  padding: 14rpx 16rpx 14rpx 14rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-tint);
+  background-color: var(--paper-warm);
   border: 1rpx solid var(--hairline);
 }
 
 .pm-photo-thumb {
-  width: 112rpx;
-  height: 112rpx;
-  border-radius: var(--radius-sm);
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 12rpx;
   flex-shrink: 0;
   border: 1rpx solid var(--hairline);
+  background-color: var(--surface-subtle);
 }
 
-.pm-photo-btn {
+.pm-photo-copy {
   flex: 1;
-  min-height: 88rpx;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.pm-photo-title-row {
+  display: inline-flex;
   align-items: center;
-  gap: 10rpx;
-  font-size: 25rpx;
-  font-weight: 600;
+  gap: 8rpx;
+  min-width: 0;
+}
+
+.pm-photo-title {
+  font-size: 26rpx;
+  font-weight: 700;
   color: var(--forest-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-photo-sub {
+  font-size: 23rpx;
+  color: var(--ink-secondary);
+}
+
+.pm-photo-arrow {
+  flex-shrink: 0;
 }
 
 .pm-audit-line {
-  font-size: 24rpx;
+  font-size: 23rpx;
   color: var(--ink-muted);
   border-top: 1rpx solid var(--hairline);
   padding-top: 14rpx;
-}
-
-.pm-status-badges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8rpx;
 }

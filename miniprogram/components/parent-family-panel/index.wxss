@@ -1,19 +1,44 @@
 .family-stack {
   display: flex;
   flex-direction: column;
-  gap: 24rpx;
+  gap: 20rpx;
 }
 
-.empty-hint {
-  padding: 20rpx 0;
-  font-size: 26rpx;
-  color: var(--ink-muted);
+/* 消除全局 .card-header 下边距与外层 flex gap 的双重叠加 */
+.pf-card-header {
+  margin-bottom: 0;
+}
+
+.pf-title-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.pf-title-col .card-sub {
+  margin-top: 0;
+}
+
+.pf-badge {
+  flex-shrink: 0;
+}
+
+.pf-error {
+  margin-top: 0;
+}
+
+.pf-members-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
 }
 
 .member-list {
   display: flex;
   flex-direction: column;
-  gap: 14rpx;
+  gap: 12rpx;
 }
 
 .member-row {
@@ -24,7 +49,28 @@
   padding: 20rpx 22rpx;
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline);
-  background-color: var(--paper-tint);
+  background-color: var(--paper-warm);
+}
+
+.member-row.is-primary {
+  background-color: var(--forest-tint);
+  border-color: var(--hairline-forest);
+}
+
+.member-avatar {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--forest-soft);
+  border: 1rpx solid var(--hairline-forest);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.member-row.is-primary .member-avatar {
+  background-color: var(--surface);
 }
 
 .member-info {
@@ -37,8 +83,9 @@
 
 .member-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10rpx;
+  gap: 8rpx 10rpx;
 }
 
 .member-relation {
@@ -52,57 +99,68 @@
   color: var(--ink-secondary);
 }
 
+/* 显式匹配 button.btn:not([size='mini']) 特异性，避免被 app.wxss 内边距覆盖 */
+button.btn.remove-btn:not([size='mini']),
 .remove-btn {
   min-width: 112rpx;
   min-height: 88rpx;
   padding: 0 20rpx;
-  font-size: 26rpx;
+  font-size: 25rpx;
   flex-shrink: 0;
 }
 
-.invite-action-area {
-  margin-top: 24rpx;
-}
-
 .co-parent-note {
-  margin-top: 20rpx;
-  padding: 18rpx 20rpx;
+  padding: 16rpx 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
-  font-size: 25rpx;
+  background-color: var(--paper-warm);
+  border: 1rpx solid var(--hairline);
+  border-left: 6rpx solid var(--border-strong);
+  font-size: 24rpx;
   color: var(--ink-secondary);
-  line-height: 1.5;
-  box-sizing: border-box;
+  line-height: 1.55;
 }
 
+/* 顶部暖琥珀压边呼应试托体验卡视觉语言 */
 .referral-card {
+  border-top: 6rpx solid var(--amber-warm);
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
+  gap: 18rpx;
 }
 
-.ref-kpi-row {
+.ref-cta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.ref-ledger {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--paper-warm);
+  border: 1rpx solid var(--hairline);
+  overflow: hidden;
 }
 
-.ref-kpi-box {
-  padding: 16rpx 10rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--paper-tint);
-  border: 1rpx solid var(--hairline);
+.ref-ledger-cell {
+  padding: 18rpx 10rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6rpx;
-  box-sizing: border-box;
+  min-width: 0;
+}
+
+.ref-ledger-cell + .ref-ledger-cell {
+  border-left: 1rpx solid var(--hairline);
 }
 
 .ref-kpi-val {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: var(--ink-strong);
+  line-height: 1.15;
 }
 
 .ref-kpi-amber {
@@ -116,31 +174,35 @@
 .ref-kpi-lbl {
   font-size: 22rpx;
   color: var(--ink-secondary);
+  white-space: nowrap;
 }
 
-.ref-reward-banner {
-  padding: 16rpx 18rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--forest-tint);
-  border: 1rpx solid var(--hairline-forest);
+.ref-reward-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10rpx;
-  box-sizing: border-box;
+}
+
+.ref-reward-icon {
+  margin-top: 2rpx;
+  flex-shrink: 0;
 }
 
 .ref-reward-banner-text {
+  flex: 1;
+  min-width: 0;
   font-size: 24rpx;
   font-weight: 600;
   color: var(--forest-primary);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .ref-section-title {
   font-size: 26rpx;
   font-weight: 700;
   color: var(--ink-strong);
-  padding-top: 6rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--hairline);
 }
 
 .ref-list {
@@ -156,8 +218,7 @@
   background-color: var(--paper-warm);
   display: flex;
   flex-direction: column;
-  gap: 12rpx;
-  box-sizing: border-box;
+  gap: 14rpx;
 }
 
 .ref-item-head {
@@ -189,14 +250,15 @@
 .ref-stepper {
   display: flex;
   align-items: center;
-  gap: 8rpx;
-  padding: 6rpx 4rpx;
+  gap: 10rpx;
+  padding: 14rpx 6rpx 4rpx;
+  border-top: 1rpx dashed var(--hairline);
 }
 
 .ref-step {
   display: flex;
   align-items: center;
-  gap: 6rpx;
+  gap: 8rpx;
   color: var(--ink-muted);
   font-size: 22rpx;
   flex-shrink: 0;
@@ -208,18 +270,21 @@
 }
 
 .ref-step-dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: var(--radius-pill);
   background-color: var(--border-strong);
+  flex-shrink: 0;
 }
 
 .ref-step-done .ref-step-dot {
   background-color: var(--forest-primary);
+  box-shadow: 0 0 0 6rpx var(--forest-soft);
 }
 
 .ref-step-line {
   flex: 1;
+  min-width: 16rpx;
   height: 4rpx;
   border-radius: 2rpx;
   background-color: var(--border-subtle);
@@ -229,18 +294,20 @@
   background-color: var(--forest-primary);
 }
 
+/* 去四边硬框，仅保留松绿左色条避免三层嵌套 */
 .ref-item-reward {
-  padding: 14rpx 16rpx;
-  border-radius: var(--radius-sm);
+  padding: 12rpx 16rpx;
+  border-radius: 12rpx;
   background-color: var(--forest-tint);
-  border: 1rpx solid var(--hairline-forest);
+  border-left: 6rpx solid var(--forest-primary);
   display: flex;
   align-items: center;
   gap: 8rpx;
-  box-sizing: border-box;
 }
 
 .ref-item-reward-text {
+  flex: 1;
+  min-width: 0;
   font-size: 23rpx;
   font-weight: 600;
   color: var(--forest-primary);

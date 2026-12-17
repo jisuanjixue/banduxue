@@ -1,9 +1,12 @@
-<view wx:if="{{note && note.content && !note.acknowledged}}" class="pinned-note-banner">
+<view wx:if="{{note && note.content && !note.acknowledged}}" class="stripe-box stripe-amber pinned-note-banner">
   <view class="pinned-note-main">
-    <svg-icon name="alert" color="#B45309" size="30" />
-    <text class="pinned-note-text">
-      置顶明日叮嘱（{{note.submitted_by_label}}）：{{note.content}}
-    </text>
+    <view class="pinned-note-icon">
+      <svg-icon name="alert" color="#B45309" size="30" />
+    </view>
+    <view class="pinned-note-body">
+      <text class="pinned-note-label">置顶明日叮嘱{{note.submitted_by_label ? ' · ' + note.submitted_by_label : ''}}</text>
+      <text class="pinned-note-text">{{note.content}}</text>
+    </view>
   </view>
   <button
     class="btn btn-secondary pinned-ack-btn"

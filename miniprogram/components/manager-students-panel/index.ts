@@ -11,6 +11,10 @@ import { addDaysIsoDate } from "../../utils/date";
 
 type StatusFilterKey = "all" | "in_care" | "expiring_soon" | "expired" | "archived";
 
+interface DecoratedStudentItem extends StudentItem {
+  avatar_char: string;
+}
+
 const GRADE_VALUES = [1, 2, 3, 4, 5, 6];
 const GRADE_LABELS = ["1 年级", "2 年级", "3 年级", "4 年级", "5 年级", "6 年级"];
 const STATUS_TABS: Array<{ key: StatusFilterKey; label: string }> = [
@@ -44,8 +48,10 @@ Component({
     statusTabs: STATUS_TABS,
     statusFilter: "all" as StatusFilterKey,
 
-    students: [] as StudentItem[],
+    students: [] as DecoratedStudentItem[],
     expiringSoonStudents: [] as StudentItem[],
+    moreSheetVisible: false,
+    activeMoreStudent: null as DecoratedStudentItem | null,
     redeemModalVisible: false,
     redeemStudentId: 0,
     redeemStudentName: "",
@@ -187,10 +193,16 @@ Component({
     async loadStudents() {
       this.setData({ panelError: "" });
       const res = await ApiClient.fetchManagerStudents(this.buildActiveFilters());
+      const decorated: DecoratedStudentItem[] = (res.students || []).map((s) => ({
+        ...s,
+        avatar_char: (s.full_name || s.nickname || "学").slice(0, 1)
+      }));
       this.setData({
-        students: res.students,
+        students: decorated,
         expiringSoonStudents: res.expiring_soon_students,
-        summary: res.summary
+        summary: res.summary,
+        moreSheetVisible: false,
+        activeMoreStudent: null
       });
     },
 
@@ -273,6 +285,10 @@ Component({
 
     async onOpenEditStudent(event: WechatMiniprogram.TouchEvent) {
       const id = Number(event.currentTarget.dataset.id || 0);
+      await this.openEditStudentById(id);
+    },
+
+    async openEditStudentById(id: number) {
       const student = this.data.students.find((s) => s.id === id);
       if (!student) {
         return;
@@ -430,6 +446,10 @@ Component({
 
     async onInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {
       const id = Number(event.currentTarget.dataset.id || 0);
+      await this.invitePrimaryParentById(id);
+    },
+
+    async invitePrimaryParentById(id: number) {
       if (!id) {
         return;
       }
@@ -446,6 +466,10 @@ Component({
 
     onArchiveStudent(event: WechatMiniprogram.TouchEvent) {
       const id = Number(event.currentTarget.dataset.id || 0);
+      this.archiveStudentById(id);
+    },
+
+    archiveStudentById(id: number) {
       const student = this.data.students.find((s) => s.id === id);
       if (!student) {
         return;
@@ -471,6 +495,67 @@ Component({
           }
         }
       });
+    },
+
+    onOpenMoreSheet(event: WechatMiniprogram.TouchEvent) {
+      const id = Number(event.currentTarget.dataset.id || 0);
+      const student = this.data.students.find((s) => s.id === id) || null;
+      if (!student) {
+        return;
+      }
+      this.setData({
+        activeMoreStudent: student,
+        moreSheetVisible: true
+      });
+    },
+
+    onCloseMoreSheet() {
+      this.setData({ moreSheetVisible: false });
+    },
+
+    onTapMoreAction(event: WechatMiniprogram.TouchEvent) {
+      const action = String(event.currentTarget.dataset.action || "");
+      const student = this.data.activeMoreStudent;
+      if (!student) {
+        return;
+      }
+      this.setData({ moreSheetVisible: false });
+
+      if (action === "invite") {
+        this.invitePrimaryParentById(student.id);
+        return;
+      }
+      if (action === "redeem") {
+        this.setData({
+          redeemStudentId: student.id,
+          redeemStudentName: student.nickname,
+          redeemModalVisible: true
+        });
+        return;
+      }
+      if (action === "growth") {
+        this.setData({
+          growthStudentId: student.id,
+          growthStudentName: student.nickname,
+          growthDrawerVisible: true
+        });
+        return;
+      }
+      if (action === "profile") {
+        this.setData({
+          profileStudentId: student.id,
+          profileStudentName: student.nickname,
+          profileDrawerVisible: true
+        });
+        return;
+      }
+      if (action === "edit") {
+        this.openEditStudentById(student.id);
+        return;
+      }
+      if (action === "archive") {
+        this.archiveStudentById(student.id);
+      }
     },
 
     onOpenRedeemModal(event: WechatMiniprogram.TouchEvent) {

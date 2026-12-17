@@ -1,4 +1,4 @@
-<!-- 辅导老师 / 店长 学员辅学画像双区抽屉（复用 overlay-sheet 基座，严格校区内部共享） -->
+<!-- 辅导老师 / 店长 学员辅学画像三段式扁平抽屉（严格校区内部共享） -->
 <overlay-sheet
   visible="{{visible}}"
   mode="sheet"
@@ -7,20 +7,20 @@
   subtitle="{{studentMeta}}"
   closeAriaLabel="关闭学员辅学画像抽屉"
   scrollable="{{true}}"
-  hasFooter="{{false}}"
+  hasFooter="{{manualZone !== null && activeTab === 'manual' && !readonlyFrozen}}"
   bind:close="onClose"
 >
   <view class="tp-root">
-    <!-- 内部权限与生命周期只读提示 -->
-    <view class="tp-scope-banner">
-      <svg-icon name="shield" color="#146C54" size="30" />
+    <!-- 内部权限与在托冻结提示 -->
+    <view class="stripe-box stripe-forest tp-banner-row">
+      <svg-icon name="shield" color="#135D49" size="28" />
       <text class="tp-scope-text">
         仅限授权校区辅导老师与店长可见，绝不向家长端直接暴露内部标签。
       </text>
     </view>
 
-    <view wx:if="{{readonlyFrozen}}" class="tp-frozen-banner">
-      <svg-icon name="alert" color="#B45309" size="30" />
+    <view wx:if="{{readonlyFrozen}}" class="stripe-box stripe-amber tp-banner-row">
+      <svg-icon name="alert" color="#B45309" size="28" />
       <text class="tp-frozen-text">
         该学员当前未处于在托状态，学员辅学画像与三层学情记忆已冻结为历史只读。
       </text>
@@ -33,25 +33,69 @@
       <text>{{errorMessage}}</text>
     </view>
 
-    <view wx:if="{{loading && !manualZone}}" class="tp-loading-box">
-      <text class="card-sub">正在加载学员双区辅学画像与 L2 知识点快照...</text>
+    <view wx:if="{{loading && !manualZone}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#5A665F" size="38" />
+      </view>
+      <text class="empty-state-title">正在加载学员辅学画像</text>
+      <text class="empty-state-desc">正在同步人工固定备注、AI 综合观察与 L2 掌握快照...</text>
     </view>
 
-    <view wx:if="{{manualZone}}" class="tp-sections">
-      <!-- ==================== 顶部区域：老师人工固定备注区 ==================== -->
-      <view class="tp-zone-card tp-manual-card">
-        <view class="tp-zone-head">
-          <view class="tp-zone-title-wrap">
-            <svg-icon name="shield" color="#146C54" size="32" />
-            <text class="tp-zone-title">{{manualZone.title}}</text>
+    <block wx:if="{{manualZone}}">
+      <!-- 顶部三段切换器：人工固定备注 | AI 综合观察 | 掌握快照 -->
+      <view class="segmented-bar">
+        <view
+          class="seg-hit {{activeTab === 'manual' ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-tab="manual"
+          bindtap="onSwitchTab"
+        >
+          <view class="seg-visual">人工固定备注</view>
+        </view>
+        <view
+          class="seg-hit {{activeTab === 'ai' ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-tab="ai"
+          bindtap="onSwitchTab"
+        >
+          <view class="seg-visual">AI 综合观察</view>
+        </view>
+        <view
+          class="seg-hit {{activeTab === 'l2' ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-tab="l2"
+          bindtap="onSwitchTab"
+        >
+          <view class="seg-visual num">掌握快照 ({{l2Snapshots.length}})</view>
+        </view>
+      </view>
+
+      <!-- ==================== Tab 1：人工固定备注 ==================== -->
+      <view wx:if="{{activeTab === 'manual'}}" class="tp-pane">
+        <view class="tp-pane-head">
+          <view class="tp-pane-title-wrap">
+            <svg-icon name="shield" color="#135D49" size="30" />
+            <text class="tp-pane-title">{{manualZone.title}}</text>
           </view>
           <text class="tag tag-green num">v{{manualZone.lock_version}} · AI 永不覆盖</text>
         </view>
 
-        <text class="tp-zone-hint">{{manualZone.priority_notice}}</text>
+        <text class="tp-pane-hint">{{manualZone.priority_notice}}</text>
+        <text wx:if="{{manualZone.updated_at}}" class="tp-meta-line num">
+          最近编辑：{{manualZone.updated_by_name || '辅导老师'}} · {{manualZone.updated_at}}
+        </text>
 
-        <view wx:if="{{manualZone.updated_at}}" class="tp-meta-line num">
-          <text>最近编辑：{{manualZone.updated_by_name || '辅导老师'}} · {{manualZone.updated_at}}</text>
+        <!-- 乐观锁并发冲突快捷恢复提示 -->
+        <view wx:if="{{versionConflict}}" class="stripe-box stripe-amber tp-conflict-box">
+          <text class="tp-conflict-text">检测到并发编辑冲突，请先拉取最新版本后再保存。</text>
+          <button
+            class="btn btn-amber btn-block"
+            hover-class="btn-hover"
+            bindtap="onReloadLatestVersion"
+          >
+            <svg-icon name="refresh" color="#7C3806" size="26" />
+            <text>拉取最新版本</text>
+          </button>
         </view>
 
         <view class="tp-field-group">
@@ -82,48 +126,22 @@
           />
         </view>
 
-        <!-- 乐观锁冲突快捷恢复提示 -->
-        <view wx:if="{{versionConflict}}" class="tp-conflict-box">
-          <text class="tp-conflict-text">检测到并发编辑冲突，请先拉取最新版本后再保存。</text>
-          <button
-            class="btn btn-amber tp-conflict-btn"
-            hover-class="btn-hover"
-            bindtap="onReloadLatestVersion"
-          >
-            <svg-icon name="refresh" color="#78350F" size="26" />
-            <text>拉取最新版本</text>
-          </button>
-        </view>
+        <button
+          wx:if="{{revisions.length > 0}}"
+          class="btn btn-secondary btn-block"
+          hover-class="btn-hover"
+          bindtap="onToggleRevisions"
+        >
+          <svg-icon name="clock" color="#135D49" size="26" />
+          <text class="num">{{showRevisions ? '收起不可变修订日志' : '查看修订日志 (' + revisions.length + ')'}}</text>
+        </button>
 
-        <view class="tp-manual-actions">
-          <button
-            wx:if="{{!readonlyFrozen}}"
-            class="btn btn-primary tp-save-btn"
-            hover-class="btn-hover"
-            disabled="{{savingManual}}"
-            bindtap="onSaveManualNotes"
-          >
-            <svg-icon name="check" color="#FFFFFF" size="28" />
-            <text>{{savingManual ? '正在保存...' : '保存固定备注'}}</text>
-          </button>
-
-          <button
-            wx:if="{{revisions.length > 0}}"
-            class="btn btn-secondary tp-rev-toggle-btn"
-            hover-class="btn-hover"
-            bindtap="onToggleRevisions"
-          >
-            <svg-icon name="clock" color="#146C54" size="26" />
-            <text class="num">{{showRevisions ? '收起修订日志' : '修订日志 (' + revisions.length + ')'}}</text>
-          </button>
-        </view>
-
-        <!-- 不可变人工修订审计列表 -->
-        <view wx:if="{{showRevisions && revisions.length > 0}}" class="tp-rev-list">
-          <view wx:for="{{revisions}}" wx:key="id" class="tp-rev-row">
+        <!-- 不可变人工修订审计列表（扁平分割线） -->
+        <view wx:if="{{showRevisions && revisions.length > 0}}" class="tp-flat-list">
+          <view wx:for="{{revisions}}" wx:key="id" class="tp-flat-row">
             <view class="tp-rev-head">
               <text class="tag tag-gray num">v{{item.lock_version_before}} → v{{item.lock_version_after}}</text>
-              <text class="tp-rev-meta num">{{item.editor_name}} · {{item.recorded_at}}</text>
+              <text class="tp-meta-line num">{{item.editor_name}} · {{item.recorded_at}}</text>
             </view>
             <text wx:if="{{item.change_reason}}" class="tp-rev-reason">说明：{{item.change_reason}}</text>
             <text class="tp-rev-body">{{item.new_notes || '（已清空备注）'}}</text>
@@ -131,72 +149,71 @@
         </view>
       </view>
 
-      <!-- ==================== 底部区域：AI 自动综合区（只读 + 证据溯源 + 纠偏） ==================== -->
-      <view wx:if="{{aiZone}}" class="tp-zone-card tp-ai-card">
-        <view class="tp-zone-head">
-          <view class="tp-zone-title-wrap">
-            <svg-icon name="sparkles" color="#B45309" size="32" />
-            <text class="tp-zone-title">{{aiZone.title}}</text>
+      <!-- ==================== Tab 2：AI 综合观察 ==================== -->
+      <view wx:elif="{{activeTab === 'ai' && aiZone}}" class="tp-pane">
+        <view class="tp-pane-head">
+          <view class="tp-pane-title-wrap">
+            <svg-icon name="sparkles" color="#B45309" size="30" />
+            <text class="tp-pane-title">{{aiZone.title}}</text>
           </view>
           <text class="tag tag-amber num">
             {{aiZone.ai_version > 0 ? 'AI v' + aiZone.ai_version : '待首次综合'}}
           </text>
         </view>
 
-        <text class="tp-zone-hint">{{aiZone.readonly_notice}}</text>
+        <text class="tp-pane-hint">{{aiZone.readonly_notice}}</text>
+        <text class="tp-meta-line num">
+          {{aiZone.refreshed_at ? '最近周度综合：' + aiZone.refreshed_at : '尚未执行周度综合，系统将于每周五周报草稿前自动异步更新'}}
+        </text>
 
-        <view class="tp-ai-toolbar">
-          <text class="tp-meta-line num">
-            {{aiZone.refreshed_at ? '最近周度综合：' + aiZone.refreshed_at : '尚未执行周度综合，系统将于每周五周报草稿前自动异步更新'}}
+        <view wx:if="{{aiZone.ai_version === 0}}" class="empty-state">
+          <view class="empty-state-icon tp-icon-amber">
+            <svg-icon name="sparkles" color="#B45309" size="38" />
+          </view>
+          <text class="empty-state-title">尚未生成周度综合观察</text>
+          <text class="empty-state-desc">
+            系统将在每周五周报草稿前自动汇总近 28 天 L2 快照与近 14 天 L1 事实生成综合观察（老师人工固定备注随时可维护，绝不受影响）。
           </text>
         </view>
 
-        <view wx:if="{{aiZone.ai_version === 0}}" class="tp-empty-ai">
-          <text class="card-sub">
-            系统将在每周五周报草稿前自动汇总近 28 天 L2 快照与近 14 天 L1 事实生成综合观察（老师人工固定备注区可随时维护，绝不受影响）。
-          </text>
-        </view>
-
-        <view wx:else class="tp-ai-body">
-          <view wx:if="{{aiZone.headline}}" class="tp-ai-summary-box">
+        <block wx:else>
+          <view wx:if="{{aiZone.headline}}" class="stripe-box stripe-forest tp-ai-summary">
             <text class="tp-ai-headline">{{aiZone.headline}}</text>
             <text wx:if="{{aiZone.learning_rhythm}}" class="tp-ai-sub">节奏观察：{{aiZone.learning_rhythm}}</text>
             <text wx:if="{{aiZone.care_tips}}" class="tp-ai-sub">辅导提示：{{aiZone.care_tips}}</text>
           </view>
 
-          <!-- 可溯源 AI 观察列表 -->
-          <view class="tp-obs-list">
-            <view wx:for="{{aiZone.observations}}" wx:key="key" class="tp-obs-card">
-              <view class="tp-obs-head">
-                <text class="tp-obs-title">{{item.title}}</text>
-                <view class="tp-obs-tags">
-                  <text class="tag tag-gray num">L2 证据 {{item.evidence_snapshot_count}} 条</text>
-                  <text wx:if="{{item.feedback_status === 'corrected_pending_refresh'}}" class="tag tag-red">
-                    已标记纠偏 · 待吸收
-                  </text>
-                  <text wx:elif="{{item.feedback_status === 'incorporated'}}" class="tag tag-green">
-                    已吸收老师纠偏
-                  </text>
-                </view>
+          <!-- 可溯源 AI 观察扁平列表 -->
+          <view class="tp-flat-list">
+            <view wx:for="{{aiZone.observations}}" wx:key="key" class="tp-flat-row">
+              <text class="tp-obs-title">{{item.title}}</text>
+              <view class="tp-tag-wrap">
+                <text class="tag tag-gray num">L2 证据 {{item.evidence_snapshot_count}} 条</text>
+                <text wx:if="{{item.feedback_status === 'corrected_pending_refresh'}}" class="tag tag-red">
+                  已标记纠偏 · 待吸收
+                </text>
+                <text wx:elif="{{item.feedback_status === 'incorporated'}}" class="tag tag-green">
+                  已吸收老师纠偏
+                </text>
               </view>
 
               <text class="tp-obs-detail">{{item.detail}}</text>
 
               <view wx:if="{{item.latest_feedback}}" class="tp-fb-badge">
                 <text class="tp-fb-badge-title">
-                  最近纠偏（{{item.latest_feedback.feedback_type_label}} · {{item.latest_feedback.submitted_by_name}}）：
+                  最近纠偏（{{item.latest_feedback.feedback_type_label}} · {{item.latest_feedback.submitted_by_name}}）
                 </text>
                 <text class="tp-fb-badge-text">{{item.latest_feedback.correction_note}}</text>
               </view>
 
               <view class="tp-obs-actions">
                 <button
-                  class="btn btn-secondary tp-obs-btn"
+                  class="btn btn-soft-green tp-obs-btn"
                   hover-class="btn-hover"
                   data-key="{{item.key}}"
                   bindtap="onInspectObservationAudit"
                 >
-                  <svg-icon name="fileText" color="#146C54" size="26" />
+                  <svg-icon name="fileText" color="#135D49" size="26" />
                   <text>核验 L2/L1 证据</text>
                 </button>
 
@@ -207,7 +224,7 @@
                   data-key="{{item.key}}"
                   bindtap="onOpenFeedbackForm"
                 >
-                  <svg-icon name="alert" color="{{activeFeedbackKey === item.key ? '#78350F' : '#C83E37'}}" size="26" />
+                  <svg-icon name="alert" color="{{activeFeedbackKey === item.key ? '#7C3806' : '#C83E37'}}" size="26" />
                   <text>{{activeFeedbackKey === item.key ? '取消纠偏' : '标记纠偏'}}</text>
                 </button>
               </view>
@@ -215,17 +232,17 @@
               <!-- 展开的单条纠偏表单 -->
               <view wx:if="{{activeFeedbackKey === item.key}}" class="tp-fb-form">
                 <text class="field-label tp-field-label">纠偏类型</text>
-                <view class="tp-fb-type-row">
+                <view class="chip-wrap">
                   <view
                     wx:for="{{availableFeedbackTypes}}"
                     wx:for-item="opt"
                     wx:key="code"
-                    class="tp-type-chip {{feedbackType === opt.code ? 'tp-type-chip-active' : ''}}"
+                    class="chip-hit {{feedbackType === opt.code ? 'is-active' : ''}}"
                     hover-class="btn-hover"
                     data-code="{{opt.code}}"
                     bindtap="onSelectFeedbackType"
                   >
-                    <text>{{opt.label}}</text>
+                    <view class="chip-visual">{{opt.label}}</view>
                   </view>
                 </view>
 
@@ -241,7 +258,7 @@
                 <text wx:if="{{feedbackErrorMessage}}" class="tp-field-error">{{feedbackErrorMessage}}</text>
 
                 <button
-                  class="btn btn-primary tp-fb-submit-btn"
+                  class="btn btn-primary btn-block"
                   hover-class="btn-hover"
                   disabled="{{submittingFeedback}}"
                   bindtap="onSubmitFeedback"
@@ -252,25 +269,29 @@
               </view>
             </view>
           </view>
-        </view>
+        </block>
       </view>
 
-      <!-- ==================== L2 知识点掌握快照概览 ==================== -->
-      <view class="tp-zone-card tp-l2-card">
-        <view class="tp-zone-head">
-          <view class="tp-zone-title-wrap">
-            <svg-icon name="bookOpen" color="#146C54" size="30" />
-            <text class="tp-zone-title">L2 知识点掌握快照</text>
+      <!-- ==================== Tab 3：L2 掌握快照 ==================== -->
+      <view wx:elif="{{activeTab === 'l2'}}" class="tp-pane">
+        <view class="tp-pane-head">
+          <view class="tp-pane-title-wrap">
+            <svg-icon name="bookOpen" color="#135D49" size="30" />
+            <text class="tp-pane-title">L2 知识点掌握快照</text>
           </view>
           <text class="tag tag-gray num">共 {{l2Snapshots.length}} 项</text>
         </view>
 
-        <view wx:if="{{l2Snapshots.length === 0}}" class="tp-empty-ai">
-          <text class="card-sub">暂无错题与复测投影快照，录入错题或完成复测结算后自动聚合。</text>
+        <view wx:if="{{l2Snapshots.length === 0}}" class="empty-state">
+          <view class="empty-state-icon">
+            <svg-icon name="bookOpen" color="#5A665F" size="38" />
+          </view>
+          <text class="empty-state-title">暂无知识点掌握快照</text>
+          <text class="empty-state-desc">录入错题或完成巩固复测结算后，系统将自动聚合 L2 掌握度投影。</text>
         </view>
 
-        <view wx:else class="tp-snap-list">
-          <view wx:for="{{l2Snapshots}}" wx:key="id" class="tp-snap-card">
+        <view wx:else class="tp-flat-list">
+          <view wx:for="{{l2Snapshots}}" wx:key="id" class="tp-flat-row">
             <view class="tp-snap-head">
               <view class="tp-snap-title-row">
                 <text class="tag tag-green">{{item.subject}}</text>
@@ -285,29 +306,38 @@
                 </text>
               </view>
             </view>
+
+            <view class="tp-bar-track">
+              <view
+                class="tp-bar-fill {{item.mastery_score >= 80 ? 'tp-fill-good' : (item.mastery_score >= 50 ? 'tp-fill-mid' : 'tp-fill-low')}}"
+                style="width: {{item.mastery_score}}%;"
+              ></view>
+            </view>
+
             <view class="tp-snap-metrics num">
               <text>累计错题 {{item.total_mistakes_count}} 道</text>
               <text>复测通过 {{item.review_pass_count}} 次</text>
               <text>复测再错 {{item.review_fail_count}} 次</text>
             </view>
+
             <button
-              class="btn btn-secondary tp-snap-audit-btn"
+              class="btn btn-secondary btn-block"
               hover-class="btn-hover"
               data-id="{{item.id}}"
               data-label="{{item.subject}} · {{item.knowledge_label}}"
               bindtap="onInspectSnapshotAudit"
             >
-              <svg-icon name="chevronRight" color="#146C54" size="26" />
+              <svg-icon name="chevronRight" color="#135D49" size="26" />
               <text>查看 L1 原始错题与复测流水</text>
             </button>
           </view>
         </view>
       </view>
 
-      <!-- ==================== L3 → L2 → L1 证据链审计展开卡片 ==================== -->
-      <view wx:if="{{auditPanelVisible}}" class="tp-zone-card tp-audit-card">
-        <view class="tp-zone-head">
-          <text class="tp-zone-title">{{auditTitle}}</text>
+      <!-- L3 → L2 → L1 证据链审计展开区 -->
+      <view wx:if="{{auditPanelVisible}}" class="stripe-box stripe-amber tp-audit-panel">
+        <view class="tp-pane-head">
+          <text class="tp-audit-title">{{auditTitle}}</text>
           <button
             class="btn btn-secondary tp-audit-close-btn"
             hover-class="btn-hover"
@@ -317,11 +347,10 @@
           </button>
         </view>
 
-        <view wx:if="{{loadingAudit}}" class="tp-loading-box">
+        <view wx:if="{{loadingAudit}}" class="tp-loading-inline">
           <text class="card-sub">正在还原 L3 → L2 → L1 原始证据链...</text>
         </view>
 
-        <!-- L3 观察溯源视图 -->
         <view wx:elif="{{activeAuditTrace}}" class="tp-audit-body">
           <view class="tp-audit-block">
             <text class="tp-audit-heading num">关联 L2 知识点快照 ({{activeAuditTrace.l2_snapshots.length}})</text>
@@ -352,7 +381,6 @@
           </view>
         </view>
 
-        <!-- L2 快照溯源视图 -->
         <view wx:elif="{{activeAuditSnapshot}}" class="tp-audit-body">
           <view class="tp-audit-block">
             <text class="tp-audit-heading num">L1 原始错题 ({{activeAuditSnapshot.l1_mistakes.length}})</text>
@@ -373,6 +401,19 @@
           </view>
         </view>
       </view>
-    </view>
+    </block>
+  </view>
+
+  <!-- 人工固定备注吸底保存栏 -->
+  <view wx:if="{{manualZone && activeTab === 'manual' && !readonlyFrozen}}" slot="footer">
+    <button
+      class="btn btn-primary btn-block"
+      hover-class="btn-hover"
+      disabled="{{savingManual}}"
+      bindtap="onSaveManualNotes"
+    >
+      <svg-icon name="check" color="#FFFFFF" size="28" />
+      <text>{{savingManual ? '正在保存固定备注...' : '保存人工固定备注'}}</text>
+    </button>
   </view>
 </overlay-sheet>

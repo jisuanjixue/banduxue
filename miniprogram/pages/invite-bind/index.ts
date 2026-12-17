@@ -15,6 +15,7 @@ Page({
     loading: true,
     submitting: false,
     isAuthenticated: false,
+    devDrawerExpanded: false,
     enableDevMockLogin: ENV_CONFIG.enableDevMockLogin,
     preview: null as ParentInvitationPreview | null,
     relationPresets: RELATION_PRESETS,
@@ -148,6 +149,10 @@ Page({
     } finally {
       this.setData({ submitting: false });
     }
+  },
+
+  onToggleDevDrawer() {
+    this.setData({ devDrawerExpanded: !this.data.devDrawerExpanded });
   },
 
   onGoHome() {

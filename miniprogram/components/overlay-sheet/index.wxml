@@ -22,7 +22,9 @@
         bindtap="onCloseTap"
         aria-label="{{closeAriaLabel}}"
       >
-        <svg-icon name="close" color="#43574E" size="36" />
+        <view class="os-close-visual">
+          <svg-icon name="close" color="#525E57" size="30" />
+        </view>
       </view>
     </view>
 

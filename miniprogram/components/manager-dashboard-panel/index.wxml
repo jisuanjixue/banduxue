@@ -1,48 +1,30 @@
 <view class="dashboard-shell">
-  <!-- 顶栏：校区切换（全部校区 / 单校区）与日期回看 -->
-  <view class="card filter-card">
-    <view class="filter-head">
-      <view class="filter-title-row">
-        <svg-icon name="shield" color="#146C54" size="34" />
-        <text class="card-title">实时运营督办看板</text>
-      </view>
-      <view
-        class="refresh-icon-btn"
-        hover-class="btn-hover"
-        bindtap="onRefresh"
-        aria-label="刷新督办看板"
-      >
-        <svg-icon name="refresh" color="#146C54" size="32" />
-        <text class="refresh-label">刷新</text>
-      </view>
-    </view>
-
-    <!-- 校区筛选胶囊条 -->
-    <scroll-view class="campus-scroll" scroll-x="{{true}}" enable-flex="{{true}}">
-      <view class="campus-pill-row">
+  <!-- 顶部无框多校区胶囊 + 紧凑日期步进器 -->
+  <view class="dash-controls">
+    <scroll-view class="chip-scroll" scroll-x="true">
+      <view class="chip-track">
         <view
           wx:if="{{canViewAllCampuses}}"
-          class="campus-pill {{selectedCampusId === 0 ? 'campus-pill-active' : ''}}"
+          class="chip-hit {{selectedCampusId === 0 ? 'is-active' : ''}}"
           data-id="0"
           hover-class="btn-hover"
           bindtap="onSelectCampus"
         >
-          <text>全部校区</text>
+          <view class="chip-visual">全部校区</view>
         </view>
         <view
           wx:for="{{campuses}}"
           wx:key="id"
-          class="campus-pill {{selectedCampusId === item.id ? 'campus-pill-active' : ''}}"
+          class="chip-hit {{selectedCampusId === item.id ? 'is-active' : ''}}"
           data-id="{{item.id}}"
           hover-class="btn-hover"
           bindtap="onSelectCampus"
         >
-          <text>{{item.name}}</text>
+          <view class="chip-visual">{{item.name}}</view>
         </view>
       </view>
     </scroll-view>
 
-    <!-- 日期选择器 -->
     <view class="date-bar">
       <view
         class="date-step-btn"
@@ -50,7 +32,7 @@
         bindtap="onPrevDate"
         aria-label="查看前一天"
       >
-        <svg-icon name="chevronLeft" color="#16231D" size="32" />
+        <svg-icon name="chevronLeft" color="#1C231F" size="30" />
       </view>
 
       <picker
@@ -61,7 +43,7 @@
         bindchange="onPickDate"
       >
         <view class="date-center-pill" hover-class="btn-hover">
-          <svg-icon name="clock" color="#146C54" size="28" />
+          <svg-icon name="clock" color="#135D49" size="26" />
           <text class="date-text num">{{selectedDate}}</text>
           <text class="tag {{isToday ? 'tag-green' : 'tag-amber'}}">
             {{isToday ? '今日实时' : '历史回看'}}
@@ -77,23 +59,31 @@
       >
         <svg-icon
           name="chevronRight"
-          color="{{selectedDate >= todayDate ? '#4D6258' : '#16231D'}}"
-          size="32"
+          color="{{selectedDate >= todayDate ? '#5A665F' : '#1C231F'}}"
+          size="30"
         />
+      </view>
+
+      <view
+        class="refresh-icon-btn"
+        hover-class="btn-hover"
+        bindtap="onRefresh"
+        aria-label="刷新督办看板"
+      >
+        <svg-icon name="refresh" color="#135D49" size="30" />
       </view>
     </view>
 
-    <view wx:if="{{!isToday}}" class="date-reset-row">
-      <button
-        class="btn btn-secondary btn-block date-reset-btn"
-        hover-class="btn-hover"
-        bindtap="onResetToday"
-      >
-        <text>返回今日实时督办</text>
-      </button>
-    </view>
+    <button
+      wx:if="{{!isToday}}"
+      class="btn btn-secondary btn-block"
+      hover-class="btn-hover"
+      bindtap="onResetToday"
+    >
+      <text>返回今日实时督办</text>
+    </button>
 
-    <view wx:if="{{selectedCareGroupId > 0}}" class="active-group-banner">
+    <view wx:if="{{selectedCareGroupId > 0}}" class="stripe-box stripe-forest active-group-banner">
       <text class="active-group-text">当前仅看晚托组：{{selectedCareGroupName}}</text>
       <view class="active-group-clear" hover-class="btn-hover" bindtap="onClearCareGroupFilter">
         <text>恢复全部组</text>
@@ -105,88 +95,120 @@
     </view>
   </view>
 
-  <!-- 顶部四列等宽数字 KPI 指标卡（锁定 Variant A 原型规范） -->
-  <view class="kpi-section">
-    <view class="kpi-grid-4">
-      <view class="kpi-box">
-        <text class="kpi-val num">{{summary.total_in_care}}</text>
-        <text class="kpi-lbl">在托应到</text>
-      </view>
-      <view class="kpi-box">
-        <text class="kpi-val kpi-val-forest num">{{summary.arrived_count}}</text>
-        <text class="kpi-lbl">{{isToday ? '今日实到' : '当日实到'}}</text>
-      </view>
-      <view class="kpi-box">
-        <text class="kpi-val num">{{summary.leave_count}}</text>
-        <text class="kpi-lbl">在线请假</text>
-      </view>
-      <view class="kpi-box">
-        <text
-          class="kpi-val {{summary.unsent_report_count > 0 ? 'kpi-val-amber' : 'kpi-val-forest'}} num"
-        >
-          {{summary.sent_report_count}}/{{summary.expected_report_count}}
+  <!-- 深松墨绿今日督办总览 Hero 卡（首屏统领实到人数、日报进度条与家长已读率） -->
+  <view class="hero-card">
+    <view class="hero-top">
+      <view class="hero-title-wrap">
+        <svg-icon name="shield" color="#FFFFFF" size="30" />
+        <text class="hero-scope">
+          {{selectedCampusName}}{{selectedCareGroupName ? ' · ' + selectedCareGroupName : ''}} · {{isToday ? '今日督办总览' : '历史督办回看'}}
         </text>
-        <text class="kpi-lbl">日报已发</text>
+      </view>
+      <text class="hero-badge">{{isToday ? '实时同步' : '历史快照'}}</text>
+    </view>
+
+    <view class="hero-main">
+      <view class="hero-figure-col">
+        <view class="hero-figure-line num">
+          <text class="hero-figure">{{summary.arrived_count}}</text>
+          <text class="hero-figure-denom"> / {{summary.total_in_care}}</text>
+        </view>
+        <text class="hero-figure-sub num">
+          {{isToday ? '今日实到' : '当日实到'}} / 在托应到 · 出勤率 {{summary.attendance_rate_percent}}%
+        </text>
+      </view>
+
+      <view class="hero-read-box">
+        <text class="hero-read-val num">{{summary.parent_read_rate_percent}}%</text>
+        <text class="hero-read-lbl">家长已读率</text>
       </view>
     </view>
 
-    <!-- 二级运营率与离校/已读指标条 -->
-    <view class="secondary-metrics-strip">
-      <view class="metric-chip">
-        <text class="metric-chip-lbl">已离校</text>
-        <text class="metric-chip-val num">{{summary.departed_count}} 人</text>
-      </view>
-      <view class="metric-chip">
-        <text class="metric-chip-lbl">出勤率</text>
-        <text class="metric-chip-val num">{{summary.attendance_rate_percent}}%</text>
-      </view>
-      <view class="metric-chip">
-        <text class="metric-chip-lbl">发送率</text>
-        <text class="metric-chip-val num">{{summary.report_send_rate_percent}}%</text>
-      </view>
-      <view class="metric-chip">
-        <text class="metric-chip-lbl">家长已读</text>
-        <text class="metric-chip-val num">
-          {{summary.parent_read_count}}/{{summary.sent_report_count}}（{{summary.parent_read_rate_percent}}%）
+    <view class="hero-progress-wrap">
+      <view class="hero-progress-head">
+        <text class="hero-progress-lbl">日报发送总进度</text>
+        <text class="hero-progress-num num">
+          {{summary.sent_report_count}}/{{summary.expected_report_count}} 份（{{summary.report_send_rate_percent}}%）
         </text>
+      </view>
+      <view class="hero-bar-track">
+        <view
+          class="hero-bar-fill"
+          style="width: {{summary.report_send_rate_percent}}%;"
+        ></view>
       </view>
     </view>
   </view>
 
-  <!-- 行动卡 1：朱砂红高亮防漏发督办（已签到但未发日报） -->
+  <!-- 2x2 Bento 运营指标卡（彻底告别 4 列挤字折行） -->
+  <view class="bento-grid-2">
+    <view class="bento-tile">
+      <text class="bento-val num {{summary.unsent_report_count > 0 ? 'bento-val-coral' : 'bento-val-forest'}}">
+        {{summary.unsent_report_count}}
+      </text>
+      <text class="bento-lbl">待发日报（人）</text>
+      <text class="bento-sub num">应发 {{summary.expected_report_count}} 份</text>
+    </view>
+
+    <view class="bento-tile">
+      <text class="bento-val num {{summary.pending_count > 0 ? 'bento-val-amber' : ''}}">
+        {{summary.pending_count}}
+      </text>
+      <text class="bento-lbl">待接校（人）</text>
+      <text class="bento-sub num">已离校 {{summary.departed_count}} 人</text>
+    </view>
+
+    <view class="bento-tile">
+      <text class="bento-val num">{{summary.leave_count}}</text>
+      <text class="bento-lbl">在线请假（人）</text>
+      <text class="bento-sub">家长已在线报备</text>
+    </view>
+
+    <view class="bento-tile">
+      <text class="bento-val bento-val-forest num">
+        {{summary.parent_read_count}}/{{summary.sent_report_count}}
+      </text>
+      <text class="bento-lbl">家长已读回执</text>
+      <text class="bento-sub num">未读待跟进 {{summary.unread_report_count}} 份</text>
+    </view>
+  </view>
+
+  <!-- 行动卡 1：左侧 8rpx 朱砂红语义色条高亮「防漏发督办」 -->
   <view class="card {{unsentStudents.length > 0 ? 'supervision-card-coral' : 'supervision-card-ok'}}">
     <view class="card-header">
-      <view class="action-head-main">
-        <view class="action-title-row">
+      <view class="sup-head-main">
+        <view class="sup-title-row">
           <svg-icon
-            name="{{unsentStudents.length > 0 ? 'alert' : 'check'}}"
-            color="{{unsentStudents.length > 0 ? '#C83E37' : '#146C54'}}"
+            name="{{unsentStudents.length > 0 ? 'alert' : 'checkCircle'}}"
+            color="{{unsentStudents.length > 0 ? '#C83E37' : '#135D49'}}"
             size="34"
           />
           <text class="card-title">
-            防漏发督办：已签到但未发日报（<text class="num">{{unsentStudents.length}}</text> 人）
+            防漏发督办（<text class="num">{{unsentStudents.length}}</text> 人）
           </text>
         </view>
-        <text class="card-sub">每晚 20:00 前清零，店长可直接点进草稿代为核验发送</text>
+        <text class="card-sub">已签到但未发日报，每晚 20:00 前清零，支持一键代审发送</text>
       </view>
       <text class="tag {{unsentStudents.length > 0 ? 'tag-red' : 'tag-green'}}">
         {{unsentStudents.length > 0 ? '待清零' : '零漏发'}}
       </text>
     </view>
 
-    <view wx:if="{{loading && unsentStudents.length === 0}}" class="empty-hint">
-      <text>正在同步实时督办名单...</text>
+    <view wx:if="{{loading && unsentStudents.length === 0}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#5A665F" size="36" />
+      </view>
+      <text class="empty-state-desc">正在同步实时防漏发督办名单...</text>
     </view>
 
-    <view wx:elif="{{unsentStudents.length === 0}}" class="empty-ok-box">
-      <text class="empty-ok-text">
-        太棒了！当前筛选范围内所有已签到学员日报均已发送完毕，零漏发。
-      </text>
+    <view wx:elif="{{unsentStudents.length === 0}}" class="stripe-box stripe-forest empty-ok-box">
+      <svg-icon name="checkCircle" color="#135D49" size="30" />
+      <text class="empty-ok-text">当前筛选范围内所有已签到学员日报均已发送完毕，零漏发。</text>
     </view>
 
-    <view wx:else class="action-list">
-      <view wx:for="{{unsentStudents}}" wx:key="student_id" class="action-row">
-        <view class="action-row-info">
+    <view wx:else class="sup-list">
+      <view wx:for="{{unsentStudents}}" wx:key="student_id" class="sup-row">
+        <view class="sup-row-info">
           <view class="student-line">
             <text class="student-name">{{item.full_name}}</text>
             <text class="student-meta">
@@ -214,7 +236,7 @@
           data-student-id="{{item.student_id}}"
           bindtap="onOpenProxyReportDrawer"
         >
-          <text>{{item.can_proxy_send ? '店长代审发送' : '查看草稿'}}</text>
+          <text>{{item.can_proxy_send ? '代审发送' : '查看草稿'}}</text>
         </button>
       </view>
     </view>
@@ -223,33 +245,32 @@
   <!-- 行动卡 2：家长未读回执跟进 -->
   <view class="card">
     <view class="card-header">
-      <view class="action-head-main">
-        <view class="action-title-row">
+      <view class="sup-head-main">
+        <view class="sup-title-row">
           <svg-icon
-            name="{{unreadReports.length > 0 ? 'clock' : 'check'}}"
-            color="{{unreadReports.length > 0 ? '#B45309' : '#146C54'}}"
+            name="{{unreadReports.length > 0 ? 'clock' : 'checkCircle'}}"
+            color="{{unreadReports.length > 0 ? '#B45309' : '#135D49'}}"
             size="34"
           />
           <text class="card-title">
             家长未读回执跟进（<text class="num">{{unreadReports.length}}</text> 人）
           </text>
         </view>
-        <text class="card-sub">已发送但尚无任何绑定家长点开阅读的学员名单</text>
+        <text class="card-sub">已发送但尚无绑定家长点开阅读的学员名单</text>
       </view>
       <text class="tag {{unreadReports.length > 0 ? 'tag-amber' : 'tag-green'}}">
         {{unreadReports.length > 0 ? '待跟进' : '已全读'}}
       </text>
     </view>
 
-    <view wx:if="{{unreadReports.length === 0}}" class="empty-ok-box">
-      <text class="empty-ok-text">
-        所有已发送的每日学情日报均已有家长点开阅读。
-      </text>
+    <view wx:if="{{unreadReports.length === 0}}" class="stripe-box stripe-forest empty-ok-box">
+      <svg-icon name="checkCircle" color="#135D49" size="30" />
+      <text class="empty-ok-text">所有已发送的每日学情日报均已有家长点开阅读。</text>
     </view>
 
-    <view wx:else class="action-list">
-      <view wx:for="{{unreadReports}}" wx:key="daily_report_id" class="action-row">
-        <view class="action-row-info">
+    <view wx:else class="sup-list">
+      <view wx:for="{{unreadReports}}" wx:key="daily_report_id" class="sup-row">
+        <view class="sup-row-info">
           <view class="student-line">
             <text class="student-name">{{item.full_name}}</text>
             <text class="student-meta">
@@ -269,25 +290,25 @@
     </view>
   </view>
 
-  <!-- 各晚托组今日日报完成进度条（滞后组置顶，可点击快捷筛选） -->
+  <!-- 各晚托组日报交付进度条（滞后组置顶，点击快捷下钻筛选） -->
   <view class="card">
     <view class="card-header">
       <view>
-        <text class="card-title">各晚托组日报完成进度</text>
+        <text class="card-title">各晚托组交付进度</text>
         <text class="card-sub">滞后组自动置顶，点击任意晚托组可快速聚焦该组督办名单</text>
       </view>
       <text class="tag tag-gray num">{{careGroups.length}} 组</text>
     </view>
 
-    <view wx:if="{{careGroups.length === 0}}" class="empty-hint">
-      <text>当前校区暂未配置晚托组，请前往“校区组织”新建。</text>
+    <view wx:if="{{careGroups.length === 0}}" class="empty-state">
+      <text class="empty-state-desc">当前校区暂未配置晚托组，请前往“校区组织”新建。</text>
     </view>
 
     <view wx:else class="group-progress-list">
       <view
         wx:for="{{careGroups}}"
         wx:key="care_group_id"
-        class="group-progress-item {{selectedCareGroupId === item.care_group_id ? 'group-progress-selected' : ''}}"
+        class="group-progress-row {{selectedCareGroupId === item.care_group_id ? 'group-progress-selected' : ''}}"
         hover-class="btn-hover"
         data-id="{{item.care_group_id}}"
         bindtap="onToggleCareGroupFilter"
@@ -324,7 +345,7 @@
     </view>
   </view>
 
-  <!-- V2.5 辅学闭环执行质量与讲题卡降级指标（严格内嵌于既有督办看板，不新增底部 Tab） -->
+  <!-- 学习闭环执行质量与多校区横向对比（7/14/30 天分段切换 + 2x2 Bento） -->
   <view class="card loop-card">
     <view class="card-header">
       <view>
@@ -336,46 +357,46 @@
       <text class="tag tag-green num">近 {{periodDays}} 天</text>
     </view>
 
-    <view class="period-row">
+    <view class="segmented-bar">
       <view
         wx:for="{{periodOptions}}"
         wx:key="days"
-        class="period-pill {{periodDays === item.days ? 'period-pill-active' : ''}}"
+        class="seg-hit {{periodDays === item.days ? 'is-active' : ''}}"
         hover-class="btn-hover"
         data-days="{{item.days}}"
         bindtap="onSelectPeriod"
       >
-        <text class="num">{{item.label}}</text>
+        <view class="seg-visual num">{{item.label}}</view>
       </view>
     </view>
 
-    <view class="loop-kpi-grid">
-      <view class="loop-kpi-cell">
-        <text class="kpi-val kpi-val-forest num">{{loopMetrics.review_on_time_rate_percent}}%</text>
-        <text class="kpi-lbl">复测按时率</text>
-        <text class="loop-kpi-sub num">已完成 {{loopMetrics.completed_review_events_count}} 次</text>
+    <view class="bento-grid-2">
+      <view class="bento-tile bento-tile-warm">
+        <text class="bento-val bento-val-forest num">{{loopMetrics.review_on_time_rate_percent}}%</text>
+        <text class="bento-lbl">复测按时率</text>
+        <text class="bento-sub num">已完成 {{loopMetrics.completed_review_events_count}} 次</text>
       </view>
-      <view class="loop-kpi-cell">
-        <text class="kpi-val {{loopMetrics.overdue_backlog_count > 0 ? 'kpi-val-amber' : 'kpi-val-forest'}} num">
+      <view class="bento-tile bento-tile-warm">
+        <text class="bento-val num {{loopMetrics.overdue_backlog_count > 0 ? 'bento-val-amber' : 'bento-val-forest'}}">
           {{loopMetrics.overdue_backlog_count}}
         </text>
-        <text class="kpi-lbl">当前逾期积压</text>
-        <text class="loop-kpi-sub num">今日到期 {{loopMetrics.due_today_count}} 题</text>
+        <text class="bento-lbl">当前逾期积压</text>
+        <text class="bento-sub num">今日到期 {{loopMetrics.due_today_count}} 题</text>
       </view>
-      <view class="loop-kpi-cell">
-        <text class="kpi-val kpi-val-forest num">{{loopMetrics.mastery_graduation_rate_percent}}%</text>
-        <text class="kpi-lbl">21天通关率</text>
-        <text class="loop-kpi-sub num">
+      <view class="bento-tile bento-tile-warm">
+        <text class="bento-val bento-val-forest num">{{loopMetrics.mastery_graduation_rate_percent}}%</text>
+        <text class="bento-lbl">21 天通关率</text>
+        <text class="bento-sub num">
           通关 {{loopMetrics.graduated_21d_count}}/{{loopMetrics.stage_3_review_attempts_count}}
         </text>
       </view>
-      <view class="loop-kpi-cell">
-        <text class="kpi-val {{loopMetrics.guide_card_timeout_fallback_rate_percent > 20 ? 'kpi-val-amber' : ''}} num">
+      <view class="bento-tile bento-tile-warm">
+        <text class="bento-val num {{loopMetrics.guide_card_timeout_fallback_rate_percent > 20 ? 'bento-val-amber' : ''}}">
           {{loopMetrics.guide_card_timeout_fallback_rate_percent}}%
         </text>
-        <text class="kpi-lbl">讲题卡15秒降级率</text>
-        <text class="loop-kpi-sub num">
-          总降级 {{loopMetrics.guide_card_fallback_rate_percent}}% · 缓存命中 {{loopMetrics.guide_card_cache_hit_rate_percent}}%
+        <text class="bento-lbl">讲题卡 15 秒降级率</text>
+        <text class="bento-sub num">
+          缓存命中 {{loopMetrics.guide_card_cache_hit_rate_percent}}%
         </text>
       </view>
     </view>
@@ -384,7 +405,7 @@
       wx:if="{{canViewAllCampuses && campusComparisons.length > 1 && selectedCampusId === 0}}"
       class="campus-compare-wrap"
     >
-      <text class="field-label">多校区辅学交付横向对比（点击校区可切换单校查看）</text>
+      <text class="field-label">多校区学习闭环横向对比（点击切换单校）</text>
       <view class="campus-compare-list">
         <view
           wx:for="{{campusComparisons}}"
@@ -396,22 +417,25 @@
         >
           <view class="campus-compare-head">
             <text class="group-name">{{item.campus_name}}</text>
-            <text class="tag num {{item.overdue_backlog_count > 0 ? 'tag-amber' : 'tag-green'}}">
-              逾期积压 {{item.overdue_backlog_count}} 题
-            </text>
+            <view class="campus-compare-right">
+              <text class="tag num {{item.overdue_backlog_count > 0 ? 'tag-amber' : 'tag-green'}}">
+                逾期 {{item.overdue_backlog_count}} 题
+              </text>
+              <svg-icon name="chevronRight" color="#5A665F" size="26" />
+            </view>
           </view>
-          <view class="group-metrics-row num">
-            <text>按时率 {{item.review_on_time_rate_percent}}%</text>
-            <text>21天通关 {{item.mastery_graduation_rate_percent}}%</text>
-            <text>15秒降级 {{item.guide_card_timeout_fallback_rate_percent}}%</text>
-            <text>缓存命中 {{item.guide_card_cache_hit_rate_percent}}%</text>
+          <view class="campus-compare-grid num">
+            <text class="cc-cell">按时率 {{item.review_on_time_rate_percent}}%</text>
+            <text class="cc-cell">21天通关 {{item.mastery_graduation_rate_percent}}%</text>
+            <text class="cc-cell">15秒降级 {{item.guide_card_timeout_fallback_rate_percent}}%</text>
+            <text class="cc-cell">缓存命中 {{item.guide_card_cache_hit_rate_percent}}%</text>
           </view>
         </view>
       </view>
     </view>
   </view>
 
-  <!-- 复用辅导老师/店长 30 秒 AI 每日学情日报抽屉实现“店长代审发送”闭环 -->
+  <!-- 复用 30 秒 AI 每日学情日报抽屉实现“店长代审发送”闭环 -->
   <tutor-daily-report-drawer
     visible="{{drawerVisible}}"
     studentId="{{drawerStudentId}}"

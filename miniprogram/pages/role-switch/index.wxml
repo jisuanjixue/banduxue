@@ -2,21 +2,27 @@
   <app-header title="切换角色视角" showBack="{{true}}" />
 
   <view class="page-content">
-    <view wx:if="{{user}}" class="card">
-      <view class="card-header">
-        <view>
-          <text class="card-title">{{user.display_name}}</text>
-          <text class="card-sub num">绑定手机号：{{user.masked_phone}}</text>
+    <view wx:if="{{user}}" class="card-hero rs-hero">
+      <view class="rs-hero-head">
+        <view class="rs-hero-identity">
+          <view class="rs-hero-avatar">
+            <svg-icon name="shield" color="#FFFFFF" size="38" />
+          </view>
+          <view class="rs-hero-main">
+            <text class="rs-hero-name">{{user.display_name}}</text>
+            <text class="rs-hero-phone num">{{user.masked_phone}}</text>
+          </view>
         </view>
-        <text class="tag tag-green">{{user.active_role_label}}</text>
+        <text class="rs-hero-badge">{{user.active_role_label}}</text>
       </view>
-      <text class="summary-copy">
-        当前手机号已关联 {{user.available_roles.length}} 个可用视角。切换视角后将立即刷新底部导航与对应工作台权限。
+      <text class="rs-hero-copy num">
+        当前手机号已关联 {{user.available_roles.length}} 个可用视角。切换后将立即刷新底部导航与对应工作台权限。
       </text>
     </view>
 
-    <view wx:if="{{user}}" class="card">
-      <view class="card-header">
+    <!-- 扁平两层角色选择列表（去除卡片内套阴影卡） -->
+    <view wx:if="{{user}}" class="card rs-card">
+      <view class="card-header rs-card-head">
         <view>
           <text class="card-title">可用角色视角</text>
           <text class="card-sub">一人身兼多职时无需退出账号，一键切换工作台</text>
@@ -27,26 +33,31 @@
         <view
           wx:for="{{user.role_options}}"
           wx:key="role"
-          class="role-option-card {{item.role === user.active_role ? 'is-active' : ''}}"
+          class="role-option-row {{item.role === user.active_role ? 'is-active' : ''}}"
           hover-class="btn-hover"
           data-role="{{item.role}}"
           bindtap="onSelectRole"
         >
+          <view class="role-icon-box {{item.role === user.active_role ? 'is-active' : ''}}">
+            <svg-icon
+              name="{{item.role === 'manager' ? 'building' : (item.role === 'tutor' ? 'bookOpen' : (item.role === 'parent' ? 'users' : 'sparkles'))}}"
+              color="{{item.role === user.active_role ? '#FFFFFF' : '#135D49'}}"
+              size="30"
+            />
+          </view>
           <view class="role-option-main">
             <view class="role-option-title-row">
               <text class="role-option-title">{{item.title}}</text>
-              <text
-                class="tag {{item.role === user.active_role ? 'tag-green' : 'tag-gray'}}"
-              >
+              <text class="tag {{item.role === user.active_role ? 'tag-green' : 'tag-gray'}}">
                 {{item.role === user.active_role ? '当前生效' : '点击切换'}}
               </text>
             </view>
             <text class="role-option-desc">{{item.description}}</text>
           </view>
           <svg-icon
-            name="{{item.role === user.active_role ? 'check' : 'chevronRight'}}"
-            color="{{item.role === user.active_role ? '#146C54' : '#4D6258'}}"
-            size="34"
+            name="{{item.role === user.active_role ? 'checkCircle' : 'chevronRight'}}"
+            color="{{item.role === user.active_role ? '#135D49' : '#5A665F'}}"
+            size="32"
           />
         </view>
       </view>
@@ -79,6 +90,7 @@
         disabled="{{savingProfile}}"
         bindtap="onSaveProfile"
       >
+        <svg-icon name="check" color="#FFFFFF" size="28" />
         <text>{{savingProfile ? '正在检测并保存...' : '保存称呼'}}</text>
       </button>
 
@@ -91,7 +103,7 @@
     </view>
 
     <button
-      class="btn btn-danger btn-block"
+      class="btn btn-danger btn-block logout-btn"
       hover-class="btn-hover"
       bindtap="onLogout"
     >

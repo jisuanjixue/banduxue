@@ -20,7 +20,15 @@ export type IconName =
   | "close"
   | "refresh"
   | "fileText"
-  | "heart";
+  | "heart"
+  | "moreHorizontal"
+  | "chevronDown"
+  | "sliders"
+  | "edit"
+  | "trash"
+  | "ticket"
+  | "star"
+  | "checkCircle";
 
 export interface TabItem {
   key: string;

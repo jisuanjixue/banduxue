@@ -1,4 +1,4 @@
-<!-- Variant A 辅导老师/店长 成长报告审核与书写样本替换底部抽屉（复用 overlay-sheet 基座） -->
+<!-- Variant A 辅导老师/店长 成长报告审核与书写样本对比底部抽屉（2x2 Bento + 书页田字格） -->
 <overlay-sheet
   visible="{{visible}}"
   mode="sheet"
@@ -9,269 +9,279 @@
   hasFooter="{{activeReport && !isReadonly}}"
   bind:close="onClose"
 >
-  <!-- 手动触发周度 / 月度草稿 -->
-      <view wx:if="{{!isNonInCare}}" class="gr-gen-row">
-        <button
-          class="btn btn-secondary gr-gen-btn"
-          hover-class="btn-hover"
-          disabled="{{busy}}"
-          data-period="weekly"
-          bindtap="onGeneratePeriodDraft"
-        >
-          <svg-icon name="sparkles" color="#146C54" size="26" />
-          <text>生成本周成长草稿</text>
-        </button>
-        <button
-          class="btn btn-secondary gr-gen-btn"
-          hover-class="btn-hover"
-          disabled="{{busy}}"
-          data-period="monthly"
-          bindtap="onGeneratePeriodDraft"
-        >
-          <svg-icon name="award" color="#146C54" size="26" />
-          <text>生成本月成长草稿</text>
-        </button>
-      </view>
+  <view class="gr-root">
+    <!-- 手动触发周度 / 月度草稿 -->
+    <view wx:if="{{!isNonInCare}}" class="gr-gen-row">
+      <button
+        class="btn btn-soft-green gr-gen-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        data-period="weekly"
+        bindtap="onGeneratePeriodDraft"
+      >
+        <svg-icon name="sparkles" color="#135D49" size="26" />
+        <text>生成本周成长草稿</text>
+      </button>
+      <button
+        class="btn btn-secondary gr-gen-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        data-period="monthly"
+        bindtap="onGeneratePeriodDraft"
+      >
+        <svg-icon name="award" color="#135D49" size="26" />
+        <text>生成本月成长草稿</text>
+      </button>
+    </view>
 
-      <!-- 已有成长报告切换条 -->
-      <scroll-view wx:if="{{reports.length > 0}}" class="gr-tabs-scroll" scroll-x="true">
-        <view class="gr-tabs-track">
-          <view
-            wx:for="{{reports}}"
-            wx:key="id"
-            class="gr-tab-pill {{activeReport && activeReport.id === item.id ? 'gr-tab-pill-active' : ''}}"
-            hover-class="btn-hover"
-            data-id="{{item.id}}"
-            bindtap="onSelectReport"
-          >
-            <text class="num">{{item.period_label}} · {{item.period_end_on}}</text>
-          </view>
+    <!-- 已有成长报告横向切换条（>= 88rpx 隐形热区） -->
+    <scroll-view wx:if="{{reports.length > 0}}" class="chip-scroll" scroll-x="true">
+      <view class="chip-track">
+        <view
+          wx:for="{{reports}}"
+          wx:key="id"
+          class="chip-hit {{activeReport && activeReport.id === item.id ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-id="{{item.id}}"
+          bindtap="onSelectReport"
+        >
+          <view class="chip-visual num">{{item.period_label}} · {{item.period_end_on}}</view>
         </view>
-      </scroll-view>
-
-      <view wx:if="{{loading && !activeReport}}" class="gr-empty">
-        <text class="card-sub">正在加载学员成长报告与书写样本库...</text>
       </view>
+    </scroll-view>
 
-      <view wx:elif="{{!activeReport}}" class="gr-empty">
-        <text class="card-sub">
-          暂未生成周度或月度成长报告草稿，点击上方按钮可立即汇总最新数据。
+    <view wx:if="{{loading && !activeReport}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#5A665F" size="38" />
+      </view>
+      <text class="empty-state-title">正在加载学员成长报告</text>
+      <text class="empty-state-desc">正在同步周期统计快照与历史书写样本库...</text>
+    </view>
+
+    <view wx:elif="{{!activeReport}}" class="empty-state">
+      <view class="empty-state-icon gr-icon-forest">
+        <svg-icon name="award" color="#135D49" size="38" />
+      </view>
+      <text class="empty-state-title">暂未生成周度或月度成长报告</text>
+      <text class="empty-state-desc">
+        点击上方按钮可立即汇总最新出勤、作业效率、错题攻克与习惯积分生成草稿。
+      </text>
+    </view>
+
+    <block wx:else>
+      <!-- 状态提示条 -->
+      <view class="gr-badge-row">
+        <text class="tag {{activeReport.status === 'sent' ? 'tag-green' : (activeReport.status === 'ai_fallback' ? 'tag-red' : 'tag-amber')}}">
+          {{activeReport.status_label}}
+        </text>
+        <text class="tag tag-gray num">
+          {{activeReport.period_start_on}} ~ {{activeReport.period_end_on}}
         </text>
       </view>
 
-      <block wx:else>
-        <!-- 状态提示条 -->
-        <view class="gr-badge-row">
-          <text class="tag {{activeReport.status === 'sent' ? 'tag-green' : (activeReport.status === 'ai_fallback' ? 'tag-red' : 'tag-amber')}}">
-            {{activeReport.status_label}}
-          </text>
-          <text class="tag tag-gray num">
-            {{activeReport.period_start_on}} ~ {{activeReport.period_end_on}}
-          </text>
+      <!-- 2x2 Bento 核心统计指标（彻底告别 4 列挤字） -->
+      <view class="bento-grid-2">
+        <view class="bento-tile bento-tile-warm">
+          <text class="bento-val num">{{activeReport.stats_snapshot.attendance_days || 0}} 天</text>
+          <text class="bento-lbl">到校出勤</text>
         </view>
-
-        <!-- 周期核心统计 4 宫格 -->
-        <view class="gr-kpi-grid">
-          <view class="gr-kpi-cell">
-            <text class="gr-kpi-val num">{{activeReport.stats_snapshot.attendance_days || 0}} 天</text>
-            <text class="gr-kpi-lbl">到校出勤</text>
-          </view>
-          <view class="gr-kpi-cell">
-            <text class="gr-kpi-val gr-kpi-green num">{{activeReport.stats_snapshot.avg_daily_duration_minutes || 0}} 分</text>
-            <text class="gr-kpi-lbl">日均作业耗时</text>
-          </view>
-          <view class="gr-kpi-cell">
-            <text class="gr-kpi-val gr-kpi-green num">
-              {{activeReport.stats_snapshot.mastered_mistakes_count || 0}}/{{activeReport.stats_snapshot.new_mistakes_count || 0}}
-            </text>
-            <text class="gr-kpi-lbl">攻克/新增错题</text>
-          </view>
-          <view class="gr-kpi-cell">
-            <text class="gr-kpi-val gr-kpi-amber num">+{{activeReport.stats_snapshot.earned_habit_points || 0}}</text>
-            <text class="gr-kpi-lbl">本周期积分</text>
-          </view>
+        <view class="bento-tile bento-tile-warm">
+          <text class="bento-val bento-val-forest num">{{activeReport.stats_snapshot.avg_daily_duration_minutes || 0}} 分</text>
+          <text class="bento-lbl">日均作业耗时</text>
         </view>
+        <view class="bento-tile bento-tile-warm">
+          <text class="bento-val bento-val-forest num">
+            {{activeReport.stats_snapshot.mastered_mistakes_count || 0}}/{{activeReport.stats_snapshot.new_mistakes_count || 0}}
+          </text>
+          <text class="bento-lbl">攻克 / 新增错题</text>
+        </view>
+        <view class="bento-tile bento-tile-warm">
+          <text class="bento-val bento-val-amber num">+{{activeReport.stats_snapshot.earned_habit_points || 0}}</text>
+          <text class="bento-lbl">本周期习惯积分</text>
+        </view>
+      </view>
 
-        <!-- 耗时变化与本周期新解锁勋章核对条 -->
-        <view
-          wx:if="{{activeReport.stats_snapshot.duration_delta_minutes !== null || activeReport.stats_snapshot.unlocked_badges.length > 0}}"
-          class="gr-meta-strip"
+      <!-- 耗时变化与本周期新解锁勋章核对条 -->
+      <view
+        wx:if="{{activeReport.stats_snapshot.duration_delta_minutes !== null || activeReport.stats_snapshot.unlocked_badges.length > 0}}"
+        class="gr-meta-strip"
+      >
+        <text
+          wx:if="{{activeReport.stats_snapshot.duration_delta_minutes !== null}}"
+          class="tag {{activeReport.stats_snapshot.duration_delta_minutes <= 0 ? 'tag-green' : 'tag-amber'}} num"
         >
-          <text
-            wx:if="{{activeReport.stats_snapshot.duration_delta_minutes !== null}}"
-            class="tag {{activeReport.stats_snapshot.duration_delta_minutes <= 0 ? 'tag-green' : 'tag-amber'}} num"
-          >
-            {{activeReport.stats_snapshot.duration_delta_minutes === 0 ? '日均耗时较上周期持平' : (activeReport.stats_snapshot.duration_delta_minutes < 0 ? '较上周期提速 ' + (-activeReport.stats_snapshot.duration_delta_minutes) + ' 分钟' : '较上周期多用 ' + activeReport.stats_snapshot.duration_delta_minutes + ' 分钟')}}
-          </text>
-          <view
-            wx:for="{{activeReport.stats_snapshot.unlocked_badges}}"
-            wx:key="student_badge_id"
-            class="gr-unlocked-pill"
-          >
-            <svg-icon name="{{item.icon_key}}" color="#146C54" size="24" />
-            <text>新点亮：{{item.name}}</text>
-          </view>
-        </view>
-
-        <!-- AI 15 秒超时降级提示或轮询超时后的一键恢复 -->
+          {{activeReport.stats_snapshot.duration_delta_minutes === 0 ? '日均耗时较上周期持平' : (activeReport.stats_snapshot.duration_delta_minutes < 0 ? '较上周期提速 ' + (-activeReport.stats_snapshot.duration_delta_minutes) + ' 分钟' : '较上周期多用 ' + activeReport.stats_snapshot.duration_delta_minutes + ' 分钟')}}
+        </text>
         <view
-          wx:if="{{(activeReport.status === 'ai_fallback' || (activeReport.status === 'ai_generating' && pollTimedOut)) && !isReadonly}}"
-          class="gr-fallback-box"
+          wx:for="{{activeReport.stats_snapshot.unlocked_badges}}"
+          wx:key="student_badge_id"
+          class="gr-unlocked-badge"
         >
-          <text class="gr-fallback-text">
-            {{activeReport.ai_fallback_message || 'AI 总结耗时较长，可直接重试或先填入标准模板后人工润色发送。'}}
-          </text>
-          <view class="gr-gen-row">
-            <button class="btn btn-secondary gr-gen-btn" hover-class="btn-hover" disabled="{{busy}}" bindtap="onRetryAi">
-              <text>重试 AI 总结</text>
-            </button>
-            <button class="btn btn-amber gr-gen-btn" hover-class="btn-hover" disabled="{{busy}}" bindtap="onApplyTemplate">
-              <text>填入标准模板</text>
-            </button>
-          </view>
+          <svg-icon name="{{item.icon_key}}" color="#135D49" size="24" />
+          <text>新点亮：{{item.name}}</text>
         </view>
+      </view>
 
-        <!-- 左右双栏等宽田字格书写样本对比 -->
-        <view class="gr-section">
-          <text class="field-label">书写样本前后并排对比（点击可放大核对）</text>
-          <view class="hw-compare">
-            <view class="hw-box">
-              <text class="hw-date num">
-                {{activeReport.early_handwriting && activeReport.early_handwriting.report_date ? activeReport.early_handwriting.report_date : '待采集早期样本'}}
-              </text>
-              <view class="hw-grid-paper">
-                <image
-                  wx:if="{{activeReport.early_handwriting && activeReport.early_handwriting.signed_url}}"
-                  class="hw-img"
-                  src="{{activeReport.early_handwriting.signed_url}}"
-                  mode="aspectFill"
-                  data-url="{{activeReport.early_handwriting.signed_url}}"
-                  bindtap="onPreviewSamples"
-                />
-                <text wx:else class="hw-placeholder">暂无早期样本</text>
-              </view>
-              <text class="tag tag-gray">入托初期基准</text>
-            </view>
-
-            <view class="hw-box">
-              <text class="hw-date hw-date-green num">
-                {{activeReport.latest_handwriting && activeReport.latest_handwriting.report_date ? activeReport.latest_handwriting.report_date : '待采集最新样本'}}
-              </text>
-              <view class="hw-grid-paper">
-                <image
-                  wx:if="{{activeReport.latest_handwriting && activeReport.latest_handwriting.signed_url}}"
-                  class="hw-img"
-                  src="{{activeReport.latest_handwriting.signed_url}}"
-                  mode="aspectFill"
-                  data-url="{{activeReport.latest_handwriting.signed_url}}"
-                  bindtap="onPreviewSamples"
-                />
-                <text wx:else class="hw-placeholder">暂无最新样本</text>
-              </view>
-              <text class="tag tag-green">最新工整样本</text>
-            </view>
-          </view>
-
-          <button
-            wx:if="{{!isReadonly && handwritingSamples.length > 0}}"
-            class="btn btn-secondary btn-block gr-swap-btn"
-            hover-class="btn-hover"
-            disabled="{{busy}}"
-            bindtap="onToggleSwapPicker"
-          >
-            <svg-icon name="refresh" color="#146C54" size="26" />
-            <text>{{swapPickerVisible ? '收起历史书写样本库' : '切换其他日期书写样本'}}</text>
+      <!-- AI 15 秒超时降级提示 -->
+      <view
+        wx:if="{{(activeReport.status === 'ai_fallback' || (activeReport.status === 'ai_generating' && pollTimedOut)) && !isReadonly}}"
+        class="stripe-box stripe-coral gr-fallback-box"
+      >
+        <text class="gr-fallback-text">
+          {{activeReport.ai_fallback_message || 'AI 总结耗时较长，可直接重试或先填入标准模板后人工润色发送。'}}
+        </text>
+        <view class="gr-gen-row">
+          <button class="btn btn-secondary gr-gen-btn" hover-class="btn-hover" disabled="{{busy}}" bindtap="onRetryAi">
+            <text>重试 AI 总结</text>
           </button>
+          <button class="btn btn-amber gr-gen-btn" hover-class="btn-hover" disabled="{{busy}}" bindtap="onApplyTemplate">
+            <text>填入标准模板</text>
+          </button>
+        </view>
+      </view>
 
-          <!-- 内联历史书写样本选择替换器 -->
-          <view wx:if="{{swapPickerVisible && !isReadonly}}" class="gr-sample-picker">
-            <view class="gr-slot-row">
-              <view
-                class="gr-slot-pill {{swapTargetSlot === 'early' ? 'gr-slot-pill-active' : ''}}"
-                hover-class="btn-hover"
-                data-slot="early"
-                bindtap="onPickSwapSlot"
-              >
-                <text>替换左侧（初期基准）</text>
-              </view>
-              <view
-                class="gr-slot-pill {{swapTargetSlot === 'latest' ? 'gr-slot-pill-active' : ''}}"
-                hover-class="btn-hover"
-                data-slot="latest"
-                bindtap="onPickSwapSlot"
-              >
-                <text>替换右侧（最新工整）</text>
-              </view>
+      <!-- 左右书页田字格书写样本对比 -->
+      <view class="gr-section">
+        <text class="field-label">书写样本前后对比（点击田字格放大核对）</text>
+        <view class="hw-book-spread">
+          <view class="hw-page hw-page-left">
+            <text class="hw-date num">
+              {{activeReport.early_handwriting && activeReport.early_handwriting.report_date ? activeReport.early_handwriting.report_date : '待采集早期样本'}}
+            </text>
+            <view class="hw-grid-paper">
+              <image
+                wx:if="{{activeReport.early_handwriting && activeReport.early_handwriting.signed_url}}"
+                class="hw-img"
+                src="{{activeReport.early_handwriting.signed_url}}"
+                mode="aspectFill"
+                data-url="{{activeReport.early_handwriting.signed_url}}"
+                bindtap="onPreviewSamples"
+              />
+              <text wx:else class="hw-placeholder">暂无早期样本</text>
             </view>
+            <text class="tag tag-gray">入托初期基准</text>
+          </view>
 
-            <scroll-view class="gr-sample-scroll" scroll-x="true">
-              <view class="gr-sample-track">
-                <view
-                  wx:for="{{handwritingSamples}}"
-                  wx:key="photo_id"
-                  class="gr-sample-option {{((swapTargetSlot === 'early' && activeReport.latest_handwriting && activeReport.latest_handwriting.photo_id === item.photo_id) || (swapTargetSlot === 'latest' && activeReport.early_handwriting && activeReport.early_handwriting.photo_id === item.photo_id)) ? 'gr-sample-option-used' : ''}}"
-                  hover-class="btn-hover"
-                  data-photo-id="{{item.photo_id}}"
-                  bindtap="onChooseHandwritingSample"
-                >
-                  <image class="gr-sample-thumb" src="{{item.signed_url}}" mode="aspectFill" />
-                  <text class="gr-sample-date num">{{item.report_date}}</text>
-                  <text
-                    wx:if="{{(swapTargetSlot === 'early' && activeReport.latest_handwriting && activeReport.latest_handwriting.photo_id === item.photo_id) || (swapTargetSlot === 'latest' && activeReport.early_handwriting && activeReport.early_handwriting.photo_id === item.photo_id)}}"
-                    class="gr-sample-used-tag"
-                  >
-                    已用于对侧
-                  </text>
-                </view>
-              </view>
-            </scroll-view>
+          <view class="hw-page">
+            <text class="hw-date hw-date-green num">
+              {{activeReport.latest_handwriting && activeReport.latest_handwriting.report_date ? activeReport.latest_handwriting.report_date : '待采集最新样本'}}
+            </text>
+            <view class="hw-grid-paper">
+              <image
+                wx:if="{{activeReport.latest_handwriting && activeReport.latest_handwriting.signed_url}}"
+                class="hw-img"
+                src="{{activeReport.latest_handwriting.signed_url}}"
+                mode="aspectFill"
+                data-url="{{activeReport.latest_handwriting.signed_url}}"
+                bindtap="onPreviewSamples"
+              />
+              <text wx:else class="hw-placeholder">暂无最新样本</text>
+            </view>
+            <text class="tag tag-green">最新工整样本</text>
           </view>
         </view>
 
-        <!-- 阶段进步评语与建议编辑 -->
-        <view class="gr-section">
-          <text class="field-label">阶段成长与进步总结（老师可微调）</text>
-          <textarea
-            class="gr-textarea"
-            value="{{aiSummary}}"
-            maxlength="1500"
-            auto-height="true"
-            disabled="{{isReadonly}}"
-            data-field="aiSummary"
-            placeholder="AI 自动汇总本周期作业效率、错题攻克与书写进步，支持老师手动润色"
-            bindinput="onTextInput"
-          />
+        <button
+          wx:if="{{!isReadonly && handwritingSamples.length > 0}}"
+          class="btn btn-secondary btn-block gr-swap-btn"
+          hover-class="btn-hover"
+          disabled="{{busy}}"
+          bindtap="onToggleSwapPicker"
+        >
+          <svg-icon name="refresh" color="#135D49" size="26" />
+          <text>{{swapPickerVisible ? '收起历史书写样本库' : '切换其他日期书写样本'}}</text>
+        </button>
 
-          <text class="field-label gr-gap">下阶段家校配合建议</text>
-          <textarea
-            class="gr-textarea"
-            value="{{aiAdvice}}"
-            maxlength="1000"
-            auto-height="true"
-            disabled="{{isReadonly}}"
-            data-field="aiAdvice"
-            placeholder="给家长的温暖居家配合建议"
-            bindinput="onTextInput"
-          />
+        <!-- 内联历史书写样本选择替换器 -->
+        <view wx:if="{{swapPickerVisible && !isReadonly}}" class="gr-sample-picker">
+          <view class="segmented-bar">
+            <view
+              class="seg-hit {{swapTargetSlot === 'early' ? 'is-active' : ''}}"
+              hover-class="btn-hover"
+              data-slot="early"
+              bindtap="onPickSwapSlot"
+            >
+              <view class="seg-visual">替换左侧（初期基准）</view>
+            </view>
+            <view
+              class="seg-hit {{swapTargetSlot === 'latest' ? 'is-active' : ''}}"
+              hover-class="btn-hover"
+              data-slot="latest"
+              bindtap="onPickSwapSlot"
+            >
+              <view class="seg-visual">替换右侧（最新工整）</view>
+            </view>
+          </view>
+
+          <scroll-view class="gr-sample-scroll" scroll-x="true">
+            <view class="gr-sample-track">
+              <view
+                wx:for="{{handwritingSamples}}"
+                wx:key="photo_id"
+                class="gr-sample-option {{((swapTargetSlot === 'early' && activeReport.latest_handwriting && activeReport.latest_handwriting.photo_id === item.photo_id) || (swapTargetSlot === 'latest' && activeReport.early_handwriting && activeReport.early_handwriting.photo_id === item.photo_id)) ? 'gr-sample-option-used' : ''}}"
+                hover-class="btn-hover"
+                data-photo-id="{{item.photo_id}}"
+                bindtap="onChooseHandwritingSample"
+              >
+                <image class="gr-sample-thumb" src="{{item.signed_url}}" mode="aspectFill" />
+                <text class="gr-sample-date num">{{item.report_date}}</text>
+                <text
+                  wx:if="{{(swapTargetSlot === 'early' && activeReport.latest_handwriting && activeReport.latest_handwriting.photo_id === item.photo_id) || (swapTargetSlot === 'latest' && activeReport.early_handwriting && activeReport.early_handwriting.photo_id === item.photo_id)}}"
+                  class="gr-sample-used-tag"
+                >
+                  已用于对侧
+                </text>
+              </view>
+            </view>
+          </scroll-view>
         </view>
-      </block>
-
-      <view wx:if="{{noticeMessage}}" class="inline-notice">
-        <text>{{noticeMessage}}</text>
-      </view>
-      <view wx:if="{{errorMessage}}" class="inline-error">
-        <text>{{errorMessage}}</text>
       </view>
 
-  <button
-    wx:if="{{activeReport && !isReadonly}}"
-    slot="footer"
-    class="btn btn-primary btn-block"
-    hover-class="btn-hover"
-    disabled="{{busy}}"
-    bindtap="onConfirmSend"
-  >
-    <svg-icon name="check" color="#FFFFFF" size="30" />
-    <text>人工确认发送给全体绑定家长</text>
-  </button>
+      <!-- 阶段进步评语与建议编辑（扁平分割线） -->
+      <view class="gr-section">
+        <text class="field-label">阶段成长与进步总结（老师可微调）</text>
+        <textarea
+          class="gr-textarea"
+          value="{{aiSummary}}"
+          maxlength="1500"
+          auto-height="true"
+          disabled="{{isReadonly}}"
+          data-field="aiSummary"
+          placeholder="AI 自动汇总本周期作业效率、错题攻克与书写进步，支持老师手动润色"
+          bindinput="onTextInput"
+        />
+
+        <text class="field-label gr-gap">下阶段家校配合建议</text>
+        <textarea
+          class="gr-textarea"
+          value="{{aiAdvice}}"
+          maxlength="1000"
+          auto-height="true"
+          disabled="{{isReadonly}}"
+          data-field="aiAdvice"
+          placeholder="给家长的温暖居家配合建议"
+          bindinput="onTextInput"
+        />
+      </view>
+    </block>
+
+    <view wx:if="{{noticeMessage}}" class="inline-notice">
+      <text>{{noticeMessage}}</text>
+    </view>
+    <view wx:if="{{errorMessage}}" class="inline-error">
+      <text>{{errorMessage}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{activeReport && !isReadonly}}" slot="footer">
+    <button
+      class="btn btn-primary btn-block"
+      hover-class="btn-hover"
+      disabled="{{busy}}"
+      bindtap="onConfirmSend"
+    >
+      <svg-icon name="check" color="#FFFFFF" size="30" />
+      <text>人工确认发送给全体绑定家长</text>
+    </button>
+  </view>
 </overlay-sheet>

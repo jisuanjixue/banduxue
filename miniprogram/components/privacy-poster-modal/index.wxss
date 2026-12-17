@@ -6,72 +6,67 @@
 
 .pp-privacy-badge {
   padding: 14rpx 18rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--forest-tint);
-  border: 1rpx solid var(--hairline-forest);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10rpx;
-  box-sizing: border-box;
+}
+
+.pp-privacy-icon {
+  margin-top: 2rpx;
+  flex-shrink: 0;
 }
 
 .pp-privacy-text {
+  flex: 1;
+  min-width: 0;
   font-size: 23rpx;
   font-weight: 600;
   color: var(--forest-primary);
-  line-height: 1.4;
-  flex: 1;
+  line-height: 1.45;
 }
 
-.pp-theme-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10rpx;
-}
-
-.pp-theme-pill {
-  min-height: 88rpx;
-  border-radius: var(--radius-sm);
-  border: 1rpx solid var(--hairline-strong);
-  background-color: var(--surface);
-  color: var(--ink-strong);
-  font-size: 25rpx;
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-}
-
-.pp-theme-pill-active {
-  background: var(--hero-gradient);
-  border-color: transparent;
-  color: var(--surface);
-  box-shadow: var(--shadow-btn-primary);
-}
-
+/* 画廊底衬舞台：相对定位承载异步加载蒙层，避免 Canvas 渲染完成时纵向跳动 */
 .pp-canvas-stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20rpx;
+  gap: 16rpx;
+  padding: 26rpx 20rpx 20rpx;
   border-radius: var(--radius-md);
-  background-color: var(--paper-tint);
+  background-color: var(--paper-inset);
   border: 1rpx solid var(--hairline);
-  box-sizing: border-box;
 }
 
 .pp-canvas-loading {
-  padding: 40rpx 16rpx;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  padding: 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
   text-align: center;
+}
+
+.pp-loading-text {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: var(--ink-secondary);
 }
 
 .pp-canvas {
   width: 480rpx;
   height: 720rpx;
   border-radius: 16rpx;
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--surface);
   box-shadow: var(--shadow-elevated);
   overflow: hidden;
   display: block;
@@ -85,8 +80,23 @@
   opacity: 1;
 }
 
+.pp-stage-caption {
+  font-size: 22rpx;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.pp-feedback {
+  margin-top: 0;
+}
+
 .pp-actions {
   display: flex;
   flex-direction: column;
   gap: 12rpx;
+}
+
+button.btn.pp-footer-btn:not([size='mini']),
+.pp-footer-btn {
+  font-weight: 700;
 }

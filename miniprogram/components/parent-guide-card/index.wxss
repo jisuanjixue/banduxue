@@ -1,9 +1,10 @@
+/* 扁平化单层柔绿底 1-2-3 阶梯引导时间轴，严禁内层再套框 */
 .pgc-card {
   display: flex;
   flex-direction: column;
-  gap: 14rpx;
-  padding: 22rpx;
-  border-radius: var(--radius-md);
+  gap: 18rpx;
+  padding: 24rpx 22rpx;
+  border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline-forest);
   border-left: 6rpx solid var(--forest-primary);
   background-color: var(--forest-tint);
@@ -16,6 +17,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10rpx;
+  padding-bottom: 14rpx;
+  border-bottom: 1rpx dashed var(--hairline-forest);
 }
 
 .pgc-title-row {
@@ -27,39 +30,40 @@
 }
 
 .pgc-title {
-  font-size: 26rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
 
-.pgc-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
+.pgc-badge {
+  flex-shrink: 0;
 }
 
-.pgc-step {
-  padding: 18rpx 20rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--surface);
-  border: 1rpx solid var(--hairline);
-  box-shadow: var(--shadow-xs);
+.pgc-timeline {
   display: flex;
   flex-direction: column;
-  gap: 8rpx;
 }
 
-.pgc-step-head {
+.pgc-step-row {
   display: flex;
+  gap: 14rpx;
+}
+
+/* 预留 6rpx 柔和外环宽度，避免光环贴近右侧文字 */
+.pgc-rail {
+  width: 54rpx;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10rpx;
+  flex-shrink: 0;
 }
 
 .pgc-step-badge {
-  width: 36rpx;
-  height: 36rpx;
+  width: 42rpx;
+  height: 42rpx;
   border-radius: var(--radius-pill);
   background-color: var(--forest-primary);
+  box-shadow: 0 0 0 6rpx var(--forest-soft);
   color: var(--surface);
   font-size: 22rpx;
   font-weight: 700;
@@ -67,89 +71,140 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  margin-top: 2rpx;
+}
+
+.pgc-rail-line {
+  width: 2rpx;
+  flex: 1;
+  min-height: 26rpx;
+  background-color: var(--hairline-forest);
+  margin: 10rpx 0 6rpx;
+}
+
+.pgc-step-body {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 22rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.pgc-step-row-last .pgc-step-body {
+  padding-bottom: 2rpx;
 }
 
 .pgc-step-label {
-  font-size: 24rpx;
+  font-size: 25rpx;
   font-weight: 700;
   color: var(--forest-primary);
 }
 
+/* 长辈晚间讲题友好字号与舒朗行距 */
 .pgc-step-text {
-  font-size: 26rpx;
+  font-size: 29rpx;
   color: var(--ink-strong);
-  line-height: 1.6;
+  line-height: 1.72;
 }
 
 .pgc-answer-box {
-  padding-top: 6rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx dashed var(--hairline-forest);
 }
 
+/* 封印信封质感：显式匹配 button.btn:not([size='mini']) 特异性，避免被 app.wxss 覆盖 */
+button.btn.pgc-toggle-btn:not([size='mini']),
 .pgc-toggle-btn {
   min-height: 88rpx;
+  padding: 0 22rpx;
+  font-size: 26rpx;
+  border-style: dashed;
+  border-color: var(--hairline-amber);
+  background-color: var(--surface);
+  color: var(--amber-ink);
+  box-shadow: none;
 }
 
-.pgc-confirm-box {
+.pgc-confirm-box,
+.pgc-revealed-box {
   padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
   background-color: var(--amber-tint);
-  border: 1rpx solid var(--hairline-amber);
   border-left: 6rpx solid var(--amber-warm);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
 }
 
+.pgc-confirm-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+}
+
+.pgc-confirm-icon {
+  margin-top: 4rpx;
+  flex-shrink: 0;
+}
+
 .pgc-confirm-tip {
+  flex: 1;
+  min-width: 0;
   font-size: 24rpx;
   color: var(--amber-ink);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .pgc-confirm-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12rpx;
 }
 
+/* 按内容弹性分配宽度，让“先不展开”与“二次确认展开答案”在 375px 下单行舒展排布 */
+button.btn.pgc-action-btn:not([size='mini']),
 .pgc-action-btn {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 88rpx;
-  font-size: 24rpx;
-}
-
-.pgc-revealed-box {
-  padding: 18rpx 20rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--surface);
-  border: 1rpx solid var(--hairline-amber);
-  border-left: 6rpx solid var(--amber-warm);
-  box-shadow: var(--shadow-xs);
-  display: flex;
-  flex-direction: column;
-  gap: 10rpx;
+  padding: 0 18rpx;
+  font-size: 25rpx;
 }
 
 .pgc-revealed-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10rpx;
+  gap: 12rpx;
 }
 
 .pgc-revealed-title {
+  flex: 1;
+  min-width: 0;
   font-size: 24rpx;
   font-weight: 700;
   color: var(--amber-ink);
 }
 
-.pgc-fold-btn {
+/* 88rpx 隐形触控热区 + 58rpx 轻盈视觉收起胶囊 */
+.pgc-fold-hit {
   min-height: 88rpx;
-  padding: 0 22rpx;
+  margin: -16rpx 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pgc-fold-visual {
+  height: 58rpx;
+  padding: 0 20rpx;
   border-radius: var(--radius-pill);
-  border: 1rpx solid var(--hairline-strong);
-  background-color: var(--paper-tint);
-  color: var(--ink-strong);
-  font-size: 24rpx;
+  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-amber);
+  color: var(--amber-ink);
+  font-size: 23rpx;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -157,7 +212,7 @@
 }
 
 .pgc-revealed-text {
-  font-size: 26rpx;
+  font-size: 29rpx;
   color: var(--ink-strong);
-  line-height: 1.55;
+  line-height: 1.72;
 }

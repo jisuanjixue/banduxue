@@ -1,9 +1,9 @@
 <view class="students-stack">
-  <!-- 顶部筛选与新建学员操作卡 -->
-  <view class="card">
-    <view class="card-header">
-      <view>
-        <text class="card-title">学员档案与到期续期管理</text>
+  <!-- 顶部紧凑筛选与新建学员卡（单行三列下拉 + 状态胶囊条） -->
+  <view class="card ms-toolbar-card">
+    <view class="card-header ms-toolbar-head">
+      <view class="ms-head-copy">
+        <text class="card-title">学员档案与到期续期</text>
         <text class="card-sub num">
           共 {{summary.total_count}} 名 · 在托 {{summary.in_care_count}} · 即将到期 {{summary.expiring_soon_count}} · 已到期 {{summary.expired_count}}
         </text>
@@ -14,63 +14,74 @@
         disabled="{{campuses.length === 0}}"
         bindtap="onOpenCreateStudent"
       >
-        <svg-icon name="plus" color="#FFFFFF" size="30" />
+        <svg-icon name="plus" color="#FFFFFF" size="28" />
         <text>新建学员</text>
       </button>
     </view>
 
-    <!-- 校区与维度筛选 -->
-    <view wx:if="{{campuses.length > 0}}" class="filter-pickers">
+    <!-- 单行三列横向紧凑下拉筛选（校区 / 晚托组 / 日校班级） -->
+    <view wx:if="{{campuses.length > 0}}" class="filter-grid-3">
       <picker
+        class="filter-col"
         mode="selector"
         range="{{campusFilterLabels}}"
         value="{{filterCampusIndex}}"
         bindchange="onFilterCampusChange"
       >
-        <view class="picker-chip">
-          <text class="picker-chip-text">{{campusFilterLabels[filterCampusIndex]}}</text>
-          <svg-icon name="chevronRight" color="#4D6258" size="28" />
+        <view class="picker-hit" hover-class="btn-hover">
+          <view class="picker-visual">
+            <text class="picker-visual-text">{{campusFilterLabels[filterCampusIndex]}}</text>
+            <svg-icon name="chevronDown" color="#525E57" size="24" />
+          </view>
         </view>
       </picker>
 
       <picker
+        class="filter-col"
         mode="selector"
         range="{{groupFilterLabels}}"
         value="{{filterGroupIndex}}"
         bindchange="onFilterGroupChange"
       >
-        <view class="picker-chip">
-          <text class="picker-chip-text">{{groupFilterLabels[filterGroupIndex]}}</text>
-          <svg-icon name="chevronRight" color="#4D6258" size="28" />
+        <view class="picker-hit" hover-class="btn-hover">
+          <view class="picker-visual">
+            <text class="picker-visual-text">{{groupFilterLabels[filterGroupIndex]}}</text>
+            <svg-icon name="chevronDown" color="#525E57" size="24" />
+          </view>
         </view>
       </picker>
 
       <picker
+        class="filter-col"
         mode="selector"
         range="{{classFilterLabels}}"
         value="{{filterClassIndex}}"
         bindchange="onFilterClassChange"
       >
-        <view class="picker-chip">
-          <text class="picker-chip-text">{{classFilterLabels[filterClassIndex]}}</text>
-          <svg-icon name="chevronRight" color="#4D6258" size="28" />
+        <view class="picker-hit" hover-class="btn-hover">
+          <view class="picker-visual">
+            <text class="picker-visual-text">{{classFilterLabels[filterClassIndex]}}</text>
+            <svg-icon name="chevronDown" color="#525E57" size="24" />
+          </view>
         </view>
       </picker>
     </view>
 
-    <!-- 生命周期状态筛选条 -->
-    <view class="status-chips">
-      <view
-        wx:for="{{statusTabs}}"
-        wx:key="key"
-        class="status-chip {{statusFilter === item.key ? 'is-active' : ''}}"
-        hover-class="btn-hover"
-        data-key="{{item.key}}"
-        bindtap="onSelectStatusFilter"
-      >
-        <text>{{item.label}}</text>
+    <!-- 生命周期状态横向筛选胶囊（>= 88rpx 隐形热区） -->
+    <scroll-view class="chip-scroll" scroll-x="true">
+      <view class="chip-track">
+        <view
+          wx:for="{{statusTabs}}"
+          wx:key="key"
+          class="chip-hit {{statusFilter === item.key ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-key="{{item.key}}"
+          bindtap="onSelectStatusFilter"
+        >
+          <view class="chip-visual">{{item.label}}</view>
+        </view>
       </view>
-    </view>
+    </scroll-view>
   </view>
 
   <!-- 5 天即将到期续期高亮提醒卡片 -->
@@ -83,263 +94,366 @@
     <text>{{panelError}}</text>
   </view>
 
-  <view wx:if="{{loading}}" class="card empty-card">
-    <text class="empty-text">正在加载学员档案...</text>
+  <view wx:if="{{loading}}" class="card">
+    <view class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#5A665F" size="38" />
+      </view>
+      <text class="empty-state-title">正在加载学员档案</text>
+      <text class="empty-state-desc">正在同步在托状态、到期日期与习惯积分余额...</text>
+    </view>
   </view>
 
-  <view wx:elif="{{campuses.length === 0}}" class="card empty-card">
-    <text class="empty-text">尚未创建校区，请先在底部“校区组织”中创建校区、日校班级与晚托组。</text>
+  <view wx:elif="{{campuses.length === 0}}" class="card">
+    <view class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="users" color="#135D49" size="38" />
+      </view>
+      <text class="empty-state-title">尚未创建校区</text>
+      <text class="empty-state-desc">请先在底部“校区组织”中创建校区、日校班级与晚托组。</text>
+    </view>
   </view>
 
-  <view wx:elif="{{students.length === 0}}" class="card empty-card">
-    <text class="empty-text">当前筛选条件下暂无学员档案。</text>
+  <view wx:elif="{{students.length === 0}}" class="card">
+    <view class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="sliders" color="#5A665F" size="38" />
+      </view>
+      <text class="empty-state-title">当前筛选条件下暂无学员</text>
+      <text class="empty-state-desc">可切换上方筛选维度或点击“新建学员”建档。</text>
+    </view>
   </view>
 
-  <!-- 学员档案卡片列表 -->
+  <!-- 学员档案卡片流：反按钮墙「一键续期+30天 + ··· 更多」 -->
   <view wx:else class="student-list">
-    <view wx:for="{{students}}" wx:key="id" class="card student-card">
-      <view class="card-header">
-        <view class="student-main">
-          <text class="card-title">
-            {{item.full_name}}（{{item.nickname}} · {{item.grade}}年级）
-          </text>
-          <text class="card-sub">
-            {{item.school_class_name}} · {{item.care_group_name}}
-          </text>
-          <text class="card-sub num">
-            托管到期日：{{item.care_expires_on}} · 已绑家长 {{item.bound_parent_count}}/{{item.max_parents}} · 积分余额 {{item.habit_points_balance || 0}} 分
-          </text>
+    <view
+      wx:for="{{students}}"
+      wx:key="id"
+      class="card student-card {{item.lifecycle_status === 'archived' || item.lifecycle_status === 'expired' ? 'student-card-muted' : ''}}"
+    >
+      <view class="ms-card-head">
+        <view class="ms-identity">
+          <view class="ms-avatar {{item.expiring_soon ? 'ms-avatar-coral' : (item.lifecycle_status === 'in_care' ? 'ms-avatar-forest' : 'ms-avatar-muted')}}">
+            <text>{{item.avatar_char}}</text>
+          </view>
+          <view class="student-main">
+            <text class="card-title {{item.lifecycle_status === 'archived' ? 'ms-title-muted' : ''}}">
+              {{item.full_name}}（{{item.nickname}} · {{item.grade}}年级）
+            </text>
+            <text class="card-sub">
+              {{item.school_class_name}} · {{item.care_group_name}}
+            </text>
+            <text class="card-sub num">
+              到期 {{item.care_expires_on}} · 家长 {{item.bound_parent_count}}/{{item.max_parents}} · 积分 {{item.habit_points_balance || 0}} 分
+            </text>
+          </view>
         </view>
 
-        <text wx:if="{{item.expiring_soon}}" class="tag tag-red num">
-          {{item.days_until_expiry === 0 ? '在托·今日到期' : '在托·剩' + item.days_until_expiry + '天'}}
+        <text wx:if="{{item.expiring_soon}}" class="tag tag-red ms-status-tag num">
+          {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
         </text>
-        <text wx:elif="{{item.lifecycle_status === 'in_care'}}" class="tag tag-green">
+        <text wx:elif="{{item.lifecycle_status === 'in_care'}}" class="tag tag-green ms-status-tag">
           在托
         </text>
-        <text wx:elif="{{item.lifecycle_status === 'expired'}}" class="tag tag-gray">
-          已到期（家长只读）
+        <text wx:elif="{{item.lifecycle_status === 'expired'}}" class="tag tag-gray ms-status-tag">
+          已到期
         </text>
-        <text wx:else class="tag tag-gray">
+        <text wx:else class="tag tag-gray ms-status-tag">
           已归档
         </text>
       </view>
 
-      <view class="student-actions">
+      <!-- 2 槽极简动作栏：[一键续期+30天] + [··· 更多] -->
+      <view class="card-action-bar">
         <button
           wx:if="{{item.lifecycle_status !== 'archived'}}"
-          class="btn btn-primary action-btn"
+          class="btn btn-primary card-action-grow"
           hover-class="btn-hover"
           data-id="{{item.id}}"
           bindtap="onQuickRenew"
         >
+          <svg-icon name="check" color="#FFFFFF" size="28" />
           <text>{{item.lifecycle_status === 'expired' ? '一键续期+30天（恢复在托）' : '一键续期+30天'}}</text>
         </button>
 
         <button
-          wx:if="{{!item.has_primary_parent && item.lifecycle_status !== 'archived'}}"
-          class="btn btn-amber action-btn"
-          hover-class="btn-hover"
-          data-id="{{item.id}}"
-          bindtap="onInvitePrimaryParent"
-        >
-          <svg-icon name="share" color="#78350F" size="28" />
-          <text>邀请首位家长</text>
-        </button>
-
-        <button
-          wx:if="{{item.lifecycle_status !== 'archived'}}"
-          class="btn btn-amber action-btn"
-          hover-class="btn-hover"
-          data-id="{{item.id}}"
-          data-name="{{item.nickname}}"
-          bindtap="onOpenRedeemModal"
-        >
-          <svg-icon name="award" color="#78350F" size="28" />
-          <text>兑奖核销</text>
-        </button>
-
-        <button
-          wx:if="{{item.lifecycle_status !== 'archived'}}"
-          class="btn btn-secondary action-btn"
-          hover-class="btn-hover"
-          data-id="{{item.id}}"
-          data-name="{{item.nickname}}"
-          bindtap="onOpenGrowthDrawer"
-        >
-          <svg-icon name="sparkles" color="#146C54" size="28" />
-          <text>成长报告</text>
-        </button>
-
-        <button
-          class="btn btn-secondary action-btn"
+          wx:else
+          class="btn btn-secondary card-action-grow"
           hover-class="btn-hover"
           data-id="{{item.id}}"
           data-name="{{item.nickname}}"
           bindtap="onOpenProfileDrawer"
         >
-          <svg-icon name="fileText" color="#146C54" size="28" />
-          <text>辅学画像</text>
+          <svg-icon name="fileText" color="#135D49" size="28" />
+          <text>查看学员辅学画像</text>
         </button>
 
-        <button
-          class="btn btn-secondary action-btn"
+        <view
+          class="more-icon-btn"
           hover-class="btn-hover"
           data-id="{{item.id}}"
-          bindtap="onOpenEditStudent"
+          bindtap="onOpenMoreSheet"
+          aria-label="更多学员操作"
         >
-          <text>编辑档案</text>
-        </button>
-
-        <button
-          wx:if="{{item.lifecycle_status !== 'archived'}}"
-          class="btn btn-danger action-btn-sm"
-          hover-class="btn-hover"
-          data-id="{{item.id}}"
-          bindtap="onArchiveStudent"
-        >
-          <text>归档</text>
-        </button>
+          <svg-icon name="moreHorizontal" color="#525E57" size="34" />
+        </view>
       </view>
     </view>
   </view>
 
-  <!-- 底部抽屉表单：新建 / 编辑学员档案（复用 overlay-sheet 基座） -->
+  <!-- 「··· 更多」底部学员操作菜单（覆盖邀请、兑奖、成长报告、辅学画像、编辑与归档） -->
+  <overlay-sheet
+    visible="{{moreSheetVisible}}"
+    mode="sheet"
+    zTier="sheet"
+    title="{{activeMoreStudent ? activeMoreStudent.full_name + '（' + activeMoreStudent.nickname + '）' : '更多操作'}}"
+    subtitle="{{activeMoreStudent ? activeMoreStudent.school_class_name + ' · ' + activeMoreStudent.care_group_name : ''}}"
+    scrollable="{{false}}"
+    bind:close="onCloseMoreSheet"
+  >
+    <view wx:if="{{activeMoreStudent}}" class="sheet-action-list">
+      <view
+        wx:if="{{!activeMoreStudent.has_primary_parent && activeMoreStudent.lifecycle_status !== 'archived'}}"
+        class="sheet-action-row"
+        hover-class="btn-hover"
+        data-action="invite"
+        bindtap="onTapMoreAction"
+      >
+        <view class="ms-more-icon ms-more-icon-amber">
+          <svg-icon name="share" color="#B45309" size="30" />
+        </view>
+        <view class="ms-more-body">
+          <text class="ms-more-title">邀请首位家长绑定</text>
+          <text class="ms-more-sub">生成主家长绑定邀请卡，开通每日学情同步</text>
+        </view>
+        <svg-icon name="chevronRight" color="#5A665F" size="28" />
+      </view>
+
+      <view
+        wx:if="{{activeMoreStudent.lifecycle_status !== 'archived'}}"
+        class="sheet-action-row"
+        hover-class="btn-hover"
+        data-action="redeem"
+        bindtap="onTapMoreAction"
+      >
+        <view class="ms-more-icon ms-more-icon-amber">
+          <svg-icon name="award" color="#B45309" size="30" />
+        </view>
+        <view class="ms-more-body">
+          <text class="ms-more-title">习惯积分兑奖核销</text>
+          <text class="ms-more-sub num">当前可用余额 {{activeMoreStudent.habit_points_balance || 0}} 分</text>
+        </view>
+        <svg-icon name="chevronRight" color="#5A665F" size="28" />
+      </view>
+
+      <view
+        wx:if="{{activeMoreStudent.lifecycle_status !== 'archived'}}"
+        class="sheet-action-row"
+        hover-class="btn-hover"
+        data-action="growth"
+        bindtap="onTapMoreAction"
+      >
+        <view class="ms-more-icon ms-more-icon-forest">
+          <svg-icon name="sparkles" color="#135D49" size="30" />
+        </view>
+        <view class="ms-more-body">
+          <text class="ms-more-title">周/月成长报告</text>
+          <text class="ms-more-sub">审核阶段成长总结与书写样本对比</text>
+        </view>
+        <svg-icon name="chevronRight" color="#5A665F" size="28" />
+      </view>
+
+      <view
+        class="sheet-action-row"
+        hover-class="btn-hover"
+        data-action="profile"
+        bindtap="onTapMoreAction"
+      >
+        <view class="ms-more-icon ms-more-icon-forest">
+          <svg-icon name="fileText" color="#135D49" size="30" />
+        </view>
+        <view class="ms-more-body">
+          <text class="ms-more-title">学员辅学画像</text>
+          <text class="ms-more-sub">查看人工固定备注、AI 观察与 L2 掌握快照</text>
+        </view>
+        <svg-icon name="chevronRight" color="#5A665F" size="28" />
+      </view>
+
+      <view
+        class="sheet-action-row"
+        hover-class="btn-hover"
+        data-action="edit"
+        bindtap="onTapMoreAction"
+      >
+        <view class="ms-more-icon ms-more-icon-forest">
+          <svg-icon name="edit" color="#135D49" size="30" />
+        </view>
+        <view class="ms-more-body">
+          <text class="ms-more-title">编辑学员档案</text>
+          <text class="ms-more-sub">修改姓名、所属校区、班级、晚托组与到期日</text>
+        </view>
+        <svg-icon name="chevronRight" color="#5A665F" size="28" />
+      </view>
+
+      <view
+        wx:if="{{activeMoreStudent.lifecycle_status !== 'archived'}}"
+        class="sheet-action-row sheet-action-row-danger"
+        hover-class="btn-hover"
+        data-action="archive"
+        bindtap="onTapMoreAction"
+      >
+        <view class="ms-more-icon ms-more-icon-coral">
+          <svg-icon name="trash" color="#8E2520" size="30" />
+        </view>
+        <view class="ms-more-body">
+          <text class="ms-more-title">归档该学员</text>
+          <text class="ms-more-sub">移出每日点名与到期提醒，历史记录保留只读</text>
+        </view>
+        <svg-icon name="chevronRight" color="#8E2520" size="28" />
+      </view>
+    </view>
+  </overlay-sheet>
+
+  <!-- 底部抽屉表单：新建 / 编辑学员档案（固定底部取消与保存栏） -->
   <overlay-sheet
     visible="{{drawerOpen}}"
     mode="sheet"
-    zTier="sheet"
+    zTier="modal"
     title="{{editingId ? '编辑学员档案' : '新建学员档案'}}"
     closeAriaLabel="关闭学员表单"
     scrollable="{{true}}"
+    hasFooter="{{true}}"
     bind:close="onCloseDrawer"
   >
     <view class="drawer-form">
-        <view class="form-field">
-          <text class="field-label">学员真实姓名（必填）</text>
-          <input
-            class="input-box"
-            value="{{studentForm.full_name}}"
-            placeholder="例如：陈乐乐"
-            data-field="full_name"
-            bindinput="onFormInput"
-          />
-          <text wx:if="{{fieldErrors.full_name}}" class="field-error">{{fieldErrors.full_name}}</text>
-        </view>
+      <view class="form-field">
+        <text class="field-label">学员真实姓名（必填）</text>
+        <input
+          class="input-box ms-input"
+          value="{{studentForm.full_name}}"
+          placeholder="例如：陈乐乐"
+          data-field="full_name"
+          bindinput="onFormInput"
+        />
+        <text wx:if="{{fieldErrors.full_name}}" class="field-error">{{fieldErrors.full_name}}</text>
+      </view>
 
-        <view class="form-field">
-          <text class="field-label">小名 / 昵称（必填，用于隐私海报）</text>
-          <input
-            class="input-box"
-            value="{{studentForm.nickname}}"
-            placeholder="例如：乐乐"
-            data-field="nickname"
-            bindinput="onFormInput"
-          />
-          <text wx:if="{{fieldErrors.nickname}}" class="field-error">{{fieldErrors.nickname}}</text>
-        </view>
+      <view class="form-field">
+        <text class="field-label">小名 / 昵称（必填，用于隐私海报）</text>
+        <input
+          class="input-box ms-input"
+          value="{{studentForm.nickname}}"
+          placeholder="例如：乐乐"
+          data-field="nickname"
+          bindinput="onFormInput"
+        />
+        <text wx:if="{{fieldErrors.nickname}}" class="field-error">{{fieldErrors.nickname}}</text>
+      </view>
 
-        <view class="form-field">
-          <text class="field-label">所属校区</text>
-          <picker
-            mode="selector"
-            range="{{formCampusLabels}}"
-            value="{{studentForm.campusIndex}}"
-            bindchange="onFormCampusChange"
-          >
-            <view class="picker-box">
-              <text>{{formCampusLabels[studentForm.campusIndex] || '请选择校区'}}</text>
-              <svg-icon name="chevronRight" color="#4D6258" size="32" />
-            </view>
-          </picker>
-        </view>
+      <view class="form-field">
+        <text class="field-label">所属校区</text>
+        <picker
+          mode="selector"
+          range="{{formCampusLabels}}"
+          value="{{studentForm.campusIndex}}"
+          bindchange="onFormCampusChange"
+        >
+          <view class="picker-box" hover-class="btn-hover">
+            <text>{{formCampusLabels[studentForm.campusIndex] || '请选择校区'}}</text>
+            <svg-icon name="chevronDown" color="#525E57" size="30" />
+          </view>
+        </picker>
+      </view>
 
-        <view class="form-field">
-          <text class="field-label">年级（1–6 年级）</text>
-          <picker
-            mode="selector"
-            range="{{gradeLabels}}"
-            value="{{studentForm.gradeIndex}}"
-            bindchange="onFormGradeChange"
-          >
-            <view class="picker-box">
-              <text>{{gradeLabels[studentForm.gradeIndex]}}</text>
-              <svg-icon name="chevronRight" color="#4D6258" size="32" />
-            </view>
-          </picker>
-        </view>
+      <view class="form-field">
+        <text class="field-label">年级（1–6 年级）</text>
+        <picker
+          mode="selector"
+          range="{{gradeLabels}}"
+          value="{{studentForm.gradeIndex}}"
+          bindchange="onFormGradeChange"
+        >
+          <view class="picker-box" hover-class="btn-hover">
+            <text>{{gradeLabels[studentForm.gradeIndex]}}</text>
+            <svg-icon name="chevronDown" color="#525E57" size="30" />
+          </view>
+        </picker>
+      </view>
 
-        <view class="form-field">
-          <text class="field-label">所属日校班级</text>
-          <picker
-            mode="selector"
-            range="{{formClassLabels}}"
-            value="{{studentForm.classIndex}}"
-            bindchange="onFormClassChange"
-          >
-            <view class="picker-box">
-              <text>{{formClassLabels[studentForm.classIndex] || '请先在校区组织中创建日校班级'}}</text>
-              <svg-icon name="chevronRight" color="#4D6258" size="32" />
-            </view>
-          </picker>
-          <text wx:if="{{fieldErrors.school_class_id}}" class="field-error">{{fieldErrors.school_class_id}}</text>
-        </view>
+      <view class="form-field">
+        <text class="field-label">所属日校班级</text>
+        <picker
+          mode="selector"
+          range="{{formClassLabels}}"
+          value="{{studentForm.classIndex}}"
+          bindchange="onFormClassChange"
+        >
+          <view class="picker-box" hover-class="btn-hover">
+            <text>{{formClassLabels[studentForm.classIndex] || '请先在校区组织中创建日校班级'}}</text>
+            <svg-icon name="chevronDown" color="#525E57" size="30" />
+          </view>
+        </picker>
+        <text wx:if="{{fieldErrors.school_class_id}}" class="field-error">{{fieldErrors.school_class_id}}</text>
+      </view>
 
-        <view class="form-field">
-          <text class="field-label">所属晚托组</text>
-          <picker
-            mode="selector"
-            range="{{formGroupLabels}}"
-            value="{{studentForm.groupIndex}}"
-            bindchange="onFormGroupChange"
-          >
-            <view class="picker-box">
-              <text>{{formGroupLabels[studentForm.groupIndex] || '请先在校区组织中创建晚托组'}}</text>
-              <svg-icon name="chevronRight" color="#4D6258" size="32" />
-            </view>
-          </picker>
-          <text wx:if="{{fieldErrors.care_group_id}}" class="field-error">{{fieldErrors.care_group_id}}</text>
-        </view>
+      <view class="form-field">
+        <text class="field-label">所属晚托组</text>
+        <picker
+          mode="selector"
+          range="{{formGroupLabels}}"
+          value="{{studentForm.groupIndex}}"
+          bindchange="onFormGroupChange"
+        >
+          <view class="picker-box" hover-class="btn-hover">
+            <text>{{formGroupLabels[studentForm.groupIndex] || '请先在校区组织中创建晚托组'}}</text>
+            <svg-icon name="chevronDown" color="#525E57" size="30" />
+          </view>
+        </picker>
+        <text wx:if="{{fieldErrors.care_group_id}}" class="field-error">{{fieldErrors.care_group_id}}</text>
+      </view>
 
-        <view class="form-field">
-          <text class="field-label">
-            {{editingId && editingLifecycleStatus === 'archived' ? '托管到期日（已归档学员修改到期日不会自动恢复在托）' : '托管到期日（修改为今日及以后自动恢复在托）'}}
-          </text>
-          <picker
-            mode="date"
-            value="{{studentForm.care_expires_on}}"
-            bindchange="onFormDateChange"
-          >
-            <view class="picker-box num">
-              <text>{{studentForm.care_expires_on || '请选择到期日期'}}</text>
-              <svg-icon name="chevronRight" color="#4D6258" size="32" />
-            </view>
-          </picker>
-          <text wx:if="{{fieldErrors.care_expires_on}}" class="field-error">{{fieldErrors.care_expires_on}}</text>
-        </view>
+      <view class="form-field">
+        <text class="field-label">
+          {{editingId && editingLifecycleStatus === 'archived' ? '托管到期日（已归档学员修改到期日不会自动恢复在托）' : '托管到期日（修改为今日及以后自动恢复在托）'}}
+        </text>
+        <picker
+          mode="date"
+          value="{{studentForm.care_expires_on}}"
+          bindchange="onFormDateChange"
+        >
+          <view class="picker-box num" hover-class="btn-hover">
+            <text>{{studentForm.care_expires_on || '请选择到期日期'}}</text>
+            <svg-icon name="chevronDown" color="#525E57" size="30" />
+          </view>
+        </picker>
+        <text wx:if="{{fieldErrors.care_expires_on}}" class="field-error">{{fieldErrors.care_expires_on}}</text>
       </view>
 
       <view wx:if="{{drawerError}}" class="inline-error">
         <text>{{drawerError}}</text>
       </view>
+    </view>
 
-      <view class="drawer-footer">
-        <button
-          class="btn btn-secondary drawer-btn"
-          hover-class="btn-hover"
-          bindtap="onCloseDrawer"
-        >
-          <text>取消</text>
-        </button>
-        <button
-          class="btn btn-primary drawer-btn"
-          hover-class="btn-hover"
-          disabled="{{submitting}}"
-          bindtap="onSubmitStudent"
-        >
-          <text>{{submitting ? '保存中...' : '确认保存'}}</text>
-        </button>
-      </view>
+    <!-- 固定吸底取消与保存栏 -->
+    <view slot="footer" class="ms-drawer-footer">
+      <button
+        class="btn btn-secondary"
+        hover-class="btn-hover"
+        disabled="{{submitting}}"
+        bindtap="onCloseDrawer"
+      >
+        <text>取消</text>
+      </button>
+      <button
+        class="btn btn-primary"
+        hover-class="btn-hover"
+        disabled="{{submitting}}"
+        bindtap="onSubmitStudent"
+      >
+        <svg-icon name="check" color="#FFFFFF" size="28" />
+        <text>{{submitting ? '保存中...' : '确认保存'}}</text>
+      </button>
+    </view>
   </overlay-sheet>
 
   <!-- Variant A 线下兑奖积分核销弹窗 -->
@@ -360,7 +474,7 @@
     bind:updated="onGrowthDrawerUpdated"
   />
 
-  <!-- Variant A 学员双区辅学画像与三层学情记忆抽屉（零新增底部 Tab） -->
+  <!-- Variant A 学员辅学画像三段抽屉 -->
   <tutor-student-profile-drawer
     visible="{{profileDrawerVisible}}"
     studentId="{{profileStudentId}}"

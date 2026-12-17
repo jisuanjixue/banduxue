@@ -103,6 +103,9 @@ Component({
     statusOptions: DEFAULT_STATUS_OPTIONS,
     customMinutePresets: CUSTOM_ESTIMATE_PRESETS,
     expandedDurationKey: "",
+    taskSheetVisible: false,
+    activeSheetTaskKey: "",
+    activeSheetTask: null as StudentTaskRowView | null,
     loading: false,
     mutating: false,
     showCustomForm: false,
@@ -242,10 +245,17 @@ Component({
         };
       });
 
+      const nextActiveTask = this.data.activeSheetTaskKey
+        ? decorated.find((item) => item.task_key === this.data.activeSheetTaskKey) || null
+        : null;
+
       this.setData({
         pinnedNextDayNote: board.pinned_next_day_note || null,
         summary: board.summary || EMPTY_SUMMARY,
         items: decorated,
+        activeSheetTask: nextActiveTask,
+        activeSheetTaskKey: nextActiveTask ? nextActiveTask.task_key : "",
+        taskSheetVisible: nextActiveTask ? this.data.taskSheetVisible : false,
         quickDurationPresets:
           board.quick_duration_presets && board.quick_duration_presets.length > 0
             ? board.quick_duration_presets
@@ -277,6 +287,9 @@ Component({
         selectedStudent: target,
         pinnedNextDayNote: null,
         expandedDurationKey: "",
+        taskSheetVisible: false,
+        activeSheetTaskKey: "",
+        activeSheetTask: null,
         showCustomForm: false,
         customError: "",
         noticeMessage: "",
@@ -450,9 +463,16 @@ Component({
     },
 
     onToggleExempt(event: WechatMiniprogram.BaseEvent) {
-      const student = this.data.selectedStudent;
       const item = this.findItemByKey(String(event.currentTarget.dataset.key || ""));
-      if (!student || !item || item.task_kind !== "shared") {
+      if (!item) {
+        return;
+      }
+      this.toggleExemptForTask(item);
+    },
+
+    toggleExemptForTask(item: StudentTaskRowView) {
+      const student = this.data.selectedStudent;
+      if (!student || item.task_kind !== "shared") {
         return;
       }
 
@@ -475,9 +495,16 @@ Component({
     },
 
     onDeleteCustomTask(event: WechatMiniprogram.BaseEvent) {
-      const student = this.data.selectedStudent;
       const item = this.findItemByKey(String(event.currentTarget.dataset.key || ""));
-      if (!student || !item || !item.task_id || item.task_kind !== "custom" || this.data.mutating) {
+      if (!item) {
+        return;
+      }
+      this.confirmDeleteCustomTask(item);
+    },
+
+    confirmDeleteCustomTask(item: StudentTaskRowView) {
+      const student = this.data.selectedStudent;
+      if (!student || !item.task_id || item.task_kind !== "custom" || this.data.mutating) {
         return;
       }
 
@@ -500,6 +527,85 @@ Component({
           );
         }
       });
+    },
+
+    onOpenTaskSheet(event: WechatMiniprogram.BaseEvent) {
+      const key = String(event.currentTarget.dataset.key || "");
+      const item = this.findItemByKey(key) || null;
+      if (!item) {
+        return;
+      }
+      this.setData({
+        activeSheetTaskKey: item.task_key,
+        activeSheetTask: item,
+        taskSheetVisible: true
+      });
+    },
+
+    onCloseTaskSheet() {
+      this.setData({ taskSheetVisible: false });
+    },
+
+    onSheetPickDuration(event: WechatMiniprogram.BaseEvent) {
+      const student = this.data.selectedStudent;
+      const item = this.data.activeSheetTask;
+      const minutes = Number(event.currentTarget.dataset.minutes || 0);
+      if (!student || !item || item.exempt || !minutes) {
+        return;
+      }
+      this.setData({ taskSheetVisible: false });
+      this.runBoardMutation(
+        () =>
+          ApiClient.updateStudentHomeworkProgress(student.id, {
+            ...this.buildTaskRef(item),
+            duration_minutes: minutes
+          }),
+        "记录耗时失败",
+        () => {
+          this.setData({
+            noticeMessage: `已记录【${item.subject}】耗时 ${minutes} 分钟。`
+          });
+        }
+      );
+    },
+
+    onSheetPickStatus(event: WechatMiniprogram.BaseEvent) {
+      const student = this.data.selectedStudent;
+      const item = this.data.activeSheetTask;
+      const status = String(event.currentTarget.dataset.status || "") as StudentHomeworkStatus;
+      if (!student || !item || item.exempt || !status) {
+        return;
+      }
+      this.setData({ taskSheetVisible: false });
+      if (status === item.status) {
+        return;
+      }
+      this.runBoardMutation(
+        () =>
+          ApiClient.updateStudentHomeworkProgress(student.id, {
+            ...this.buildTaskRef(item),
+            status
+          }),
+        "切换完成状态失败"
+      );
+    },
+
+    onSheetToggleExempt() {
+      const item = this.data.activeSheetTask;
+      if (!item) {
+        return;
+      }
+      this.setData({ taskSheetVisible: false });
+      this.toggleExemptForTask(item);
+    },
+
+    onSheetDeleteCustomTask() {
+      const item = this.data.activeSheetTask;
+      if (!item) {
+        return;
+      }
+      this.setData({ taskSheetVisible: false });
+      this.confirmDeleteCustomTask(item);
     },
 
     onToggleCustomForm() {

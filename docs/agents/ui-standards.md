@@ -17,23 +17,24 @@ Single source of truth for all WeChat Native Mini Program pages across Tickets `
 
 Keep a compact role-perspective pill on the left of the custom/native top header whenever the signed-in phone holds multiple roles.
 
-## Design tokens
+## Design tokens (Warm Stationery / ADR-0010)
 
 Define once in global `app.wxss` and consume semantically everywhere:
 
 | Token | Hex | Role |
 | --- | --- | --- |
-| `--paper-bg` | `#F4F7F4` | Eye-comfort exercise-book page background |
-| `--surface` | `#FFFFFF` | Primary card and modal surface |
-| `--forest-primary` | `#146C54` | Primary action, active tab, verified status |
-| `--forest-soft` | `#E3F3ED` | Positive badge and unlocked medal tint |
-| `--amber-warm` / `--amber-soft` | `#B45309` / `#FEF3C7` | Habit points, pinned `明日叮嘱`, renewal cues |
-| `--coral-mistake` / `--coral-soft` | `#C83E37` / `#FEECEB` | Mistake records, 15s AI fallback, unsent-report alerts |
-| `--ink-strong` / `--ink-secondary` | `#16231D` / `#43574E` | Primary and secondary readable text (`>= 4.5:1` contrast) |
+| `--paper-bg` | `#F7F5F0` | Warm stationery rice-paper page canvas |
+| `--surface` | `#FFFFFF` | Elevated card, drawer, and modal surface |
+| `--forest-primary` | `#135D49` | Deep pine primary action, active tab, verified status |
+| `--forest-soft` | `#E6F2EE` | Positive badge and unlocked medal tint |
+| `--amber-warm` / `--amber-soft` | `#B45309` / `#FEF5E1` | Habit points, trial pass tickets, pinned `明日叮嘱`, renewal cues |
+| `--coral-mistake` / `--coral-soft` | `#C83E37` / `#FDECEB` | Mistake records, 15s AI fallback, unsent-report alerts |
+| `--ink-strong` / `--ink-secondary` | `#1C231F` / `#525E57` | Warm charcoal primary and secondary text (`>= 4.5:1` contrast) |
 
-## Craft, layout & accessibility floor
+## Craft, anti-stacking & accessibility floor
 
-- **Vector icons only**: use consistent stroke-width (`1.8`) inline SVG / vector icon assets for all tabs, badges, and buttons; keep decorative icons paired with text labels; omit emojis from UI chrome.
-- **Ergonomics & numerals**: size every tappable control to `>= 44×44px` (`88rpx`), apply `font-variant-numeric: tabular-nums` to timers, attendance counts, expiry dates, and point ledgers, and use stable color/opacity press states without layout shift.
+- **Vector icons only**: use consistent stroke-width (`1.8`) inline SVG / vector icon assets for all tabs, badges, empty states, and buttons; keep decorative icons paired with text labels; omit emojis from UI chrome.
+- **Anti-button-wall & anti-nesting grammar (ADR-0010)**: expose at most `2` core actions per business card and move secondary actions into a `··· 更多` `<overlay-sheet>` action menu; cap container nesting at 2 levels (use hairlines, warm-paper inset tints, or `6rpx` left semantic stripes instead of nested borders); replace squeezed 4-column KPI strips with `2×2` Bento grids; isolate multi-module tabs via top Segmented Controls; anchor drawer/modal submit buttons inside `<overlay-sheet>` `slot="footer"`.
+- **Invisible hit-zone ergonomics & numerals**: size every tappable outer hit-zone (`-hit`, buttons, action triggers) to `>= 44×44px` (`88rpx`), while keeping inner `-visual` capsules sleek (`60–68rpx`); apply `font-variant-numeric: tabular-nums` to timers, attendance counts, expiry dates, and point ledgers; use stable color/opacity press states without `transform:` layout shift.
 - **Safe areas & small screens**: verify layouts at `375px` width with zero horizontal overflow, clear the WeChat top-right capsule, and pad scrollable content above bottom TabBars and fixed CTA bars with `env(safe-area-inset-bottom)`.
 - **Clarity**: pair every status color with explicit Chinese text labels; keep forms labeled visibly with inline validation near each field; default privacy progress posters (Canvas 2:3) to nickname-only display with legal name and full `日校班级` omitted.

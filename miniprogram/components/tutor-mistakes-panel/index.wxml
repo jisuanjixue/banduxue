@@ -1,78 +1,82 @@
-<!-- Variant A 老师端 Tab 3：错题巩固（AI 一图多错题切分、重试/手动补录、编辑与三态流转） -->
+<!-- Variant A 老师端 Tab 3：错题巩固精简工作台 -->
 <view class="tm-shell">
-  <!-- 顶部在托学员横向切换胶囊栏 -->
-  <view wx:if="{{students.length > 0}}" class="card tm-student-bar-card">
-    <text class="field-label">选择学员查看或采集个人错题本</text>
-    <scroll-view class="tm-student-scroll" scroll-x="true">
-      <view class="tm-student-track">
-        <view
-          wx:for="{{students}}"
-          wx:key="id"
-          class="tm-student-pill {{selectedStudentId === item.id ? 'tm-student-pill-active' : ''}}"
-          hover-class="btn-hover"
-          data-id="{{item.id}}"
-          bindtap="onSelectStudent"
-        >
-          <text class="num">{{item.nickname}} · {{item.grade}}年级</text>
-        </view>
+  <!-- 顶部无框在托学员快选条（>= 88rpx 隐形热区） -->
+  <scroll-view
+    wx:if="{{students.length > 0}}"
+    class="chip-scroll tm-student-scroll"
+    scroll-x="true"
+    enable-flex="true"
+    show-scrollbar="{{false}}"
+  >
+    <view class="chip-track tm-chip-track">
+      <view
+        wx:for="{{students}}"
+        wx:key="id"
+        class="chip-hit {{selectedStudentId === item.id ? 'is-active' : ''}}"
+        hover-class="btn-hover"
+        data-id="{{item.id}}"
+        bindtap="onSelectStudent"
+      >
+        <view class="chip-visual num">{{item.nickname}} · {{item.grade}}年级</view>
       </view>
-    </scroll-view>
+    </view>
+  </scroll-view>
+
+  <view wx:elif="{{!loadingStudents}}" class="card empty-state">
+    <view class="empty-state-icon">
+      <svg-icon name="users" color="#135D49" size="38" />
+    </view>
+    <text class="empty-state-title">当前校区暂无在托学员</text>
+    <text class="empty-state-desc">请先由店长在“学员续期”中建档在托学员。</text>
   </view>
 
-  <view wx:elif="{{!loadingStudents}}" class="card">
-    <text class="card-title">当前校区暂无在托学员</text>
-    <text class="card-sub">请先由店长在“学员续期”中建档在托学员。</text>
-  </view>
-
-  <!-- 单生视图顶部：今日到期复测轻量提示条（自动置顶预选到 A4 巩固练习卷） -->
+  <!-- 柔和暖琥珀色巩固复测队列到期提醒条 -->
   <view
     wx:if="{{selectedStudent && reviewQueue.due_total_count > 0}}"
-    class="card tm-review-banner"
+    class="stripe-box stripe-amber tm-review-banner"
   >
     <view class="tm-review-banner-head">
       <view class="tm-review-banner-title">
         <svg-icon name="clock" color="#B45309" size="30" />
-        <text>今日到期复测</text>
+        <text>巩固复测队列提醒</text>
       </view>
-      <text class="tag {{reviewQueue.overdue_count > 0 ? 'tag-red' : 'tag-amber'}} num">
+      <text class="tag tm-review-tag {{reviewQueue.overdue_count > 0 ? 'tag-red' : 'tag-amber'}} num">
         待复测 {{reviewQueue.due_total_count}} 道
       </text>
     </view>
 
     <text wx:if="{{reviewQueue.overdue_count > 0}}" class="tm-review-banner-sub num">
-      含逾期 {{reviewQueue.overdue_count}} 道 · 今日到期 {{reviewQueue.due_today_count}} 道，已自动置顶预选到巩固练习卷。
+      含逾期 {{reviewQueue.overdue_count}} 道 · 今日到期 {{reviewQueue.due_today_count}} 道，已自动预选至巩固练习卷。
     </text>
     <text wx:else class="tm-review-banner-sub num">
-      今日到期 {{reviewQueue.due_today_count}} 道，已自动置顶预选到巩固练习卷。
+      今日到期 {{reviewQueue.due_today_count}} 道，已自动置顶预选至巩固练习卷。
     </text>
 
     <button
-      class="btn btn-amber btn-block"
+      class="btn btn-amber btn-block tm-review-cta"
       hover-class="btn-hover"
       disabled="{{busy}}"
       bindtap="onExportDueReviewSheet"
     >
-      <svg-icon name="printer" color="#78350F" size="28" />
-      <text class="num">一键生成到期复测 A4 巩固卷</text>
+      <svg-icon name="printer" color="#7C3806" size="28" />
+      <text class="num">一键生成到期复测巩固卷</text>
     </button>
   </view>
 
-  <!-- 学员错题本顶栏卡（拍照一图切分 + 手动补录 + 巩固卷勾选统计） -->
-  <view wx:if="{{selectedStudent}}" class="card">
-    <view class="card-header">
-      <view>
+  <!-- 单一综合控制台卡（3 项精简指标 + 拍错题建档 / 出巩固卷双主按钮） -->
+  <view wx:if="{{selectedStudent}}" class="card tm-console-card">
+    <view class="card-header tm-card-header">
+      <view class="tm-title-col">
         <text class="card-title">
-          {{selectedStudent.full_name}}（{{selectedStudent.grade}}年级）· AI 个人错题本
+          {{selectedStudent.full_name}}（{{selectedStudent.grade}}年级）· 个人错题本
         </text>
-        <text class="card-sub">
-          拍 1 张带红叉作业照，自动切分多道错题、知识点标签与错因
-        </text>
+        <text class="card-sub">拍带红叉作业照自动切分多题，勾选薄弱题一键出巩固卷</text>
       </view>
-      <text class="tag tag-green num">{{summary.total_count}} 道</text>
+      <text class="tag tag-green tm-badge num">{{summary.total_count}} 道</text>
     </view>
 
     <view class="tm-kpi-strip">
-      <view class="tm-kpi-cell tm-kpi-red">
+      <view class="tm-kpi-cell tm-kpi-coral">
         <text class="tm-kpi-num num">{{summary.pending_count}}</text>
         <text class="tm-kpi-label">待订正</text>
       </view>
@@ -80,54 +84,56 @@
         <text class="tm-kpi-num num">{{summary.corrected_count}}</text>
         <text class="tm-kpi-label">当场已订正</text>
       </view>
-      <view class="tm-kpi-cell tm-kpi-green">
+      <view class="tm-kpi-cell tm-kpi-forest">
         <text class="tm-kpi-num num">{{summary.mastered_count}}</text>
         <text class="tm-kpi-label">巩固已通关</text>
       </view>
     </view>
 
-    <view class="tm-action-grid">
+    <view class="tm-console-actions">
       <button
-        class="btn btn-primary"
+        class="btn btn-primary tm-grid-btn"
         hover-class="btn-hover"
         disabled="{{busy}}"
         bindtap="onUploadMistakePhoto"
       >
-        <svg-icon name="camera" color="#FFFFFF" size="30" />
-        <text>拍含错题照 · AI 切分</text>
+        <svg-icon name="camera" color="#FFFFFF" size="26" />
+        <text>拍错题建档</text>
       </button>
       <button
-        class="btn btn-secondary"
+        class="btn btn-soft-green tm-grid-btn"
         hover-class="btn-hover"
         disabled="{{busy}}"
-        bindtap="onOpenManualCreate"
+        bindtap="onOpenPracticeSheetExport"
       >
-        <svg-icon name="plus" color="#146C54" size="30" />
-        <text>手动补录错题</text>
+        <svg-icon name="printer" color="#135D49" size="26" />
+        <text class="num">出巩固卷 ({{selectedCount}}题)</text>
       </button>
     </view>
 
-    <button
-      class="btn btn-primary btn-block tm-sheet-btn"
+    <view
+      class="tm-manual-hit"
       hover-class="btn-hover"
-      disabled="{{busy}}"
-      bindtap="onOpenPracticeSheetExport"
+      bindtap="onOpenManualCreate"
     >
-      <svg-icon name="printer" color="#FFFFFF" size="30" />
-      <text class="num">导出A4巩固卷(已选{{selectedCount}}题)</text>
-    </button>
+      <view class="tm-manual-left">
+        <svg-icon name="plus" color="#135D49" size="26" />
+        <text class="tm-manual-text">没有拍照也可手动补录一道错题</text>
+      </view>
+      <svg-icon class="tm-more-arrow" name="chevronRight" color="#5A665F" size="26" />
+    </view>
 
-    <view wx:if="{{noticeMessage}}" class="inline-notice">
+    <view wx:if="{{noticeMessage}}" class="inline-notice tm-feedback">
       <text>{{noticeMessage}}</text>
     </view>
-    <view wx:if="{{errorMessage}}" class="inline-error">
+    <view wx:if="{{errorMessage}}" class="inline-error tm-feedback">
       <text>{{errorMessage}}</text>
     </view>
   </view>
 
   <!-- 识题中 / 超时失败 / 未识别出有效错题的兜底处理卡片 -->
   <view wx:for="{{activeExtractions}}" wx:key="id" class="card tm-extraction-card">
-    <view class="card-header">
+    <view class="card-header tm-card-header">
       <view class="tm-ext-head">
         <image
           wx:if="{{item.photo && item.photo.signed_url}}"
@@ -137,51 +143,51 @@
           data-url="{{item.photo.signed_url}}"
           bindtap="onPreviewPhoto"
         />
-        <view>
+        <view class="tm-title-col">
           <text class="card-title">{{item.status_label}}</text>
           <text class="card-sub num">{{item.recorded_date}} 上传原图</text>
         </view>
       </view>
-      <text class="tag {{item.can_retry ? 'tag-red' : 'tag-amber'}}">
+      <text class="tag tm-badge {{item.can_retry ? 'tag-red' : 'tag-amber'}}">
         {{item.can_retry ? '需处理' : '识别中'}}
       </text>
     </view>
 
     <text wx:if="{{item.error_message}}" class="tm-ext-msg">{{item.error_message}}</text>
 
-    <view wx:if="{{item.can_retry}}" class="tm-action-grid">
+    <view wx:if="{{item.can_retry}}" class="tm-console-actions">
       <button
-        class="btn btn-secondary"
+        class="btn btn-secondary tm-grid-btn"
         hover-class="btn-hover"
         disabled="{{busy}}"
         data-id="{{item.id}}"
         bindtap="onRetryExtraction"
       >
-        <svg-icon name="refresh" color="#146C54" size="28" />
+        <svg-icon name="refresh" color="#135D49" size="26" />
         <text>一键重试识别</text>
       </button>
       <button
-        class="btn btn-amber"
+        class="btn btn-amber tm-grid-btn"
         hover-class="btn-hover"
         disabled="{{busy}}"
         data-extraction-id="{{item.id}}"
         data-photo-url="{{item.photo ? item.photo.signed_url : ''}}"
         bindtap="onOpenManualCreate"
       >
-        <svg-icon name="plus" color="#78350F" size="28" />
-        <text>基于此图手动补录</text>
+        <svg-icon name="plus" color="#7C3806" size="26" />
+        <text>基于此图补录</text>
       </button>
     </view>
   </view>
 
-  <!-- 近期已生成的 A4 巩固练习卷记录（可随时重新打开打印或批量通关） -->
+  <!-- 近期已生成的巩固练习卷记录 -->
   <view wx:if="{{selectedStudent && practiceSheets.length > 0}}" class="card tm-sheets-card">
-    <view class="card-header">
-      <view>
-        <text class="card-title">近期 A4 巩固练习卷</text>
-        <text class="card-sub">点击可预览 A4 纸面排版、微信连打印机或批量标为已通关</text>
+    <view class="card-header tm-card-header">
+      <view class="tm-title-col">
+        <text class="card-title">近期巩固练习卷</text>
+        <text class="card-sub">点击打开仿真 A4 卷面、打印或 2 秒反向勾错结算</text>
       </view>
-      <text class="tag tag-green num">{{practiceSheets.length}} 份</text>
+      <text class="tag tag-green tm-badge num">{{practiceSheets.length}} 份</text>
     </view>
 
     <view class="tm-sheets-list">
@@ -199,51 +205,66 @@
             {{item.question_count}} 道变式题 · 关联 {{item.source_mistake_ids.length}} 道错题
           </text>
         </view>
-        <text class="tag {{item.all_source_mistakes_mastered ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}}">
-          {{item.all_source_mistakes_mastered ? '已全部通关' : (item.status === 'ready' ? '可打印/验收' : item.status_label)}}
-        </text>
+        <view class="tm-sheet-right">
+          <text class="tag {{item.all_source_mistakes_mastered ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}}">
+            {{item.all_source_mistakes_mastered ? '已全部通关' : (item.status === 'ready' ? '可打印/结算' : item.status_label)}}
+          </text>
+          <svg-icon class="tm-more-arrow" name="chevronRight" color="#5A665F" size="26" />
+        </view>
       </view>
     </view>
   </view>
 
-  <!-- 学科与掌握状态快捷筛选 -->
-  <view wx:if="{{selectedStudent}}" class="card tm-filter-card">
-    <view class="tm-subject-grid">
+  <!-- 紧凑无框学科分段切换 + 状态横向筛选胶囊 -->
+  <view wx:if="{{selectedStudent}}" class="tm-filter-bar">
+    <view class="segmented-bar">
       <view
         wx:for="{{subjectFilterOptions}}"
         wx:key="key"
-        class="tm-filter-pill {{selectedSubject === item.key ? 'tm-filter-pill-active' : ''}}"
+        class="seg-hit {{selectedSubject === item.key ? 'is-active' : ''}}"
         hover-class="btn-hover"
         data-key="{{item.key}}"
         bindtap="onSelectSubjectFilter"
       >
-        <text>{{item.label}}</text>
+        <view class="seg-visual">{{item.label}}</view>
       </view>
     </view>
-    <view class="tm-status-filter-row">
-      <view
-        wx:for="{{statusOptions}}"
-        wx:key="key"
-        class="tm-status-pill {{selectedStatus === item.key ? 'tm-status-pill-active' : ''}}"
-        hover-class="btn-hover"
-        data-key="{{item.key}}"
-        bindtap="onSelectStatusFilter"
-      >
-        <text>{{item.label}}</text>
+
+    <scroll-view class="chip-scroll" scroll-x="true" enable-flex="true" show-scrollbar="{{false}}">
+      <view class="chip-track tm-chip-track">
+        <view
+          wx:for="{{statusOptions}}"
+          wx:key="key"
+          class="chip-hit {{selectedStatus === item.key ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-key="{{item.key}}"
+          bindtap="onSelectStatusFilter"
+        >
+          <view class="chip-visual">{{item.label}}</view>
+        </view>
       </view>
+    </scroll-view>
+  </view>
+
+  <!-- 错题记录加载与空状态 -->
+  <view wx:if="{{loadingMistakes && mistakes.length === 0}}" class="card empty-state">
+    <view class="empty-state-icon">
+      <svg-icon name="clock" color="#5A665F" size="38" />
     </view>
+    <text class="empty-state-title">正在加载学员个人错题本</text>
+    <text class="empty-state-desc">正在同步错题记录、巩固复测队列与讲题卡状态...</text>
   </view>
 
-  <!-- 错题记录卡片流（严格按 Variant A 原型落标） -->
-  <view wx:if="{{loadingMistakes && mistakes.length === 0}}" class="card">
-    <text class="card-sub">正在加载学员个人错题本...</text>
+  <view wx:elif="{{selectedStudent && !loadingMistakes && mistakes.length === 0}}" class="card empty-state">
+    <view class="empty-state-icon">
+      <svg-icon name="bookOpen" color="#135D49" size="38" />
+    </view>
+    <text class="empty-state-title">当前筛选条件下暂无错题记录</text>
+    <text class="empty-state-desc">可点击上方“拍错题建档”自动切分识别，或手动补录重点错题。</text>
   </view>
 
-  <view wx:elif="{{selectedStudent && !loadingMistakes && mistakes.length === 0}}" class="card">
-    <text class="card-sub">当前筛选条件下暂无错题记录，可点击上方拍照自动切分或手动补录。</text>
-  </view>
-
-  <view wx:for="{{mistakes}}" wx:key="id" class="card tm-mistake-card">
+  <!-- 单道错题卡片流：严格执行「2 核心按钮 + ··· 更多」反按钮墙布局 -->
+  <view wx:for="{{mistakes}}" wx:key="id" class="card tm-mistake-card {{item.selected ? 'is-selected' : ''}}">
     <view class="tm-card-top">
       <view
         class="tm-check-hit"
@@ -254,10 +275,11 @@
         <view class="tm-checkbox {{item.selected ? 'tm-checkbox-checked' : (item.status === 'mastered' ? 'tm-checkbox-disabled' : '')}}">
           <svg-icon wx:if="{{item.selected}}" name="check" color="#FFFFFF" size="26" />
         </view>
-        <text class="tm-card-title num">【{{item.subject}}】{{item.recorded_date}} 采集</text>
+        <text class="tm-subject-mark">{{item.subject}}</text>
+        <text class="tm-date-text num">{{item.recorded_date}}</text>
       </view>
 
-      <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
+      <text class="tag tm-badge {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
         {{item.status_label}}
       </text>
     </view>
@@ -284,38 +306,40 @@
     </view>
 
     <text class="tm-summary">{{item.question_summary}}</text>
+    <view class="stripe-box stripe-coral tm-cause-box">
+      <text class="tm-cause-label">AI 错因诊断</text>
+      <text class="tm-cause-text">{{item.cause_diagnosis}}</text>
+    </view>
 
-    <text class="tm-cause">AI 错因诊断：{{item.cause_diagnosis}}</text>
-
-    <view class="tm-tags-wrap">
+    <view wx:if="{{item.knowledge_tags && item.knowledge_tags.length > 0}}" class="tm-tags-wrap">
       <text wx:for="{{item.knowledge_tags}}" wx:for-item="tg" wx:key="*this" class="tag tag-gray">
         {{tg}}
       </text>
     </view>
 
-    <view wx:if="{{item.source_photo && item.source_photo.signed_url}}" class="tm-photo-strip">
-      <image
-        class="tm-photo-thumb"
-        src="{{item.source_photo.signed_url}}"
-        mode="aspectFill"
-        data-url="{{item.source_photo.signed_url}}"
-        bindtap="onPreviewPhoto"
-      />
-      <view
-        class="tm-photo-link"
-        hover-class="btn-hover"
-        data-url="{{item.source_photo.signed_url}}"
-        bindtap="onPreviewPhoto"
-      >
-        <svg-icon name="camera" color="#146C54" size="28" />
-        <text>查看含错题作业原图（{{item.source_label}}）</text>
+    <view
+      wx:if="{{item.source_photo && item.source_photo.signed_url}}"
+      class="tm-photo-strip"
+      hover-class="btn-hover"
+      data-url="{{item.source_photo.signed_url}}"
+      bindtap="onPreviewPhoto"
+    >
+      <image class="tm-photo-thumb" src="{{item.source_photo.signed_url}}" mode="aspectFill" />
+      <view class="tm-photo-copy">
+        <view class="tm-photo-title-row">
+          <svg-icon name="camera" color="#135D49" size="26" />
+          <text class="tm-photo-title">查看含错题作业原图</text>
+        </view>
+        <text class="tm-photo-sub">{{item.source_label}} · 点击放大</text>
       </view>
+      <svg-icon class="tm-more-arrow" name="chevronRight" color="#525E57" size="28" />
     </view>
 
-    <view class="tm-guide-strip">
+    <!-- 精简讲题卡状态与操作审计行 -->
+    <view class="tm-guide-line">
       <view class="tm-guide-status-wrap">
-        <svg-icon name="sparkles" color="#146C54" size="26" />
-        <text class="tm-guide-label">防剧透启发式讲题卡</text>
+        <svg-icon name="sparkles" color="#135D49" size="24" />
+        <text class="tm-guide-label">讲题卡</text>
         <text
           wx:if="{{item.guide_card}}"
           class="tag {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : (item.guide_card.status === 'queued' || item.guide_card.status === 'generating' ? 'tag-amber' : 'tag-green')}}"
@@ -324,52 +348,28 @@
         </text>
         <text wx:else class="tag tag-gray">按需未生成</text>
       </view>
+      <text class="tm-audit num">{{item.status_updated_time_label || '--:--'}}{{item.status_updated_by_name ? ' · ' + item.status_updated_by_name : ''}}</text>
+    </view>
+
+    <!-- 3 槽动作栏：核验讲题卡 + 推进状态 + ··· 更多 -->
+    <view class="card-action-bar">
       <button
-        class="btn {{item.guide_card && item.guide_card.status === 'ai_fallback' ? 'btn-amber' : 'btn-secondary'}} tm-guide-btn"
+        class="btn {{item.guide_card && item.guide_card.status === 'ai_fallback' ? 'btn-amber' : 'btn-soft-green'}} card-action-grow tm-action-btn"
         hover-class="btn-hover"
         disabled="{{busy}}"
         data-id="{{item.id}}"
         bindtap="onOpenGuideCard"
       >
-        <text>{{item.guide_card ? (item.guide_card.status === 'ai_fallback' ? '查看/重试' : '预览/微调') : '生成讲题卡'}}</text>
+        <svg-icon
+          name="sparkles"
+          color="{{item.guide_card && item.guide_card.status === 'ai_fallback' ? '#7C3806' : '#135D49'}}"
+          size="26"
+        />
+        <text>{{item.guide_card ? (item.guide_card.status === 'ai_fallback' ? '重试讲题卡' : '核验讲题卡') : '生成讲题卡'}}</text>
       </button>
-    </view>
 
-    <text class="tm-audit num">
-      状态更新：{{item.status_updated_time_label || '--:--'}} · {{item.status_updated_by_name}}
-    </text>
-
-    <view
-      wx:if="{{item.status === 'corrected_on_site' && item.review_stage && item.review_stage > 0}}"
-      class="tm-review-actions"
-    >
       <button
-        class="btn btn-primary tm-review-btn"
-        hover-class="btn-hover"
-        disabled="{{busy}}"
-        data-id="{{item.id}}"
-        data-outcome="passed"
-        bindtap="onRecordManualReview"
-      >
-        <svg-icon name="check" color="#FFFFFF" size="26" />
-        <text>{{item.next_pass_stage_label || '单题复测通过'}}</text>
-      </button>
-      <button
-        class="btn btn-danger tm-review-btn"
-        hover-class="btn-hover"
-        disabled="{{busy}}"
-        data-id="{{item.id}}"
-        data-outcome="failed"
-        bindtap="onRecordManualReview"
-      >
-        <svg-icon name="close" color="#8C221C" size="26" />
-        <text>复测仍错·回流待订正</text>
-      </button>
-    </view>
-
-    <view class="tm-card-actions">
-      <button
-        class="btn btn-secondary tm-advance-btn"
+        class="btn btn-secondary card-action-grow tm-action-btn"
         hover-class="btn-hover"
         disabled="{{busy}}"
         data-id="{{item.id}}"
@@ -378,17 +378,98 @@
       >
         <text>{{item.next_status_label}}</text>
       </button>
-      <button
-        class="btn btn-secondary tm-edit-btn"
+
+      <view
+        class="more-icon-btn"
         hover-class="btn-hover"
-        disabled="{{busy}}"
         data-id="{{item.id}}"
-        bindtap="onOpenEditMistake"
+        bindtap="onOpenMistakeSheet"
+        aria-label="更多错题操作"
       >
-        <text>编辑修正</text>
-      </button>
+        <svg-icon name="moreHorizontal" color="#525E57" size="34" />
+      </view>
     </view>
   </view>
+
+  <!-- 错题「··· 更多」底部操作菜单（编辑修正、记录手动复测、查看原图） -->
+  <overlay-sheet
+    visible="{{mistakeSheetVisible}}"
+    mode="sheet"
+    zTier="sheet"
+    title="{{activeSheetMistake ? '【' + activeSheetMistake.subject + '】错题操作' : '更多错题操作'}}"
+    subtitle="{{activeSheetMistake ? activeSheetMistake.question_summary : ''}}"
+    scrollable="{{false}}"
+    bind:close="onCloseMistakeSheet"
+  >
+    <view wx:if="{{activeSheetMistake}}" class="sheet-action-list">
+      <view
+        class="sheet-action-row"
+        hover-class="btn-hover"
+        data-action="edit"
+        bindtap="onTapMistakeSheetAction"
+      >
+        <view class="tm-more-icon tm-more-icon-forest">
+          <svg-icon name="edit" color="#135D49" size="30" />
+        </view>
+        <view class="tm-more-body">
+          <text class="tm-more-title">编辑修正错题与知识点</text>
+          <text class="tm-more-sub">修改学科、题干摘要、知识点标签或错因诊断</text>
+        </view>
+        <svg-icon class="tm-more-arrow" name="chevronRight" color="#5A665F" size="28" />
+      </view>
+
+      <view
+        wx:if="{{activeSheetMistake.status === 'corrected_on_site' && activeSheetMistake.review_stage && activeSheetMistake.review_stage > 0}}"
+        class="sheet-action-row"
+        hover-class="btn-hover"
+        data-action="review_passed"
+        bindtap="onTapMistakeSheetAction"
+      >
+        <view class="tm-more-icon tm-more-icon-forest">
+          <svg-icon name="checkCircle" color="#135D49" size="30" />
+        </view>
+        <view class="tm-more-body">
+          <text class="tm-more-title">{{activeSheetMistake.next_pass_stage_label || '记录单题复测通过'}}</text>
+          <text class="tm-more-sub">按 3 / 7 / 21 天巩固复测节奏推进至下一阶段</text>
+        </view>
+        <svg-icon class="tm-more-arrow" name="chevronRight" color="#5A665F" size="28" />
+      </view>
+
+      <view
+        wx:if="{{activeSheetMistake.status === 'corrected_on_site' && activeSheetMistake.review_stage && activeSheetMistake.review_stage > 0}}"
+        class="sheet-action-row sheet-action-row-danger"
+        hover-class="btn-hover"
+        data-action="review_failed"
+        bindtap="onTapMistakeSheetAction"
+      >
+        <view class="tm-more-icon tm-more-icon-coral">
+          <svg-icon name="close" color="#8E2520" size="30" />
+        </view>
+        <view class="tm-more-body">
+          <text class="tm-more-title">复测仍错 · 回流待订正</text>
+          <text class="tm-more-sub">留存重试次数证据并退回至“待订正”重新巩固</text>
+        </view>
+        <svg-icon class="tm-more-arrow" name="chevronRight" color="#8E2520" size="28" />
+      </view>
+
+      <view
+        wx:if="{{activeSheetMistake.source_photo && activeSheetMistake.source_photo.signed_url}}"
+        class="sheet-action-row"
+        hover-class="btn-hover"
+        data-action="preview_photo"
+        bindtap="onTapMistakeSheetAction"
+      >
+        <view class="tm-more-icon tm-more-icon-forest">
+          <svg-icon name="camera" color="#135D49" size="30" />
+        </view>
+        <view class="tm-more-body">
+          <text class="tm-more-title">放大查看含错题作业原图</text>
+          <text class="tm-more-sub">对照原始批改卷面核查题目细节</text>
+        </view>
+        <svg-icon class="tm-more-arrow" name="chevronRight" color="#5A665F" size="28" />
+      </view>
+    </view>
+  </overlay-sheet>
 
   <!-- 共享错题详情编辑 / 手动补录底部抽屉 -->
   <mistake-editor-modal

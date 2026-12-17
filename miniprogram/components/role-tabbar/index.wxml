@@ -10,7 +10,7 @@
     <view class="nav-icon-box {{item.key === activeTab ? 'is-active' : ''}}">
       <svg-icon
         name="{{item.icon}}"
-        color="{{item.key === activeTab ? '#146C54' : '#4D6258'}}"
+        color="{{item.key === activeTab ? '#135D49' : '#5A665F'}}"
         size="40"
       />
     </view>

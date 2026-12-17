@@ -8,17 +8,19 @@
         bindtap="onTapBack"
         aria-label="返回上一页"
       >
-        <svg-icon name="chevronLeft" color="#16231D" size="40" />
+        <svg-icon name="chevronLeft" color="#1C231F" size="40" />
       </view>
       <view
         wx:elif="{{showRolePill}}"
-        class="role-pill"
+        class="role-pill-hit"
         hover-class="btn-hover"
         bindtap="onTapRolePill"
         aria-label="切换当前登录角色视角"
       >
-        <text class="role-pill-text">{{roleLabel}}</text>
-        <svg-icon wx:if="{{canSwitchRoles}}" name="refresh" color="#146C54" size="26" />
+        <view class="role-pill-visual">
+          <text class="role-pill-text">{{roleLabel}}</text>
+          <svg-icon wx:if="{{canSwitchRoles}}" name="chevronDown" color="#135D49" size="24" />
+        </view>
       </view>
     </view>
 

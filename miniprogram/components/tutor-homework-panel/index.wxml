@@ -1,312 +1,350 @@
 <view class="tutor-hw-root">
-  <!-- Variant A 辅导老师端 · 班级作业 Tab 上半区主卡 -->
-  <view class="card hw-main-card">
-    <view class="card-header">
-      <view class="hw-head-copy">
-        <text class="card-title">日校班级共享学校作业清单</text>
-        <text class="card-sub">
-          一人录入，同班今日 <text class="num sync-highlight">{{syncedCount}}</text> 位在托学员自动同步
-        </text>
+  <!-- 顶部二元分段切换器：全班同步清单 | 单人辅导计时（hidden 切换零等待） -->
+  <view class="segmented-bar">
+    <view
+      class="seg-hit {{activeSection === 'class' ? 'is-active' : ''}}"
+      hover-class="btn-hover"
+      data-section="class"
+      bindtap="onSwitchSection"
+    >
+      <view class="seg-visual num">
+        全班同步清单{{items.length > 0 ? ' (' + items.length + ')' : ''}}
       </view>
-      <text class="tag tag-green num">{{homeworkDate}}</text>
     </view>
+    <view
+      class="seg-hit {{activeSection === 'student' ? 'is-active' : ''}}"
+      hover-class="btn-hover"
+      data-section="student"
+      bindtap="onSwitchSection"
+    >
+      <view class="seg-visual">单人辅导计时</view>
+    </view>
+  </view>
 
-    <!-- 日校班级下拉选择器 -->
-    <view wx:if="{{schoolClasses.length > 0}}" class="class-selector-wrap">
-      <text class="field-label">选择日校班级</text>
-      <picker
-        mode="selector"
-        range="{{schoolClassLabels}}"
-        value="{{selectedClassIndex}}"
-        disabled="{{parsingPhoto || submitting}}"
-        bindchange="onSchoolClassChange"
-      >
-        <view class="picker-box" hover-class="btn-hover">
-          <text class="picker-text">{{selectedClassLabel}}</text>
-          <svg-icon name="chevronRight" color="#43574E" size="30" />
+  <!-- 视图一：全班同步清单（日校班级共享学校作业录入与 AI 拆条） -->
+  <view class="hw-section-stack" hidden="{{activeSection !== 'class'}}">
+    <view class="card hw-main-card">
+      <view class="card-header hw-card-header">
+        <view class="hw-head-copy">
+          <text class="card-title">日校班级共享学校作业</text>
+          <text class="card-sub">
+            一人录入，同班今日 <text class="num sync-highlight">{{syncedCount}}</text> 位在托学员自动同步
+          </text>
         </view>
-      </picker>
-    </view>
-
-    <view wx:else class="empty-box">
-      <text class="empty-copy">当前校区尚未配置日校班级，请先由店长在“校区组织”中维护日校班级字典。</text>
-    </view>
-
-    <!-- 同班自动同步学员提示条 -->
-    <view wx:if="{{selectedClass}}" class="sync-strip">
-      <view class="sync-strip-head">
-        <svg-icon name="users" color="#146C54" size="28" />
-        <text class="sync-strip-title">
-          同班今日 <text class="num">{{syncedCount}}</text> 位在托学员自动同步挂载
-        </text>
+        <text class="tag tag-green hw-badge num">{{homeworkDate}}</text>
       </view>
-      <view wx:if="{{syncedStudents.length > 0}}" class="sync-student-chips">
-        <text wx:for="{{syncedStudents}}" wx:key="id" class="tag tag-gray">
-          {{item.full_name}}
-        </text>
-      </view>
-      <text wx:else class="sync-empty-note">该日校班级今日暂无在托学员，提前录入后有在托学员时将自动同步。</text>
-    </view>
 
-    <!-- 学科徽章与预计耗时清单 -->
-    <view wx:if="{{loading}}" class="empty-box">
-      <text class="empty-copy">正在加载当日学校作业清单...</text>
-    </view>
-
-    <view wx:elif="{{items.length > 0}}" class="hw-list">
-      <view wx:for="{{items}}" wx:key="id" class="hw-row">
-        <view class="hw-row-main">
-          <view class="hw-row-top">
-            <text class="tag {{item.subjectTagClass}}">{{item.subject}}</text>
-            <text wx:if="{{item.source === 'ai_ocr'}}" class="tag tag-gray">AI拆条</text>
-            <text class="tag tag-gray num">预计 {{item.estimated_minutes}} 分</text>
+      <!-- 日校班级下拉选择器 -->
+      <view wx:if="{{schoolClasses.length > 0}}" class="class-selector-wrap">
+        <text class="field-label">选择日校班级</text>
+        <picker
+          mode="selector"
+          range="{{schoolClassLabels}}"
+          value="{{selectedClassIndex}}"
+          disabled="{{parsingPhoto || submitting}}"
+          bindchange="onSchoolClassChange"
+        >
+          <view class="picker-box" hover-class="btn-hover">
+            <text class="picker-text">{{selectedClassLabel}}</text>
+            <svg-icon name="chevronDown" color="#525E57" size="30" />
           </view>
-          <text class="hw-row-title">{{item.title}}</text>
+        </picker>
+      </view>
+
+      <view wx:else class="empty-state">
+        <view class="empty-state-icon">
+          <svg-icon name="users" color="#5A665F" size="38" />
+        </view>
+        <text class="empty-state-title">尚未配置日校班级</text>
+        <text class="empty-state-desc">请先由店长在“校区组织”中维护日校班级字典。</text>
+      </view>
+
+      <!-- 同班自动同步学员提示条（暖宣纸左侧语义条） -->
+      <view wx:if="{{selectedClass}}" class="stripe-box stripe-forest sync-strip">
+        <view class="sync-strip-head">
+          <svg-icon name="users" color="#135D49" size="28" />
+          <text class="sync-strip-title">
+            同班今日 <text class="num">{{syncedCount}}</text> 位在托学员自动同步挂载
+          </text>
+        </view>
+        <view wx:if="{{syncedStudents.length > 0}}" class="sync-student-chips">
+          <text wx:for="{{syncedStudents}}" wx:key="id" class="tag tag-gray sync-student-tag">
+            {{item.full_name}}
+          </text>
+        </view>
+        <text wx:else class="sync-empty-note">该日校班级今日暂无在托学员，提前录入后有在托学员时将自动同步。</text>
+      </view>
+
+      <!-- 学科徽章与预计耗时清单 -->
+      <view wx:if="{{loading}}" class="empty-state">
+        <view class="empty-state-icon">
+          <svg-icon name="clock" color="#5A665F" size="38" />
+        </view>
+        <text class="empty-state-title">正在加载当日学校作业清单</text>
+        <text class="empty-state-desc">正在同步该日校班级的作业条目与自动挂载名单...</text>
+      </view>
+
+      <view wx:elif="{{items.length > 0}}" class="hw-list">
+        <view wx:for="{{items}}" wx:key="id" class="hw-row">
+          <view class="hw-row-main">
+            <view class="hw-row-top">
+              <text class="tag {{item.subjectTagClass}}">{{item.subject}}</text>
+              <text wx:if="{{item.source === 'ai_ocr'}}" class="tag tag-gray">AI拆条</text>
+              <text class="tag tag-gray num">预计 {{item.estimated_minutes}} 分</text>
+            </view>
+            <text class="hw-row-title">{{item.title}}</text>
+          </view>
+          <view
+            class="hw-delete-btn"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            data-title="{{item.title}}"
+            bindtap="onDeleteItem"
+            aria-label="删除作业条目"
+          >
+            <svg-icon name="trash" color="#5A665F" size="30" />
+          </view>
+        </view>
+      </view>
+
+      <view wx:elif="{{selectedClass}}" class="empty-state">
+        <view class="empty-state-icon">
+          <svg-icon name="fileText" color="#135D49" size="38" />
+        </view>
+        <text class="empty-state-title">今日暂未录入班级学校作业</text>
+        <text class="empty-state-desc">可拍摄黑板或家长群通知照片由 AI 自动拆条，或直接手动快捷添加。</text>
+      </view>
+
+      <!-- 底部并排双按钮：拍作业通知 AI 自动拆条 + 手动快捷加一条 -->
+      <view wx:if="{{selectedClass}}" class="cta-row">
+        <button
+          class="btn btn-primary cta-primary"
+          hover-class="btn-hover"
+          disabled="{{parsingPhoto || submitting}}"
+          bindtap="onPickAndParsePhoto"
+        >
+          <svg-icon name="camera" color="#FFFFFF" size="26" />
+          <text>{{parsingPhoto ? 'AI 识图拆条中...' : '拍作业通知 AI 拆条'}}</text>
+        </button>
+        <button
+          class="btn btn-secondary cta-secondary"
+          hover-class="btn-hover"
+          disabled="{{submitting}}"
+          bindtap="onToggleManualForm"
+        >
+          <svg-icon name="plus" color="#1C231F" size="26" />
+          <text>手动快捷加一条</text>
+        </button>
+      </view>
+
+      <!-- AI 识别中状态提示 -->
+      <view wx:if="{{parsingPhoto}}" class="inline-notice hw-feedback">
+        <text>AI 正在解析学校作业通知照片并拆解分科条目（内置 15 秒超时保护）...</text>
+      </view>
+
+      <!-- AI 识图超时 / 失败降级提示条（左侧朱砂红语义条） -->
+      <view wx:if="{{aiFallbackMessage}}" class="stripe-box stripe-coral fallback-banner">
+        <svg-icon class="fallback-icon" name="alert" color="#8E2520" size="30" />
+        <text class="fallback-text">{{aiFallbackMessage}}</text>
+      </view>
+
+      <view wx:if="{{noticeMessage}}" class="inline-notice hw-feedback">
+        <text>{{noticeMessage}}</text>
+      </view>
+
+      <view wx:if="{{errorMessage}}" class="inline-error hw-feedback">
+        <text>{{errorMessage}}</text>
+      </view>
+    </view>
+
+    <!-- AI 识图草稿核对区（老师可增删改后再确认保存同步全班） -->
+    <view wx:if="{{draftItems.length > 0}}" class="card draft-card">
+      <view class="card-header hw-card-header">
+        <view class="hw-head-copy">
+          <text class="card-title">核对 AI 识别作业草稿</text>
+          <text class="card-sub">确认保存前可逐条修改学科、内容与预计耗时，或增删条目</text>
+        </view>
+        <text class="tag tag-amber hw-badge num">{{draftItems.length}} 条草稿</text>
+      </view>
+
+      <view class="draft-list">
+        <view wx:for="{{draftItems}}" wx:key="localId" class="draft-row">
+          <view class="draft-row-head">
+            <text class="field-label num">第 {{index + 1}} 条</text>
+            <view
+              class="hw-delete-btn"
+              hover-class="btn-hover"
+              data-index="{{index}}"
+              bindtap="onRemoveDraftItem"
+              aria-label="移除该草稿条目"
+            >
+              <svg-icon name="trash" color="#8E2520" size="30" />
+            </view>
+          </view>
+
+          <text class="field-label">学科</text>
+          <view class="chip-wrap">
+            <view
+              wx:for="{{subjectPresets}}"
+              wx:for-item="subj"
+              wx:key="*this"
+              class="chip-hit {{item.subject === subj ? 'is-active' : ''}}"
+              hover-class="btn-hover"
+              data-index="{{index}}"
+              data-subject="{{subj}}"
+              bindtap="onDraftSubjectSelect"
+            >
+              <view class="chip-visual">{{subj}}</view>
+            </view>
+          </view>
+
+          <text class="field-label">作业内容</text>
+          <input
+            class="input-box"
+            value="{{item.title}}"
+            placeholder="请输入具体作业内容"
+            maxlength="200"
+            data-index="{{index}}"
+            bindinput="onDraftTitleInput"
+          />
+
+          <text class="field-label">预计耗时</text>
+          <view class="chip-wrap">
+            <view
+              wx:for="{{minutePresets}}"
+              wx:for-item="mins"
+              wx:key="*this"
+              class="chip-hit {{item.estimated_minutes === mins ? 'is-active' : ''}}"
+              hover-class="btn-hover"
+              data-index="{{index}}"
+              data-minutes="{{mins}}"
+              bindtap="onDraftMinutesSelect"
+            >
+              <view class="chip-visual num">{{mins}}分</view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <button
+        class="btn btn-secondary btn-block"
+        hover-class="btn-hover"
+        bindtap="onAddEmptyDraftItem"
+      >
+        <svg-icon name="plus" color="#1C231F" size="30" />
+        <text>在草稿中再加一条</text>
+      </button>
+
+      <view wx:if="{{draftError}}" class="inline-error hw-feedback">
+        <text>{{draftError}}</text>
+      </view>
+
+      <view class="draft-footer-row">
+        <button
+          class="btn btn-secondary draft-cancel-btn"
+          hover-class="btn-hover"
+          disabled="{{submitting}}"
+          bindtap="onDiscardDraft"
+        >
+          <text>放弃草稿</text>
+        </button>
+        <button
+          class="btn btn-primary draft-confirm-btn"
+          hover-class="btn-hover"
+          disabled="{{submitting}}"
+          bindtap="onConfirmDraftSave"
+        >
+          <svg-icon name="check" color="#FFFFFF" size="26" />
+          <text>{{submitting ? '保存同步中...' : '确认保存并同步同班学员'}}</text>
+        </button>
+      </view>
+    </view>
+
+    <!-- 手动快捷添加作业条目面板 -->
+    <view wx:if="{{showManualForm && selectedClass}}" class="card manual-card">
+      <view class="card-header hw-card-header">
+        <view class="hw-head-copy">
+          <text class="card-title">手动快捷添加学校作业条目</text>
+          <text class="card-sub">保存后立即同步给 {{selectedClass.full_name}} 今日所有在托学员</text>
         </view>
         <view
           class="hw-delete-btn"
           hover-class="btn-hover"
-          data-id="{{item.id}}"
-          data-title="{{item.title}}"
-          bindtap="onDeleteItem"
-          aria-label="删除作业条目"
+          bindtap="onToggleManualForm"
+          aria-label="收起手动添加面板"
         >
-          <svg-icon name="close" color="#4D6258" size="30" />
+          <svg-icon name="close" color="#525E57" size="30" />
         </view>
       </view>
-    </view>
 
-    <view wx:elif="{{selectedClass}}" class="empty-box">
-      <text class="empty-copy">今日暂未录入该日校班级的学校作业清单，可拍摄黑板/家长群通知照片由 AI 自动拆条，或直接手动快捷添加。</text>
-    </view>
+      <text class="field-label">学科</text>
+      <view class="chip-wrap">
+        <view
+          wx:for="{{subjectPresets}}"
+          wx:key="*this"
+          class="chip-hit {{manualSubject === item ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-subject="{{item}}"
+          bindtap="onManualSubjectSelect"
+        >
+          <view class="chip-visual">{{item}}</view>
+        </view>
+      </view>
 
-    <!-- 底部并排双按钮：拍作业通知 AI 自动拆条 + 手动快捷加一条 -->
-    <view wx:if="{{selectedClass}}" class="cta-row">
-      <button
-        class="btn btn-primary cta-primary"
-        hover-class="btn-hover"
-        disabled="{{parsingPhoto || submitting}}"
-        bindtap="onPickAndParsePhoto"
-      >
-        <svg-icon name="camera" color="#FFFFFF" size="32" />
-        <text>{{parsingPhoto ? 'AI 识图拆条中...' : '拍作业通知 AI 自动拆条'}}</text>
-      </button>
-      <button
-        class="btn btn-secondary cta-secondary"
-        hover-class="btn-hover"
-        disabled="{{submitting}}"
-        bindtap="onToggleManualForm"
-      >
-        <svg-icon name="plus" color="#16231D" size="28" />
-        <text>手动快捷加一条</text>
-      </button>
-    </view>
+      <text class="field-label">作业内容</text>
+      <input
+        class="input-box"
+        value="{{manualTitle}}"
+        placeholder="例如：课本 P42 两位数乘两位数竖式计算第 1-8 题"
+        maxlength="200"
+        bindinput="onManualTitleInput"
+      />
 
-    <!-- AI 识别中状态提示 -->
-    <view wx:if="{{parsingPhoto}}" class="inline-notice">
-      <text>AI 正在解析学校作业通知照片并拆解分科条目（内置 15 秒超时保护）...</text>
-    </view>
+      <text class="field-label">预计耗时</text>
+      <view class="chip-wrap">
+        <view
+          wx:for="{{minutePresets}}"
+          wx:key="*this"
+          class="chip-hit {{manualMinutes === item ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-minutes="{{item}}"
+          bindtap="onManualMinutesSelect"
+        >
+          <view class="chip-visual num">{{item}}分</view>
+        </view>
+      </view>
 
-    <!-- AI 识图超时 / 失败降级提示条（无缝退回手动录入） -->
-    <view wx:if="{{aiFallbackMessage}}" class="fallback-banner">
-      <svg-icon name="alert" color="#C83E37" size="32" />
-      <text class="fallback-text">{{aiFallbackMessage}}</text>
-    </view>
+      <view wx:if="{{manualError}}" class="inline-error hw-feedback">
+        <text>{{manualError}}</text>
+      </view>
 
-    <view wx:if="{{noticeMessage}}" class="inline-notice">
-      <text>{{noticeMessage}}</text>
-    </view>
-
-    <view wx:if="{{errorMessage}}" class="inline-error">
-      <text>{{errorMessage}}</text>
+      <view class="draft-footer-row">
+        <button
+          class="btn btn-secondary draft-cancel-btn"
+          hover-class="btn-hover"
+          disabled="{{submitting}}"
+          bindtap="onToggleManualForm"
+        >
+          <text>取消</text>
+        </button>
+        <button
+          class="btn btn-primary draft-confirm-btn"
+          hover-class="btn-hover"
+          disabled="{{submitting}}"
+          bindtap="onSubmitManualItem"
+        >
+          <svg-icon name="check" color="#FFFFFF" size="26" />
+          <text>{{submitting ? '保存中...' : '保存并同步同班学员'}}</text>
+        </button>
+      </view>
     </view>
   </view>
 
-  <!-- AI 识图草稿核对区（老师可增删改后再确认保存同步全班） -->
-  <view wx:if="{{draftItems.length > 0}}" class="card draft-card">
-    <view class="card-header">
-      <view class="hw-head-copy">
-        <text class="card-title">核对 AI 识别作业草稿</text>
-        <text class="card-sub">确认保存前可逐条修改学科、内容与预计耗时，或增删条目</text>
-      </view>
-      <text class="tag tag-amber num">{{draftItems.length}} 条草稿</text>
-    </view>
-
-    <view class="draft-list">
-      <view wx:for="{{draftItems}}" wx:key="localId" class="draft-row">
-        <view class="draft-row-head">
-          <text class="field-label num">第 {{index + 1}} 条</text>
-          <view
-            class="hw-delete-btn"
-            hover-class="btn-hover"
-            data-index="{{index}}"
-            bindtap="onRemoveDraftItem"
-            aria-label="移除该草稿条目"
-          >
-            <svg-icon name="close" color="#8C221C" size="30" />
-          </view>
-        </view>
-
-        <text class="field-label">学科</text>
-        <view class="chip-row">
-          <view
-            wx:for="{{subjectPresets}}"
-            wx:for-item="subj"
-            wx:key="*this"
-            class="tap-chip {{item.subject === subj ? 'tap-chip-active' : ''}}"
-            hover-class="btn-hover"
-            data-index="{{index}}"
-            data-subject="{{subj}}"
-            bindtap="onDraftSubjectSelect"
-          >
-            <text>{{subj}}</text>
-          </view>
-        </view>
-
-        <text class="field-label">作业内容</text>
-        <input
-          class="input-box"
-          value="{{item.title}}"
-          placeholder="请输入具体作业内容"
-          maxlength="200"
-          data-index="{{index}}"
-          bindinput="onDraftTitleInput"
-        />
-
-        <text class="field-label">预计耗时</text>
-        <view class="chip-row">
-          <view
-            wx:for="{{minutePresets}}"
-            wx:for-item="mins"
-            wx:key="*this"
-            class="tap-chip num {{item.estimated_minutes === mins ? 'tap-chip-active' : ''}}"
-            hover-class="btn-hover"
-            data-index="{{index}}"
-            data-minutes="{{mins}}"
-            bindtap="onDraftMinutesSelect"
-          >
-            <text>{{mins}}分</text>
-          </view>
-        </view>
-      </view>
-    </view>
-
-    <button
-      class="btn btn-secondary btn-block"
-      hover-class="btn-hover"
-      bindtap="onAddEmptyDraftItem"
-    >
-      <svg-icon name="plus" color="#16231D" size="30" />
-      <text>在草稿中再加一条</text>
-    </button>
-
-    <view wx:if="{{draftError}}" class="inline-error">
-      <text>{{draftError}}</text>
-    </view>
-
-    <view class="draft-footer-row">
-      <button
-        class="btn btn-secondary draft-cancel-btn"
-        hover-class="btn-hover"
-        disabled="{{submitting}}"
-        bindtap="onDiscardDraft"
-      >
-        <text>放弃草稿</text>
-      </button>
-      <button
-        class="btn btn-primary draft-confirm-btn"
-        hover-class="btn-hover"
-        disabled="{{submitting}}"
-        bindtap="onConfirmDraftSave"
-      >
-        <svg-icon name="check" color="#FFFFFF" size="30" />
-        <text>{{submitting ? '保存同步中...' : '确认保存并同步同班学员'}}</text>
-      </button>
-    </view>
-  </view>
-
-  <!-- 手动快捷添加作业条目面板 -->
-  <view wx:if="{{showManualForm && selectedClass}}" class="card manual-card">
-    <view class="card-header">
-      <view class="hw-head-copy">
-        <text class="card-title">手动快捷添加学校作业条目</text>
-        <text class="card-sub">保存后立即同步给 {{selectedClass.full_name}} 今日所有在托学员</text>
-      </view>
-      <view
-        class="hw-delete-btn"
-        hover-class="btn-hover"
-        bindtap="onToggleManualForm"
-        aria-label="收起手动添加面板"
-      >
-        <svg-icon name="close" color="#43574E" size="30" />
-      </view>
-    </view>
-
-    <text class="field-label">学科</text>
-    <view class="chip-row">
-      <view
-        wx:for="{{subjectPresets}}"
-        wx:key="*this"
-        class="tap-chip {{manualSubject === item ? 'tap-chip-active' : ''}}"
-        hover-class="btn-hover"
-        data-subject="{{item}}"
-        bindtap="onManualSubjectSelect"
-      >
-        <text>{{item}}</text>
-      </view>
-    </view>
-
-    <text class="field-label">作业内容</text>
-    <input
-      class="input-box"
-      value="{{manualTitle}}"
-      placeholder="例如：课本 P42 两位数乘两位数竖式计算第 1-8 题"
-      maxlength="200"
-      bindinput="onManualTitleInput"
+  <!-- 视图二：单人辅导计时（保持组件存活不中断运行中的秒表） -->
+  <view class="hw-section-stack" hidden="{{activeSection !== 'student'}}">
+    <tutor-student-homework-card
+      homeworkDate="{{homeworkDate}}"
+      syncNonce="{{studentBoardSyncNonce}}"
     />
-
-    <text class="field-label">预计耗时</text>
-    <view class="chip-row">
-      <view
-        wx:for="{{minutePresets}}"
-        wx:key="*this"
-        class="tap-chip num {{manualMinutes === item ? 'tap-chip-active' : ''}}"
-        hover-class="btn-hover"
-        data-minutes="{{item}}"
-        bindtap="onManualMinutesSelect"
-      >
-        <text>{{item}}分</text>
-      </view>
-    </view>
-
-    <view wx:if="{{manualError}}" class="inline-error">
-      <text>{{manualError}}</text>
-    </view>
-
-    <view class="draft-footer-row">
-      <button
-        class="btn btn-secondary draft-cancel-btn"
-        hover-class="btn-hover"
-        disabled="{{submitting}}"
-        bindtap="onToggleManualForm"
-      >
-        <text>取消</text>
-      </button>
-      <button
-        class="btn btn-primary draft-confirm-btn"
-        hover-class="btn-hover"
-        disabled="{{submitting}}"
-        bindtap="onSubmitManualItem"
-      >
-        <svg-icon name="check" color="#FFFFFF" size="30" />
-        <text>{{submitting ? '保存中...' : '保存并同步同班学员'}}</text>
-      </button>
-    </view>
   </view>
-
-  <!-- Variant A 辅导老师端 · 班级作业 Tab 下半区（学员个体辅导任务与分项耗时） -->
-  <tutor-student-homework-card
-    homeworkDate="{{homeworkDate}}"
-    syncNonce="{{studentBoardSyncNonce}}"
-  />
 </view>

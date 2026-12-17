@@ -1,4 +1,4 @@
-<!-- Variant A 防剧透启发式讲题卡预览、微调与异步重试抽屉（复用 overlay-sheet 深模块） -->
+<!-- Variant A 防剧透启发式讲题卡预览、去套娃三步微调与固定底部保存抽屉 -->
 <overlay-sheet
   visible="{{visible}}"
   mode="sheet"
@@ -11,7 +11,7 @@
   bind:close="onClose"
 >
   <view class="tgc-root">
-    <!-- 关联错题摘要卡 -->
+    <!-- 关联错题摘要条 -->
     <view wx:if="{{mistakeInfo}}" class="tgc-source-box">
       <view class="tgc-source-head">
         <text class="tag tag-gray">{{mistakeInfo.subject}}</text>
@@ -21,48 +21,56 @@
       <text class="tgc-source-cause">错因诊断：{{mistakeInfo.cause_diagnosis}}</text>
     </view>
 
-    <view wx:if="{{noticeMessage}}" class="inline-notice">
+    <view wx:if="{{noticeMessage}}" class="inline-notice tgc-feedback">
       <text>{{noticeMessage}}</text>
     </view>
-    <view wx:if="{{errorMessage}}" class="inline-error">
+    <view wx:if="{{errorMessage}}" class="inline-error tgc-feedback">
       <text>{{errorMessage}}</text>
     </view>
 
     <!-- 加载中占位 -->
-    <view wx:if="{{loading && !guideCard}}" class="tgc-state-card">
-      <svg-icon name="clock" color="#43574E" size="34" />
-      <text class="tgc-state-title">正在读取讲题卡状态...</text>
+    <view wx:if="{{loading && !guideCard}}" class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#525E57" size="38" />
+      </view>
+      <text class="empty-state-title">正在读取讲题卡状态</text>
+      <text class="empty-state-desc">正在同步防剧透启发式 3 步引导文案与放行记录...</text>
     </view>
 
-    <!-- 尚未生成状态：按需白名单说明与单题手动触发 -->
-    <view wx:elif="{{!loading && !guideCard}}" class="tgc-state-card">
-      <svg-icon name="sparkles" color="#146C54" size="40" />
-      <text class="tgc-state-title">该错题暂未生成防剧透启发式讲题卡</text>
-      <text class="tgc-state-desc">
-        系统仅对命中本周 Top 3 薄弱知识点或入选巩固练习卷的错题自动生成，普通单题不消耗额度；如需辅导本道重点错题，可手动按需生成。
+    <!-- 尚未生成状态 -->
+    <view wx:elif="{{!loading && !guideCard}}" class="empty-state">
+      <view class="empty-state-icon tgc-icon-forest">
+        <svg-icon name="sparkles" color="#135D49" size="40" />
+      </view>
+      <text class="empty-state-title">该错题暂未生成防剧透启发式讲题卡</text>
+      <text class="empty-state-desc">
+        系统仅对命中本周 Top 3 薄弱知识点或入选巩固练习卷的错题自动生成；如需辅导本道重点错题，可点击底部按需生成。
       </text>
     </view>
 
     <!-- 排队或 AI 生成中状态 -->
-    <view wx:elif="{{isInFlight}}" class="tgc-state-card tgc-state-amber">
-      <svg-icon name="clock" color="#B45309" size="40" />
-      <text class="tgc-state-title">{{guideCard.status_label}}...</text>
-      <text class="tgc-state-desc">
-        后台正在按 15 秒超时守卫生成 3 步防剧透引导（圈题眼 → 提示思路 → 同类小检验），若超时将自动切换标准引导模板，绝不阻塞发卷与发日报。
-      </text>
+    <view wx:elif="{{isInFlight}}" class="stripe-box stripe-amber tgc-inflight-box">
+      <view class="empty-state">
+        <view class="empty-state-icon tgc-icon-amber">
+          <svg-icon name="clock" color="#B45309" size="38" />
+        </view>
+        <text class="empty-state-title">{{guideCard.status_label}}...</text>
+        <text class="empty-state-desc">
+          后台正在按 15 秒超时守卫生成 3 步防剧透引导（圈题眼 → 提示思路 → 同类小检验），若超时将自动切换标准模板，绝不阻塞发卷与发日报。
+        </text>
+      </view>
     </view>
 
-    <!-- 已就绪 / 降级模板 / 已放行 详情与编辑表单 -->
+    <!-- 已就绪 / 降级模板 / 已放行 扁平化编辑表单（去框嵌套） -->
     <view wx:elif="{{guideCard}}" class="tgc-content">
-      <!-- 状态与来源标识行 -->
-      <view class="tgc-status-card {{guideCard.status === 'ai_fallback' ? 'tgc-status-fallback' : (guideCard.status === 'published' ? 'tgc-status-published' : 'tgc-status-draft')}}">
+      <view class="stripe-box {{guideCard.status === 'ai_fallback' ? 'stripe-coral' : 'stripe-forest'}} tgc-status-banner">
         <view class="tgc-status-head">
           <view class="tgc-status-badges">
-            <text class="tag {{guideCard.status === 'ai_fallback' ? 'tag-red' : 'tag-green'}}">
+            <text class="tag tgc-status-tag {{guideCard.status === 'ai_fallback' ? 'tag-red' : 'tag-green'}}">
               {{guideCard.status_label}}
             </text>
-            <text wx:if="{{guideCard.cache_hit}}" class="tag tag-green">同品牌缓存复用</text>
-            <text class="tag tag-gray num">策略 {{guideCard.prompt_version}}</text>
+            <text wx:if="{{guideCard.cache_hit}}" class="tag tgc-status-tag tag-green">同品牌缓存复用</text>
+            <text class="tag tgc-status-tag tag-gray num">策略 {{guideCard.prompt_version}}</text>
           </view>
           <text wx:if="{{guideCard.generation_duration_ms !== null && guideCard.generation_duration_ms !== undefined}}" class="tgc-duration num">
             {{guideCard.generation_duration_ms}} ms
@@ -73,92 +81,92 @@
           触发来源：{{guideCard.trigger_source_label}}
         </text>
 
-        <view wx:if="{{guideCard.status === 'ai_fallback'}}" class="tgc-fallback-tip">
-          <svg-icon name="alert" color="#8C221C" size="28" />
+        <view wx:if="{{guideCard.status === 'ai_fallback'}}" class="tgc-tip-row">
+          <svg-icon class="tgc-tip-icon" name="alert" color="#8E2520" size="26" />
           <text class="tgc-fallback-tip-text">
-            {{guideCard.fallback_reason_label || '已自动切换标准 3 步引导模板，可直接微调保存或点击下方异步重试 AI 生成。'}}
+            {{guideCard.fallback_reason_label || '已自动切换标准 3 步引导模板，可直接微调保存或点击底部异步重试 AI 生成。'}}
           </text>
         </view>
 
-        <view wx:elif="{{guideCard.status === 'draft'}}" class="tgc-gate-tip">
-          <svg-icon name="shield" color="#146C54" size="28" />
+        <view wx:elif="{{guideCard.status === 'draft'}}" class="tgc-tip-row">
+          <svg-icon class="tgc-tip-icon" name="shield" color="#135D49" size="26" />
           <text class="tgc-gate-tip-text">
             当前为待审核草稿，未随每日学情日报或巩固练习卷打包确认放行前，家长端严格不可见。
           </text>
         </view>
 
-        <view wx:elif="{{guideCard.status === 'published'}}" class="tgc-gate-tip">
-          <svg-icon name="check" color="#146C54" size="28" />
+        <view wx:elif="{{guideCard.status === 'published'}}" class="tgc-tip-row">
+          <svg-icon class="tgc-tip-icon" name="check" color="#135D49" size="26" />
           <text class="tgc-gate-tip-text num">
             已由 {{guideCard.approved_by_name || '辅导老师'}} 确认放行，快照已锁定，家长端默认折叠参考答案。
           </text>
         </view>
       </view>
 
-      <!-- 步骤 1：圈题眼与已知条件 -->
-      <view class="tgc-step-card">
-        <view class="tgc-step-head">
-          <view class="tgc-step-title-wrap">
-            <text class="tgc-step-num num">1</text>
-            <text class="field-label tgc-step-label">第一步 · 圈题眼与已知条件（防剧透）</text>
+      <!-- 扁平 3 步引导列表（水平分割线取代卡片套卡片） -->
+      <view class="tgc-step-list">
+        <view class="tgc-step-row">
+          <view class="tgc-step-head">
+            <view class="tgc-step-title-wrap">
+              <text class="tgc-step-num num">1</text>
+              <text class="field-label tgc-step-label">第一步 · 圈题眼与已知条件（防剧透）</text>
+            </view>
+            <text class="tgc-counter num">{{step1Length}}/500</text>
           </view>
-          <text class="tgc-counter num">{{step1Length}}/500</text>
+          <textarea
+            class="tgc-textarea"
+            value="{{formStep1}}"
+            maxlength="500"
+            auto-height="true"
+            disabled="{{!canEdit || busy}}"
+            data-field="formStep1"
+            placeholder="引导家长带学员圈出关键数字、偏旁或限定条件，不透露最终答案"
+            bindinput="onFieldInput"
+          />
+          <text wx:if="{{step1Error}}" class="tgc-field-error">{{step1Error}}</text>
         </view>
-        <textarea
-          class="tgc-textarea"
-          value="{{formStep1}}"
-          maxlength="500"
-          auto-height="true"
-          disabled="{{!canEdit || busy}}"
-          data-field="formStep1"
-          placeholder="引导家长带学员圈出关键数字、偏旁或限定条件，不透露最终答案"
-          bindinput="onFieldInput"
-        />
-        <text wx:if="{{step1Error}}" class="tgc-field-error">{{step1Error}}</text>
-      </view>
 
-      <!-- 步骤 2：提示思路或核心公式 -->
-      <view class="tgc-step-card">
-        <view class="tgc-step-head">
-          <view class="tgc-step-title-wrap">
-            <text class="tgc-step-num num">2</text>
-            <text class="field-label tgc-step-label">第二步 · 提示思路或核心公式（防剧透）</text>
+        <view class="tgc-step-row">
+          <view class="tgc-step-head">
+            <view class="tgc-step-title-wrap">
+              <text class="tgc-step-num num">2</text>
+              <text class="field-label tgc-step-label">第二步 · 提示思路或核心公式（防剧透）</text>
+            </view>
+            <text class="tgc-counter num">{{step2Length}}/500</text>
           </view>
-          <text class="tgc-counter num">{{step2Length}}/500</text>
+          <textarea
+            class="tgc-textarea"
+            value="{{formStep2}}"
+            maxlength="500"
+            auto-height="true"
+            disabled="{{!canEdit || busy}}"
+            data-field="formStep2"
+            placeholder="给出分步拆解口诀、画图方式或验算提醒，不直接说出答案"
+            bindinput="onFieldInput"
+          />
+          <text wx:if="{{step2Error}}" class="tgc-field-error">{{step2Error}}</text>
         </view>
-        <textarea
-          class="tgc-textarea"
-          value="{{formStep2}}"
-          maxlength="500"
-          auto-height="true"
-          disabled="{{!canEdit || busy}}"
-          data-field="formStep2"
-          placeholder="给出分步拆解口诀、画图方式或验算提醒，不直接说出答案"
-          bindinput="onFieldInput"
-        />
-        <text wx:if="{{step2Error}}" class="tgc-field-error">{{step2Error}}</text>
-      </view>
 
-      <!-- 步骤 3：同类小检验 -->
-      <view class="tgc-step-card">
-        <view class="tgc-step-head">
-          <view class="tgc-step-title-wrap">
-            <text class="tgc-step-num num">3</text>
-            <text class="field-label tgc-step-label">第三步 · 同类小检验（确认真会做）</text>
+        <view class="tgc-step-row">
+          <view class="tgc-step-head">
+            <view class="tgc-step-title-wrap">
+              <text class="tgc-step-num num">3</text>
+              <text class="field-label tgc-step-label">第三步 · 同类小检验（确认真会做）</text>
+            </view>
+            <text class="tgc-counter num">{{step3Length}}/500</text>
           </view>
-          <text class="tgc-counter num">{{step3Length}}/500</text>
+          <textarea
+            class="tgc-textarea"
+            value="{{formStep3}}"
+            maxlength="500"
+            auto-height="true"
+            disabled="{{!canEdit || busy}}"
+            data-field="formStep3"
+            placeholder="换一组数字或词句给出同类小检验，确认学员真正掌握"
+            bindinput="onFieldInput"
+          />
+          <text wx:if="{{step3Error}}" class="tgc-field-error">{{step3Error}}</text>
         </view>
-        <textarea
-          class="tgc-textarea"
-          value="{{formStep3}}"
-          maxlength="500"
-          auto-height="true"
-          disabled="{{!canEdit || busy}}"
-          data-field="formStep3"
-          placeholder="换一组数字或词句给出同类小检验，确认学员真正掌握"
-          bindinput="onFieldInput"
-        />
-        <text wx:if="{{step3Error}}" class="tgc-field-error">{{step3Error}}</text>
       </view>
 
       <!-- 底部参考答案区（家长端默认折叠，老师可点击展开核对与微调） -->
@@ -172,7 +180,7 @@
             <svg-icon name="bookOpen" color="#B45309" size="28" />
             <text class="tgc-answer-title">参考答案区（家长端默认折叠防剧透）</text>
           </view>
-          <text class="tag tag-amber">{{answerExpanded ? '收起核对' : '展开核对'}}</text>
+          <text class="tag tag-amber tgc-answer-tag">{{answerExpanded ? '收起核对' : '展开核对'}}</text>
         </view>
 
         <view wx:if="{{answerExpanded}}" class="tgc-answer-body">
@@ -181,7 +189,7 @@
             <text class="tgc-counter num">{{answerLength}}/600</text>
           </view>
           <textarea
-            class="tgc-textarea"
+            class="tgc-textarea tgc-textarea-surface"
             value="{{formFoldedAnswer}}"
             maxlength="600"
             auto-height="true"
@@ -196,37 +204,56 @@
     </view>
   </view>
 
-  <!-- 底部固定操作栏（使用 view slot，严格避免 block slot） -->
+  <!-- 底部固定操作栏（使用 view slot） -->
   <view slot="footer" class="tgc-footer">
-    <button
-      wx:if="{{!loading && !guideCard}}"
-      class="btn btn-primary btn-block"
-      hover-class="btn-hover"
-      disabled="{{busy}}"
-      bindtap="onGenerateGuideCard"
-    >
-      <svg-icon name="sparkles" color="#FFFFFF" size="28" />
-      <text>{{busy ? '正在生成讲题卡...' : '按需生成 3 步启发式讲题卡'}}</text>
-    </button>
+    <view wx:if="{{!loading && !guideCard}}" class="tgc-footer-grid">
+      <button
+        class="btn btn-secondary tgc-footer-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        bindtap="onClose"
+      >
+        <text>取消</text>
+      </button>
+      <button
+        class="btn btn-primary tgc-footer-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        bindtap="onGenerateGuideCard"
+      >
+        <svg-icon name="sparkles" color="#FFFFFF" size="26" />
+        <text>{{busy ? '正在生成...' : '按需生成讲题卡'}}</text>
+      </button>
+    </view>
 
-    <view wx:elif="{{guideCard && canEdit}}" class="tgc-footer-grid {{canRetry && guideCard.status === 'ai_fallback' ? '' : 'tgc-footer-single'}}">
+    <view wx:elif="{{guideCard && canEdit}}" class="tgc-footer-grid">
       <button
         wx:if="{{canRetry && guideCard.status === 'ai_fallback'}}"
-        class="btn btn-amber"
+        class="btn btn-amber tgc-footer-btn"
         hover-class="btn-hover"
         disabled="{{busy}}"
         bindtap="onRetryGuideCard"
       >
-        <svg-icon name="refresh" color="#78350F" size="26" />
-        <text>异步重试 AI 生成</text>
+        <svg-icon name="refresh" color="#7C3806" size="26" />
+        <text>异步重试 AI</text>
       </button>
       <button
-        class="btn btn-primary"
+        wx:else
+        class="btn btn-secondary tgc-footer-btn"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        bindtap="onClose"
+      >
+        <text>取消</text>
+      </button>
+
+      <button
+        class="btn btn-primary tgc-footer-btn"
         hover-class="btn-hover"
         disabled="{{busy}}"
         bindtap="onSaveGuideCard"
       >
-        <svg-icon name="check" color="#FFFFFF" size="28" />
+        <svg-icon name="check" color="#FFFFFF" size="26" />
         <text>{{busy ? '正在保存...' : '保存三步微调'}}</text>
       </button>
     </view>

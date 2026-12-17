@@ -1,4 +1,4 @@
-<!-- Variant A 居中隐私脱敏晒娃进步海报弹窗（复用 overlay-sheet 居中基座 + 顶部绿色隐私脱敏徽章 + 原生 Canvas 2:3 + 底部操作区） -->
+<!-- Variant A 居中隐私脱敏晒娃进步海报弹窗（复用 overlay-sheet 居中基座 + 顶部深松墨绿隐私脱敏徽章 + 原生 Canvas 2:3 + 底部操作区） -->
 <overlay-sheet
   visible="{{visible}}"
   mode="dialog"
@@ -11,51 +11,57 @@
   bind:close="onClose"
 >
   <view class="pp-stack">
-    <!-- 顶部松石墨绿隐私脱敏保护徽章 -->
-    <view class="pp-privacy-badge">
-      <svg-icon name="shield" color="#146C54" size="28" />
+    <!-- 顶部深松墨绿隐私脱敏保护徽章 -->
+    <view class="stripe-box stripe-forest pp-privacy-badge">
+      <svg-icon class="pp-privacy-icon" name="shield" color="#135D49" size="28" />
       <text class="pp-privacy-text">
         {{poster ? poster.privacy_badge_text : '隐私脱敏已开启：仅展示小名，自动隐藏真实大名与日校班级'}}
       </text>
     </view>
 
-    <!-- 主题快捷切换胶囊 -->
-    <view class="pp-theme-row">
+    <!-- 主题快捷切换分段条 -->
+    <view class="segmented-bar">
       <view
         wx:for="{{themeTabs}}"
         wx:key="key"
-        class="pp-theme-pill {{activeTheme === item.key ? 'pp-theme-pill-active' : ''}}"
+        class="seg-hit {{activeTheme === item.key ? 'is-active' : ''}}"
         hover-class="btn-hover"
         data-key="{{item.key}}"
         bindtap="onSwitchTheme"
       >
-        <text>{{item.label}}</text>
+        <view class="seg-visual">
+          <text>{{item.label}}</text>
+        </view>
       </view>
     </view>
 
-    <!-- 原生 Canvas 2:3 竖版高清海报预览容器 -->
+    <!-- 原生 Canvas 2:3 竖版高清海报画廊舞台（加载层绝对定位，消除渲染前后高度跳动） -->
     <view class="pp-canvas-stage">
       <view wx:if="{{loading || rendering}}" class="pp-canvas-loading">
-        <text class="card-sub">正在合成高清 2:3 隐私脱敏海报...</text>
+        <svg-icon name="sparkles" color="#135D49" size="34" />
+        <text class="pp-loading-text">正在合成高清 2:3 隐私脱敏海报...</text>
       </view>
       <canvas
         id="privacy-poster-canvas"
         type="2d"
         class="pp-canvas {{canvasReady ? 'pp-canvas-visible' : 'pp-canvas-hidden'}}"
       />
+      <text class="pp-stage-caption">
+        {{canvasReady ? '2:3 竖版高清 · 保存后可直接分享朋友圈' : '正在绘制 2:3 竖版海报，请稍候'}}
+      </text>
     </view>
 
-    <view wx:if="{{noticeMessage}}" class="inline-notice">
+    <view wx:if="{{noticeMessage}}" class="inline-notice pp-feedback">
       <text>{{noticeMessage}}</text>
     </view>
-    <view wx:if="{{errorMessage}}" class="inline-error">
+    <view wx:if="{{errorMessage}}" class="inline-error pp-feedback">
       <text>{{errorMessage}}</text>
     </view>
   </view>
 
   <view slot="footer" class="pp-actions">
     <button
-      class="btn btn-primary btn-block"
+      class="btn btn-primary btn-block pp-footer-btn"
       hover-class="btn-hover"
       disabled="{{saving || sharing || !canvasReady}}"
       bindtap="onSaveToAlbum"
@@ -65,12 +71,12 @@
     </button>
 
     <button
-      class="btn btn-amber btn-block"
+      class="btn btn-amber btn-block pp-footer-btn"
       hover-class="btn-hover"
       disabled="{{sharing || saving || !canvasReady || !poster}}"
       bindtap="onSharePosterCard"
     >
-      <svg-icon name="share" color="#78350F" size="30" />
+      <svg-icon name="share" color="#7C3806" size="30" />
       <text>{{sharing ? '正在准备分享海报...' : '转发给微信好友（带专属推荐码）'}}</text>
     </button>
   </view>

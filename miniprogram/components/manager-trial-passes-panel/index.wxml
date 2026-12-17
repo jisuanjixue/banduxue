@@ -1,89 +1,91 @@
-<!-- 店长端《试托体验卡》核销与老带新报名转化台账子模块 -->
+<!-- 店长端《试托体验卡》核销与老带新报名转化台账（宽松核销栏 + 2x2 Bento + 吸底转化弹窗） -->
 <view class="mtp-shell">
   <view class="card mtp-header-card">
-    <view class="card-header">
-      <view>
-        <text class="card-title">《试托体验卡》核销与转化台账</text>
+    <view class="card-header mtp-head">
+      <view class="mtp-head-copy">
+        <text class="card-title">《试托体验卡》核销台账</text>
         <text class="card-sub">
-          扫码或输入核销码一键确认到店，正式报名后一键顺延推荐老家长托管天数或发放习惯积分
+          扫码或输码确认到店，正式报名后一键顺延推荐老家长天数或发积分
         </text>
       </view>
-      <button
-        class="btn btn-secondary mtp-refresh-btn"
+      <view
+        class="mtp-refresh-btn"
         hover-class="btn-hover"
-        disabled="{{passesLoading || leadsLoading}}"
         bindtap="onRefreshAll"
+        aria-label="刷新试托体验卡"
       >
-        <svg-icon name="refresh" color="#146C54" size="28" />
-        <text>刷新</text>
-      </button>
+        <svg-icon name="refresh" color="#135D49" size="30" />
+      </view>
     </view>
 
-    <!-- 快捷按码/扫码核销栏 -->
+    <!-- 宽松拉宽的按码 / 扫码到店核销区（输入框独占全宽，双按钮并排下方） -->
     <view class="mtp-verify-block">
       <text class="field-label">快捷按码 / 扫码到店核销</text>
-      <view class="mtp-verify-row">
-        <input
-          class="mtp-verify-input num"
-          type="text"
-          maxlength="20"
-          placeholder="输入电子核销码（如 TP8K3M9Q）"
-          value="{{verifyCodeInput}}"
-          bindinput="onVerifyCodeInput"
-        />
+      <input
+        class="mtp-verify-input num"
+        type="text"
+        maxlength="20"
+        placeholder="输入电子核销码（如 TP8K3M9Q）"
+        value="{{verifyCodeInput}}"
+        bindinput="onVerifyCodeInput"
+      />
+      <view class="mtp-verify-actions">
         <button
-          class="btn btn-primary mtp-verify-btn"
-          hover-class="btn-hover"
-          disabled="{{passActionBusy}}"
-          bindtap="onRedeemByCodeTap"
-        >
-          <text>按码核销</text>
-        </button>
-        <button
-          class="btn btn-secondary mtp-scan-btn"
+          class="btn btn-secondary"
           hover-class="btn-hover"
           disabled="{{passActionBusy}}"
           bindtap="onScanVerifyCode"
         >
-          <svg-icon name="camera" color="#146C54" size="28" />
-          <text>扫码</text>
+          <svg-icon name="camera" color="#135D49" size="28" />
+          <text>扫码核销</text>
+        </button>
+        <button
+          class="btn btn-primary"
+          hover-class="btn-hover"
+          disabled="{{passActionBusy}}"
+          bindtap="onRedeemByCodeTap"
+        >
+          <svg-icon name="check" color="#FFFFFF" size="28" />
+          <text>按码核销</text>
         </button>
       </view>
     </view>
 
-    <!-- 4 宫格试托转化 KPI -->
-    <view class="kpi-grid-4">
-      <view class="kpi-cell">
-        <text class="kpi-val num">{{passSummary.total_count}}</text>
-        <text class="kpi-lbl">累计领卡</text>
+    <!-- 2x2 Bento 试托转化漏斗指标 -->
+    <view class="bento-grid-2">
+      <view class="bento-tile bento-tile-warm">
+        <text class="bento-val num">{{passSummary.total_count}}</text>
+        <text class="bento-lbl">累计领卡</text>
       </view>
-      <view class="kpi-cell">
-        <text class="kpi-val kpi-val-amber num">{{passSummary.issued_count}}</text>
-        <text class="kpi-lbl">待到店</text>
+      <view class="bento-tile bento-tile-warm">
+        <text class="bento-val bento-val-amber num">{{passSummary.issued_count}}</text>
+        <text class="bento-lbl">待到店</text>
       </view>
-      <view class="kpi-cell">
-        <text class="kpi-val kpi-val-green num">{{passSummary.redeemed_count}}</text>
-        <text class="kpi-lbl">已到店核销</text>
+      <view class="bento-tile bento-tile-warm">
+        <text class="bento-val bento-val-forest num">{{passSummary.redeemed_count}}</text>
+        <text class="bento-lbl">已到店核销</text>
       </view>
-      <view class="kpi-cell">
-        <text class="kpi-val kpi-val-green num">{{passSummary.converted_count}}</text>
-        <text class="kpi-lbl">已报名转化</text>
+      <view class="bento-tile bento-tile-warm">
+        <text class="bento-val bento-val-forest num">{{passSummary.converted_count}}</text>
+        <text class="bento-lbl">已报名转化</text>
       </view>
     </view>
 
-    <!-- 状态筛选胶囊 -->
-    <view class="pill-row">
-      <view
-        wx:for="{{passStatusOptions}}"
-        wx:key="key"
-        class="pill-btn {{passStatusFilter === item.key ? 'pill-btn-active' : ''}}"
-        hover-class="btn-hover"
-        data-key="{{item.key}}"
-        bindtap="onSelectPassStatus"
-      >
-        <text>{{item.label}}</text>
+    <!-- 状态筛选胶囊（>= 88rpx 隐形热区） -->
+    <scroll-view class="chip-scroll" scroll-x="true">
+      <view class="chip-track">
+        <view
+          wx:for="{{passStatusOptions}}"
+          wx:key="key"
+          class="chip-hit {{passStatusFilter === item.key ? 'is-active' : ''}}"
+          hover-class="btn-hover"
+          data-key="{{item.key}}"
+          bindtap="onSelectPassStatus"
+        >
+          <view class="chip-visual">{{item.label}}</view>
+        </view>
       </view>
-    </view>
+    </scroll-view>
 
     <view wx:if="{{passNoticeMessage}}" class="inline-notice">
       <text>{{passNoticeMessage}}</text>
@@ -94,29 +96,38 @@
   </view>
 
   <view wx:if="{{passesLoading && trialPasses.length === 0}}" class="card">
-    <text class="card-sub">正在加载《试托体验卡》预约与核销记录...</text>
+    <view class="empty-state">
+      <view class="empty-state-icon">
+        <svg-icon name="clock" color="#5A665F" size="38" />
+      </view>
+      <text class="empty-state-title">正在加载试托体验卡记录</text>
+      <text class="empty-state-desc">正在同步潜客领卡、预约到店与报名转化状态...</text>
+    </view>
   </view>
 
   <view wx:elif="{{trialPasses.length === 0}}" class="card">
-    <text class="card-title">当前状态下暂无《试托体验卡》</text>
-    <text class="card-sub">
-      潜客家长在访客体验页提交孩子小名与预约日期领取后，电子核销码与推荐人信息将实时呈现于此。
-    </text>
+    <view class="empty-state">
+      <view class="empty-state-icon mtp-icon-amber">
+        <svg-icon name="ticket" color="#B45309" size="38" />
+      </view>
+      <text class="empty-state-title">当前状态下暂无试托体验卡</text>
+      <text class="empty-state-desc">
+        潜客家长在访客体验页提交孩子小名与预约日期领取后，电子核销码与推荐人信息将实时呈现于此。
+      </text>
+    </view>
   </view>
 
   <!-- 《试托体验卡》卡片流 -->
   <view wx:else class="mtp-list">
     <view wx:for="{{trialPasses}}" wx:key="id" class="card mtp-pass-card">
-      <view class="card-header">
+      <view class="card-header mtp-head">
         <view class="mtp-pass-main">
-          <view class="mtp-pass-title-row">
-            <text class="card-title">
-              {{item.child_nickname}}（{{item.school_name}} · {{item.grade_label}}）
-            </text>
-          </view>
+          <text class="card-title">
+            {{item.child_nickname}}（{{item.school_name}} · {{item.grade_label}}）
+          </text>
           <text class="mtp-pass-code num">核销码：{{item.code}}</text>
         </view>
-        <text class="tag {{item.status === 'converted' ? 'tag-green' : (item.status === 'redeemed' ? 'tag-green' : 'tag-amber')}}">
+        <text class="tag {{item.status === 'converted' || item.status === 'redeemed' ? 'tag-green' : 'tag-amber'}} mtp-status-tag">
           {{item.status_label}}
         </text>
       </view>
@@ -126,19 +137,19 @@
           潜客手机：{{item.phone_number}} · 预约到店：{{item.planned_visit_date}}
         </text>
         <text class="mtp-pass-meta-line">
-          意向校区：{{item.campus_name || '本校区'}} · 推荐人：{{item.referrer ? item.referrer.display_label : '自然到访'}}
+          意向校区：{{item.campus_name || '本校区'}} · 来源：{{item.referrer ? item.referrer.display_label : '自然到访'}}
         </text>
       </view>
 
-      <view wx:if="{{item.referrer}}" class="mtp-ref-bar">
-        <svg-icon name="users" color="#146C54" size="26" />
+      <view wx:if="{{item.referrer}}" class="stripe-box stripe-forest mtp-ref-bar">
+        <svg-icon name="users" color="#135D49" size="26" />
         <text class="mtp-ref-text">
           老带新归因：{{item.referrer.display_label}}{{item.referrer.campus_name ? ' · ' + item.referrer.campus_name : ''}}
         </text>
       </view>
 
-      <view wx:if="{{item.status === 'converted' && item.reward_note}}" class="mtp-reward-box">
-        <svg-icon name="award" color="#146C54" size="26" />
+      <view wx:if="{{item.status === 'converted' && item.reward_note}}" class="stripe-box stripe-amber mtp-reward-box">
+        <svg-icon name="award" color="#B45309" size="26" />
         <text class="mtp-reward-text num">奖励台账：{{item.reward_note}}</text>
       </view>
 
@@ -165,8 +176,8 @@
           data-id="{{item.id}}"
           bindtap="onOpenConvertModal"
         >
-          <svg-icon name="award" color="#78350F" size="28" />
-          <text>{{item.referrer ? '确认报名转化(+顺延老家长7天)' : '确认报名转化'}}</text>
+          <svg-icon name="award" color="#7C3806" size="28" />
+          <text>{{item.referrer ? '确认报名转化（+顺延老家长）' : '确认报名转化'}}</text>
         </button>
 
         <button
@@ -175,14 +186,14 @@
           data-phone="{{item.phone_number}}"
           bindtap="onCallLead"
         >
-          <svg-icon name="shield" color="#146C54" size="28" />
+          <svg-icon name="shield" color="#135D49" size="28" />
           <text>致电</text>
         </button>
       </view>
     </view>
   </view>
 
-  <!-- 报名转化与老家长转介绍奖励确认弹窗 -->
+  <!-- 报名转化与老家长转介绍奖励确认弹窗（固定吸底取消/确认） -->
   <overlay-sheet
     visible="{{convertingPass !== null}}"
     mode="sheet"
@@ -196,25 +207,25 @@
   >
     <view wx:if="{{convertingPass}}" class="mtp-modal-stack">
       <block wx:if="{{convertingPass.referrer}}">
-        <view class="mtp-ref-bar">
-          <svg-icon name="award" color="#146C54" size="26" />
+        <view class="stripe-box stripe-forest mtp-ref-bar">
+          <svg-icon name="award" color="#135D49" size="26" />
           <text class="mtp-ref-text">
             推荐老家长：{{convertingPass.referrer.display_label}}（奖励将自动写入该学员档案）
           </text>
         </view>
 
         <view class="mtp-modal-field">
-          <text class="field-label">为在读学员顺延托管天数（可点选或自定义 0–365 天）</text>
-          <view class="mtp-preset-row">
+          <text class="field-label">为在读学员顺延托管天数（0–365 天）</text>
+          <view class="chip-wrap">
             <view
               wx:for="{{extendDayPresets}}"
               wx:key="*this"
-              class="mtp-preset-pill num {{convertExtendDays === item ? 'mtp-preset-pill-active' : ''}}"
+              class="chip-hit {{convertExtendDays === item ? 'is-amber' : ''}}"
               hover-class="btn-hover"
               data-days="{{item}}"
               bindtap="onPickExtendDays"
             >
-              <text>{{item === 0 ? '不顺延' : '+' + item + '天'}}</text>
+              <view class="chip-visual num">{{item === 0 ? '不顺延' : '+' + item + '天'}}</view>
             </view>
           </view>
           <input
@@ -228,17 +239,17 @@
         </view>
 
         <view class="mtp-modal-field">
-          <text class="field-label">同时赠送好朋友奖励习惯积分（可点选或自定义 0–500 分）</text>
-          <view class="mtp-preset-row mtp-preset-row-3">
+          <text class="field-label">同时赠送好朋友奖励习惯积分（0–500 分）</text>
+          <view class="chip-wrap">
             <view
               wx:for="{{bonusPointPresets}}"
               wx:key="*this"
-              class="mtp-preset-pill num {{convertBonusPoints === item ? 'mtp-preset-pill-active' : ''}}"
+              class="chip-hit {{convertBonusPoints === item ? 'is-amber' : ''}}"
               hover-class="btn-hover"
               data-points="{{item}}"
               bindtap="onPickBonusPoints"
             >
-              <text>{{item === 0 ? '不加分' : '+' + item + '分'}}</text>
+              <view class="chip-visual num">{{item === 0 ? '不加分' : '+' + item + '分'}}</view>
             </view>
           </view>
           <input
@@ -259,7 +270,7 @@
       </view>
 
       <view class="mtp-modal-field">
-        <text class="field-label">转化与奖励备注（选填，留空将自动生成标准台账说明）</text>
+        <text class="field-label">转化与奖励备注（选填）</text>
         <input
           class="mtp-verify-input"
           type="text"
@@ -275,15 +286,24 @@
       </view>
     </view>
 
-    <button
-      slot="footer"
-      class="btn btn-amber btn-block"
-      hover-class="btn-hover"
-      disabled="{{passActionBusy}}"
-      bindtap="onConfirmConvertPass"
-    >
-      <svg-icon name="check" color="#78350F" size="30" />
-      <text>{{passActionBusy ? '正在确认转化...' : '确认正式报名转化并入账'}}</text>
-    </button>
+    <view slot="footer" class="mtp-footer-grid">
+      <button
+        class="btn btn-secondary"
+        hover-class="btn-hover"
+        disabled="{{passActionBusy}}"
+        bindtap="onCloseConvertModal"
+      >
+        <text>取消</text>
+      </button>
+      <button
+        class="btn btn-amber"
+        hover-class="btn-hover"
+        disabled="{{passActionBusy}}"
+        bindtap="onConfirmConvertPass"
+      >
+        <svg-icon name="check" color="#7C3806" size="28" />
+        <text>{{passActionBusy ? '正在确认转化...' : '确认转化并入账'}}</text>
+      </button>
+    </view>
   </overlay-sheet>
 </view>

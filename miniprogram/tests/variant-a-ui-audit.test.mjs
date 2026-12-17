@@ -50,24 +50,26 @@ function contrastRatio(fgHex, bgHex) {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-test("app.wxss defines all locked Variant A semantic color tokens with WCAG AA >= 4.5:1 contrast", () => {
+test("app.wxss defines all locked Warm Stationery semantic color tokens with WCAG AA >= 4.5:1 contrast", () => {
   const appWxss = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "app.wxss"), "utf8");
+  const appJson = JSON.parse(fs.readFileSync(path.join(MINIPROGRAM_ROOT, "app.json"), "utf8"));
+  assert.equal(appJson.window.backgroundColor.toUpperCase(), "#F7F5F0");
 
   const tokens = {};
   for (const match of appWxss.matchAll(/(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6});/g)) {
     tokens[match[1]] = match[2].toUpperCase();
   }
 
-  assert.equal(tokens["--paper-bg"], "#F4F7F4");
+  assert.equal(tokens["--paper-bg"], "#F7F5F0");
   assert.equal(tokens["--surface"], "#FFFFFF");
-  assert.equal(tokens["--forest-primary"], "#146C54");
-  assert.equal(tokens["--forest-soft"], "#E3F3ED");
+  assert.equal(tokens["--forest-primary"], "#135D49");
+  assert.equal(tokens["--forest-soft"], "#E6F2EE");
   assert.equal(tokens["--amber-warm"], "#B45309");
-  assert.equal(tokens["--amber-soft"], "#FEF3C7");
+  assert.equal(tokens["--amber-soft"], "#FEF5E1");
   assert.equal(tokens["--coral-mistake"], "#C83E37");
-  assert.equal(tokens["--coral-soft"], "#FEECEB");
-  assert.equal(tokens["--ink-strong"], "#16231D");
-  assert.equal(tokens["--ink-secondary"], "#43574E");
+  assert.equal(tokens["--coral-soft"], "#FDECEB");
+  assert.equal(tokens["--ink-strong"], "#1C231F");
+  assert.equal(tokens["--ink-secondary"], "#525E57");
 
   const contrastChecks = [
     ["--ink-strong", "--surface"],
@@ -137,7 +139,9 @@ test("all component and page WXSS files consume semantic tokens, keep >= 22rpx r
       const [selRaw, body] = block.split("{");
       if (!body) continue;
       const selector = selRaw.trim().split("\n").pop()?.trim() || "";
-      if (/(btn|pill|tab|close|chip|action|item|toggle|remove|copy|call|pick|filter|preset)/i.test(selector)) {
+      // Pure inner visual shapes inside >=88rpx hit wrappers are exempted by -visual/-inner/-ring suffix
+      if (/(?:-visual|-inner|-ring)\b/i.test(selector)) continue;
+      if (/(btn|pill|tab|close|chip|action|item|toggle|remove|copy|call|pick|filter|preset|-hit\b)/i.test(selector)) {
         const hMatch = body.match(/(?:min-)?height:\s*(\d+)rpx/);
         if (hMatch && Number(hMatch[1]) < 88) {
           smallTouchViolations.push(`${rel} :: ${selector} -> ${hMatch[0]}`);
@@ -262,6 +266,22 @@ test("zero emojis, zero stale off-token hexes, and zero throwaway prototype or V
     false,
     "prototypes/miniprogram-ui must be archived to branch prototype/miniprogram-ui and removed from main"
   );
+
+  // Verify expanded 1.8 stroke-width linear SVG icon set (ADR-0010)
+  const iconsTs = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "utils", "icons.ts"), "utf8");
+  assert.match(iconsTs, /stroke-width="1\.8"/);
+  for (const iconName of [
+    "moreHorizontal",
+    "chevronDown",
+    "sliders",
+    "edit",
+    "trash",
+    "ticket",
+    "star",
+    "checkCircle"
+  ]) {
+    assert.match(iconsTs, new RegExp(`\\b${iconName}:`), `Missing ADR-0010 SVG icon: ${iconName}`);
+  }
 });
 
 test("Variant A 4-Tab ceiling, zero minor login or free AI chat window, and default-folded parent guide card hold", () => {

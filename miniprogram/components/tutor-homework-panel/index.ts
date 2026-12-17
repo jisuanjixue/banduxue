@@ -35,6 +35,7 @@ Component({
   },
 
   data: {
+    activeSection: "class" as "class" | "student",
     homeworkDate: formatIsoDate(new Date()),
     schoolClasses: [] as HomeworkSchoolClassSummary[],
     schoolClassLabels: [] as string[],
@@ -134,6 +135,13 @@ Component({
             ? payload.subject_presets
             : DEFAULT_SUBJECT_PRESETS
       });
+    },
+
+    onSwitchSection(event: WechatMiniprogram.TouchEvent) {
+      const section = String(event.currentTarget.dataset.section || "");
+      if (section === "class" || section === "student") {
+        this.setData({ activeSection: section });
+      }
     },
 
     onSchoolClassChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {

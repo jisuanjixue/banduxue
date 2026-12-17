@@ -9,7 +9,7 @@ Component({
     },
     color: {
       type: String,
-      value: "#146C54"
+      value: "#135D49"
     },
     size: {
       type: Number,
@@ -24,7 +24,7 @@ Component({
   observers: {
     "name, color": function (name: string, color: string) {
       this.setData({
-        dataUri: buildSvgDataUri(name as IconName, color || "#146C54")
+        dataUri: buildSvgDataUri(name as IconName, color || "#135D49")
       });
     }
   },
@@ -32,7 +32,7 @@ Component({
   lifetimes: {
     attached() {
       this.setData({
-        dataUri: buildSvgDataUri(this.data.name as IconName, this.data.color || "#146C54")
+        dataUri: buildSvgDataUri(this.data.name as IconName, this.data.color || "#135D49")
       });
     }
   }

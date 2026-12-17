@@ -1,4 +1,4 @@
-<!-- Variant A 辅导老师 30 秒 AI 日报全高底部审核抽屉（复用 overlay-sheet 基座） -->
+<!-- Variant A 辅导老师 30 秒 AI 日报全高底部审核抽屉（01/02/03 三段无套娃分节） -->
 <overlay-sheet
   visible="{{visible}}"
   mode="sheet"
@@ -10,150 +10,158 @@
   hasFooter="{{workspace !== null}}"
   bind:close="onClose"
 >
-  <view wx:if="{{loading && !workspace}}" class="drawer-section">
-        <text class="card-sub">正在加载学员今日出勤、作业耗时与日报草稿...</text>
+  <view wx:if="{{loading && !workspace}}" class="empty-state">
+    <view class="empty-state-icon">
+      <svg-icon name="clock" color="#5A665F" size="38" />
+    </view>
+    <text class="empty-state-title">正在加载今日日报工作台</text>
+    <text class="empty-state-desc">正在同步学员出勤、作业耗时、作业照片与 AI 草稿...</text>
+  </view>
+
+  <view wx:if="{{workspace}}" class="dr-root">
+    <!-- 顶部状态与今日出勤/作业耗时概览（无套娃） -->
+    <view class="badge-strip">
+      <text class="tag tag-green">已匹配 {{report.grade_band_label}}</text>
+      <text wx:if="{{report.status === 'sent'}}" class="tag tag-green">已发送家长</text>
+      <text wx:elif="{{report.status === 'ai_generating'}}" class="tag tag-amber">AI 正在生成草稿...</text>
+      <text wx:elif="{{report.status === 'ai_fallback'}}" class="tag tag-red">AI 超时·手动降级待发</text>
+      <text wx:else class="tag tag-amber">未经人工确认家长不可见</text>
+    </view>
+
+    <view class="summary-banner">
+      <view class="summary-cell">
+        <text class="summary-val">{{workspace.attendance_summary.status_label}}</text>
+        <text class="summary-lbl num">
+          {{workspace.attendance_summary.arrived_time_label ? '到校 ' + workspace.attendance_summary.arrived_time_label : '今日出勤'}}
+        </text>
+      </view>
+      <view class="summary-cell">
+        <text class="summary-val summary-val-green num">
+          {{workspace.homework_summary.completed_count}}/{{workspace.homework_summary.total_count}}
+        </text>
+        <text class="summary-lbl">作业已完成</text>
+      </view>
+      <view class="summary-cell">
+        <text class="summary-val num">{{workspace.homework_summary.total_duration_minutes}}分</text>
+        <text class="summary-lbl">总耗时</text>
+      </view>
+    </view>
+
+    <!-- 非在托学员历史未发草稿只读提示 -->
+    <view wx:if="{{isNonInCareReadonly}}" class="stripe-box stripe-amber dr-readonly-banner">
+      <text>
+        该学员当前处于{{workspace.student.lifecycle_label}}状态，历史未发草稿仅支持只读预览，不支持补发或修改。
+      </text>
+    </view>
+
+    <!-- AI 超时 / 异常降级提示与一键兜底按钮 -->
+    <view wx:if="{{report.status === 'ai_fallback' && !isReadonly}}" class="stripe-box stripe-coral fallback-box">
+      <view class="fallback-head">
+        <svg-icon name="alert" color="#C83E37" size="30" />
+        <text class="fallback-text">{{report.ai_fallback_message}}</text>
+      </view>
+      <view class="fallback-actions">
+        <button
+          class="btn btn-secondary fallback-btn"
+          hover-class="btn-hover"
+          disabled="{{busy}}"
+          bindtap="onGenerateDraft"
+        >
+          <svg-icon name="refresh" color="#135D49" size="26" />
+          <text>重试 AI 生成</text>
+        </button>
+        <button
+          class="btn btn-amber fallback-btn"
+          hover-class="btn-hover"
+          disabled="{{busy}}"
+          bindtap="onApplyTemplate"
+        >
+          <svg-icon name="fileText" color="#7C3806" size="26" />
+          <text>填入标准模板</text>
+        </button>
+      </view>
+    </view>
+
+    <!-- ==================== 01 作业照片与错题 ==================== -->
+    <view class="dr-section dr-section-first">
+      <view class="dr-sec-head">
+        <view class="dr-sec-title-wrap">
+          <text class="dr-sec-num num">01</text>
+          <text class="dr-sec-title">作业照片与错题</text>
+        </view>
+        <text class="tag tag-gray num">{{report.photos.length}}/{{report.max_photos}} 张 · 私有加密</text>
       </view>
 
-      <block wx:if="{{workspace}}">
-        <!-- 学段模板标签 + 人工确认门禁提示 -->
-        <view class="badge-strip">
-          <text class="tag tag-green">已匹配 {{report.grade_band_label}}</text>
-          <text wx:if="{{report.status === 'sent'}}" class="tag tag-green">已发送家长</text>
-          <text wx:elif="{{report.status === 'ai_generating'}}" class="tag tag-amber">AI 正在生成草稿...</text>
-          <text wx:elif="{{report.status === 'ai_fallback'}}" class="tag tag-red">AI 超时·手动降级待发</text>
-          <text wx:else class="tag tag-amber">未经人工确认家长不可见</text>
-        </view>
-
-        <!-- 今日出勤与作业耗时实时摘要 -->
-        <view class="summary-banner">
-          <view class="summary-cell">
-            <text class="summary-val">{{workspace.attendance_summary.status_label}}</text>
-            <text class="summary-lbl num">
-              {{workspace.attendance_summary.arrived_time_label ? '到校 ' + workspace.attendance_summary.arrived_time_label : '今日出勤'}}
-            </text>
-          </view>
-          <view class="summary-cell">
-            <text class="summary-val summary-val-green num">
-              {{workspace.homework_summary.completed_count}}/{{workspace.homework_summary.total_count}}
-            </text>
-            <text class="summary-lbl">作业已完成</text>
-          </view>
-          <view class="summary-cell">
-            <text class="summary-val num">{{workspace.homework_summary.total_duration_minutes}}分</text>
-            <text class="summary-lbl">总耗时</text>
-          </view>
-        </view>
-
-        <!-- 非在托学员历史未发草稿只读提示 -->
-        <view wx:if="{{isNonInCareReadonly}}" class="inline-notice">
-          <text>
-            该学员当前处于{{workspace.student.lifecycle_label}}状态，历史未发草稿仅支持只读预览，不支持补发或修改。
-          </text>
-        </view>
-
-        <!-- AI 超时 / 异常降级提示与一键兜底按钮 -->
-        <view wx:if="{{report.status === 'ai_fallback' && !isReadonly}}" class="fallback-box">
-          <view class="fallback-head">
-            <svg-icon name="alert" color="#C83E37" size="32" />
-            <text class="fallback-text">{{report.ai_fallback_message}}</text>
-          </view>
-          <view class="fallback-actions">
-            <button
-              class="btn btn-secondary fallback-btn"
-              hover-class="btn-hover"
-              disabled="{{busy}}"
-              bindtap="onGenerateDraft"
-            >
-              <svg-icon name="refresh" color="#146C54" size="28" />
-              <text>重试 AI 生成</text>
-            </button>
-            <button
-              class="btn btn-amber fallback-btn"
-              hover-class="btn-hover"
-              disabled="{{busy}}"
-              bindtap="onApplyTemplate"
-            >
-              <svg-icon name="fileText" color="#78350F" size="28" />
-              <text>填入本学段标准模板</text>
-            </button>
-          </view>
-        </view>
-
-        <!-- 1~3 张私有签名作业照片采集（带“书写样本”与“含错题”独立开关） -->
-        <view class="drawer-section">
-          <view class="section-head">
-            <text class="field-label num">今日作业照片（{{report.photos.length}}/{{report.max_photos}} 张，私有签名加密）</text>
-          </view>
-
-          <view wx:if="{{report.photos.length > 0}}" class="photo-list">
-            <view wx:for="{{report.photos}}" wx:key="id" class="photo-card">
-              <image
-                class="photo-thumb"
-                src="{{item.signed_url}}"
-                mode="aspectFill"
-                data-url="{{item.signed_url}}"
-                bindtap="onPreviewPhoto"
-              />
-              <view class="photo-controls">
-                <view class="photo-flag-row">
-                  <view
-                    class="flag-chip {{item.is_handwriting_sample ? 'flag-chip-active' : ''}}"
-                    hover-class="btn-hover"
-                    data-id="{{item.id}}"
-                    data-field="is_handwriting_sample"
-                    data-val="{{item.is_handwriting_sample}}"
-                    bindtap="onTogglePhotoFlag"
-                  >
-                    <text>设为书写样本</text>
-                  </view>
-                  <view
-                    class="flag-chip {{item.contains_mistake ? 'flag-chip-coral' : ''}}"
-                    hover-class="btn-hover"
-                    data-id="{{item.id}}"
-                    data-field="contains_mistake"
-                    data-val="{{item.contains_mistake}}"
-                    bindtap="onTogglePhotoFlag"
-                  >
-                    <text>含错题</text>
-                  </view>
-                </view>
-                <text
-                  wx:if="{{item.contains_mistake && item.mistake_extraction}}"
-                  class="card-sub num"
-                >
-                  {{item.mistake_extraction.status === 'succeeded' ? 'AI 已自动切分入库 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.status === 'resolved_manual' ? '已手动补录 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.can_retry ? '错题识题未完成，可在“错题巩固”重试或手动补录' : '后台 AI 正在自动切分错题...'))}}
-                </text>
-                <view
-                  wx:if="{{!isReadonly}}"
-                  class="photo-remove-btn"
-                  hover-class="btn-hover"
-                  data-id="{{item.id}}"
-                  bindtap="onRemovePhoto"
-                >
-                  <text>移除此照片</text>
-                </view>
+      <view wx:if="{{report.photos.length > 0}}" class="photo-list">
+        <view wx:for="{{report.photos}}" wx:key="id" class="photo-row">
+          <image
+            class="photo-thumb"
+            src="{{item.signed_url}}"
+            mode="aspectFill"
+            data-url="{{item.signed_url}}"
+            bindtap="onPreviewPhoto"
+          />
+          <view class="photo-controls">
+            <view class="chip-wrap">
+              <view
+                class="chip-hit {{item.is_handwriting_sample ? 'is-active' : ''}}"
+                hover-class="btn-hover"
+                data-id="{{item.id}}"
+                data-field="is_handwriting_sample"
+                data-val="{{item.is_handwriting_sample}}"
+                bindtap="onTogglePhotoFlag"
+              >
+                <view class="chip-visual">设为书写样本</view>
+              </view>
+              <view
+                class="chip-hit {{item.contains_mistake ? 'is-coral' : ''}}"
+                hover-class="btn-hover"
+                data-id="{{item.id}}"
+                data-field="contains_mistake"
+                data-val="{{item.contains_mistake}}"
+                bindtap="onTogglePhotoFlag"
+              >
+                <view class="chip-visual">含错题</view>
               </view>
             </view>
+            <text
+              wx:if="{{item.contains_mistake && item.mistake_extraction}}"
+              class="card-sub num"
+            >
+              {{item.mistake_extraction.status === 'succeeded' ? 'AI 已自动切分入库 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.status === 'resolved_manual' ? '已手动补录 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.can_retry ? '错题识题未完成，可在“错题巩固”重试或手动补录' : '后台 AI 正在自动切分错题...'))}}
+            </text>
+            <view
+              wx:if="{{!isReadonly}}"
+              class="photo-remove-btn"
+              hover-class="btn-hover"
+              data-id="{{item.id}}"
+              bindtap="onRemovePhoto"
+            >
+              <svg-icon name="trash" color="#8E2520" size="24" />
+              <text>移除此照片</text>
+            </view>
           </view>
-
-          <button
-            wx:if="{{!isReadonly && report.photos.length < report.max_photos}}"
-            class="btn btn-secondary btn-block"
-            hover-class="btn-hover"
-            disabled="{{busy}}"
-            bindtap="onAddPhoto"
-          >
-            <svg-icon name="camera" color="#146C54" size="30" />
-            <text>拍摄或上传作业照片（最多 3 张）</text>
-          </button>
         </view>
+      </view>
 
-        <!-- 本份日报切分出的错题记录：支持审核日报时直接修正与推进掌握状态 -->
-        <view wx:if="{{report.extracted_mistakes && report.extracted_mistakes.length > 0}}" class="drawer-section">
-          <text class="field-label num">
-            本份日报已切分错题记录（{{report.extracted_mistakes.length}} 道 · 审核时可直接修正与推进状态）
-          </text>
-          <view wx:for="{{report.extracted_mistakes}}" wx:key="id" class="dr-mistake-card">
+      <button
+        wx:if="{{!isReadonly && report.photos.length < report.max_photos}}"
+        class="btn btn-secondary btn-block"
+        hover-class="btn-hover"
+        disabled="{{busy}}"
+        bindtap="onAddPhoto"
+      >
+        <svg-icon name="camera" color="#135D49" size="30" />
+        <text>拍摄或上传作业照片（最多 3 张）</text>
+      </button>
+
+      <!-- 本份日报已切分错题记录（扁平分隔线列表） -->
+      <view wx:if="{{report.extracted_mistakes && report.extracted_mistakes.length > 0}}" class="dr-mistake-block">
+        <text class="field-label num">
+          已切分错题记录（{{report.extracted_mistakes.length}} 道 · 可直接修正与推进状态）
+        </text>
+        <view class="dr-mistake-list">
+          <view wx:for="{{report.extracted_mistakes}}" wx:key="id" class="dr-mistake-row">
             <view class="dr-mistake-head">
               <text class="dr-mistake-sub">【{{item.subject}}】{{item.source_label}}</text>
               <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
@@ -163,7 +171,7 @@
 
             <text class="dr-mistake-summary">{{item.question_summary}}</text>
             <text class="dr-mistake-cause">错因诊断：{{item.cause_diagnosis}}</text>
-            <view class="dr-mistake-tags">
+            <view wx:if="{{item.knowledge_tags && item.knowledge_tags.length > 0}}" class="dr-mistake-tags">
               <text wx:for="{{item.knowledge_tags}}" wx:for-item="tg" wx:key="*this" class="tag tag-gray">
                 {{tg}}
               </text>
@@ -180,7 +188,7 @@
                 <text>{{item.next_status_label}}</text>
               </button>
               <button
-                class="btn btn-secondary dr-mistake-edit-btn"
+                class="btn btn-soft-green dr-mistake-edit-btn"
                 hover-class="btn-hover"
                 disabled="{{busy}}"
                 data-id="{{item.id}}"
@@ -191,65 +199,73 @@
             </view>
           </view>
         </view>
+      </view>
+    </view>
 
-        <!-- 10 秒口语语音采集 + 简短文字要点 + AI 触发 -->
-        <view wx:if="{{!isReadonly}}" class="drawer-section">
-          <text class="field-label">辅导口语语音 / 文字要点（自动温和化润色）</text>
+    <!-- ==================== 02 语音口述与 AI 正文润色 ==================== -->
+    <view class="dr-section">
+      <view class="dr-sec-head">
+        <view class="dr-sec-title-wrap">
+          <text class="dr-sec-num num">02</text>
+          <text class="dr-sec-title">语音口述与 AI 正文润色</text>
+        </view>
+        <text wx:if="{{!isReadonly}}" class="dr-sec-meta">自动温和化润色</text>
+      </view>
 
-          <view class="voice-row">
-            <button
-              class="btn {{recording ? 'btn-amber' : 'btn-secondary'}} voice-btn"
-              hover-class="btn-hover"
-              disabled="{{busy}}"
-              bindlongpress="onStartVoiceRecord"
-              bindtouchend="onStopVoiceRecord"
-              bindtouchcancel="onCancelVoiceRecord"
-            >
-              <svg-icon name="mic" color="{{recording ? '#78350F' : '#146C54'}}" size="30" />
-              <text class="num">
-                {{recording ? '正在录音(' + recordSeconds + 's) · 松开完成上传' : (report.voice_media_asset_id ? '已录语音 · 长按重录 10 秒点评' : '按住录制约 10 秒口语点评')}}
-              </text>
-            </button>
-          </view>
+      <view wx:if="{{!isReadonly}}" class="dr-voice-group">
+        <button
+          class="btn {{recording ? 'btn-amber' : 'btn-secondary'}} btn-block"
+          hover-class="btn-hover"
+          disabled="{{busy}}"
+          bindlongpress="onStartVoiceRecord"
+          bindtouchend="onStopVoiceRecord"
+          bindtouchcancel="onCancelVoiceRecord"
+        >
+          <svg-icon name="mic" color="{{recording ? '#7C3806' : '#135D49'}}" size="30" />
+          <text class="num">
+            {{recording ? '正在录音(' + recordSeconds + 's) · 松开完成上传' : (report.voice_media_asset_id ? '已录语音 · 长按重录 10 秒点评' : '按住录制约 10 秒口语点评')}}
+          </text>
+        </button>
 
-          <view wx:if="{{report.voice_transcript}}" class="transcript-box">
-            <text class="transcript-label">语音转写内容：</text>
-            <text class="transcript-text">{{report.voice_transcript}}</text>
-          </view>
-
-          <textarea
-            class="textarea-box"
-            value="{{tutorNotes}}"
-            maxlength="500"
-            auto-height="true"
-            data-field="tutorNotes"
-            placeholder="也可直接输入简短要点（例如：数学竖式计算很快，有一道进位粗心已当场订正）"
-            bindinput="onReportFieldInput"
-          />
-
-          <view class="gen-btn-row">
-            <button
-              class="btn btn-primary gen-btn-main"
-              hover-class="btn-hover"
-              disabled="{{busy || recording}}"
-              bindtap="onGenerateDraft"
-            >
-              <svg-icon name="sparkles" color="#FFFFFF" size="30" />
-              <text>{{generating ? 'AI 生成中...' : 'AI 生成分学段草稿'}}</text>
-            </button>
-            <button
-              class="btn btn-secondary gen-btn-tpl"
-              hover-class="btn-hover"
-              disabled="{{busy || recording}}"
-              bindtap="onApplyTemplate"
-            >
-              <text>套用标准模板</text>
-            </button>
-          </view>
+        <view wx:if="{{report.voice_transcript}}" class="stripe-box stripe-forest transcript-box">
+          <text class="transcript-label">语音转写内容</text>
+          <text class="transcript-text">{{report.voice_transcript}}</text>
         </view>
 
-        <!-- 三段可微调日报正文 -->
-        <view class="drawer-section">
+        <textarea
+          class="textarea-box"
+          value="{{tutorNotes}}"
+          maxlength="500"
+          auto-height="true"
+          data-field="tutorNotes"
+          placeholder="也可直接输入简短要点（例如：数学竖式计算很快，有一道进位粗心已当场订正）"
+          bindinput="onReportFieldInput"
+        />
+
+        <view class="gen-btn-row">
+          <button
+            class="btn btn-primary gen-btn-main"
+            hover-class="btn-hover"
+            disabled="{{busy || recording}}"
+            bindtap="onGenerateDraft"
+          >
+            <svg-icon name="sparkles" color="#FFFFFF" size="28" />
+            <text>{{generating ? 'AI 生成中...' : 'AI 生成分学段草稿'}}</text>
+          </button>
+          <button
+            class="btn btn-secondary gen-btn-tpl"
+            hover-class="btn-hover"
+            disabled="{{busy || recording}}"
+            bindtap="onApplyTemplate"
+          >
+            <text>套用标准模板</text>
+          </button>
+        </view>
+      </view>
+
+      <!-- 三段可微调日报正文 -->
+      <view class="dr-letter-fields">
+        <view class="dr-field-item">
           <text class="field-label">今日亮点与效率点评（老师可微调）</text>
           <textarea
             class="textarea-box"
@@ -261,8 +277,10 @@
             placeholder="点击上方“AI 生成分学段草稿”或“套用标准模板”自动填入，也可直接手写"
             bindinput="onReportFieldInput"
           />
+        </view>
 
-          <text class="field-label section-gap">分科辅导与习惯/错因详情</text>
+        <view class="dr-field-item">
+          <text class="field-label">分科辅导与习惯/错因详情</text>
           <textarea
             class="textarea-box"
             value="{{aiDetail}}"
@@ -273,8 +291,10 @@
             placeholder="记录今日分科辅导、书写习惯或错题订正情况"
             bindinput="onReportFieldInput"
           />
+        </view>
 
-          <text class="field-label section-gap">高情商家庭配合小建议</text>
+        <view class="dr-field-item">
+          <text class="field-label">高情商家庭配合小建议</text>
           <textarea
             class="textarea-box"
             value="{{aiAdvice}}"
@@ -286,99 +306,109 @@
             bindinput="onReportFieldInput"
           />
         </view>
+      </view>
+    </view>
 
-        <!-- 打包审核折叠预览区：关联防剧透启发式讲题卡（随确认发送日报一并锁定放行） -->
-        <view wx:if="{{bundledGuideCards.length > 0}}" class="drawer-section">
-          <view
-            class="dr-guide-toggle"
-            hover-class="btn-hover"
-            bindtap="onToggleGuideCardsPreview"
-          >
-            <view class="dr-guide-toggle-copy">
-              <svg-icon name="sparkles" color="#146C54" size="28" />
-              <text class="field-label num">
-                随日报打包放行讲题卡（{{bundledGuideCards.length}} 张）
+    <!-- ==================== 03 随单讲题卡与习惯积分 ==================== -->
+    <view
+      wx:if="{{bundledGuideCards.length > 0 || (!isReadonly && habitRulesView.length > 0) || (report.status === 'sent' && report.awarded_habit_points > 0)}}"
+      class="dr-section"
+    >
+      <view class="dr-sec-head">
+        <view class="dr-sec-title-wrap">
+          <text class="dr-sec-num num">03</text>
+          <text class="dr-sec-title">随单讲题卡与习惯积分</text>
+        </view>
+        <text wx:if="{{!isReadonly && selectedHabitPointsTotal > 0}}" class="tag tag-amber num">
+          本次 +{{selectedHabitPointsTotal}} 分
+        </text>
+      </view>
+
+      <!-- 打包审核折叠预览区：关联防剧透启发式讲题卡 -->
+      <view wx:if="{{bundledGuideCards.length > 0}}" class="dr-guide-block">
+        <view
+          class="dr-guide-toggle"
+          hover-class="btn-hover"
+          bindtap="onToggleGuideCardsPreview"
+        >
+          <view class="dr-guide-toggle-copy">
+            <svg-icon name="sparkles" color="#135D49" size="28" />
+            <text class="dr-guide-toggle-title num">
+              随日报打包放行讲题卡（{{bundledGuideCards.length}} 张）
+            </text>
+          </view>
+          <text class="tag tag-green">{{guideCardsExpanded ? '收起抽检' : '展开抽检微调'}}</text>
+        </view>
+
+        <view wx:if="{{guideCardsExpanded}}" class="dr-guide-list">
+          <view wx:for="{{bundledGuideCards}}" wx:key="mistake_id" class="dr-guide-row">
+            <view class="dr-guide-head">
+              <text class="dr-mistake-sub">【{{item.subject}}】{{item.question_summary}}</text>
+              <text class="tag {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : 'tag-green'}}">
+                {{item.guide_card.status_label}}
               </text>
             </view>
-            <text class="tag tag-green">{{guideCardsExpanded ? '收起抽检' : '展开抽检微调'}}</text>
-          </view>
-
-          <view wx:if="{{guideCardsExpanded}}" class="dr-guide-list">
-            <view wx:for="{{bundledGuideCards}}" wx:key="mistake_id" class="dr-guide-item">
-              <view class="dr-guide-head">
-                <text class="dr-mistake-sub">【{{item.subject}}】{{item.question_summary}}</text>
-                <text class="tag {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : 'tag-green'}}">
-                  {{item.guide_card.status_label}}
-                </text>
-              </view>
-              <text class="dr-guide-step">1. 圈题眼：{{item.guide_card.step1_focus}}</text>
-              <text class="dr-guide-step">2. 提示思路：{{item.guide_card.step2_hint}}</text>
-              <text class="dr-guide-step">3. 小检验：{{item.guide_card.step3_mini_check}}</text>
-              <button
-                wx:if="{{!isReadonly}}"
-                class="btn btn-secondary dr-guide-edit-btn"
-                hover-class="btn-hover"
-                data-id="{{item.mistake_id}}"
-                bindtap="onOpenBundledGuideCardModal"
-              >
-                <text>抽检与微调</text>
-              </button>
-            </view>
-          </view>
-        </view>
-
-        <!-- Variant A 底部圆角可勾选习惯积分快捷胶囊（随日报确认发送原子入账） -->
-        <view wx:if="{{!isReadonly && habitRulesView.length > 0}}" class="drawer-section">
-          <view class="habit-head-row">
-            <text class="field-label">顺手点亮今日习惯积分（随日报发送原子入账）</text>
-            <text wx:if="{{selectedHabitPointsTotal > 0}}" class="tag tag-amber num">
-              本次 +{{selectedHabitPointsTotal}} 分
-            </text>
-          </view>
-          <view class="habit-pill-wrap">
-            <view
-              wx:for="{{habitRulesView}}"
-              wx:key="id"
-              class="habit-pill {{item.selected ? 'habit-pill-active' : ''}}"
+            <text class="dr-guide-step">1. 圈题眼：{{item.guide_card.step1_focus}}</text>
+            <text class="dr-guide-step">2. 提示思路：{{item.guide_card.step2_hint}}</text>
+            <text class="dr-guide-step">3. 小检验：{{item.guide_card.step3_mini_check}}</text>
+            <button
+              wx:if="{{!isReadonly}}"
+              class="btn btn-soft-green dr-guide-edit-btn"
               hover-class="btn-hover"
-              data-id="{{item.id}}"
-              bindtap="onToggleHabitRule"
+              data-id="{{item.mistake_id}}"
+              bindtap="onOpenBundledGuideCardModal"
             >
-              <svg-icon
-                wx:if="{{item.selected}}"
-                name="check"
-                color="#FFFFFF"
-                size="24"
-              />
-              <text class="num">{{item.label}} +{{item.points}}</text>
+              <text>抽检与微调讲题卡</text>
+            </button>
+          </view>
+        </view>
+      </view>
+
+      <!-- 习惯积分快捷多选胶囊（>= 88rpx 隐形热区） -->
+      <view wx:if="{{!isReadonly && habitRulesView.length > 0}}" class="dr-habit-block">
+        <text class="field-label">顺手点亮今日习惯积分（随日报发送原子入账）</text>
+        <view class="chip-wrap">
+          <view
+            wx:for="{{habitRulesView}}"
+            wx:key="id"
+            class="chip-hit {{item.selected ? 'is-active' : ''}}"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="onToggleHabitRule"
+          >
+            <view class="chip-visual num">
+              <svg-icon wx:if="{{item.selected}}" name="check" color="#FFFFFF" size="22" />
+              <text>{{item.label}} +{{item.points}}</text>
             </view>
           </view>
         </view>
+      </view>
 
-        <view wx:elif="{{report.status === 'sent' && report.awarded_habit_points > 0}}" class="drawer-section">
-          <text class="field-label num">
-            本份日报已原子发放习惯积分 +{{report.awarded_habit_points}} 分
+      <view wx:elif="{{report.status === 'sent' && report.awarded_habit_points > 0}}" class="dr-habit-block">
+        <text class="field-label num">
+          本份日报已原子发放习惯积分 +{{report.awarded_habit_points}} 分
+        </text>
+        <view class="dr-mistake-tags">
+          <text
+            wx:for="{{report.awarded_habit_rules}}"
+            wx:key="rule_id"
+            class="tag tag-amber num"
+          >
+            {{item.label}} +{{item.points}}
           </text>
-          <view class="habit-pill-wrap">
-            <text
-              wx:for="{{report.awarded_habit_rules}}"
-              wx:key="rule_id"
-              class="tag tag-amber num"
-            >
-              {{item.label}} +{{item.points}}
-            </text>
-          </view>
         </view>
+      </view>
+    </view>
 
-        <view wx:if="{{noticeMessage}}" class="inline-notice">
-          <text>{{noticeMessage}}</text>
-        </view>
-        <view wx:if="{{errorMessage}}" class="inline-error">
-          <text>{{errorMessage}}</text>
-        </view>
-      </block>
+    <view wx:if="{{noticeMessage}}" class="inline-notice">
+      <text>{{noticeMessage}}</text>
+    </view>
+    <view wx:if="{{errorMessage}}" class="inline-error">
+      <text>{{errorMessage}}</text>
+    </view>
+  </view>
 
-  <!-- 底部固定全宽人工确认发送主按钮（必须用实体 view 节点投射具名插槽，严禁使用 block） -->
+  <!-- 底部固定全宽人工确认发送主按钮（必须用实体 view 节点投射具名插槽） -->
   <view wx:if="{{workspace}}" slot="footer">
     <button
       wx:if="{{!isReadonly}}"
@@ -397,7 +427,7 @@
       hover-class="btn-hover"
       bindtap="onShareSentReport"
     >
-      <svg-icon name="share" color="#146C54" size="30" />
+      <svg-icon name="share" color="#135D49" size="30" />
       <text>已发送 · 转发日报微信卡片给家长</text>
     </button>
 

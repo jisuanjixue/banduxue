@@ -1,5 +1,5 @@
 .gtp-card {
-  background-color: var(--amber-tint);
+  background-color: var(--surface);
   border: 1rpx solid var(--hairline-amber);
   box-shadow: var(--shadow-card);
   display: flex;
@@ -11,35 +11,73 @@
   border-left: 8rpx solid var(--amber-warm);
 }
 
-.gtp-voucher-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
+.gtp-card-head {
+  margin-bottom: 0;
 }
 
-.gtp-voucher-card {
-  padding: 24rpx;
+.gtp-title-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.gtp-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.gtp-head-tag {
+  flex-shrink: 0;
+}
+
+/* 真实纸质门票票根 */
+.gtp-ticket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.gtp-ticket {
   border-radius: var(--radius-md);
-  background-color: var(--surface);
-  border: 1rpx solid var(--hairline-amber);
+  border: 1rpx solid var(--amber-border);
+  border-top: 6rpx solid var(--amber-warm);
+  background-color: var(--paper-warm);
   box-shadow: var(--shadow-xs);
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  box-sizing: border-box;
+  overflow: hidden;
 }
 
-.gtp-voucher-top {
+.gtp-ticket-head {
+  padding: 20rpx 24rpx 16rpx;
+  background-color: var(--amber-soft);
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.gtp-ticket-eyebrow-row {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12rpx;
+}
+
+.gtp-ticket-brand {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--amber-ink);
+  letter-spacing: 0.6rpx;
 }
 
 .gtp-voucher-code-block {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 4rpx;
+  padding: 6rpx 0 4rpx;
 }
 
 .gtp-voucher-code-label {
@@ -48,100 +86,138 @@
 }
 
 .gtp-voucher-code {
-  font-size: 44rpx;
-  font-weight: 800;
-  letter-spacing: 4rpx;
-  color: var(--amber-warm);
+  font-size: 56rpx;
+  font-weight: 700;
+  letter-spacing: 6rpx;
+  color: var(--amber-ink);
+  line-height: 1.15;
+}
+
+/* 精准落在琥珀抬头与暖纸票身交界处的半圆撕口 + 虚线分栏 */
+.gtp-ticket-perf {
+  position: relative;
+  height: 32rpx;
+  background: linear-gradient(
+    to bottom,
+    var(--amber-soft) 0%,
+    var(--amber-soft) 50%,
+    var(--paper-warm) 50%,
+    var(--paper-warm) 100%
+  );
+  display: flex;
+  align-items: center;
+  padding: 0 26rpx;
+  overflow: hidden;
+}
+
+.gtp-perf-line {
+  width: 100%;
+  border-top: 2rpx dashed var(--amber-border);
+}
+
+.gtp-notch-left,
+.gtp-notch-right {
+  position: absolute;
+  top: 0;
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface);
+  border: 1rpx solid var(--amber-border);
+}
+
+.gtp-notch-left {
+  left: -17rpx;
+}
+
+.gtp-notch-right {
+  right: -17rpx;
+}
+
+.gtp-ticket-body {
+  padding: 16rpx 24rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
 }
 
 .gtp-barcode-wrap {
-  padding: 16rpx 16rpx 14rpx;
-  border-top: 2rpx dashed var(--hairline-amber);
-  border-bottom: 2rpx dashed var(--hairline-amber);
+  padding: 14rpx 20rpx;
+  border-radius: var(--radius-sm);
   background-color: var(--surface);
-  box-sizing: border-box;
+  border: 1rpx solid var(--hairline);
 }
 
 .gtp-voucher-barcode {
   width: 100%;
-  height: 92rpx;
+  height: 84rpx;
   display: block;
 }
 
-.gtp-voucher-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
-  padding: 16rpx 18rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--paper-warm);
-  border: 1rpx solid var(--hairline);
-  box-sizing: border-box;
+/* 2 列票根信息栏 */
+.gtp-stub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14rpx 18rpx;
+  padding: 6rpx 2rpx;
 }
 
-.gtp-voucher-line {
-  font-size: 24rpx;
+.gtp-stub-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.gtp-stub-lbl {
+  font-size: 22rpx;
+  color: var(--ink-muted);
+}
+
+.gtp-stub-val {
+  font-size: 25rpx;
+  font-weight: 700;
   color: var(--ink-strong);
-  line-height: 1.5;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.gtp-ref-strip {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
 }
 
 .gtp-voucher-ref {
-  font-size: 23rpx;
+  flex: 1;
+  font-size: 22rpx;
   font-weight: 600;
   color: var(--forest-primary);
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .gtp-copy-btn {
   min-height: 88rpx;
+  background-color: var(--surface);
 }
 
 .gtp-claim-form {
   display: flex;
   flex-direction: column;
-  gap: 14rpx;
+  gap: 16rpx;
 }
 
 .gtp-form-field {
   display: flex;
   flex-direction: column;
-  gap: 8rpx;
+  gap: 6rpx;
 }
 
-.gtp-input {
-  width: 100%;
-  min-height: 88rpx;
-  padding: 0 22rpx;
-  border-radius: var(--radius-sm);
-  border: 1rpx solid var(--hairline-strong);
-  background-color: var(--surface);
-  font-size: 27rpx;
-  color: var(--ink-strong);
-  box-sizing: border-box;
+.gtp-grid-col {
+  min-width: 0;
 }
 
-.gtp-grade-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12rpx;
-}
-
-.gtp-grade-pill {
-  min-height: 88rpx;
-  border-radius: var(--radius-sm);
-  border: 1rpx solid var(--hairline-strong);
-  background-color: var(--surface);
-  color: var(--ink-strong);
-  font-size: 26rpx;
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-}
-
-.gtp-grade-pill-amber-active {
+.gtp-chip-amber.is-active .chip-visual {
   background-color: var(--amber-warm);
   border-color: var(--amber-warm);
   color: var(--surface);
@@ -158,19 +234,26 @@
   padding: 0 18rpx;
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline-strong);
-  background-color: var(--surface);
-  box-shadow: var(--shadow-xs);
+  background-color: var(--paper-warm);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8rpx;
-  box-sizing: border-box;
 }
 
 .gtp-picker-text {
+  flex: 1;
+  min-width: 0;
   font-size: 25rpx;
+  font-weight: 600;
   color: var(--ink-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.gtp-claim-btn {
+  min-height: 96rpx;
+  border-radius: 24rpx;
+  font-size: 29rpx;
 }

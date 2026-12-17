@@ -11,7 +11,12 @@ Page({
   data: {
     loading: false,
     errorMessage: "",
+    devDrawerExpanded: false,
     enableDevMockLogin: ENV_CONFIG.enableDevMockLogin
+  },
+
+  onToggleDevDrawer() {
+    this.setData({ devDrawerExpanded: !this.data.devDrawerExpanded });
   },
 
   onLoad(options?: Record<string, string | undefined>) {

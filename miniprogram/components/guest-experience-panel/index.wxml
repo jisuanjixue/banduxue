@@ -1,42 +1,55 @@
-<!-- Variant A 未报名访客体验页（无底部 Tab：松石墨绿推荐背书卡 + 限 2 次免费 AI 访客诊断 + 琥珀色《试托体验卡》子模块） -->
+<!-- Variant A 未报名访客体验页（零底部 Tab：深松墨绿推荐背书卡 + 限 2 次免费 AI 诊断 + 纸质《试托体验卡》） -->
 <view class="ge-shell">
-  <!-- 顶部签名深松石绿背书卡 -->
+  <!-- 顶部深松墨绿推荐背书 Hero 卡 -->
   <view class="card-hero ge-referrer-card ge-order-1">
     <view class="ge-referrer-head">
-      <view class="ge-referrer-badge">
-        <svg-icon name="sparkles" color="#FFFFFF" size="30" />
-        <text class="ge-referrer-label">
-          {{referrer ? referrer.endorsement_label : '伴读学小学晚托 · 1–6 年级习惯与错题档案'}}
-        </text>
+      <view class="ge-hero-pill">
+        <svg-icon name="sparkles" color="#FFFFFF" size="24" />
+        <text>{{referrer ? '老家长真实推荐' : '限时免费体验'}}</text>
       </view>
-      <text class="ge-hero-badge">{{referrer ? '老家长推荐' : '免费体验'}}</text>
+      <text wx:if="{{referrer && referrer.campus_name}}" class="ge-campus-tag">
+        {{referrer.campus_name}}
+      </text>
     </view>
-    <text class="ge-referrer-sub">
-      {{referrer && referrer.campus_name ? '推荐校区：' + referrer.campus_name + ' · 拍下孩子近期错题，免费体验 AI 薄弱点拆解并领取线下《试托体验卡》。' : '拍下孩子近期作业或试卷错题，免费体验 AI 薄弱知识点拆解、错因分析并预约线下试托。'}}
+
+    <text class="ge-referrer-label">
+      {{referrer ? referrer.endorsement_label : '伴读学小学晚托 · 1–6 年级习惯与错题档案'}}
     </text>
+
+    <text class="ge-referrer-sub">
+      拍下孩子近期作业或试卷错题，免费获取通俗易懂的 AI 薄弱知识点拆解与家庭陪伴建议，并可预约线下免费试托一晚。
+    </text>
+
+    <view class="ge-perks-strip num">
+      <text>2 次免费 AI 诊断</text>
+      <text class="ge-perk-dot">·</text>
+      <text>私有加密存储</text>
+      <text class="ge-perk-dot">·</text>
+      <text>免费领试托券</text>
+    </view>
   </view>
 
   <!-- 中间主卡：限 2 次免费 AI 访客诊断 -->
   <view class="card ge-main-card ge-order-2">
-    <view class="card-header">
-      <view>
+    <view class="card-header ge-card-head">
+      <view class="ge-head-copy">
         <text class="card-title">拍照 AI 错题薄弱点诊断</text>
         <text class="card-sub">聚焦作业习惯、审题漏洞与订正方法，一拍即得通俗建议</text>
       </view>
-      <text class="tag {{quotaExhausted ? 'tag-red' : 'tag-green'}} num">
+      <text class="tag {{quotaExhausted ? 'tag-red' : 'tag-green'}} ge-head-tag num">
         剩余 {{remainingQuota}}/{{quotaLimit}} 次
       </text>
     </view>
 
-    <!-- 手机号授权状态行 -->
-    <view class="ge-auth-row">
+    <!-- 手机号授权状态条 -->
+    <view class="stripe-box {{authenticated ? 'stripe-forest' : 'stripe-amber'}} ge-auth-row">
       <view class="ge-auth-info">
-        <svg-icon name="shield" color="{{authenticated ? '#146C54' : '#B45309'}}" size="30" />
+        <svg-icon name="shield" color="{{authenticated ? '#135D49' : '#B45309'}}" size="28" />
         <text class="ge-auth-text num">
           {{authenticated ? '已授权手机号：' + phoneMasked : '体验前请先一键授权微信手机号（每人限免 2 次）'}}
         </text>
       </view>
-      <text class="tag {{authenticated ? 'tag-green' : 'tag-amber'}}">
+      <text class="tag {{authenticated ? 'tag-green' : 'tag-amber'}} ge-head-tag">
         {{authenticated ? '已授权' : '待授权'}}
       </text>
     </view>
@@ -44,44 +57,48 @@
     <!-- 未授权状态：微信手机号一键授权 -->
     <block wx:if="{{!authenticated}}">
       <button
-        class="btn btn-primary btn-block"
+        class="btn btn-primary btn-block ge-upload-btn"
         hover-class="btn-hover"
         open-type="getPhoneNumber"
         disabled="{{authorizing}}"
         bindgetphonenumber="onGetPhoneNumber"
       >
         <svg-icon name="shield" color="#FFFFFF" size="30" />
-        <text>{{authorizing ? '正在授权...' : '微信一键授权手机号 · 开启免费 AI 诊断'}}</text>
+        <text>{{authorizing ? '正在授权...' : '微信一键授权 · 开启免费诊断'}}</text>
       </button>
 
       <button
         wx:if="{{enableDevMockLogin}}"
-        class="btn btn-secondary btn-block"
+        class="btn btn-secondary btn-block ge-dev-btn"
         hover-class="btn-hover"
         disabled="{{authorizing}}"
         data-phone="13911112222"
         bindtap="onDevMockGuestAuth"
       >
-        <text class="num">开发联调：模拟访客手机号授权（13911112222）</text>
+        <text class="num">开发联调：模拟访客授权（13911112222）</text>
       </button>
     </block>
 
-    <!-- 已授权状态：年级选择 + 拍照上传主按钮 或 朱砂红配额用尽提示条 -->
+    <!-- 已授权状态：单行横向年级胶囊 + 拍照上传主按钮 或 朱砂红左色条配额用尽提示 -->
     <block wx:else>
       <view wx:if="{{!quotaExhausted}}" class="ge-grade-block">
-        <text class="field-label">选择孩子当前年级（辅助 AI 精准定位学段薄弱点）</text>
-        <view class="ge-grade-row">
-          <view
-            wx:for="{{gradeOptions}}"
-            wx:key="*this"
-            class="ge-grade-pill num {{selectedGrade === item ? 'ge-grade-pill-active' : ''}}"
-            hover-class="btn-hover"
-            data-grade="{{item}}"
-            bindtap="onPickGrade"
-          >
-            <text>{{item}}年级</text>
+        <text class="field-label">选择孩子当前年级（1–6 年级横向滑动）</text>
+        <scroll-view scroll-x="true" class="chip-scroll">
+          <view class="chip-track">
+            <view
+              wx:for="{{gradeOptions}}"
+              wx:key="*this"
+              class="chip-hit num {{selectedGrade === item ? 'is-active' : ''}}"
+              hover-class="btn-hover"
+              data-grade="{{item}}"
+              bindtap="onPickGrade"
+            >
+              <view class="chip-visual">
+                <text>{{item}}年级</text>
+              </view>
+            </view>
           </view>
-        </view>
+        </scroll-view>
 
         <button
           class="btn btn-primary btn-block ge-upload-btn"
@@ -90,16 +107,16 @@
           bindtap="onUploadDiagnosisPhoto"
         >
           <svg-icon name="camera" color="#FFFFFF" size="32" />
-          <text>{{busy ? '正在上传并 AI 诊断...' : '拍照上传孩子错题 · 立即免费 AI 诊断'}}</text>
+          <text>{{busy ? '正在上传并 AI 诊断...' : '拍照上传错题 · 立即免费诊断'}}</text>
         </button>
       </view>
 
       <!-- 配额归零时平滑切换为朱砂红配额用尽提示条 -->
-      <view wx:else class="ge-exhausted-banner">
+      <view wx:else class="stripe-box stripe-coral ge-exhausted-banner">
         <view class="ge-exhausted-head">
-          <svg-icon name="alert" color="#C83E37" size="32" />
+          <svg-icon name="alert" color="#C83E37" size="30" />
           <text class="ge-exhausted-title num">
-            本手机号 {{quotaLimit}} 次免费 AI 访客诊断已用完（0/{{quotaLimit}} 次）
+            {{quotaLimit}} 次免费 AI 访客诊断已用完（0/{{quotaLimit}} 次）
           </text>
         </view>
         <text class="ge-exhausted-desc">
@@ -122,27 +139,35 @@
     class="ge-result-list {{quotaExhausted ? 'ge-order-4' : 'ge-order-3'}}"
   >
     <view wx:for="{{diagnoses}}" wx:key="id" class="card ge-result-card">
-      <view class="card-header">
-        <view>
+      <view class="card-header ge-card-head">
+        <view class="ge-head-copy">
           <text class="card-title num">
-            {{item.subject ? '【' + item.subject + '】' : ''}}{{item.child_grade ? item.child_grade + '年级' : ''}}AI 薄弱点诊断报告
+            {{item.subject ? '【' + item.subject + '】' : ''}}{{item.child_grade ? item.child_grade + '年级' : ''}}AI 诊断报告
           </text>
           <text class="card-sub num">{{item.time_label}} · 剩余免费体验 {{remainingQuota}}/{{quotaLimit}} 次</text>
         </view>
-        <text class="tag {{item.status === 'succeeded' ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}}">
+        <text class="tag {{item.status === 'succeeded' ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}} ge-head-tag">
           {{item.status_label}}
         </text>
       </view>
 
-      <view wx:if="{{item.source_photo && item.source_photo.signed_url}}" class="ge-photo-row">
+      <view
+        wx:if="{{item.source_photo && item.source_photo.signed_url}}"
+        class="ge-photo-row"
+        hover-class="btn-hover"
+        data-url="{{item.source_photo.signed_url}}"
+        bindtap="onPreviewDiagnosisPhoto"
+      >
         <image
           class="ge-photo-thumb"
           src="{{item.source_photo.signed_url}}"
           mode="aspectFill"
-          data-url="{{item.source_photo.signed_url}}"
-          bindtap="onPreviewDiagnosisPhoto"
         />
-        <text class="card-sub">错题照片已加密私有存储（15 分钟临时签名），点击缩略图可高清放大核对</text>
+        <view class="ge-photo-copy">
+          <text class="ge-photo-title">查看原始错题照片</text>
+          <text class="card-sub">已加密私有存储（15 分钟临时签名），点击放大核对</text>
+        </view>
+        <svg-icon name="chevronRight" color="#5A665F" size="26" />
       </view>
 
       <view wx:if="{{item.status === 'failed'}}" class="inline-error">
@@ -161,18 +186,27 @@
           </text>
         </view>
 
-        <view class="ge-section-box">
-          <text class="ge-section-title">错题表现摘要</text>
+        <view class="ge-summary-block">
+          <view class="ge-sec-head">
+            <svg-icon name="fileText" color="#525E57" size="24" />
+            <text class="ge-section-title">错题表现摘要</text>
+          </view>
           <text class="ge-section-body">{{item.mistake_summary}}</text>
         </view>
 
-        <view class="ge-section-box ge-section-warn">
-          <text class="ge-section-title">核心错因分析</text>
+        <view class="stripe-box stripe-amber ge-stripe-section">
+          <view class="ge-sec-head">
+            <svg-icon name="alert" color="#B45309" size="24" />
+            <text class="ge-section-title ge-title-amber">核心错因分析</text>
+          </view>
           <text class="ge-section-body">{{item.cause_analysis}}</text>
         </view>
 
-        <view class="ge-section-box ge-section-green">
-          <text class="ge-section-title">家庭陪伴改进建议</text>
+        <view class="stripe-box stripe-forest ge-stripe-section">
+          <view class="ge-sec-head">
+            <svg-icon name="sparkles" color="#135D49" size="24" />
+            <text class="ge-section-title ge-title-forest">家庭陪伴改进建议</text>
+          </view>
           <text class="ge-section-body">{{item.home_guidance}}</text>
         </view>
 
@@ -181,36 +215,36 @@
           hover-class="btn-hover"
           bindtap="onFocusTrialPassGuide"
         >
-          <svg-icon name="award" color="#78350F" size="30" />
-          <text>预约线下试托体验（领《试托体验卡》）</text>
+          <svg-icon name="ticket" color="#7C3806" size="28" />
+          <text>预约线下试托（领《试托体验卡》）</text>
         </button>
       </block>
     </view>
   </view>
 
-  <!-- 单挂载点《试托体验卡》子模块：1 属性 view + 1 事件 intent，通过 flex order 平滑切换配额耗尽前后位置 -->
+  <!-- 单挂载点《试托体验卡》子模块：通过 flex order 平滑切换配额耗尽前后位置 -->
   <view id="ge-trial-pass-card" class="{{quotaExhausted ? 'ge-order-3' : 'ge-order-4'}}">
     <guest-trial-pass-card view="{{pass}}" bind:intent="onPassIntent" />
   </view>
 
-  <!-- 底部轻量角色入口：校区老师/在读家长快捷切换 -->
+  <!-- 底部轻量角色入口：校区老师 / 已报名家长快捷切换 -->
   <view class="ge-footer-links ge-order-5">
     <button
       wx:if="{{!authenticated}}"
-      class="btn btn-secondary btn-block"
+      class="btn btn-secondary btn-block ge-footer-btn"
       hover-class="btn-hover"
       bindtap="onOpenStaffLogin"
     >
-      <svg-icon name="users" color="#16231D" size="28" />
-      <text>店长 / 辅导老师 / 已报名家长快捷登录</text>
+      <svg-icon name="users" color="#135D49" size="28" />
+      <text>店长 / 辅导老师 / 已报名家长登录</text>
     </button>
     <button
       wx:else
-      class="btn btn-secondary btn-block"
+      class="btn btn-secondary btn-block ge-footer-btn"
       hover-class="btn-hover"
       bindtap="onOpenAccountSwitch"
     >
-      <svg-icon name="users" color="#16231D" size="28" />
+      <svg-icon name="users" color="#135D49" size="28" />
       <text>查看账号与切换 / 退出登录</text>
     </button>
   </view>

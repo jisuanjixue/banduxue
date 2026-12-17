@@ -1,6 +1,5 @@
 .ps-config-box,
-.ps-status-card,
-.ps-failed-card {
+.ps-status-card {
   display: flex;
   flex-direction: column;
   gap: 16rpx;
@@ -8,13 +7,16 @@
   border-radius: var(--radius-md);
   border: 1rpx solid var(--hairline);
   background-color: var(--paper-warm);
-  box-sizing: border-box;
+}
+
+.ps-icon-forest {
+  background-color: var(--forest-soft);
 }
 
 .ps-failed-card {
-  background-color: var(--coral-tint);
-  border-color: var(--hairline-coral);
-  border-left: 6rpx solid var(--coral-mistake);
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
 }
 
 .ps-failed-msg {
@@ -35,31 +37,26 @@
   gap: 6rpx;
 }
 
-.ps-count-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12rpx;
+.ps-config-head .card-sub {
+  margin-top: 0;
 }
 
-.ps-count-pill {
-  min-height: 88rpx;
-  border-radius: var(--radius-sm);
-  border: 1rpx solid var(--hairline-strong);
+.ps-config-box .field-label {
+  margin-bottom: 0;
+}
+
+.ps-badge {
+  flex-shrink: 0;
+}
+
+.ps-toggle-tag {
   background-color: var(--surface);
-  color: var(--ink-strong);
-  font-size: 26rpx;
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.ps-count-pill-active {
-  background: var(--hero-gradient);
-  border-color: transparent;
-  color: var(--surface);
-  box-shadow: var(--shadow-btn-primary);
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10rpx;
 }
 
 .ps-gen-btn {
@@ -85,7 +82,6 @@
   border-left: 6rpx solid var(--forest-primary);
   background-color: var(--surface);
   box-shadow: var(--shadow-xs);
-  box-sizing: border-box;
 }
 
 .ps-settle-head {
@@ -102,6 +98,7 @@
   font-size: 28rpx;
   font-weight: 700;
   color: var(--ink-strong);
+  min-width: 0;
 }
 
 .ps-settle-tip {
@@ -111,7 +108,7 @@
 }
 
 .ps-settled-card {
-  background-color: var(--paper-bg);
+  background-color: var(--paper-warm);
 }
 
 .ps-settled-stats {
@@ -131,11 +128,10 @@
   padding: 16rpx 18rpx;
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline);
-  background-color: var(--paper-tint);
+  background-color: var(--paper-warm);
   display: flex;
   align-items: flex-start;
   gap: 14rpx;
-  box-sizing: border-box;
 }
 
 .ps-settle-row-readonly {
@@ -146,7 +142,7 @@
 .ps-settle-row-failed {
   border-color: var(--hairline-coral);
   border-left: 6rpx solid var(--coral-mistake);
-  background-color: var(--coral-tint);
+  background-color: var(--coral-soft);
 }
 
 .ps-tick-box {
@@ -156,6 +152,7 @@
   border-radius: 10rpx;
   border: 2rpx solid var(--forest-primary);
   background-color: var(--forest-soft);
+  box-shadow: 0 0 0 4rpx var(--forest-soft);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -165,6 +162,7 @@
 .ps-tick-box-failed {
   border-color: var(--coral-mistake);
   background-color: var(--coral-mistake);
+  box-shadow: 0 0 0 4rpx var(--coral-soft);
 }
 
 .ps-settle-main {
@@ -208,27 +206,33 @@
   line-height: 1.45;
 }
 
-/* Variant A 仿真 A4 纸面排版预览 */
+/* 暖宣纸仿真 A4 卷面舞台 */
+.a4-stage {
+  padding: 20rpx;
+  border-radius: var(--radius-md);
+  background-color: var(--paper-inset);
+  border: 1rpx solid var(--hairline);
+}
+
 .a4-paper {
   background-color: var(--paper-warm);
   border: 1rpx solid var(--hairline-strong);
-  border-radius: 16rpx;
-  padding: 30rpx 26rpx;
+  border-radius: 14rpx;
+  padding: 34rpx 28rpx;
   box-shadow: var(--shadow-elevated);
-  box-sizing: border-box;
 }
 
 .a4-header {
   display: flex;
   flex-direction: column;
   gap: 6rpx;
-  padding-bottom: 14rpx;
+  padding-bottom: 16rpx;
   margin-bottom: 14rpx;
   border-bottom: 6rpx double var(--ink-strong);
 }
 
 .a4-brand {
-  font-size: 28rpx;
+  font-size: 29rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
@@ -243,19 +247,24 @@
   display: block;
   font-size: 24rpx;
   color: var(--ink-secondary);
-  margin-bottom: 14rpx;
+  margin-bottom: 16rpx;
 }
 
 .a4-question-list {
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
+  gap: 18rpx;
 }
 
 .a4-question-item {
   display: flex;
   flex-direction: column;
-  gap: 4rpx;
+  gap: 6rpx;
+}
+
+.a4-question-item + .a4-question-item {
+  padding-top: 16rpx;
+  border-top: 1rpx dashed var(--hairline);
 }
 
 .a4-q-head {
@@ -267,11 +276,11 @@
 .a4-q-prompt {
   font-size: 26rpx;
   color: var(--ink-strong);
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 .a4-answer-key {
-  margin-top: 22rpx;
+  margin-top: 24rpx;
   padding-top: 18rpx;
   border-top: 2rpx dashed var(--border-strong);
   display: flex;
@@ -300,7 +309,7 @@
 .a4-answer-exp {
   font-size: 23rpx;
   color: var(--ink-muted);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .ps-footer-stack {
@@ -311,13 +320,25 @@
 
 .ps-footer {
   display: flex;
-  gap: 14rpx;
+  flex-wrap: wrap;
+  gap: 12rpx;
 }
 
+button.btn.ps-publish-btn:not([size='mini']),
+.ps-publish-btn {
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+/* 显式匹配 button.btn:not([size='mini']) 特异性，确保 375px 下“打开打印 PDF”与“全对一键结算”单行不折行 */
+button.btn.ps-footer-btn:not([size='mini']),
 .ps-footer-btn {
-  flex: 1;
-  padding: 0 14rpx;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 12rpx;
   font-size: 24rpx;
+  gap: 6rpx;
+  white-space: nowrap;
 }
 
 .ps-guide-box {
@@ -337,7 +358,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  box-sizing: border-box;
 }
 
 .ps-guide-toggle-copy {
@@ -355,11 +375,10 @@
 }
 
 .ps-guide-item {
-  padding: 16rpx 18rpx;
+  padding: 18rpx;
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline);
-  background-color: var(--surface);
-  box-shadow: var(--shadow-xs);
+  background-color: var(--paper-warm);
   display: flex;
   flex-direction: column;
   gap: 8rpx;
@@ -372,7 +391,12 @@
   gap: 10rpx;
 }
 
+.ps-guide-meta {
+  flex: 1;
+  min-width: 0;
+}
+
 .ps-guide-edit-btn {
   min-height: 88rpx;
-  margin-top: 4rpx;
+  margin-top: 6rpx;
 }

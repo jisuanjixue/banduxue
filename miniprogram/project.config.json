@@ -2,7 +2,7 @@
   "miniprogramRoot": "./",
   "projectname": "banduxue-miniprogram",
   "description": "伴读学：小学生晚托家校互动与 AI 辅学微信小程序",
-  "appid": "touristappid",
+  "appid": "wxf39cb9d075a888dd",
   "compileType": "miniprogram",
   "libVersion": "3.7.10",
   "setting": {
@@ -11,12 +11,30 @@
     "enhance": true,
     "postcss": true,
     "minified": true,
-    "useCompilerPlugins": ["typescript"],
+    "useCompilerPlugins": [
+      "typescript"
+    ],
     "babelSetting": {
       "ignore": [],
       "disablePlugins": [],
       "outputPath": ""
-    }
+    },
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "condition": false
   },
-  "condition": {}
+  "condition": {},
+  "simulatorPluginLibVersion": {},
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "editorSetting": {}
 }

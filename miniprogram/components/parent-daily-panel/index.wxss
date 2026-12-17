@@ -28,10 +28,10 @@
 
 .date-picker-box {
   min-height: 88rpx;
-  padding: 0 20rpx;
+  padding: 0 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -53,8 +53,9 @@
 .leave-active-box {
   padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
-  border: 2rpx solid var(--border-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
+  border-left: 6rpx solid var(--forest-primary);
   display: flex;
   flex-direction: column;
   gap: 6rpx;
@@ -79,10 +80,10 @@
 }
 
 .leave-form-panel {
-  padding: 20rpx;
+  padding: 22rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-bg);
-  border: 2rpx solid var(--border-subtle);
+  background-color: var(--paper-warm);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
 }
@@ -162,22 +163,25 @@
 
 .timeline-dot-green {
   background-color: var(--forest-primary);
+  box-shadow: 0 0 0 6rpx var(--forest-soft);
 }
 
 .timeline-dot-amber {
   background-color: var(--amber-warm);
+  box-shadow: 0 0 0 6rpx var(--amber-soft);
 }
 
 .timeline-dot-gray {
   background-color: var(--ink-muted);
+  box-shadow: 0 0 0 6rpx var(--surface-subtle);
 }
 
 .timeline-line {
-  width: 4rpx;
+  width: 2rpx;
   flex: 1;
   min-height: 44rpx;
-  background-color: var(--border-subtle);
-  margin: 6rpx 0;
+  background-color: var(--hairline-strong);
+  margin: 8rpx 0;
 }
 
 .timeline-content {
@@ -214,10 +218,12 @@
 }
 
 .expired-readonly-banner {
-  padding: 20rpx 22rpx;
+  padding: 22rpx 24rpx;
   border-radius: var(--radius-md);
-  background-color: var(--amber-soft);
-  border: 2rpx solid var(--amber-warm);
+  background-color: var(--amber-tint);
+  border: 1rpx solid var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 8rpx;
@@ -253,32 +259,36 @@
   gap: 10rpx;
 }
 
+/* 晚安信笺式每日学情手账纸面 */
 .report-body-paper {
-  padding: 20rpx 22rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--paper-bg);
-  border: 2rpx solid var(--border-subtle);
+  padding: 26rpx 24rpx;
+  border-radius: var(--radius-md);
+  background-color: var(--paper-warm);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
-  gap: 18rpx;
+  gap: 22rpx;
 }
 
 .report-block {
   display: flex;
   flex-direction: column;
-  gap: 6rpx;
+  gap: 8rpx;
 }
 
 .report-block-label {
+  padding-left: 14rpx;
+  border-left: 6rpx solid var(--forest-primary);
   font-size: 26rpx;
   font-weight: 700;
   color: var(--forest-primary);
+  line-height: 1.3;
 }
 
 .report-block-text {
   font-size: 28rpx;
   color: var(--ink-strong);
-  line-height: 1.6;
+  line-height: 1.68;
 }
 
 .report-photo-grid {
@@ -298,6 +308,8 @@
   width: 200rpx;
   height: 200rpx;
   border-radius: var(--radius-sm);
+  border: 1rpx solid var(--hairline);
+  box-shadow: var(--shadow-xs);
   background-color: var(--surface-subtle);
 }
 
@@ -324,8 +336,8 @@
 }
 
 .history-strip {
-  padding-top: 14rpx;
-  border-top: 2rpx solid var(--border-subtle);
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 10rpx;
@@ -339,27 +351,28 @@
 
 .history-chip {
   min-height: 88rpx;
-  padding: 0 22rpx;
-  border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
+  padding: 0 24rpx;
+  border-radius: var(--radius-pill);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-secondary);
-  font-size: 26rpx;
+  font-size: 25rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .history-chip-active {
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
   background-color: var(--forest-soft);
   color: var(--forest-primary);
 }
 
 .report-interaction-footer {
-  padding-top: 16rpx;
-  border-top: 2rpx solid var(--border-subtle);
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 16rpx;

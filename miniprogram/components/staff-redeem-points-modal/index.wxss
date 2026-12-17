@@ -1,8 +1,9 @@
 .rp-balance-box {
-  padding: 20rpx;
+  padding: 22rpx;
   border-radius: var(--radius-md);
-  background-color: var(--amber-soft);
-  border: 2rpx solid var(--amber-warm);
+  background-color: var(--amber-tint);
+  border: 1rpx solid var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
   margin-bottom: 20rpx;
 }
 
@@ -44,7 +45,7 @@
 .rp-ledger-section {
   margin-top: 24rpx;
   padding-top: 18rpx;
-  border-top: 2rpx solid var(--border-subtle);
+  border-top: 1rpx solid var(--hairline);
 }
 
 .rp-ledger-row {
@@ -52,8 +53,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 14rpx;
-  padding: 14rpx 0;
-  border-bottom: 2rpx solid var(--border-subtle);
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid var(--hairline);
 }
 
 .rp-ledger-left {

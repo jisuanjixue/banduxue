@@ -21,30 +21,27 @@
   </view>
 
   <view class="{{tabs.length > 0 ? 'page-content-with-tabbar' : 'page-content'}}">
-    <view wx:if="{{user && activeRole !== 'guest'}}" class="card">
-      <view class="card-header">
-        <view>
-          <text class="card-title">{{user.display_name}} · {{roleLabel}}</text>
-          <text class="card-sub num">账号手机号：{{user.masked_phone}}</text>
+    <!-- 轻量单行身份条，释放首屏核心空间给业务工作台 -->
+    <view wx:if="{{user && activeRole !== 'guest'}}" class="ws-ribbon">
+      <view class="ws-ribbon-left">
+        <view class="ws-avatar">
+          <svg-icon name="shield" color="#146C54" size="28" />
         </view>
-        <text class="tag {{activeRole === 'guest' ? 'tag-amber' : 'tag-green'}}">
-          {{activeRole === 'guest' ? '访客模式' : '会话已校验'}}
-        </text>
+        <view class="ws-ribbon-copy">
+          <text class="ws-ribbon-name">{{user.display_name}}</text>
+          <text class="ws-ribbon-meta num">{{roleLabel}} · {{user.masked_phone}}</text>
+        </view>
       </view>
-
-      <view wx:if="{{canSwitchRoles}}" class="switch-banner">
-        <text class="switch-banner-text">
-          您当前手机号拥有 {{user.available_roles.length}} 重身份，可随时点击顶栏胶囊或下方按钮切换工作台视角。
-        </text>
-        <button
-          class="btn btn-secondary btn-block switch-banner-btn"
-          hover-class="btn-hover"
-          bindtap="onOpenRoleSwitch"
-        >
-          <svg-icon name="refresh" color="#146C54" size="30" />
-          <text>一键切换角色视角</text>
-        </button>
+      <view
+        wx:if="{{canSwitchRoles}}"
+        class="ws-switch-btn"
+        hover-class="btn-hover"
+        bindtap="onOpenRoleSwitch"
+      >
+        <svg-icon name="refresh" color="#146C54" size="26" />
+        <text class="ws-switch-label">切换视角</text>
       </view>
+      <text wx:else class="tag tag-green">{{roleLabel}}</text>
     </view>
 
     <guest-experience-panel

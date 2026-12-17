@@ -19,8 +19,8 @@
   min-height: 88rpx;
   padding: 0 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -46,9 +46,10 @@
 
 .summary-cell {
   flex: 1;
-  padding: 14rpx 8rpx;
+  padding: 16rpx 8rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -56,7 +57,7 @@
 }
 
 .summary-val {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: var(--ink-strong);
   line-height: 1.25;
@@ -78,7 +79,7 @@
 
 .task-row {
   padding: 20rpx 0;
-  border-bottom: 2rpx solid var(--border-subtle);
+  border-bottom: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
@@ -90,8 +91,8 @@
 }
 
 .task-row-exempt {
-  background-color: var(--surface-subtle);
-  padding: 20rpx 16rpx;
+  background-color: var(--paper-tint);
+  padding: 20rpx 18rpx;
   border-radius: var(--radius-sm);
 }
 
@@ -158,7 +159,7 @@
 .btn-active-tint {
   background-color: var(--forest-soft);
   color: var(--forest-primary);
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
 }
 
 .more-duration-row {
@@ -177,20 +178,21 @@
 .tap-chip {
   min-height: 88rpx;
   min-width: 88rpx;
-  padding: 0 20rpx;
+  padding: 0 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-secondary);
   font-size: 26rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .tap-chip-active {
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
   background-color: var(--forest-soft);
   color: var(--forest-primary);
 }
@@ -198,7 +200,7 @@
 .empty-box {
   padding: 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
+  background-color: var(--paper-tint);
 }
 
 .empty-copy {
@@ -208,10 +210,10 @@
 }
 
 .custom-form-box {
-  padding: 20rpx;
+  padding: 22rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-bg);
-  border: 2rpx solid var(--border-strong);
+  background-color: var(--paper-warm);
+  border: 1rpx solid var(--hairline-strong);
   display: flex;
   flex-direction: column;
   gap: 14rpx;

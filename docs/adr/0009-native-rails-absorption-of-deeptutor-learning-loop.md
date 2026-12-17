@@ -21,3 +21,4 @@
 2. **序列化模块严禁实时查库**：`DailyReports::Serializers.parent_report` 保持纯内存零 SQL 投影，所有已放行讲题卡计数由上层查询/发布模块经 `Mistakes::GuideCardBundle` 统一查询后显式注入。
 3. **错题状态与复测跃迁单一权威**：所有手动订正状态流转（保留错题本手动重开「巩固已通关」错题）与 3/7/21 天「巩固复测队列」跃迁统一收口至 `Mistakes::StateMachine`，撤销 `Mistakes::ReviewQueueService` 中的浅层透传入口。
 4. **L1→L2 投影内化于持久化接缝且严禁全学科拉库**：`MistakeRecord`（`after_save` / `after_destroy`）与 `MistakeReviewEvent`（`after_create`）在事务内自动登记并结合 `with_coalesced_snapshot_sync` 批合并刷新 L2 `StudentKnowledgeSnapshot`；严禁在业务写入口散落手工同步调用，且重算 SQL 严格按受影响 `subject` 裁剪，禁止加载无关学科历史错题。
+5. **辅学闭环看板单趟条件聚合**：店长与品牌负责人的 7/14/30 天辅学闭环指标与多校区对比由 `Manager::LearningLoopSnapshot` 独占实现，强制以每表 1 条、总计 3 条 PostgreSQL `COUNT(*) FILTER` 单趟查询同时产出全校区对比与可选晚托组切片，严禁按指标拆分多次分组查询或双趟扫库。

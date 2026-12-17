@@ -32,11 +32,9 @@ if Rails.env.development?
 
   group_low = campus.care_groups.find_or_create_by!(name: "低年级习惯组") do |g|
     g.grade_band_description = "1-2年级（专注坐姿、书写规范与口算习惯）"
-    g.lead_tutor_user = manager_tutor_parent
   end
   group_mid = campus.care_groups.find_or_create_by!(name: "中高年级提效组") do |g|
     g.grade_band_description = "3-6年级（分科作业计时与错题当场订正）"
-    g.lead_tutor_user = tutor_user
   end
 
   unless TutorAssignment.exists?(campus: campus, phone_number: manager_tutor_parent.phone_number)
@@ -56,6 +54,9 @@ if Rails.env.development?
       care_group: group_mid
     )
   end
+
+  group_low.update!(lead_tutor_user: manager_tutor_parent) if group_low.lead_tutor_user_id != manager_tutor_parent.id
+  group_mid.update!(lead_tutor_user: tutor_user) if group_mid.lead_tutor_user_id != tutor_user.id
 
   class_low = campus.school_classes.find_by!(school_name: "实验小学", grade: 1, class_number: 3)
   class_mid = campus.school_classes.find_by!(school_name: "实验小学", grade: 3, class_number: 2)

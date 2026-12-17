@@ -103,52 +103,11 @@ module Students
             )
           )
 
-          # Migrate unmastered MistakeRecords (including all active spaced-review queue items)
-          # while keeping historical `mastered` mistakes on the originating campus for clean stats.
-          migrated_active_mistakes = MistakeRecord
-            .where(student_id: student.id, status: [ MistakeRecord::STATUS_PENDING, MistakeRecord::STATUS_CORRECTED ])
-            .update_all(campus_id: target_campus.id, updated_at: now)
-
-          migrated_review_queue_count = MistakeRecord
-            .where(student_id: student.id)
-            .active_in_review_queue
-            .count
-
-          # Migrate L2 Knowledge Snapshots atomically (student_id + subject + knowledge_code unique index stays intact).
-          migrated_snapshots = StudentKnowledgeSnapshot
-            .where(student_id: student.id)
-            .update_all(campus_id: target_campus.id, updated_at: now)
-
-          # Migrate L3 dual-zone StudentTutoringProfile via `:system` write channel, preserving
-          # Teacher Manual Notes, optimistic lock version, AI observations, and all L1 revision logs.
-          migrated_profiles = 0
-          profile = StudentTutoringProfile.lock.find_by(student_id: student.id)
-          if profile.present?
-            profile.reassign_campus!(target_campus.id)
-            migrated_profiles = 1
-          end
-
-          # Migrate unpublished MistakeGuideCards (`queued`, `generating`, `draft`, `ai_fallback`)
-          # so the new campus can inspect, edit, and bundle-publish them seamlessly.
-          migrated_unpublished_cards = MistakeGuideCard
-            .where(student_id: student.id)
-            .where.not(status: MistakeGuideCard::STATUS_PUBLISHED)
-            .update_all(campus_id: target_campus.id, updated_at: now)
-
-          # Append-only L1/financial/historical records (`attendance_records`, `daily_reports`,
-          # `habit_point_ledgers`, `mistake_review_batches`, `mistake_review_events`,
-          # `student_tutoring_profile_revisions`, `student_profile_feedbacks`) stay untouched
-          # so originating campus historical attendance, care days, and accounting ledgers stay intact.
-          migrated_counts = {
-            active_mistakes_count: migrated_active_mistakes,
-            active_review_queue_count: migrated_review_queue_count,
-            l2_snapshots_count: migrated_snapshots,
-            l3_profiles_count: migrated_profiles,
-            unpublished_guide_cards_count: migrated_unpublished_cards,
-            preserved_revisions_count: StudentTutoringProfileRevision.where(student_id: student.id).count,
-            preserved_feedbacks_count: StudentProfileFeedback.where(student_id: student.id).count,
-            preserved_review_events_count: MistakeReviewEvent.where(student_id: student.id).count
-          }
+          migrated_counts = Students::CampusOwnershipManifest.migrate_for_transfer!(
+            student: student,
+            to_campus_id: target_campus.id,
+            now: now
+          )
 
           transfer_record = StudentCampusTransfer.create!(
             student_id: student.id,

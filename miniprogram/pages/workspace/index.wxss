@@ -1,29 +1,84 @@
 .sticky-child-bar {
   position: sticky;
   z-index: 80;
-  padding: 16rpx 24rpx 0;
+  padding: 14rpx 28rpx 4rpx;
   background-color: var(--paper-bg);
 }
 
-.switch-banner {
-  margin-top: 12rpx;
-  padding: 20rpx;
-  border-radius: var(--radius-sm);
-  background-color: var(--amber-soft);
-  border: 2rpx solid var(--amber-warm);
+.ws-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 16rpx 22rpx;
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  border: 1rpx solid var(--hairline);
+  box-shadow: var(--shadow-xs);
+}
+
+.ws-ribbon-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.ws-avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--forest-tint);
+  border: 1rpx solid var(--hairline-forest);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ws-ribbon-copy {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
+  gap: 2rpx;
 }
 
-.switch-banner-text {
-  font-size: 25rpx;
-  color: var(--amber-ink);
-  line-height: 1.5;
+.ws-ribbon-name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.switch-banner-btn {
-  background-color: var(--surface);
+.ws-ribbon-meta {
+  font-size: 23rpx;
+  color: var(--ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-switch-btn {
+  min-height: 88rpx;
+  padding: 0 22rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--forest-soft);
+  border: 1rpx solid var(--hairline-forest);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  flex-shrink: 0;
+}
+
+.ws-switch-label {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--forest-primary);
 }
 
 .guest-hero {
@@ -39,10 +94,10 @@
 }
 
 .share-preview-card {
-  padding: 20rpx;
+  padding: 24rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--paper-bg);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-warm);
   display: flex;
   flex-direction: column;
   gap: 8rpx;

@@ -1,8 +1,9 @@
 .pinned-note-banner {
-  padding: 16rpx 18rpx;
+  padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--amber-soft);
-  border: 2rpx solid var(--amber-warm);
+  background-color: var(--amber-tint);
+  border: 1rpx solid var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
   display: flex;
   align-items: center;
   justify-content: space-between;

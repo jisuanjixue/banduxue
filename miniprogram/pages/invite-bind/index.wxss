@@ -24,8 +24,9 @@
   min-width: 120rpx;
   padding: 0 24rpx;
   border-radius: var(--radius-pill);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--paper-bg);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--surface);
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -35,7 +36,7 @@
 }
 
 .relation-chip.is-active {
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
   background-color: var(--forest-soft);
   color: var(--forest-primary);
 }
@@ -61,7 +62,7 @@
 .dev-mock-box {
   margin-top: 12rpx;
   padding-top: 16rpx;
-  border-top: 2rpx solid var(--border-subtle);
+  border-top: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 14rpx;

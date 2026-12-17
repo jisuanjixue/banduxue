@@ -7,11 +7,13 @@
     data-key="{{item.key}}"
     bindtap="onSelectTab"
   >
-    <svg-icon
-      name="{{item.icon}}"
-      color="{{item.key === activeTab ? '#146C54' : '#4D6258'}}"
-      size="40"
-    />
+    <view class="nav-icon-box {{item.key === activeTab ? 'is-active' : ''}}">
+      <svg-icon
+        name="{{item.icon}}"
+        color="{{item.key === activeTab ? '#146C54' : '#4D6258'}}"
+        size="40"
+      />
+    </view>
     <text class="tabbar-label">{{item.label}}</text>
   </view>
 </view>

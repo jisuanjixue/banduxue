@@ -3,15 +3,17 @@
   top: 0;
   left: 0;
   right: 0;
-  z-index: 100;
-  background-color: var(--surface, #FFFFFF);
-  border-bottom: 2rpx solid var(--border-subtle, #D5E0D9);
+  z-index: var(--z-header);
+  background-color: var(--surface-frosted);
+  backdrop-filter: blur(18px);
+  border-bottom: 1rpx solid var(--hairline);
+  box-shadow: var(--shadow-xs);
 }
 
 .header-bar {
   display: flex;
   align-items: center;
-  padding-left: 20rpx;
+  padding-left: 24rpx;
   gap: 16rpx;
 }
 
@@ -35,16 +37,16 @@
   gap: 8rpx;
   min-height: 44px;
   height: 44px;
-  padding: 0 24rpx;
-  border-radius: var(--radius-pill, 999rpx);
-  border: 2rpx solid var(--border-subtle, #D5E0D9);
-  background-color: var(--paper-bg, #F4F7F4);
+  padding: 0 22rpx;
+  border-radius: var(--radius-pill);
+  border: 1rpx solid var(--hairline-forest);
+  background-color: var(--forest-soft);
 }
 
 .role-pill-text {
   font-size: 24rpx;
   font-weight: 700;
-  color: var(--forest-primary, #146C54);
+  color: var(--forest-primary);
   white-space: nowrap;
 }
 
@@ -55,9 +57,10 @@
 
 .header-title {
   display: block;
-  font-size: 32rpx;
+  font-size: 33rpx;
   font-weight: 700;
-  color: var(--ink-strong, #16231D);
+  letter-spacing: 0.4rpx;
+  color: var(--ink-strong);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

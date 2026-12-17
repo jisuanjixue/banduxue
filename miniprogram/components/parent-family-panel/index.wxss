@@ -21,10 +21,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  padding: 18rpx 20rpx;
+  padding: 20rpx 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--paper-bg);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-tint);
 }
 
 .member-info {
@@ -88,18 +88,19 @@
 }
 
 .ref-kpi-box {
-  padding: 14rpx 10rpx;
+  padding: 16rpx 10rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-bg);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4rpx;
+  gap: 6rpx;
   box-sizing: border-box;
 }
 
 .ref-kpi-val {
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
@@ -118,9 +119,10 @@
 }
 
 .ref-reward-banner {
-  padding: 14rpx 16rpx;
+  padding: 16rpx 18rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--forest-soft);
+  background-color: var(--forest-tint);
+  border: 1rpx solid var(--hairline-forest);
   display: flex;
   align-items: center;
   gap: 10rpx;
@@ -148,10 +150,10 @@
 }
 
 .ref-item {
-  padding: 18rpx;
+  padding: 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--paper-bg);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-warm);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
@@ -228,9 +230,10 @@
 }
 
 .ref-item-reward {
-  padding: 12rpx 14rpx;
+  padding: 14rpx 16rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--forest-soft);
+  background-color: var(--forest-tint);
+  border: 1rpx solid var(--hairline-forest);
   display: flex;
   align-items: center;
   gap: 8rpx;

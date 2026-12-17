@@ -9,8 +9,9 @@
 }
 
 .tm-review-banner {
-  background-color: var(--amber-soft);
-  border-color: var(--amber-border);
+  background-color: var(--amber-tint);
+  border-color: var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
   display: flex;
   flex-direction: column;
   gap: 14rpx;
@@ -58,20 +59,22 @@
   min-height: 88rpx;
   padding: 0 26rpx;
   border-radius: var(--radius-pill);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-strong);
   font-size: 26rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .tm-student-pill-active {
-  background-color: var(--forest-primary);
-  border-color: var(--forest-primary);
+  background: var(--hero-gradient);
+  border-color: transparent;
   color: var(--surface);
+  box-shadow: var(--shadow-btn-primary);
 }
 
 .tm-kpi-strip {
@@ -82,33 +85,37 @@
 }
 
 .tm-kpi-cell {
-  padding: 16rpx 12rpx;
+  padding: 18rpx 12rpx;
   border-radius: var(--radius-sm);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4rpx;
+  gap: 6rpx;
 }
 
 .tm-kpi-red {
-  background-color: var(--coral-soft);
+  background-color: var(--coral-tint);
+  border-color: var(--hairline-coral);
   color: var(--coral-ink);
 }
 
 .tm-kpi-amber {
-  background-color: var(--amber-soft);
+  background-color: var(--amber-tint);
+  border-color: var(--hairline-amber);
   color: var(--amber-ink);
 }
 
 .tm-kpi-green {
-  background-color: var(--forest-soft);
+  background-color: var(--forest-tint);
+  border-color: var(--hairline-forest);
   color: var(--forest-primary);
 }
 
 .tm-kpi-num {
-  font-size: 36rpx;
+  font-size: 38rpx;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .tm-kpi-label {
@@ -140,10 +147,10 @@
 
 .tm-sheet-row {
   min-height: 88rpx;
-  padding: 16rpx 18rpx;
+  padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--surface-subtle);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -166,7 +173,8 @@
 }
 
 .tm-extraction-card {
-  border-color: var(--coral-mistake);
+  border-color: var(--hairline-coral);
+  border-left: 6rpx solid var(--coral-mistake);
   display: flex;
   flex-direction: column;
   gap: 14rpx;
@@ -182,7 +190,7 @@
   width: 96rpx;
   height: 96rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
   flex-shrink: 0;
 }
 
@@ -213,20 +221,22 @@
 .tm-filter-pill {
   min-height: 88rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-strong);
   font-size: 26rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .tm-filter-pill-active {
-  background-color: var(--forest-primary);
-  border-color: var(--forest-primary);
+  background: var(--hero-gradient);
+  border-color: transparent;
   color: var(--surface);
+  box-shadow: var(--shadow-btn-primary);
 }
 
 .tm-status-filter-row {
@@ -237,10 +247,10 @@
 
 .tm-status-pill {
   min-height: 88rpx;
-  padding: 0 22rpx;
+  padding: 0 24rpx;
   border-radius: var(--radius-pill);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--surface-subtle);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-tint);
   color: var(--ink-secondary);
   font-size: 24rpx;
   font-weight: 600;
@@ -251,7 +261,7 @@
 
 .tm-status-pill-active {
   background-color: var(--forest-soft);
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
   color: var(--forest-primary);
 }
 
@@ -328,16 +338,17 @@
   display: flex;
   align-items: center;
   gap: 14rpx;
-  padding: 12rpx;
+  padding: 14rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
 }
 
 .tm-photo-thumb {
   width: 96rpx;
   height: 96rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
   flex-shrink: 0;
 }
 
@@ -383,10 +394,10 @@
 }
 
 .tm-guide-strip {
-  padding: 14rpx 16rpx;
+  padding: 14rpx 18rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--surface-subtle);
+  border: 1rpx solid var(--hairline-forest);
+  background-color: var(--forest-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;

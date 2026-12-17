@@ -22,8 +22,8 @@
   min-height: 88rpx;
   padding: 0 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--paper-bg);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -44,10 +44,11 @@
 
 .status-chip {
   min-height: 88rpx;
-  padding: 0 22rpx;
+  padding: 0 24rpx;
   border-radius: var(--radius-pill);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -57,7 +58,7 @@
 }
 
 .status-chip.is-active {
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
   background-color: var(--forest-soft);
   color: var(--forest-primary);
 }
@@ -130,8 +131,8 @@
   min-height: 88rpx;
   padding: 0 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;

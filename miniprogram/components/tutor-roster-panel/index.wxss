@@ -34,10 +34,10 @@
 
 .picker-box {
   min-height: 88rpx;
-  padding: 0 20rpx;
+  padding: 0 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -59,10 +59,11 @@
 }
 
 .cover-audit-banner {
-  padding: 18rpx 20rpx;
+  padding: 18rpx 22rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--amber-soft);
-  border: 2rpx solid var(--amber-warm);
+  background-color: var(--amber-tint);
+  border: 1rpx solid var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
   display: flex;
   align-items: flex-start;
   gap: 12rpx;
@@ -84,17 +85,18 @@
 
 .kpi-cell {
   flex: 1;
-  padding: 14rpx 8rpx;
+  padding: 18rpx 8rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4rpx;
+  gap: 6rpx;
 }
 
 .kpi-val {
-  font-size: 34rpx;
+  font-size: 36rpx;
   font-weight: 700;
   color: var(--ink-strong);
   line-height: 1.2;
@@ -129,7 +131,8 @@
   flex-direction: column;
   gap: 14rpx;
   background-color: var(--surface);
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
+  border-left: 6rpx solid var(--forest-primary);
 }
 
 .batch-btn-row {
@@ -162,8 +165,8 @@
 }
 
 .roster-card-leave {
-  background-color: var(--surface-subtle);
-  border-color: var(--border-subtle);
+  background-color: var(--paper-warm);
+  border-color: var(--hairline);
 }
 
 .leave-muted-title {
@@ -172,9 +175,10 @@
 
 .select-row {
   min-height: 88rpx;
-  padding: 0 16rpx;
+  padding: 0 18rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-bg);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   align-items: center;
   gap: 16rpx;
@@ -183,7 +187,7 @@
 .check-box {
   width: 44rpx;
   height: 44rpx;
-  border-radius: 10rpx;
+  border-radius: 12rpx;
   border: 2rpx solid var(--border-strong);
   background-color: var(--surface);
   display: flex;
@@ -223,7 +227,7 @@
   padding: 16rpx 18rpx;
   border-radius: var(--radius-sm);
   background-color: var(--surface);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 4rpx;
@@ -242,9 +246,10 @@
 }
 
 .audit-meta {
-  padding: 12rpx 16rpx;
+  padding: 14rpx 18rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-bg);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 4rpx;
@@ -280,10 +285,11 @@
 }
 
 .expired-invite-box {
-  padding: 18rpx 20rpx;
+  padding: 20rpx 22rpx;
   border-radius: var(--radius-md);
   background-color: var(--surface);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 12rpx;

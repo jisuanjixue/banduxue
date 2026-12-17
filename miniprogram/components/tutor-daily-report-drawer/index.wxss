@@ -13,17 +13,18 @@
 
 .summary-cell {
   flex: 1;
-  padding: 14rpx 8rpx;
+  padding: 16rpx 8rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4rpx;
+  gap: 6rpx;
 }
 
 .summary-val {
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
@@ -38,10 +39,11 @@
 }
 
 .fallback-box {
-  padding: 18rpx;
+  padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--coral-soft);
-  border: 2rpx solid var(--coral-mistake);
+  background-color: var(--coral-tint);
+  border: 1rpx solid var(--hairline-coral);
+  border-left: 6rpx solid var(--coral-mistake);
   display: flex;
   flex-direction: column;
   gap: 14rpx;
@@ -91,10 +93,10 @@
 }
 
 .photo-card {
-  padding: 14rpx;
+  padding: 16rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-bg);
-  border: 2rpx solid var(--border-subtle);
+  background-color: var(--paper-warm);
+  border: 1rpx solid var(--hairline);
   display: flex;
   gap: 16rpx;
   align-items: center;
@@ -103,7 +105,7 @@
 .photo-thumb {
   width: 132rpx;
   height: 132rpx;
-  border-radius: 12rpx;
+  border-radius: 14rpx;
   flex-shrink: 0;
   background-color: var(--surface-subtle);
 }
@@ -124,27 +126,28 @@
 
 .flag-chip {
   min-height: 88rpx;
-  padding: 0 18rpx;
+  padding: 0 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-secondary);
   font-size: 24rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .flag-chip-active {
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
   background-color: var(--forest-soft);
   color: var(--forest-primary);
 }
 
 .flag-chip-coral {
-  border-color: var(--coral-mistake);
-  background-color: var(--coral-soft);
+  border-color: var(--hairline-coral);
+  background-color: var(--coral-tint);
   color: var(--coral-ink);
 }
 
@@ -191,10 +194,10 @@
 .textarea-box {
   width: 100%;
   min-height: 120rpx;
-  padding: 18rpx 20rpx;
+  padding: 18rpx 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   font-size: 28rpx;
   color: var(--ink-strong);
   line-height: 1.5;
@@ -218,15 +221,15 @@
 
 .drawer-footer {
   padding: 18rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
-  border-top: 2rpx solid var(--border-subtle);
+  border-top: 1rpx solid var(--hairline);
   background-color: var(--surface);
 }
 
 .dr-mistake-card {
-  padding: 18rpx;
+  padding: 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--surface-subtle);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-warm);
   display: flex;
   flex-direction: column;
   gap: 10rpx;
@@ -301,13 +304,14 @@
 
 .habit-pill {
   min-height: 88rpx;
-  padding: 0 22rpx;
+  padding: 0 24rpx;
   border-radius: var(--radius-pill);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-strong);
   font-size: 25rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -316,17 +320,18 @@
 }
 
 .habit-pill-active {
-  background-color: var(--forest-primary);
-  border-color: var(--forest-primary);
+  background: var(--hero-gradient);
+  border-color: transparent;
   color: var(--surface);
+  box-shadow: var(--shadow-btn-primary);
 }
 
 .dr-guide-toggle {
   min-height: 88rpx;
-  padding: 12rpx 16rpx;
+  padding: 14rpx 18rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--forest-soft);
+  border: 1rpx solid var(--hairline-forest);
+  background-color: var(--forest-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -349,10 +354,11 @@
 }
 
 .dr-guide-item {
-  padding: 14rpx 16rpx;
+  padding: 16rpx 18rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
   background-color: var(--surface);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 8rpx;

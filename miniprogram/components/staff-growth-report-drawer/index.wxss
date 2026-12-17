@@ -24,22 +24,24 @@
 
 .gr-tab-pill {
   min-height: 88rpx;
-  padding: 0 22rpx;
+  padding: 0 24rpx;
   border-radius: var(--radius-pill);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-strong);
   font-size: 24rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .gr-tab-pill-active {
-  background-color: var(--forest-primary);
-  border-color: var(--forest-primary);
+  background: var(--hero-gradient);
+  border-color: transparent;
   color: var(--surface);
+  box-shadow: var(--shadow-btn-primary);
 }
 
 .gr-empty {
@@ -61,17 +63,18 @@
 }
 
 .gr-kpi-cell {
-  padding: 14rpx 8rpx;
+  padding: 16rpx 8rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4rpx;
+  gap: 6rpx;
 }
 
 .gr-kpi-val {
-  font-size: 28rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
@@ -98,10 +101,10 @@
 }
 
 .gr-unlocked-pill {
-  padding: 6rpx 14rpx;
+  padding: 6rpx 16rpx;
   border-radius: var(--radius-pill);
-  background-color: var(--forest-soft);
-  border: 2rpx solid var(--forest-primary);
+  background-color: var(--forest-tint);
+  border: 1rpx solid var(--hairline-forest);
   color: var(--forest-primary);
   font-size: 22rpx;
   font-weight: 600;
@@ -111,10 +114,11 @@
 }
 
 .gr-fallback-box {
-  padding: 16rpx;
+  padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--coral-soft);
-  border: 2rpx solid var(--coral-mistake);
+  background-color: var(--coral-tint);
+  border: 1rpx solid var(--hairline-coral);
+  border-left: 6rpx solid var(--coral-mistake);
   margin-bottom: 18rpx;
   display: flex;
   flex-direction: column;
@@ -139,10 +143,11 @@
 }
 
 .hw-box {
-  padding: 14rpx;
+  padding: 16rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-warm);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -192,10 +197,10 @@
 
 .gr-sample-picker {
   margin-top: 14rpx;
-  padding: 16rpx;
+  padding: 18rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
-  border: 2rpx solid var(--border-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
@@ -210,20 +215,22 @@
 .gr-slot-pill {
   min-height: 88rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-strong);
   font-size: 24rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .gr-slot-pill-active {
-  background-color: var(--forest-primary);
-  border-color: var(--forest-primary);
+  background: var(--hero-gradient);
+  border-color: transparent;
   color: var(--surface);
+  box-shadow: var(--shadow-btn-primary);
 }
 
 .gr-sample-scroll {
@@ -242,7 +249,7 @@
   min-height: 88rpx;
   padding: 8rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   display: inline-flex;
   flex-direction: column;
@@ -279,10 +286,10 @@
 .gr-textarea {
   width: 100%;
   min-height: 132rpx;
-  padding: 18rpx 20rpx;
+  padding: 18rpx 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   font-size: 27rpx;
   color: var(--ink-strong);
   line-height: 1.5;

@@ -1,8 +1,9 @@
 .switcher-card {
-  padding: 20rpx 24rpx;
+  padding: 16rpx 20rpx;
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
+  gap: 14rpx;
+  box-shadow: var(--shadow-xs);
 }
 
 .pill-scroll {
@@ -13,15 +14,16 @@
 .pill-row {
   display: inline-flex;
   align-items: center;
-  gap: 14rpx;
+  gap: 12rpx;
 }
 
 .child-pill {
   min-height: 88rpx;
   padding: 0 24rpx;
   border-radius: var(--radius-pill);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--paper-bg);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--surface);
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   gap: 10rpx;
@@ -29,8 +31,9 @@
 }
 
 .child-pill.is-active {
-  border-color: var(--forest-primary);
-  background-color: var(--forest-primary);
+  border-color: transparent;
+  background: var(--hero-gradient);
+  box-shadow: var(--shadow-btn-primary);
 }
 
 .child-pill-name {
@@ -52,8 +55,9 @@
 .expired-banner {
   padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--amber-warm);
-  background-color: var(--amber-soft);
+  border: 1rpx solid var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
+  background-color: var(--amber-tint);
 }
 
 .expired-banner-text {

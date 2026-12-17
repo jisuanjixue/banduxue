@@ -12,10 +12,11 @@
 
 .role-option-card {
   min-height: 112rpx;
-  padding: 22rpx 24rpx;
-  border-radius: 20rpx;
-  border: 2rpx solid var(--border-subtle);
+  padding: 24rpx;
+  border-radius: var(--radius-md);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
+  box-shadow: var(--shadow-xs);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -23,8 +24,9 @@
 }
 
 .role-option-card.is-active {
-  border-color: var(--forest-primary);
-  background-color: var(--forest-soft);
+  border-color: var(--hairline-forest);
+  border-left: 6rpx solid var(--forest-primary);
+  background-color: var(--forest-tint);
 }
 
 .role-option-main {

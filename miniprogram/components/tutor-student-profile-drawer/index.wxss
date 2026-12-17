@@ -6,10 +6,10 @@
 }
 
 .tp-scope-banner {
-  padding: 16rpx 18rpx;
+  padding: 16rpx 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--forest-soft);
-  border: 2rpx solid var(--border-subtle);
+  background-color: var(--forest-tint);
+  border: 1rpx solid var(--hairline-forest);
   display: flex;
   align-items: flex-start;
   gap: 12rpx;
@@ -24,10 +24,11 @@
 }
 
 .tp-frozen-banner {
-  padding: 16rpx 18rpx;
+  padding: 16rpx 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--amber-soft);
-  border: 2rpx solid var(--amber-warm);
+  background-color: var(--amber-tint);
+  border: 1rpx solid var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
   display: flex;
   align-items: flex-start;
   gap: 12rpx;
@@ -52,25 +53,28 @@
 }
 
 .tp-zone-card {
-  padding: 22rpx;
+  padding: 24rpx;
   border-radius: var(--radius-md);
   background-color: var(--surface);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 14rpx;
 }
 
 .tp-manual-card {
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
+  border-left: 6rpx solid var(--forest-primary);
 }
 
 .tp-ai-card {
-  background-color: var(--paper-bg);
+  background-color: var(--paper-warm);
 }
 
 .tp-audit-card {
-  border-color: var(--amber-warm);
+  border-color: var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
   background-color: var(--surface);
 }
 
@@ -130,10 +134,10 @@
 .tp-textarea {
   width: 100%;
   min-height: 168rpx;
-  padding: 18rpx 20rpx;
+  padding: 18rpx 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   font-size: 28rpx;
   color: var(--ink-strong);
   line-height: 1.5;
@@ -146,10 +150,10 @@
 .tp-input {
   width: 100%;
   min-height: 88rpx;
-  padding: 0 20rpx;
+  padding: 0 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   font-size: 26rpx;
   color: var(--ink-strong);
 }
@@ -162,10 +166,11 @@
 }
 
 .tp-conflict-box {
-  padding: 16rpx;
+  padding: 18rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--amber-soft);
-  border: 2rpx solid var(--amber-warm);
+  background-color: var(--amber-tint);
+  border: 1rpx solid var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
@@ -204,13 +209,14 @@
   flex-direction: column;
   gap: 12rpx;
   padding-top: 8rpx;
-  border-top: 2rpx solid var(--border-subtle);
+  border-top: 1rpx solid var(--hairline);
 }
 
 .tp-rev-row {
-  padding: 14rpx 16rpx;
+  padding: 16rpx 18rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-bg);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 6rpx;
@@ -249,10 +255,10 @@
 }
 
 .tp-empty-ai {
-  padding: 16rpx 18rpx;
+  padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
   background-color: var(--surface);
-  border: 2rpx dashed var(--border-strong);
+  border: 2rpx dashed var(--hairline-strong);
 }
 
 .tp-ai-body {
@@ -262,10 +268,11 @@
 }
 
 .tp-ai-summary-box {
-  padding: 18rpx;
+  padding: 20rpx;
   border-radius: var(--radius-sm);
   background-color: var(--surface);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 8rpx;
@@ -291,10 +298,11 @@
 }
 
 .tp-obs-card {
-  padding: 18rpx;
+  padding: 20rpx;
   border-radius: var(--radius-sm);
   background-color: var(--surface);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
@@ -360,7 +368,7 @@
 
 .tp-fb-form {
   padding-top: 14rpx;
-  border-top: 2rpx solid var(--border-subtle);
+  border-top: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
@@ -374,20 +382,21 @@
 
 .tp-type-chip {
   min-height: 88rpx;
-  padding: 0 20rpx;
+  padding: 0 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-secondary);
   font-size: 24rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .tp-type-chip-active {
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
   background-color: var(--forest-soft);
   color: var(--forest-primary);
 }
@@ -404,10 +413,10 @@
 }
 
 .tp-snap-card {
-  padding: 16rpx 18rpx;
+  padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--paper-bg);
-  border: 2rpx solid var(--border-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 10rpx;

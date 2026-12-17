@@ -1,15 +1,15 @@
 <!-- Variant A 未报名访客体验页（无底部 Tab：松石墨绿推荐背书卡 + 限 2 次免费 AI 访客诊断 + 琥珀色《试托体验卡》子模块） -->
 <view class="ge-shell">
-  <!-- 顶部松石墨绿软底背书卡 -->
-  <view class="card ge-referrer-card ge-order-1">
+  <!-- 顶部签名深松石绿背书卡 -->
+  <view class="card-hero ge-referrer-card ge-order-1">
     <view class="ge-referrer-head">
       <view class="ge-referrer-badge">
-        <svg-icon name="sparkles" color="#146C54" size="30" />
+        <svg-icon name="sparkles" color="#FFFFFF" size="30" />
         <text class="ge-referrer-label">
           {{referrer ? referrer.endorsement_label : '伴读学小学晚托 · 1–6 年级习惯与错题档案'}}
         </text>
       </view>
-      <text class="tag tag-green">{{referrer ? '老家长推荐' : '免费体验'}}</text>
+      <text class="ge-hero-badge">{{referrer ? '老家长推荐' : '免费体验'}}</text>
     </view>
     <text class="ge-referrer-sub">
       {{referrer && referrer.campus_name ? '推荐校区：' + referrer.campus_name + ' · 拍下孩子近期错题，免费体验 AI 薄弱点拆解并领取线下《试托体验卡》。' : '拍下孩子近期作业或试卷错题，免费体验 AI 薄弱知识点拆解、错因分析并预约线下试托。'}}

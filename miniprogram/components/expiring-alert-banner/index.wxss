@@ -1,8 +1,10 @@
 .expiring-alert-card {
   padding: 24rpx;
   border-radius: var(--radius-md);
-  border: 2rpx solid var(--coral-mistake);
-  background-color: var(--coral-soft);
+  border: 1rpx solid var(--hairline-coral);
+  border-left: 6rpx solid var(--coral-mistake);
+  background-color: var(--coral-tint);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 14rpx;

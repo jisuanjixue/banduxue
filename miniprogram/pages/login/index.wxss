@@ -1,20 +1,38 @@
-.hero-card {
+.login-hero {
   display: flex;
   flex-direction: column;
   gap: 24rpx;
 }
 
+.login-eyebrow {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  padding: 8rpx 20rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--hero-surface-glass);
+  border: 1rpx solid var(--hero-border-glass);
+}
+
+.login-eyebrow-text {
+  font-size: 22rpx;
+  font-weight: 600;
+  letter-spacing: 0.6rpx;
+  color: var(--hero-ink);
+}
+
 .brand-row {
   display: flex;
   align-items: flex-start;
-  gap: 20rpx;
+  gap: 22rpx;
 }
 
 .brand-icon-wrap {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 20rpx;
-  background-color: var(--forest-soft);
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 24rpx;
+  background-color: var(--hero-surface-glass);
+  border: 1rpx solid var(--hero-border-glass);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -26,31 +44,83 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 8rpx;
+}
+
+.login-hero-title {
+  font-size: 38rpx;
+  font-weight: 700;
+  letter-spacing: 0.6rpx;
+  color: var(--hero-ink);
+  line-height: 1.3;
+}
+
+.login-hero-sub {
+  font-size: 25rpx;
+  color: var(--hero-ink-soft);
+  line-height: 1.45;
 }
 
 .intro-copy {
-  font-size: 27rpx;
-  color: var(--ink-secondary);
-  line-height: 1.6;
+  font-size: 26rpx;
+  color: var(--hero-ink-soft);
+  line-height: 1.65;
+}
+
+.login-cta-btn {
+  min-height: 96rpx;
+  border-radius: 22rpx;
+  background-color: var(--surface);
+  color: var(--forest-primary);
+  font-size: 30rpx;
+  font-weight: 700;
+  box-shadow: var(--shadow-elevated);
 }
 
 .guard-list {
   display: flex;
   flex-direction: column;
-  gap: 14rpx;
 }
 
-.guard-item {
+.guard-row {
   display: flex;
   align-items: flex-start;
-  gap: 12rpx;
+  gap: 16rpx;
+  padding: 16rpx 0;
+  border-top: 1rpx solid var(--hairline);
+}
+
+.guard-row:first-child {
+  border-top: none;
+  padding-top: 4rpx;
+}
+
+.guard-row:last-child {
+  padding-bottom: 4rpx;
+}
+
+.guard-icon-circle {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--forest-tint);
+  border: 1rpx solid var(--hairline-forest);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2rpx;
 }
 
 .guard-text {
   flex: 1;
   font-size: 26rpx;
   color: var(--ink-secondary);
-  line-height: 1.5;
+  line-height: 1.55;
+}
+
+.dev-card {
+  background-color: var(--paper-warm);
 }
 
 .dev-btn-stack {

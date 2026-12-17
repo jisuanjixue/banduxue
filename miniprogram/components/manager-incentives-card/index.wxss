@@ -5,8 +5,8 @@
 }
 
 .mi-sub {
-  padding-top: 16rpx;
-  border-top: 2rpx solid var(--border-subtle);
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 14rpx;
@@ -36,10 +36,10 @@
 }
 
 .mi-row {
-  padding: 16rpx;
+  padding: 18rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--surface-subtle);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-warm);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
@@ -93,11 +93,12 @@
 .mi-icon-pill {
   min-height: 88rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-strong);
   font-size: 25rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -105,9 +106,10 @@
 }
 
 .mi-icon-pill-active {
-  background-color: var(--forest-primary);
-  border-color: var(--forest-primary);
+  background: var(--hero-gradient);
+  border-color: transparent;
   color: var(--surface);
+  box-shadow: var(--shadow-btn-primary);
 }
 
 .mi-save-btn {

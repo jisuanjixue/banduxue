@@ -38,9 +38,10 @@
 }
 
 .ml-ref-bar {
-  padding: 12rpx 16rpx;
+  padding: 14rpx 18rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--forest-soft);
+  background-color: var(--forest-tint);
+  border: 1rpx solid var(--hairline-forest);
   display: flex;
   align-items: center;
   gap: 8rpx;
@@ -54,9 +55,10 @@
 }
 
 .ml-diag-summary {
-  padding: 14rpx 16rpx;
+  padding: 16rpx 18rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 6rpx;

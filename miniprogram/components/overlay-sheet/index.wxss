@@ -35,10 +35,25 @@
 .os-panel {
   width: 100%;
   background-color: var(--surface);
+  box-shadow: var(--shadow-sheet);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
+}
+
+.os-handle-row {
+  display: flex;
+  justify-content: center;
+  padding: 14rpx 0 4rpx;
+  flex-shrink: 0;
+}
+
+.os-handle-bar {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--hairline-strong);
 }
 
 .os-panel-sheet {
@@ -57,8 +72,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12rpx;
-  padding: 24rpx 28rpx 16rpx;
-  border-bottom: 2rpx solid var(--border-subtle);
+  padding: 18rpx 28rpx 18rpx;
+  border-bottom: 1rpx solid var(--hairline);
   flex-shrink: 0;
 }
 
@@ -73,6 +88,8 @@
 .os-close-btn {
   width: 88rpx;
   height: 88rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--paper-tint);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -108,9 +125,10 @@
 }
 
 .os-footer {
-  padding: 16rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
-  border-top: 2rpx solid var(--border-subtle);
+  padding: 18rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid var(--hairline);
   background-color: var(--surface);
+  box-shadow: var(--shadow-tabbar);
   display: flex;
   flex-direction: column;
   gap: 12rpx;

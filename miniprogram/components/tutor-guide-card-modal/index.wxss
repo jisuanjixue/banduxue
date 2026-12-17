@@ -7,8 +7,8 @@
 .tgc-source-box {
   padding: 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
-  border: 2rpx solid var(--border-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 10rpx;
@@ -42,8 +42,8 @@
 .tgc-state-card {
   padding: 36rpx 24rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx dashed var(--border-strong);
-  background-color: var(--surface-subtle);
+  border: 2rpx dashed var(--hairline-strong);
+  background-color: var(--paper-tint);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -52,8 +52,8 @@
 }
 
 .tgc-state-amber {
-  background-color: var(--amber-soft);
-  border-color: var(--amber-border);
+  background-color: var(--amber-tint);
+  border-color: var(--hairline-amber);
 }
 
 .tgc-state-title {
@@ -77,25 +77,27 @@
 .tgc-status-card {
   padding: 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 12rpx;
 }
 
 .tgc-status-draft {
-  background-color: var(--forest-soft);
-  border-color: var(--border-strong);
+  background-color: var(--forest-tint);
+  border-color: var(--hairline-forest);
 }
 
 .tgc-status-published {
-  background-color: var(--forest-soft);
-  border-color: var(--forest-primary);
+  background-color: var(--forest-tint);
+  border-color: var(--hairline-forest);
+  border-left: 6rpx solid var(--forest-primary);
 }
 
 .tgc-status-fallback {
-  background-color: var(--coral-soft);
-  border-color: var(--coral-border);
+  background-color: var(--coral-tint);
+  border-color: var(--hairline-coral);
+  border-left: 6rpx solid var(--coral-mistake);
 }
 
 .tgc-status-head {
@@ -147,8 +149,9 @@
 .tgc-step-card {
   padding: 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
   background-color: var(--surface);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 10rpx;
@@ -197,10 +200,10 @@
 .tgc-textarea {
   width: 100%;
   min-height: 128rpx;
-  padding: 16rpx 18rpx;
+  padding: 16rpx 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   font-size: 27rpx;
   color: var(--ink-strong);
   line-height: 1.55;
@@ -216,8 +219,9 @@
 
 .tgc-answer-card {
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--amber-border);
-  background-color: var(--amber-soft);
+  border: 1rpx solid var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
+  background-color: var(--amber-tint);
   overflow: hidden;
 }
 

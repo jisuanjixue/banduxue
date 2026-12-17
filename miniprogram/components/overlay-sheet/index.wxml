@@ -7,6 +7,10 @@
     class="os-panel {{mode === 'dialog' ? 'os-panel-dialog' : 'os-panel-sheet'}}"
     catchtap="onStopPropagation"
   >
+    <view wx:if="{{mode === 'sheet'}}" class="os-handle-row">
+      <view class="os-handle-bar"></view>
+    </view>
+
     <view wx:if="{{title || subtitle}}" class="os-header">
       <view class="os-header-copy">
         <text wx:if="{{title}}" class="card-title">{{title}}</text>

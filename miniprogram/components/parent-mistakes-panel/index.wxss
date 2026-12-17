@@ -5,8 +5,9 @@
 }
 
 .pm-expired-card {
-  background-color: var(--amber-soft);
-  border-color: var(--amber-warm);
+  background-color: var(--amber-tint);
+  border-color: var(--hairline-amber);
+  border-left: 6rpx solid var(--amber-warm);
 }
 
 .pm-filter-row {
@@ -19,20 +20,22 @@
 .pm-pill {
   min-height: 88rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
+  border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-strong);
   font-size: 28rpx;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .pm-pill-active {
-  background-color: var(--forest-primary);
-  border-color: var(--forest-primary);
+  background: var(--hero-gradient);
+  border-color: transparent;
   color: var(--surface);
+  box-shadow: var(--shadow-btn-primary);
 }
 
 .pm-status-row {
@@ -44,10 +47,10 @@
 
 .pm-status-chip {
   min-height: 88rpx;
-  padding: 0 22rpx;
+  padding: 0 24rpx;
   border-radius: var(--radius-pill);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--surface-subtle);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-tint);
   color: var(--ink-secondary);
   font-size: 24rpx;
   font-weight: 600;
@@ -58,7 +61,7 @@
 
 .pm-status-chip-active {
   background-color: var(--forest-soft);
-  border-color: var(--forest-primary);
+  border-color: var(--hairline-forest);
   color: var(--forest-primary);
 }
 
@@ -76,20 +79,21 @@
 
 .pm-tag-chip {
   min-height: 88rpx;
-  padding: 0 20rpx;
+  padding: 0 22rpx;
   border-radius: var(--radius-pill);
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
   background-color: var(--surface);
   color: var(--ink-secondary);
   font-size: 24rpx;
+  box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .pm-tag-chip-active {
-  background-color: var(--amber-soft);
-  border-color: var(--amber-warm);
+  background-color: var(--amber-tint);
+  border-color: var(--hairline-amber);
   color: var(--amber-ink);
   font-weight: 600;
 }
@@ -121,12 +125,14 @@
 }
 
 .pm-cause-box {
-  padding: 16rpx 20rpx;
+  padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--coral-soft);
+  background-color: var(--coral-tint);
+  border: 1rpx solid var(--hairline-coral);
+  border-left: 6rpx solid var(--coral-mistake);
   color: var(--coral-ink);
   font-size: 26rpx;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .pm-cause-label {
@@ -143,9 +149,10 @@
   display: flex;
   align-items: center;
   gap: 16rpx;
-  padding: 12rpx;
+  padding: 14rpx;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
+  background-color: var(--paper-tint);
+  border: 1rpx solid var(--hairline);
 }
 
 .pm-photo-thumb {
@@ -153,7 +160,7 @@
   height: 112rpx;
   border-radius: var(--radius-sm);
   flex-shrink: 0;
-  border: 2rpx solid var(--border-subtle);
+  border: 1rpx solid var(--hairline);
 }
 
 .pm-photo-btn {
@@ -170,8 +177,8 @@
 .pm-audit-line {
   font-size: 24rpx;
   color: var(--ink-muted);
-  border-top: 2rpx solid var(--border-subtle);
-  padding-top: 12rpx;
+  border-top: 1rpx solid var(--hairline);
+  padding-top: 14rpx;
 }
 
 .pm-status-badges {

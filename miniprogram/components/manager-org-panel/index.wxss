@@ -32,13 +32,14 @@
   gap: 16rpx;
   padding: 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-warm);
 }
 
 .campus-row.is-selected {
-  border-color: var(--forest-primary);
-  background-color: var(--forest-soft);
+  border-color: var(--hairline-forest);
+  border-left: 6rpx solid var(--forest-primary);
+  background-color: var(--forest-tint);
 }
 
 .campus-row-main {
@@ -81,7 +82,7 @@
 .subsection {
   margin-top: 24rpx;
   padding-top: 24rpx;
-  border-top: 2rpx solid var(--border-subtle);
+  border-top: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 16rpx;
@@ -107,8 +108,8 @@
   gap: 16rpx;
   padding: 18rpx 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--paper-bg);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-tint);
 }
 
 .dict-row-info {
@@ -122,8 +123,8 @@
 .tutor-row {
   padding: 20rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-subtle);
-  background-color: var(--paper-bg);
+  border: 1rpx solid var(--hairline);
+  background-color: var(--paper-warm);
   display: flex;
   flex-direction: column;
   gap: 16rpx;
@@ -175,8 +176,8 @@
   min-height: 88rpx;
   padding: 0 22rpx;
   border-radius: var(--radius-sm);
-  border: 2rpx solid var(--border-strong);
-  background-color: var(--surface);
+  border: 1rpx solid var(--hairline-strong);
+  background-color: var(--paper-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -2,14 +2,18 @@
   <app-header title="伴读学 · 登录与权限" />
 
   <view class="page-content">
-    <view class="card hero-card">
+    <view class="card-hero login-hero">
+      <view class="login-eyebrow">
+        <text class="login-eyebrow-text">伴读学 · 小学晚托成长档案</text>
+      </view>
+
       <view class="brand-row">
         <view class="brand-icon-wrap">
-          <svg-icon name="bookOpen" color="#146C54" size="44" />
+          <svg-icon name="bookOpen" color="#FFFFFF" size="44" />
         </view>
         <view class="brand-copy">
-          <text class="card-title">欢迎使用伴读学晚托小程序</text>
-          <text class="card-sub">自家校区晚托签到、作业完成记录、错题整理与成长档案</text>
+          <text class="login-hero-title">欢迎使用伴读学晚托小程序</text>
+          <text class="login-hero-sub">自家校区晚托签到、作业完成记录、错题整理与成长档案</text>
         </view>
       </view>
 
@@ -18,13 +22,13 @@
       </text>
 
       <button
-        class="btn btn-primary btn-block"
+        class="btn btn-block login-cta-btn"
         hover-class="btn-hover"
         open-type="getPhoneNumber"
         disabled="{{loading}}"
         bindgetphonenumber="onGetPhoneNumber"
       >
-        <svg-icon name="shield" color="#FFFFFF" size="34" />
+        <svg-icon name="shield" color="#146C54" size="34" />
         <text>{{loading ? '正在验证身份...' : '微信手机号一键登录'}}</text>
       </button>
 
@@ -42,12 +46,16 @@
         <text class="tag tag-green">私有存储</text>
       </view>
       <view class="guard-list">
-        <view class="guard-item">
-          <svg-icon name="check" color="#146C54" size="30" />
+        <view class="guard-row">
+          <view class="guard-icon-circle">
+            <svg-icon name="check" color="#146C54" size="26" />
+          </view>
           <text class="guard-text">所有作业与书写照片默认关闭公共读，仅向有权角色签发 15 分钟私有链接</text>
         </view>
-        <view class="guard-item">
-          <svg-icon name="check" color="#146C54" size="30" />
+        <view class="guard-row">
+          <view class="guard-icon-circle">
+            <svg-icon name="check" color="#146C54" size="26" />
+          </view>
           <text class="guard-text">文字与图片上传均经过微信内容安全检测，不合规内容自动拦截不落库</text>
         </view>
       </view>

@@ -13,11 +13,9 @@
             <text class="rs-hero-phone num">{{user.masked_phone}}</text>
           </view>
         </view>
-        <text class="rs-hero-badge">{{user.active_role_label}}</text>
+        <view class="rs-hero-badge">{{user.active_role_label}}</view>
       </view>
-      <text class="rs-hero-copy num">
-        当前手机号已关联 {{user.available_roles.length}} 个可用视角。切换后将立即刷新底部导航与对应工作台权限。
-      </text>
+      <text class="rs-hero-copy num">当前手机号已关联 {{user.available_roles.length}} 个可用视角。切换后将立即刷新底部导航与对应工作台权限。</text>
     </view>
 
     <!-- 扁平两层角色选择列表（去除卡片内套阴影卡） -->
@@ -48,9 +46,7 @@
           <view class="role-option-main">
             <view class="role-option-title-row">
               <text class="role-option-title">{{item.title}}</text>
-              <text class="tag {{item.role === user.active_role ? 'tag-green' : 'tag-gray'}}">
-                {{item.role === user.active_role ? '当前生效' : '点击切换'}}
-              </text>
+              <view class="tag {{item.role === user.active_role ? 'tag-green' : 'tag-gray'}}">{{item.role === user.active_role ? '当前生效' : '点击切换'}}</view>
             </view>
             <text class="role-option-desc">{{item.description}}</text>
           </view>
@@ -110,4 +106,7 @@
       <text>退出当前登录账号</text>
     </button>
   </view>
+
+  <t-toast id="t-toast" />
+  <t-message id="t-message" />
 </view>

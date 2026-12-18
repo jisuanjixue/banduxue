@@ -1,6 +1,8 @@
 {
   "usingComponents": {
     "app-header": "../../components/app-header/index",
-    "svg-icon": "../../components/svg-icon/index"
+    "svg-icon": "../../components/svg-icon/index",
+    "t-toast": "tdesign-miniprogram/toast/toast",
+    "t-message": "tdesign-miniprogram/message/message"
   }
 }

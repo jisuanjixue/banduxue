@@ -105,7 +105,7 @@ button.btn.remove-btn:not([size='mini']),
   min-width: 112rpx;
   min-height: 88rpx;
   padding: 0 20rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
   flex-shrink: 0;
 }
 
@@ -144,10 +144,12 @@ button.btn.remove-btn:not([size='mini']),
 }
 
 .ref-ledger-cell {
-  padding: 18rpx 10rpx;
+  padding: 20rpx 10rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 6rpx;
   min-width: 0;
 }
@@ -184,7 +186,7 @@ button.btn.remove-btn:not([size='mini']),
 }
 
 .ref-reward-icon {
-  margin-top: 2rpx;
+  margin-top: 4rpx;
   flex-shrink: 0;
 }
 
@@ -237,13 +239,13 @@ button.btn.remove-btn:not([size='mini']),
 }
 
 .ref-item-title {
-  font-size: 27rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
 
 .ref-item-sub {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
 }
 
@@ -308,7 +310,7 @@ button.btn.remove-btn:not([size='mini']),
 .ref-item-reward-text {
   flex: 1;
   min-width: 0;
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 600;
   color: var(--forest-primary);
   line-height: 1.45;

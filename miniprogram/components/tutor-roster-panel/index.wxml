@@ -15,9 +15,7 @@
         bindchange="onCareGroupChange"
       >
         <view class="picker-box" hover-class="btn-hover">
-          <text class="picker-text">
-            {{careGroupOptions[selectedCareGroupIndex] || '请选择执勤晚托组'}}
-          </text>
+          <text class="picker-text">{{careGroupOptions[selectedCareGroupIndex] || '请选择执勤晚托组'}}</text>
           <svg-icon name="chevronDown" color="#525E57" size="30" />
         </view>
       </picker>
@@ -34,7 +32,7 @@
     </view>
 
     <view wx:else class="section-empty-copy">
-      <text>当前辅导老师账号尚未分配校区或晚托组，请联系店长在“校区组织”中配置。</text>
+      <text>当前辅导老师账号尚未分配校区或晚托组，请联系管理员在“校区组织”中配置。</text>
     </view>
 
     <!-- 切换同校区其他晚托组时的跨组代管审计横幅 -->
@@ -43,9 +41,7 @@
       class="stripe-box stripe-amber cover-audit-banner"
     >
       <svg-icon class="cover-audit-icon" name="alert" color="#B45309" size="32" />
-      <text class="cover-audit-text">
-        跨晚托组协同代管模式：签到与签退将自动记录实际操作人为【{{currentOperatorName}}】
-      </text>
+      <text class="cover-audit-text">跨晚托组协同代管模式：签到与签退将自动记录实际操作人为【{{currentOperatorName}}】</text>
     </view>
 
     <!-- 紧凑四状态色点快筛条（支持点击筛选待接校/已到校/已离校/已请假） -->
@@ -113,9 +109,7 @@
 
     <!-- 激活状态筛选时显示一键恢复全部 -->
     <view wx:if="{{selectedCareGroup && statusFilter !== 'all'}}" class="filter-active-bar">
-      <text class="filter-active-text num">
-        当前仅显示「{{statusFilter === 'pending' ? '待接校' : statusFilter === 'arrived' ? '已到校' : statusFilter === 'departed' ? '已离校' : '已请假'}}」· {{visibleItems.length}} 位
-      </text>
+      <text class="filter-active-text num">当前仅显示「{{statusFilter === 'pending' ? '待接校' : statusFilter === 'arrived' ? '已到校' : statusFilter === 'departed' ? '已离校' : '已请假'}}」· {{visibleItems.length}} 位</text>
       <view class="chip-hit" hover-class="btn-hover" bindtap="onResetStatusFilter">
         <view class="chip-visual">查看全部 ({{summary.total_in_care}})</view>
       </view>
@@ -144,9 +138,7 @@
 
   <!-- 多选批量操作条 -->
   <view wx:if="{{multiSelectMode}}" class="card batch-select-bar">
-    <text class="card-sub batch-select-sub num">
-      已勾选：待接校 {{selectedPendingCount}} 人 · 已到校 {{selectedArrivedCount}} 人
-    </text>
+    <text class="card-sub batch-select-sub num">已勾选：待接校 {{selectedPendingCount}} 人 · 已到校 {{selectedArrivedCount}} 人</text>
     <view class="batch-btn-row">
       <button
         class="btn btn-primary batch-half-btn"
@@ -171,9 +163,7 @@
 
   <!-- 本晚托组已到期且尚未绑定首位主家长的学员补邀提示（不混入在托签到流） -->
   <view wx:if="{{expiredUninvitedStudents.length > 0}}" class="stripe-box stripe-amber expired-invite-box">
-    <text class="expired-invite-title">
-      已到期学员待绑定首位家长（共 {{expiredUninvitedStudents.length}} 人，便于家长只读查阅历史档案）
-    </text>
+    <text class="expired-invite-title">已到期学员待绑定首位家长（共 {{expiredUninvitedStudents.length}} 人，便于家长只读查阅历史档案）</text>
     <view
       wx:for="{{expiredUninvitedStudents}}"
       wx:key="id"
@@ -210,22 +200,14 @@
   />
 
   <!-- 加载中 / 空名单 / 筛选空状态 -->
-  <view wx:if="{{loading && items.length === 0}}" class="card empty-state">
-    <view class="empty-state-icon">
-      <svg-icon name="clock" color="#5A665F" size="40" />
-    </view>
-    <text class="empty-state-title">正在加载今日出勤名单</text>
-    <text class="empty-state-desc">正在同步本晚托组今日在托学员与置顶明日叮嘱...</text>
-  </view>
+  <loading-skeleton wx:if="{{loading && items.length === 0}}" preset="roster" text="正在加载今日出勤名单..." />
 
   <view wx:elif="{{selectedCareGroup && items.length === 0}}" class="card empty-state">
     <view class="empty-state-icon">
       <svg-icon name="users" color="#135D49" size="40" />
     </view>
     <text class="empty-state-title">当前晚托组暂无在托学员</text>
-    <text class="empty-state-desc">
-      “已到期”与“已归档”学员不进入每日待签到名单，如需新建学员或办理续期请联系校区店长。
-    </text>
+    <text class="empty-state-desc">“已到期”与“已归档”学员不进入每日待签到名单，如需新建学员或办理续期请联系校区管理员。</text>
   </view>
 
   <view wx:elif="{{selectedCareGroup && visibleItems.length === 0}}" class="card empty-state">
@@ -264,9 +246,7 @@
         <view class="check-box {{item.selected ? 'check-box-active' : ''}}">
           <svg-icon wx:if="{{item.selected}}" name="check" color="#FFFFFF" size="26" />
         </view>
-        <text class="select-row-label">
-          {{item.selected ? '已勾选纳入本次批量操作' : '点击勾选该学员'}}
-        </text>
+        <text class="select-row-label">{{item.selected ? '已勾选纳入本次批量操作' : '点击勾选该学员'}}</text>
       </view>
 
       <!-- 首字圆标 + 学员信息 + 右侧状态标签 -->
@@ -277,46 +257,30 @@
           </view>
           <view class="student-meta">
             <view class="student-name-line">
-              <text class="card-title {{item.status === 'leave' ? 'leave-muted-title' : ''}}">
-                {{item.full_name}}（{{item.nickname}}）
-              </text>
-              <text wx:if="{{item.expiring_soon}}" class="tag tag-red num">
-                {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
-              </text>
+              <text class="card-title {{item.status === 'leave' ? 'leave-muted-title' : ''}}">{{item.full_name}}（{{item.nickname}}）</text>
+              <view wx:if="{{item.expiring_soon}}" class="tag tag-red num">{{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}</view>
             </view>
-            <text class="card-sub">
-              {{item.school_class_name}} · 已绑家长 <text class="num">{{item.bound_parent_count}}/{{item.max_parents}}</text>
-            </text>
+            <text class="card-sub">{{item.school_class_name}} · 已绑家长 <text class="num">{{item.bound_parent_count}}/{{item.max_parents}}</text></text>
           </view>
         </view>
 
-        <text wx:if="{{item.status === 'leave'}}" class="tag tag-gray roster-status-tag">今日已请假</text>
-        <text wx:elif="{{item.status === 'arrived'}}" class="tag tag-green roster-status-tag num">
-          已安全到校 {{item.arrived_time_label}}
-        </text>
-        <text wx:elif="{{item.status === 'departed'}}" class="tag tag-gray roster-status-tag num">
-          已离校 {{item.departed_time_label}}
-        </text>
-        <text wx:else class="tag tag-amber roster-status-tag">待接校</text>
+        <view wx:if="{{item.status === 'leave'}}" class="tag tag-gray roster-status-tag">今日已请假</view>
+        <view wx:elif="{{item.status === 'arrived'}}" class="tag tag-green roster-status-tag num">已安全到校 {{item.arrived_time_label}}</view>
+        <view wx:elif="{{item.status === 'departed'}}" class="tag tag-gray roster-status-tag num">已离校 {{item.departed_time_label}}</view>
+        <view wx:else class="tag tag-amber roster-status-tag">待接校</view>
       </view>
 
       <!-- 日报状态与家长暖心反馈：全宽排布避免窄屏挤压头部与截断 -->
       <view wx:if="{{item.status !== 'leave' && item.daily_report_status_label}}" class="report-status-row">
-        <text
+        <view
           wx:if="{{item.daily_report_status === 'sent'}}"
           class="tag {{item.daily_report_read ? 'tag-green' : 'tag-amber'}}"
-        >
-          日报已发 · {{item.daily_report_read ? '家长已读' : '家长未读'}}
-        </text>
-        <text
+        >日报已发 · {{item.daily_report_read ? '家长已读' : '家长未读'}}</view>
+        <view
           wx:else
           class="tag {{item.daily_report_status === 'ai_fallback' ? 'tag-red' : item.daily_report_status === 'ready_for_review' ? 'tag-amber' : 'tag-gray'}}"
-        >
-          {{item.daily_report_status_label}}
-        </text>
-        <text wx:if="{{item.daily_report_reaction}}" class="tag tag-green roster-reaction-tag">
-          {{item.daily_report_reacted_by_label || '家长'}}：{{item.daily_report_reaction}}
-        </text>
+        >{{item.daily_report_status_label}}</view>
+        <view wx:if="{{item.daily_report_reaction}}" class="tag tag-green roster-reaction-tag">{{item.daily_report_reacted_by_label || '家长'}}：{{item.daily_report_reaction}}</view>
       </view>
 
       <!-- 请假学员柔和退后展示请假原因 -->
@@ -327,12 +291,8 @@
 
       <!-- 到离校操作人与跨组代管审计记录 -->
       <view wx:if="{{item.arrived_time_label || item.departed_time_label}}" class="audit-meta">
-        <text wx:if="{{item.arrived_time_label}}" class="audit-line num">
-          到校确认：{{item.arrived_time_label}} · {{item.arrived_by_name || '辅导老师'}}{{item.arrived_is_cross_group ? '（跨组代管）' : ''}}
-        </text>
-        <text wx:if="{{item.departed_time_label}}" class="audit-line num">
-          离校签退：{{item.departed_time_label}} · {{item.departed_by_name || '辅导老师'}}{{item.departed_is_cross_group ? '（跨组代管）' : ''}}
-        </text>
+        <text wx:if="{{item.arrived_time_label}}" class="audit-line num">到校确认：{{item.arrived_time_label}} · {{item.arrived_by_name || '辅导老师'}}{{item.arrived_is_cross_group ? '（跨组代管）' : ''}}</text>
+        <text wx:if="{{item.departed_time_label}}" class="audit-line num">离校签退：{{item.departed_time_label}} · {{item.departed_by_name || '辅导老师'}}{{item.departed_is_cross_group ? '（跨组代管）' : ''}}</text>
       </view>
 
       <!-- 反按钮墙：严格 3 槽动作栏（最多 2 个核心主按钮 + ··· 更多） -->
@@ -422,9 +382,7 @@
           <svg-icon name="share" color="#135D49" size="30" />
         </view>
         <view class="more-row-body">
-          <text class="more-row-title">
-            {{activeMoreStudent.status === 'departed' ? '转发离校通知卡片' : '转发到校通知卡片'}}
-          </text>
+          <text class="more-row-title">{{activeMoreStudent.status === 'departed' ? '转发离校通知卡片' : '转发到校通知卡片'}}</text>
           <text class="more-row-sub">发送小程序卡片到家长微信同步接送动态</text>
         </view>
         <svg-icon class="more-row-arrow" name="chevronRight" color="#5A665F" size="28" />

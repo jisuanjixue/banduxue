@@ -6,13 +6,9 @@
         <svg-icon name="ticket" color="#B45309" size="34" />
         <text class="card-title">在线领取《试托体验卡》</text>
       </view>
-      <text class="card-sub">
-        {{view.referrer ? '已锁定 ' + view.referrer.referrer_display_name + ' 推荐权益 · 到店免费体验晚托陪伴' : '填写孩子基础信息，免费领取电子核销码预约到店体验'}}
-      </text>
+      <text class="card-sub">{{view.referrer ? '已锁定 ' + view.referrer.referrer_display_name + ' 推荐权益 · 到店免费体验晚托陪伴' : '填写孩子基础信息，免费领取电子核销码预约到店体验'}}</text>
     </view>
-    <text class="tag tag-amber gtp-head-tag num">
-      {{view.viewPasses.length > 0 ? '已领 ' + view.viewPasses.length + ' 张' : '免费预约'}}
-    </text>
+    <view class="tag tag-amber gtp-head-tag num">{{view.viewPasses.length > 0 ? '已领 ' + view.viewPasses.length + ' 张' : '免费预约'}}</view>
   </view>
 
   <!-- 真实纸质门票票根电子凭证卡（两层扁平结构 + 精准居中半圆撕口） -->
@@ -24,9 +20,7 @@
             <svg-icon name="ticket" color="#B45309" size="24" />
             <text>伴读学 · 线下试托体验券</text>
           </view>
-          <text class="tag {{item.status === 'converted' || item.status === 'redeemed' ? 'tag-green' : 'tag-amber'}} gtp-head-tag">
-            {{item.status_label}}
-          </text>
+          <view class="tag {{item.status === 'converted' || item.status === 'redeemed' ? 'tag-green' : 'tag-amber'}} gtp-head-tag">{{item.status_label}}</view>
         </view>
 
         <view class="gtp-voucher-code-block">
@@ -73,9 +67,7 @@
 
         <view wx:if="{{item.referrer}}" class="stripe-box stripe-forest gtp-ref-strip">
           <svg-icon name="users" color="#135D49" size="24" />
-          <text class="gtp-voucher-ref">
-            推荐归因：{{item.referrer.referrer_display_name}}（报名后自动记录老家长奖励）
-          </text>
+          <text class="gtp-voucher-ref">推荐归因：{{item.referrer.referrer_display_name}}（报名后自动记录老家长奖励）</text>
         </view>
 
         <button

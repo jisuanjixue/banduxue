@@ -33,21 +33,15 @@
             <svg-icon name="heart" color="#FFFFFF" size="24" />
             <text>{{preview.invitation_type_label}}</text>
           </view>
-          <text class="invite-hero-badge num">
-            已绑定 {{preview.bound_count}}/{{preview.max_parents}} 人
-          </text>
+          <text class="invite-hero-badge num">已绑定 {{preview.bound_count}}/{{preview.max_parents}} 人</text>
         </view>
 
         <view class="invite-student-plaque">
           <text class="invite-plaque-label">{{preview.campus_name}}</text>
-          <text class="invite-highlight num">
-            {{preview.student_nickname}}（{{preview.student_grade}}年级）
-          </text>
+          <text class="invite-highlight num">{{preview.student_nickname}}（{{preview.student_grade}}年级）</text>
         </view>
 
-        <text class="invite-desc">
-          完成手机号授权与亲属称谓确认后，即可解锁家长视角，实时查收托管到离校动态与每日学情日报。
-        </text>
+        <text class="invite-desc">完成手机号授权与亲属称谓确认后，即可解锁家长视角，实时查收托管到离校动态与每日学情日报。</text>
       </view>
 
       <view class="card invite-form-card">
@@ -138,4 +132,7 @@
       </view>
     </view>
   </view>
+
+  <t-toast id="t-toast" />
+  <t-message id="t-message" />
 </view>

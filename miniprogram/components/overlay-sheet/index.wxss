@@ -1,41 +1,51 @@
-.os-backdrop {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background-color: var(--backdrop-scrim);
+/* 外部容器由 TDesign t-popup 接管定位与进出场动效；阴影放在外层避免被 overflow: hidden 裁切 */
+.os-popup-sheet {
+  width: 100%;
+  max-height: 84vh;
+  padding-bottom: 0;
+  background-color: transparent;
+  border-top-left-radius: var(--radius-lg);
+  border-top-right-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sheet);
   display: flex;
+  flex-direction: column;
+  overflow: hidden;
   box-sizing: border-box;
 }
 
-.os-tier-sheet {
-  z-index: var(--z-sheet);
+/* 居中弹窗采用对称安全区扣减，确保顶边始终低于微信右上角胶囊（132rpx + env(safe-area-inset-top)） */
+.os-popup-dialog {
+  width: calc(100% - 48rpx);
+  max-width: 680rpx;
+  max-height: calc(100% - 264rpx - env(safe-area-inset-top) * 2);
+  padding-bottom: 0;
+  background-color: transparent;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sheet);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
-.os-tier-modal {
-  z-index: var(--z-modal);
-}
-
-.os-tier-top {
-  z-index: var(--z-drawer-top);
-}
-
-.os-mode-sheet {
-  align-items: flex-end;
-  justify-content: center;
-}
-
-.os-mode-dialog {
-  align-items: center;
-  justify-content: center;
-  padding: calc(132rpx + env(safe-area-inset-top)) 24rpx calc(24rpx + env(safe-area-inset-bottom));
+.os-popup-content {
+  width: 100%;
+  height: auto;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .os-panel {
   width: 100%;
+  height: auto;
+  flex: 0 1 auto;
+  min-height: 0;
   background-color: var(--surface);
-  box-shadow: var(--shadow-sheet);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -63,7 +73,7 @@
 }
 
 .os-panel-dialog {
-  max-height: 100%;
+  max-height: 78vh;
   border-radius: var(--radius-lg);
 }
 
@@ -72,7 +82,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  padding: 10rpx 14rpx 16rpx 28rpx;
+  padding: 12rpx 16rpx 16rpx 28rpx;
   border-bottom: 1rpx solid var(--hairline);
   flex-shrink: 0;
 }
@@ -111,6 +121,10 @@
   max-height: 64vh;
   padding: 20rpx 28rpx;
   box-sizing: border-box;
+}
+
+.os-panel-dialog .os-body {
+  max-height: 52vh;
 }
 
 .os-body-static {

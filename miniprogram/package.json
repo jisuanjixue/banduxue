@@ -5,10 +5,13 @@
   "description": "伴读学微信小程序客户端（Variant A 原生 WXML/WXSS/TypeScript）",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test:utils": "node --test tests/request-guard.test.mjs tests/guest-flow.test.mjs tests/poster-and-barcode.test.mjs tests/variant-a-ui-audit.test.mjs"
+    "test:utils": "node --test tests/request-guard.test.mjs tests/guest-flow.test.mjs tests/poster-and-barcode.test.mjs tests/feedback.test.mjs tests/variant-a-ui-audit.test.mjs"
   },
   "devDependencies": {
     "miniprogram-api-typings": "^4.1.0",
     "typescript": "^5.7.2"
+  },
+  "dependencies": {
+    "tdesign-miniprogram": "1.18.1"
   }
 }

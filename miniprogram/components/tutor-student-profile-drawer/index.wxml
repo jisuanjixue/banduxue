@@ -1,4 +1,4 @@
-<!-- 辅导老师 / 店长 学员辅学画像三段式扁平抽屉（严格校区内部共享） -->
+<!-- 辅导老师 / 管理员 学员辅学画像三段式扁平抽屉（严格校区内部共享） -->
 <overlay-sheet
   visible="{{visible}}"
   mode="sheet"
@@ -13,17 +13,13 @@
   <view class="tp-root">
     <!-- 内部权限与在托冻结提示 -->
     <view class="stripe-box stripe-forest tp-banner-row">
-      <svg-icon name="shield" color="#135D49" size="28" />
-      <text class="tp-scope-text">
-        仅限授权校区辅导老师与店长可见，绝不向家长端直接暴露内部标签。
-      </text>
+      <svg-icon class="tp-banner-icon" name="shield" color="#135D49" size="28" />
+      <text class="tp-scope-text">仅限授权校区辅导老师与管理员可见，绝不向家长端直接暴露内部标签。</text>
     </view>
 
     <view wx:if="{{readonlyFrozen}}" class="stripe-box stripe-amber tp-banner-row">
-      <svg-icon name="alert" color="#B45309" size="28" />
-      <text class="tp-frozen-text">
-        该学员当前未处于在托状态，学员辅学画像与三层学情记忆已冻结为历史只读。
-      </text>
+      <svg-icon class="tp-banner-icon" name="alert" color="#B45309" size="28" />
+      <text class="tp-frozen-text">该学员当前未处于在托状态，学员辅学画像与三层学情记忆已冻结为历史只读。</text>
     </view>
 
     <view wx:if="{{noticeMessage}}" class="inline-notice">
@@ -77,13 +73,11 @@
             <svg-icon name="shield" color="#135D49" size="30" />
             <text class="tp-pane-title">{{manualZone.title}}</text>
           </view>
-          <text class="tag tag-green num">v{{manualZone.lock_version}} · AI 永不覆盖</text>
+          <view class="tag tag-green num">v{{manualZone.lock_version}} · AI 永不覆盖</view>
         </view>
 
         <text class="tp-pane-hint">{{manualZone.priority_notice}}</text>
-        <text wx:if="{{manualZone.updated_at}}" class="tp-meta-line num">
-          最近编辑：{{manualZone.updated_by_name || '辅导老师'}} · {{manualZone.updated_at}}
-        </text>
+        <text wx:if="{{manualZone.updated_at}}" class="tp-meta-line num">最近编辑：{{manualZone.updated_by_name || '辅导老师'}} · {{manualZone.updated_at}}</text>
 
         <!-- 乐观锁并发冲突快捷恢复提示 -->
         <view wx:if="{{versionConflict}}" class="stripe-box stripe-amber tp-conflict-box">
@@ -140,7 +134,7 @@
         <view wx:if="{{showRevisions && revisions.length > 0}}" class="tp-flat-list">
           <view wx:for="{{revisions}}" wx:key="id" class="tp-flat-row">
             <view class="tp-rev-head">
-              <text class="tag tag-gray num">v{{item.lock_version_before}} → v{{item.lock_version_after}}</text>
+              <view class="tag tag-gray num">v{{item.lock_version_before}} → v{{item.lock_version_after}}</view>
               <text class="tp-meta-line num">{{item.editor_name}} · {{item.recorded_at}}</text>
             </view>
             <text wx:if="{{item.change_reason}}" class="tp-rev-reason">说明：{{item.change_reason}}</text>
@@ -156,24 +150,18 @@
             <svg-icon name="sparkles" color="#B45309" size="30" />
             <text class="tp-pane-title">{{aiZone.title}}</text>
           </view>
-          <text class="tag tag-amber num">
-            {{aiZone.ai_version > 0 ? 'AI v' + aiZone.ai_version : '待首次综合'}}
-          </text>
+          <view class="tag tag-amber num">{{aiZone.ai_version > 0 ? 'AI v' + aiZone.ai_version : '待首次综合'}}</view>
         </view>
 
         <text class="tp-pane-hint">{{aiZone.readonly_notice}}</text>
-        <text class="tp-meta-line num">
-          {{aiZone.refreshed_at ? '最近周度综合：' + aiZone.refreshed_at : '尚未执行周度综合，系统将于每周五周报草稿前自动异步更新'}}
-        </text>
+        <text class="tp-meta-line num">{{aiZone.refreshed_at ? '最近周度综合：' + aiZone.refreshed_at : '尚未执行周度综合，系统将于每周五周报草稿前自动异步更新'}}</text>
 
         <view wx:if="{{aiZone.ai_version === 0}}" class="empty-state">
           <view class="empty-state-icon tp-icon-amber">
             <svg-icon name="sparkles" color="#B45309" size="38" />
           </view>
           <text class="empty-state-title">尚未生成周度综合观察</text>
-          <text class="empty-state-desc">
-            系统将在每周五周报草稿前自动汇总近 28 天 L2 快照与近 14 天 L1 事实生成综合观察（老师人工固定备注随时可维护，绝不受影响）。
-          </text>
+          <text class="empty-state-desc">系统将在每周五周报草稿前自动汇总近 28 天 L2 快照与近 14 天 L1 事实生成综合观察（老师人工固定备注随时可维护，绝不受影响）。</text>
         </view>
 
         <block wx:else>
@@ -188,21 +176,15 @@
             <view wx:for="{{aiZone.observations}}" wx:key="key" class="tp-flat-row">
               <text class="tp-obs-title">{{item.title}}</text>
               <view class="tp-tag-wrap">
-                <text class="tag tag-gray num">L2 证据 {{item.evidence_snapshot_count}} 条</text>
-                <text wx:if="{{item.feedback_status === 'corrected_pending_refresh'}}" class="tag tag-red">
-                  已标记纠偏 · 待吸收
-                </text>
-                <text wx:elif="{{item.feedback_status === 'incorporated'}}" class="tag tag-green">
-                  已吸收老师纠偏
-                </text>
+                <view class="tag tag-gray num">L2 证据 {{item.evidence_snapshot_count}} 条</view>
+                <view wx:if="{{item.feedback_status === 'corrected_pending_refresh'}}" class="tag tag-red">已标记纠偏 · 待吸收</view>
+                <view wx:elif="{{item.feedback_status === 'incorporated'}}" class="tag tag-green">已吸收老师纠偏</view>
               </view>
 
               <text class="tp-obs-detail">{{item.detail}}</text>
 
               <view wx:if="{{item.latest_feedback}}" class="tp-fb-badge">
-                <text class="tp-fb-badge-title">
-                  最近纠偏（{{item.latest_feedback.feedback_type_label}} · {{item.latest_feedback.submitted_by_name}}）
-                </text>
+                <text class="tp-fb-badge-title">最近纠偏（{{item.latest_feedback.feedback_type_label}} · {{item.latest_feedback.submitted_by_name}}）</text>
                 <text class="tp-fb-badge-text">{{item.latest_feedback.correction_note}}</text>
               </view>
 
@@ -279,7 +261,7 @@
             <svg-icon name="bookOpen" color="#135D49" size="30" />
             <text class="tp-pane-title">L2 知识点掌握快照</text>
           </view>
-          <text class="tag tag-gray num">共 {{l2Snapshots.length}} 项</text>
+          <view class="tag tag-gray num">共 {{l2Snapshots.length}} 项</view>
         </view>
 
         <view wx:if="{{l2Snapshots.length === 0}}" class="empty-state">
@@ -294,16 +276,12 @@
           <view wx:for="{{l2Snapshots}}" wx:key="id" class="tp-flat-row">
             <view class="tp-snap-head">
               <view class="tp-snap-title-row">
-                <text class="tag tag-green">{{item.subject}}</text>
+                <view class="tag tag-green">{{item.subject}}</view>
                 <text class="tp-snap-label">{{item.knowledge_label}}</text>
               </view>
               <view class="tp-snap-score-wrap">
-                <text class="tp-snap-tier {{item.mastery_score >= 80 ? 'tp-score-good' : (item.mastery_score >= 50 ? 'tp-score-mid' : 'tp-score-low')}}">
-                  {{item.mastery_tier_label || (item.mastery_score >= 80 ? '巩固稳健' : (item.mastery_score >= 50 ? '持续巩固' : '重点跟进'))}}
-                </text>
-                <text class="tp-snap-score num {{item.mastery_score >= 80 ? 'tp-score-good' : (item.mastery_score >= 50 ? 'tp-score-mid' : 'tp-score-low')}}">
-                  {{item.mastery_score}}%
-                </text>
+                <text class="tp-snap-tier {{item.mastery_score >= 80 ? 'tp-score-good' : (item.mastery_score >= 50 ? 'tp-score-mid' : 'tp-score-low')}}">{{item.mastery_tier_label || (item.mastery_score >= 80 ? '巩固稳健' : (item.mastery_score >= 50 ? '持续巩固' : '重点跟进'))}}</text>
+                <text class="tp-snap-score num {{item.mastery_score >= 80 ? 'tp-score-good' : (item.mastery_score >= 50 ? 'tp-score-mid' : 'tp-score-low')}}">{{item.mastery_score}}%</text>
               </view>
             </view>
 
@@ -356,9 +334,7 @@
             <text class="tp-audit-heading num">关联 L2 知识点快照 ({{activeAuditTrace.l2_snapshots.length}})</text>
             <view wx:for="{{activeAuditTrace.l2_snapshots}}" wx:key="id" class="tp-audit-row">
               <text class="tp-audit-row-title">{{item.subject}} · {{item.knowledge_label}}</text>
-              <text class="tp-audit-row-sub num">
-                掌握度 {{item.mastery_score}}% · 错题 {{item.total_mistakes_count}} · 通过 {{item.review_pass_count}} / 再错 {{item.review_fail_count}}
-              </text>
+              <text class="tp-audit-row-sub num">掌握度 {{item.mastery_score}}% · 错题 {{item.total_mistakes_count}} · 通过 {{item.review_pass_count}} / 再错 {{item.review_fail_count}}</text>
             </view>
           </view>
 
@@ -373,9 +349,7 @@
           <view class="tp-audit-block">
             <text class="tp-audit-heading num">关联 L1 复测审计事件 ({{activeAuditTrace.l1_review_events.length}})</text>
             <view wx:for="{{activeAuditTrace.l1_review_events}}" wx:key="id" class="tp-audit-row">
-              <text class="tp-audit-row-title num">
-                {{item.outcome === 'passed' ? '复测通过' : '复测再错'}} · 档位 {{item.stage_before}} → {{item.stage_after}}
-              </text>
+              <text class="tp-audit-row-title num">{{item.outcome === 'passed' ? '复测通过' : '复测再错'}} · 档位 {{item.stage_before}} → {{item.stage_after}}</text>
               <text class="tp-audit-row-sub num">操作人：{{item.operator_name}} · {{item.recorded_at}}</text>
             </view>
           </view>
@@ -393,9 +367,7 @@
           <view class="tp-audit-block">
             <text class="tp-audit-heading num">L1 不可变复测流水 ({{activeAuditSnapshot.l1_review_events.length}})</text>
             <view wx:for="{{activeAuditSnapshot.l1_review_events}}" wx:key="id" class="tp-audit-row">
-              <text class="tp-audit-row-title num">
-                {{item.outcome === 'passed' ? '复测通过' : '复测再错'}} · 档位 {{item.stage_before}} → {{item.stage_after}}
-              </text>
+              <text class="tp-audit-row-title num">{{item.outcome === 'passed' ? '复测通过' : '复测再错'}} · 档位 {{item.stage_before}} → {{item.stage_after}}</text>
               <text class="tp-audit-row-sub num">操作人：{{item.operator_name}} · {{item.recorded_at}}</text>
             </view>
           </view>

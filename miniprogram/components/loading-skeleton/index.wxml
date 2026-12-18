@@ -1,0 +1,36 @@
+<view wx:if="{{layout === 'stack'}}" class="ls-stack">
+  <view
+    wx:for="{{cards}}"
+    wx:key="key"
+    class="{{item.hero ? 'card-hero' : 'card'}} ls-card"
+  >
+    <t-skeleton animation="gradient" row-col="{{item.rowCol}}" />
+  </view>
+  <view wx:if="{{text}}" class="ls-loading-row">
+    <t-loading theme="circular" size="34rpx" text="{{text}}" />
+  </view>
+</view>
+
+<view wx:elif="{{layout === 'card'}}" class="card ls-card">
+  <t-skeleton
+    wx:for="{{cards}}"
+    wx:key="key"
+    animation="gradient"
+    row-col="{{item.rowCol}}"
+  />
+  <view wx:if="{{text}}" class="ls-loading-row">
+    <t-loading theme="circular" size="34rpx" text="{{text}}" />
+  </view>
+</view>
+
+<view wx:else class="ls-block">
+  <t-skeleton
+    wx:for="{{cards}}"
+    wx:key="key"
+    animation="gradient"
+    row-col="{{item.rowCol}}"
+  />
+  <view wx:if="{{text}}" class="ls-loading-row">
+    <t-loading theme="circular" size="34rpx" text="{{text}}" />
+  </view>
+</view>

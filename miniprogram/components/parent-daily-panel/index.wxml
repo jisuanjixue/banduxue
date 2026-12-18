@@ -8,35 +8,20 @@
     <text class="expired-banner-copy">{{readonlyExpiredNotice.message}}</text>
   </view>
 
-  <view wx:if="{{loading && !summary}}" class="card empty-state">
-    <view class="empty-state-icon">
-      <svg-icon name="clock" color="#525E57" size="38" />
-    </view>
-    <text class="empty-state-title">正在加载今日学情与日报...</text>
-  </view>
+  <loading-skeleton wx:if="{{loading && !summary}}" preset="daily" text="正在加载今日学情与日报..." />
 
   <block wx:if="{{summary}}">
     <!-- 当日出勤状态卡：保持克制实用，将视觉重心留给下方晚安信笺 -->
     <view class="card status-card">
       <view class="card-header pdp-card-header">
         <view class="status-title-col">
-          <text class="card-title">
-            {{summary.student.nickname}} · {{selectedDate === todayDate ? '今日到离校动态' : '当日到离校动态'}}
-          </text>
-          <text class="card-sub">
-            {{summary.student.campus_name}} · {{summary.student.care_group_name}}
-          </text>
+          <text class="card-title">{{summary.student.nickname}} · {{selectedDate === todayDate ? '今日到离校动态' : '当日到离校动态'}}</text>
+          <text class="card-sub">{{summary.student.campus_name}} · {{summary.student.care_group_name}}</text>
         </view>
-        <text wx:if="{{summary.status === 'leave'}}" class="tag tag-gray status-badge">
-          {{selectedDate === todayDate ? '今日已请假' : '当日已请假'}}
-        </text>
-        <text wx:elif="{{summary.status === 'arrived'}}" class="tag tag-green status-badge num">
-          已安全到校 {{summary.attendance.arrived_time_label}}
-        </text>
-        <text wx:elif="{{summary.status === 'departed'}}" class="tag tag-gray status-badge num">
-          已离校 {{summary.attendance.departed_time_label}}
-        </text>
-        <text wx:else class="tag tag-amber status-badge">待接校</text>
+        <view wx:if="{{summary.status === 'leave'}}" class="tag tag-gray status-badge">{{selectedDate === todayDate ? '今日已请假' : '当日已请假'}}</view>
+        <view wx:elif="{{summary.status === 'arrived'}}" class="tag tag-green status-badge num">已安全到校 {{summary.attendance.arrived_time_label}}</view>
+        <view wx:elif="{{summary.status === 'departed'}}" class="tag tag-gray status-badge num">已离校 {{summary.attendance.departed_time_label}}</view>
+        <view wx:else class="tag tag-amber status-badge">待接校</view>
       </view>
 
       <!-- 查看日期与刷新 -->
@@ -66,9 +51,7 @@
 
       <!-- 请假中提示 -->
       <view wx:if="{{summary.leave_request}}" class="stripe-box stripe-forest leave-active-box">
-        <text class="leave-active-title">
-          已提交请假（{{summary.leave_request.requested_by_name || '家庭成员'}}）
-        </text>
+        <text class="leave-active-title">已提交请假（{{summary.leave_request.requested_by_name || '家庭成员'}}）</text>
         <text class="leave-active-reason">原因说明：{{summary.leave_request.reason}}</text>
       </view>
 
@@ -173,13 +156,11 @@
       <view class="card-header pdp-card-header">
         <view class="status-title-col">
           <text class="card-title">{{summary.student.nickname}} · 每日学情日报</text>
-          <text wx:if="{{dailyReport}}" class="card-sub num">
-            {{dailyReport.report_date}} · {{dailyReport.grade_band_label}} · 发送人：{{dailyReport.sent_by_name || '辅导老师'}}
-          </text>
+          <text wx:if="{{dailyReport}}" class="card-sub num">{{dailyReport.report_date}} · {{dailyReport.grade_band_label}} · 发送人：{{dailyReport.sent_by_name || '辅导老师'}}</text>
           <text wx:else class="card-sub num">{{selectedDate}} 晚托学情反馈</text>
         </view>
-        <text wx:if="{{dailyReport}}" class="tag tag-green status-badge">老师已核验</text>
-        <text wx:else class="tag tag-gray status-badge">待确认发送</text>
+        <view wx:if="{{dailyReport}}" class="tag tag-green status-badge">老师已核验</view>
+        <view wx:else class="tag tag-gray status-badge">待确认发送</view>
       </view>
 
       <block wx:if="{{dailyReport}}">
@@ -194,18 +175,14 @@
           </view>
           <view wx:if="{{dailyReport.homework_summary_snapshot.total_count}}" class="ledger-cell">
             <view class="ledger-val-row">
-              <text class="ledger-val ledger-val-forest">
-                {{dailyReport.homework_summary_snapshot.completed_count || 0}}/{{dailyReport.homework_summary_snapshot.total_count}}
-              </text>
+              <text class="ledger-val ledger-val-forest">{{dailyReport.homework_summary_snapshot.completed_count || 0}}/{{dailyReport.homework_summary_snapshot.total_count}}</text>
               <text class="ledger-unit">项</text>
             </view>
             <text class="ledger-lbl">作业完成</text>
           </view>
           <view wx:if="{{dailyReport.homework_summary_snapshot.total_duration_minutes}}" class="ledger-cell">
             <view class="ledger-val-row">
-              <text class="ledger-val ledger-val-amber">
-                {{dailyReport.homework_summary_snapshot.total_duration_minutes}}
-              </text>
+              <text class="ledger-val ledger-val-amber">{{dailyReport.homework_summary_snapshot.total_duration_minutes}}</text>
               <text class="ledger-unit">分钟</text>
             </view>
             <text class="ledger-lbl">作业用时</text>
@@ -269,10 +246,10 @@
               data-url="{{item.signed_url}}"
               bindtap="onPreviewReportPhoto"
             >
-              <image class="report-photo-img" src="{{item.signed_url}}" mode="aspectFill" />
+              <media-photo class="report-photo-img" src="{{item.signed_url}}" />
               <view wx:if="{{item.is_handwriting_sample || item.contains_mistake}}" class="report-photo-tags">
-                <text wx:if="{{item.is_handwriting_sample}}" class="tag tag-green">书写样本</text>
-                <text wx:if="{{item.contains_mistake}}" class="tag tag-red">错题巩固</text>
+                <view wx:if="{{item.is_handwriting_sample}}" class="tag tag-green">书写样本</view>
+                <view wx:if="{{item.contains_mistake}}" class="tag tag-red">错题巩固</view>
               </view>
             </view>
           </view>
@@ -282,9 +259,7 @@
         <view class="report-interaction-footer">
           <view wx:if="{{dailyReport.parent_read}}" class="read-receipt-row num">
             <svg-icon class="read-receipt-icon" name="checkCircle" color="#135D49" size="26" />
-            <text class="read-receipt-text">
-              已读回执：{{dailyReport.first_read_time_label || '已阅'}}（{{dailyReport.first_read_by_label || '家长'}}首次阅读）
-            </text>
+            <text class="read-receipt-text">已读回执：{{dailyReport.first_read_time_label || '已阅'}}（{{dailyReport.first_read_by_label || '家长'}}首次阅读）</text>
           </view>
 
           <block wx:if="{{summary.student.lifecycle_status === 'in_care'}}">
@@ -344,12 +319,8 @@
             wx:if="{{dailyReport.next_day_note}}"
             class="stripe-box note-saved-meta {{dailyReport.next_day_note_acknowledged ? 'stripe-forest' : 'stripe-amber'}}"
           >
-            <text class="note-saved-text">
-              明日叮嘱（{{dailyReport.next_day_note_by_label || '家长'}}）：{{dailyReport.next_day_note}}
-            </text>
-            <text class="tag {{dailyReport.next_day_note_acknowledged ? 'tag-green' : 'tag-amber'}}">
-              {{dailyReport.next_day_note_acknowledged ? '老师已知悉' : '待次日老师查收'}}
-            </text>
+            <text class="note-saved-text">明日叮嘱（{{dailyReport.next_day_note_by_label || '家长'}}）：{{dailyReport.next_day_note}}</text>
+            <view class="tag {{dailyReport.next_day_note_acknowledged ? 'tag-green' : 'tag-amber'}}">{{dailyReport.next_day_note_acknowledged ? '老师已知悉' : '待次日老师查收'}}</view>
           </view>
         </view>
       </block>
@@ -359,9 +330,7 @@
           <svg-icon name="fileText" color="#5A665F" size="38" />
         </view>
         <text class="empty-state-title">待辅导老师发送今日学情日报</text>
-        <text class="empty-state-desc">
-          {{selectedDate}} 暂无已发布的每日学情日报。辅导老师完成晚托辅导并人工确认发送后，系统将第一时间为您推送微信提醒。
-        </text>
+        <text class="empty-state-desc">{{selectedDate}} 暂无已发布的每日学情日报。辅导老师完成晚托辅导并人工确认发送后，系统将第一时间为您推送微信提醒。</text>
       </view>
 
       <!-- 历史已发日报单行横向快捷切换 -->
@@ -393,7 +362,7 @@
           <text class="card-title">到离校时间轴</text>
           <text class="card-sub num">{{summary.attendance_date}} 实时记录</text>
         </view>
-        <text class="tag tag-green status-badge">实时同步</text>
+        <view class="tag tag-green status-badge">实时同步</view>
       </view>
 
       <view wx:if="{{summary.timeline.length === 0}}" class="empty-state">
@@ -401,9 +370,7 @@
           <svg-icon name="shield" color="#5A665F" size="38" />
         </view>
         <text class="empty-state-title">当前日期暂无到离校动态</text>
-        <text class="empty-state-desc">
-          辅导老师确认学员安全到校或离校签退后，系统将实时更新并通过微信通知全体已绑定家长。
-        </text>
+        <text class="empty-state-desc">辅导老师确认学员安全到校或离校签退后，系统将实时更新并通过微信通知全体已绑定家长。</text>
       </view>
 
       <view wx:else class="timeline-list">

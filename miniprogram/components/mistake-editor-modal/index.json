@@ -3,6 +3,7 @@
   "styleIsolation": "apply-shared",
   "usingComponents": {
     "overlay-sheet": "../overlay-sheet/index",
-    "svg-icon": "../svg-icon/index"
+    "svg-icon": "../svg-icon/index",
+    "media-photo": "../media-photo/index"
   }
 }

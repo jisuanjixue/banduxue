@@ -3,6 +3,8 @@
   "styleIsolation": "apply-shared",
   "usingComponents": {
     "svg-icon": "../svg-icon/index",
-    "parent-guide-card": "../parent-guide-card/index"
+    "parent-guide-card": "../parent-guide-card/index",
+    "media-photo": "../media-photo/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

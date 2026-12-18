@@ -9,6 +9,7 @@ import {
 } from "../../types/homework";
 import { StudentItem } from "../../types/student";
 import { formatIsoDate } from "../../utils/date";
+import { showConfirm } from "../../utils/feedback";
 import {
   CUSTOM_ESTIMATE_PRESETS,
   DEFAULT_SUBJECT_PRESETS,
@@ -502,31 +503,29 @@ Component({
       this.confirmDeleteCustomTask(item);
     },
 
-    confirmDeleteCustomTask(item: StudentTaskRowView) {
+    async confirmDeleteCustomTask(item: StudentTaskRowView) {
       const student = this.data.selectedStudent;
       if (!student || !item.task_id || item.task_kind !== "custom" || this.data.mutating) {
         return;
       }
 
-      wx.showModal({
+      const confirmed = await showConfirm({
         title: "确认移除个性化加餐任务？",
         content: `将从 ${student.full_name} 今日清单中移除“${item.title}”。`,
         confirmText: "确认移除",
-        confirmColor: "#C83E37",
-        success: (modalRes) => {
-          if (!modalRes.confirm || !item.task_id) {
-            return;
-          }
-          const taskId = item.task_id;
-          this.runBoardMutation(
-            () => ApiClient.deleteStudentCustomTask(student.id, taskId),
-            "移除加餐任务失败",
-            () => {
-              this.setData({ noticeMessage: "已移除该个性化加餐任务。" });
-            }
-          );
-        }
+        destructive: true
       });
+      if (!confirmed || !item.task_id) {
+        return;
+      }
+      const taskId = item.task_id;
+      this.runBoardMutation(
+        () => ApiClient.deleteStudentCustomTask(student.id, taskId),
+        "移除加餐任务失败",
+        () => {
+          this.setData({ noticeMessage: "已移除该个性化加餐任务。" });
+        }
+      );
     },
 
     onOpenTaskSheet(event: WechatMiniprogram.BaseEvent) {

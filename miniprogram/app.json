@@ -10,7 +10,6 @@
     "backgroundColor": "#F7F5F0",
     "backgroundTextStyle": "dark"
   },
-  "style": "v2",
   "componentFramework": "glass-easel",
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"

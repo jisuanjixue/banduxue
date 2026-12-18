@@ -27,11 +27,9 @@
       <view class="card-header hw-card-header">
         <view class="hw-head-copy">
           <text class="card-title">日校班级共享学校作业</text>
-          <text class="card-sub">
-            一人录入，同班今日 <text class="num sync-highlight">{{syncedCount}}</text> 位在托学员自动同步
-          </text>
+          <text class="card-sub">一人录入，同班今日 <text class="num sync-highlight">{{syncedCount}}</text> 位在托学员自动同步</text>
         </view>
-        <text class="tag tag-green hw-badge num">{{homeworkDate}}</text>
+        <view class="tag tag-green hw-badge num">{{homeworkDate}}</view>
       </view>
 
       <!-- 日校班级下拉选择器 -->
@@ -56,41 +54,31 @@
           <svg-icon name="users" color="#5A665F" size="38" />
         </view>
         <text class="empty-state-title">尚未配置日校班级</text>
-        <text class="empty-state-desc">请先由店长在“校区组织”中维护日校班级字典。</text>
+        <text class="empty-state-desc">请先由管理员在“校区组织”中维护日校班级字典。</text>
       </view>
 
       <!-- 同班自动同步学员提示条（暖宣纸左侧语义条） -->
       <view wx:if="{{selectedClass}}" class="stripe-box stripe-forest sync-strip">
         <view class="sync-strip-head">
           <svg-icon name="users" color="#135D49" size="28" />
-          <text class="sync-strip-title">
-            同班今日 <text class="num">{{syncedCount}}</text> 位在托学员自动同步挂载
-          </text>
+          <text class="sync-strip-title">同班今日 <text class="num">{{syncedCount}}</text> 位在托学员自动同步挂载</text>
         </view>
         <view wx:if="{{syncedStudents.length > 0}}" class="sync-student-chips">
-          <text wx:for="{{syncedStudents}}" wx:key="id" class="tag tag-gray sync-student-tag">
-            {{item.full_name}}
-          </text>
+          <view wx:for="{{syncedStudents}}" wx:key="id" class="tag tag-gray sync-student-tag">{{item.full_name}}</view>
         </view>
         <text wx:else class="sync-empty-note">该日校班级今日暂无在托学员，提前录入后有在托学员时将自动同步。</text>
       </view>
 
       <!-- 学科徽章与预计耗时清单 -->
-      <view wx:if="{{loading}}" class="empty-state">
-        <view class="empty-state-icon">
-          <svg-icon name="clock" color="#5A665F" size="38" />
-        </view>
-        <text class="empty-state-title">正在加载当日学校作业清单</text>
-        <text class="empty-state-desc">正在同步该日校班级的作业条目与自动挂载名单...</text>
-      </view>
+      <loading-skeleton wx:if="{{loading && items.length === 0}}" preset="list" text="正在加载当日学校作业清单..." />
 
       <view wx:elif="{{items.length > 0}}" class="hw-list">
         <view wx:for="{{items}}" wx:key="id" class="hw-row">
           <view class="hw-row-main">
             <view class="hw-row-top">
-              <text class="tag {{item.subjectTagClass}}">{{item.subject}}</text>
-              <text wx:if="{{item.source === 'ai_ocr'}}" class="tag tag-gray">AI拆条</text>
-              <text class="tag tag-gray num">预计 {{item.estimated_minutes}} 分</text>
+              <view class="tag {{item.subjectTagClass}}">{{item.subject}}</view>
+              <view wx:if="{{item.source === 'ai_ocr'}}" class="tag tag-gray">AI拆条</view>
+              <view class="tag tag-gray num">预计 {{item.estimated_minutes}} 分</view>
             </view>
             <text class="hw-row-title">{{item.title}}</text>
           </view>
@@ -164,7 +152,7 @@
           <text class="card-title">核对 AI 识别作业草稿</text>
           <text class="card-sub">确认保存前可逐条修改学科、内容与预计耗时，或增删条目</text>
         </view>
-        <text class="tag tag-amber hw-badge num">{{draftItems.length}} 条草稿</text>
+        <view class="tag tag-amber hw-badge num">{{draftItems.length}} 条草稿</view>
       </view>
 
       <view class="draft-list">

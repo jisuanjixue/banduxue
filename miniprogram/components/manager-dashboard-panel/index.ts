@@ -66,6 +66,7 @@ Component({
 
   data: {
     loading: false,
+    hasLoaded: false,
     errorMessage: "",
     todayDate: getTodayIsoDate(),
     selectedDate: getTodayIsoDate(),
@@ -163,7 +164,7 @@ Component({
         });
       } finally {
         if (guard.isCurrent(token)) {
-          this.setData({ loading: false });
+          this.setData({ loading: false, hasLoaded: true });
         }
       }
     },

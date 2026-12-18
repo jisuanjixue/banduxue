@@ -19,9 +19,7 @@
         </view>
         <text class="rp-balance-val num">{{loading ? '--' : balance}} <text class="rp-balance-unit">分</text></text>
       </view>
-      <text class="rp-balance-note">
-        线下核销仅扣减可用积分余额，绝不影响学员已点亮的荣誉勋章与成长记录。
-      </text>
+      <text class="rp-balance-note">线下核销仅扣减可用积分余额，绝不影响学员已点亮的荣誉勋章与成长记录。</text>
     </view>
 
     <!-- 核销录入表单 -->
@@ -64,7 +62,7 @@
     <view class="rp-ledger-section">
       <view class="rp-ledger-head">
         <text class="rp-ledger-heading">近期习惯积分流水</text>
-        <text wx:if="{{ledgers.length > 0}}" class="tag tag-gray num">{{ledgers.length}} 条记录</text>
+        <view wx:if="{{ledgers.length > 0}}" class="tag tag-gray num">{{ledgers.length}} 条记录</view>
       </view>
 
       <view wx:if="{{ledgers.length > 0}}" class="rp-ledger-list">
@@ -73,9 +71,7 @@
             <text class="rp-ledger-title">{{item.title}}</text>
             <text class="rp-ledger-meta num">{{item.time_label}} · {{item.operator_name}}</text>
           </view>
-          <text class="rp-ledger-delta num {{item.points_delta > 0 ? 'rp-delta-pos' : 'rp-delta-neg'}}">
-            {{item.points_delta > 0 ? '+' + item.points_delta : item.points_delta}}
-          </text>
+          <text class="rp-ledger-delta num {{item.points_delta > 0 ? 'rp-delta-pos' : 'rp-delta-neg'}}">{{item.points_delta > 0 ? '+' + item.points_delta : item.points_delta}}</text>
         </view>
       </view>
 

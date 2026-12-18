@@ -75,7 +75,7 @@ button.btn.tm-review-cta:not([size='mini']),
 }
 
 .tm-review-banner-sub {
-  font-size: 25rpx;
+  font-size: 26rpx;
   color: var(--amber-ink);
   line-height: 1.5;
 }
@@ -99,11 +99,13 @@ button.btn.tm-review-cta:not([size='mini']),
 }
 
 .tm-kpi-cell {
-  padding: 18rpx 12rpx;
+  padding: 20rpx 12rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4rpx;
+  justify-content: center;
+  text-align: center;
+  gap: 6rpx;
   min-width: 0;
 }
 
@@ -130,7 +132,7 @@ button.btn.tm-review-cta:not([size='mini']),
 }
 
 .tm-kpi-label {
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 600;
   color: var(--ink-secondary);
   white-space: nowrap;
@@ -148,7 +150,7 @@ button.btn.tm-grid-btn:not([size='mini']),
   width: 100%;
   min-width: 0;
   padding: 0 14rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
   gap: 8rpx;
 }
 
@@ -171,7 +173,7 @@ button.btn.tm-grid-btn:not([size='mini']),
 }
 
 .tm-manual-text {
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: var(--ink-secondary);
 }
@@ -240,7 +242,7 @@ button.btn.tm-grid-btn:not([size='mini']),
 }
 
 .tm-sheet-title {
-  font-size: 27rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
@@ -310,17 +312,22 @@ button.btn.tm-grid-btn:not([size='mini']),
 }
 
 .tm-subject-mark {
-  padding: 4rpx 14rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6rpx 14rpx;
   border-radius: 10rpx;
   background-color: var(--paper-inset);
   font-size: 24rpx;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
   color: var(--ink-strong);
   flex-shrink: 0;
 }
 
 .tm-date-text {
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: var(--ink-secondary);
 }
@@ -332,7 +339,7 @@ button.btn.tm-grid-btn:not([size='mini']),
 }
 
 .tm-summary {
-  font-size: 29rpx;
+  font-size: 30rpx;
   font-weight: 600;
   color: var(--ink-strong);
   line-height: 1.58;
@@ -352,7 +359,7 @@ button.btn.tm-grid-btn:not([size='mini']),
 }
 
 .tm-cause-text {
-  font-size: 25rpx;
+  font-size: 26rpx;
   color: var(--coral-ink);
   line-height: 1.55;
 }
@@ -397,7 +404,7 @@ button.btn.tm-grid-btn:not([size='mini']),
 }
 
 .tm-photo-title {
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 700;
   color: var(--forest-primary);
   overflow: hidden;
@@ -442,7 +449,7 @@ button.btn.tm-action-btn:not([size='mini']),
   flex: 1;
   min-width: 0;
   padding: 0 14rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
   gap: 8rpx;
 }
 

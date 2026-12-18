@@ -17,6 +17,7 @@
   box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 10rpx;
   flex-shrink: 0;
 }
@@ -48,13 +49,15 @@
 }
 
 .child-pill-name {
-  font-size: 27rpx;
+  font-size: 28rpx;
   font-weight: 700;
+  line-height: 1.2;
   color: var(--ink-strong);
 }
 
 .child-pill-meta {
   font-size: 22rpx;
+  line-height: 1.2;
   color: var(--ink-secondary);
 }
 
@@ -83,7 +86,7 @@
 .expired-banner-text {
   flex: 1;
   min-width: 0;
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--amber-ink);
   line-height: 1.5;
 }

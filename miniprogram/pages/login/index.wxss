@@ -11,16 +11,20 @@
   gap: 48rpx;
 }
 
+/* 封面主视觉居中对称，脚注与底部联调抽屉保持全宽左对齐 */
 .login-cover {
-  padding-top: 76rpx;
+  padding-top: 64rpx;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 40rpx;
 }
 
 .login-brand-row {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 20rpx;
 }
 
@@ -37,23 +41,31 @@
 }
 
 .login-eyebrow {
-  padding: 8rpx 20rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8rpx 24rpx;
   border-radius: var(--radius-pill);
   background-color: var(--forest-soft);
   border: 1rpx solid var(--hairline-forest);
 }
 
 .login-eyebrow-text {
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
   color: var(--forest-primary);
   letter-spacing: 1rpx;
 }
 
 .login-title-block {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 12rpx;
+  align-items: center;
+  text-align: center;
+  gap: 14rpx;
 }
 
 .login-headline {
@@ -75,18 +87,21 @@
 .login-accent-rule {
   width: 64rpx;
   height: 6rpx;
-  margin: 8rpx 0 6rpx;
+  margin: 10rpx auto 8rpx;
   border-radius: var(--radius-pill);
   background-color: var(--amber-border);
 }
 
 .login-lead {
-  font-size: 27rpx;
+  max-width: 580rpx;
+  font-size: 28rpx;
   color: var(--ink-secondary);
   line-height: 1.7;
+  text-align: center;
 }
 
 .login-cta-group {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 12rpx;
@@ -95,18 +110,20 @@
 .login-cta-btn {
   min-height: 104rpx;
   border-radius: 26rpx;
-  font-size: 31rpx;
+  font-size: 32rpx;
   font-weight: 700;
   letter-spacing: 0.4rpx;
 }
 
 /* 轻盈无框书斋脚注（直接落于暖宣纸底面，无沉重盒边框） */
 .login-footnote {
+  width: 100%;
   padding-top: 28rpx;
   border-top: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 16rpx;
+  text-align: left;
 }
 
 .footnote-row {
@@ -116,13 +133,15 @@
 }
 
 .footnote-icon {
-  padding-top: 4rpx;
+  display: flex;
+  line-height: 0;
+  padding-top: 6rpx;
   flex-shrink: 0;
 }
 
 .footnote-text {
   flex: 1;
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-muted);
   line-height: 1.6;
 }
@@ -158,7 +177,7 @@
 }
 
 .dev-toggle-state {
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 600;
   color: var(--forest-primary);
 }
@@ -210,12 +229,12 @@
 }
 
 .dev-account-name {
-  font-size: 26rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
 
 .dev-account-role {
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--ink-muted);
 }

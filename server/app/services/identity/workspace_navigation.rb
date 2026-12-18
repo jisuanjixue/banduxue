@@ -5,10 +5,11 @@ module Identity
     ROLE_METADATA = {
       User::MANAGER => {
         role: User::MANAGER,
-        title: "店长",
-        header_title: "店长工作台",
-        default_display_name: "校区店长",
-        pill_label: "店长视角",
+        # 角色展示文案统一使用「管理员」（内部角色键名仍保持 User::MANAGER / "manager"）
+        title: "管理员",
+        header_title: "管理员工作台",
+        default_display_name: "校区管理员",
+        pill_label: "管理员视角",
         description: "管理校区、日校班级、晚托组、学员续期与试托线索",
         default_tab: "dashboard",
         tabs: [

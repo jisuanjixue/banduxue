@@ -1,6 +1,10 @@
 <view class="header-shell" style="padding-top: {{statusBarHeight}}px;">
-  <view class="header-bar" style="height: {{navBarHeight}}px; padding-right: {{capsuleRightOffset}}px;">
-    <view class="header-left">
+  <!-- 无左侧返回/角色胶囊时移除占位节点并左右对称留白，让标题真正居于屏幕中轴 -->
+  <view
+    class="header-bar"
+    style="height: {{navBarHeight}}px; padding-left: {{(!showBack && !showRolePill) ? capsuleRightOffset + 'px' : '24rpx'}}; padding-right: {{capsuleRightOffset}}px;"
+  >
+    <view wx:if="{{showBack || showRolePill}}" class="header-left">
       <view
         wx:if="{{showBack}}"
         class="back-btn"
@@ -25,7 +29,7 @@
     </view>
 
     <view class="header-title-wrap">
-      <text class="header-title">{{title}}</text>
+      <text class="header-title {{(!showBack && !showRolePill) ? 'header-title-center' : ''}}">{{title}}</text>
     </view>
   </view>
 </view>

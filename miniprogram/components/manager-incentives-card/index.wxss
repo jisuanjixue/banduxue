@@ -29,7 +29,7 @@
 }
 
 .mi-sub-title {
-  font-size: 27rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
@@ -37,7 +37,7 @@
 .mi-add-btn {
   min-height: 88rpx;
   padding: 0 20rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
   flex-shrink: 0;
 }
 
@@ -85,12 +85,12 @@
 .mi-row-actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10rpx;
+  gap: 12rpx;
 }
 
 .mi-op-btn {
   padding: 0 12rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
 }
 
 .mi-modal-form {
@@ -128,4 +128,11 @@
   display: grid;
   grid-template-columns: 0.72fr 1.28fr;
   gap: 12rpx;
+}
+
+/* 微信网格容器中 width: auto 按钮不会自动拉伸，显式撑满列宽 */
+.mi-row-actions .btn,
+.mi-footer-grid .btn {
+  width: 100%;
+  min-width: 0;
 }

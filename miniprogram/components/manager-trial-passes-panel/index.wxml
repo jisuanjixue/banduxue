@@ -1,12 +1,10 @@
-<!-- 店长端《试托体验卡》核销与老带新报名转化台账（宽松核销栏 + 2x2 Bento + 吸底转化弹窗） -->
+<!-- 管理员端《试托体验卡》核销与老带新报名转化台账（宽松核销栏 + 2x2 Bento + 吸底转化弹窗） -->
 <view class="mtp-shell">
   <view class="card mtp-header-card">
     <view class="card-header mtp-head">
       <view class="mtp-head-copy">
         <text class="card-title">《试托体验卡》核销台账</text>
-        <text class="card-sub">
-          扫码或输码确认到店，正式报名后一键顺延推荐老家长天数或发积分
-        </text>
+        <text class="card-sub">扫码或输码确认到店，正式报名后一键顺延推荐老家长天数或发积分</text>
       </view>
       <view
         class="mtp-refresh-btn"
@@ -95,15 +93,7 @@
     </view>
   </view>
 
-  <view wx:if="{{passesLoading && trialPasses.length === 0}}" class="card">
-    <view class="empty-state">
-      <view class="empty-state-icon">
-        <svg-icon name="clock" color="#5A665F" size="38" />
-      </view>
-      <text class="empty-state-title">正在加载试托体验卡记录</text>
-      <text class="empty-state-desc">正在同步潜客领卡、预约到店与报名转化状态...</text>
-    </view>
-  </view>
+  <loading-skeleton wx:if="{{passesLoading && trialPasses.length === 0}}" preset="trial-passes" text="正在加载试托体验卡记录..." />
 
   <view wx:elif="{{trialPasses.length === 0}}" class="card">
     <view class="empty-state">
@@ -111,9 +101,7 @@
         <svg-icon name="ticket" color="#B45309" size="38" />
       </view>
       <text class="empty-state-title">当前状态下暂无试托体验卡</text>
-      <text class="empty-state-desc">
-        潜客家长在访客体验页提交孩子小名与预约日期领取后，电子核销码与推荐人信息将实时呈现于此。
-      </text>
+      <text class="empty-state-desc">潜客家长在访客体验页提交孩子小名与预约日期领取后，电子核销码与推荐人信息将实时呈现于此。</text>
     </view>
   </view>
 
@@ -122,30 +110,20 @@
     <view wx:for="{{trialPasses}}" wx:key="id" class="card mtp-pass-card">
       <view class="card-header mtp-head">
         <view class="mtp-pass-main">
-          <text class="card-title">
-            {{item.child_nickname}}（{{item.school_name}} · {{item.grade_label}}）
-          </text>
+          <text class="card-title">{{item.child_nickname}}（{{item.school_name}} · {{item.grade_label}}）</text>
           <text class="mtp-pass-code num">核销码：{{item.code}}</text>
         </view>
-        <text class="tag {{item.status === 'converted' || item.status === 'redeemed' ? 'tag-green' : 'tag-amber'}} mtp-status-tag">
-          {{item.status_label}}
-        </text>
+        <view class="tag {{item.status === 'converted' || item.status === 'redeemed' ? 'tag-green' : 'tag-amber'}} mtp-status-tag">{{item.status_label}}</view>
       </view>
 
       <view class="mtp-pass-meta">
-        <text class="mtp-pass-meta-line num">
-          潜客手机：{{item.phone_number}} · 预约到店：{{item.planned_visit_date}}
-        </text>
-        <text class="mtp-pass-meta-line">
-          意向校区：{{item.campus_name || '本校区'}} · 来源：{{item.referrer ? item.referrer.display_label : '自然到访'}}
-        </text>
+        <text class="mtp-pass-meta-line num">潜客手机：{{item.phone_number}} · 预约到店：{{item.planned_visit_date}}</text>
+        <text class="mtp-pass-meta-line">意向校区：{{item.campus_name || '本校区'}} · 来源：{{item.referrer ? item.referrer.display_label : '自然到访'}}</text>
       </view>
 
       <view wx:if="{{item.referrer}}" class="stripe-box stripe-forest mtp-ref-bar">
         <svg-icon name="users" color="#135D49" size="26" />
-        <text class="mtp-ref-text">
-          老带新归因：{{item.referrer.display_label}}{{item.referrer.campus_name ? ' · ' + item.referrer.campus_name : ''}}
-        </text>
+        <text class="mtp-ref-text">老带新归因：{{item.referrer.display_label}}{{item.referrer.campus_name ? ' · ' + item.referrer.campus_name : ''}}</text>
       </view>
 
       <view wx:if="{{item.status === 'converted' && item.reward_note}}" class="stripe-box stripe-amber mtp-reward-box">
@@ -209,9 +187,7 @@
       <block wx:if="{{convertingPass.referrer}}">
         <view class="stripe-box stripe-forest mtp-ref-bar">
           <svg-icon name="award" color="#135D49" size="26" />
-          <text class="mtp-ref-text">
-            推荐老家长：{{convertingPass.referrer.display_label}}（奖励将自动写入该学员档案）
-          </text>
+          <text class="mtp-ref-text">推荐老家长：{{convertingPass.referrer.display_label}}（奖励将自动写入该学员档案）</text>
         </view>
 
         <view class="mtp-modal-field">
@@ -264,9 +240,7 @@
       </block>
 
       <view wx:else class="mtp-empty-note">
-        <text class="card-sub">
-          该潜客为自然到访体验（无推荐老家长），确认转化后将更新台账状态为「已报名转化」。
-        </text>
+        <text class="card-sub">该潜客为自然到访体验（无推荐老家长），确认转化后将更新台账状态为「已报名转化」。</text>
       </view>
 
       <view class="mtp-modal-field">

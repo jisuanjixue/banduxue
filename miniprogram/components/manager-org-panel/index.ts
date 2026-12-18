@@ -6,6 +6,7 @@ import {
   SchoolClassItem,
   TutorAssignmentItem
 } from "../../types/organization";
+import { showToast } from "../../utils/feedback";
 
 type DrawerType = "" | "campus" | "school_class" | "care_group" | "tutor";
 type OrgSectionTab = "campus" | "tutors" | "incentives";
@@ -385,10 +386,7 @@ Component({
       this.setData({ panelError: "" });
       try {
         await ApiClient.updateTutorAssignment(item.id, { active: !item.active });
-        wx.showToast({
-          title: item.active ? "已停用该老师授权" : "已启用该老师授权",
-          icon: "none"
-        });
+        showToast(item.active ? "已停用该老师授权" : "已启用该老师授权");
         await this.loadCampusDetails(this.data.selectedCampusId);
         this.triggerEvent("sessionchanged");
       } catch (error) {
@@ -504,7 +502,7 @@ Component({
           this.triggerEvent("sessionchanged");
         }
 
-        wx.showToast({ title: "已保存", icon: "none" });
+        showToast("已保存");
       } catch (error) {
         const message =
           error instanceof ApiRequestError ? error.message : "保存失败，请检查输入后重试";

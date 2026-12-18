@@ -9,23 +9,13 @@
   hasFooter="{{sheet && sheet.status === 'ready'}}"
   bind:close="onClose"
 >
-  <view wx:if="{{loading && !sheet}}" class="empty-state">
-    <view class="empty-state-icon">
-      <svg-icon name="clock" color="#5A665F" size="38" />
-    </view>
-    <text class="empty-state-title">正在读取巩固练习卷</text>
-    <text class="empty-state-desc">正在加载 A4 卷面预览与私有签名链接...</text>
-  </view>
+  <loading-skeleton wx:if="{{loading && !sheet}}" preset="modal" text="正在读取巩固练习卷..." />
 
   <!-- 未生成前：选择 5～10 道出题数量并发起 AI 生成 -->
   <view wx:elif="{{!sheet}}" class="ps-config-box">
     <view class="ps-config-head">
-      <text class="card-title num">
-        已勾选 {{selectedMistakeIds.length}} 条错题 · 定制同类变式题
-      </text>
-      <text class="card-sub">
-        AI 将围绕所选错题的知识点与{{studentGrade}}年级难度生成变式练习题，并自动排版为带独立尾页参考答案的 A4 打印 PDF。
-      </text>
+      <text class="card-title num">已勾选 {{selectedMistakeIds.length}} 条错题 · 定制同类变式题</text>
+      <text class="card-sub">AI 将围绕所选错题的知识点与{{studentGrade}}年级难度生成变式练习题，并自动排版为带独立尾页参考答案的 A4 打印 PDF。</text>
     </view>
 
     <text class="field-label">指定出题数量（默认 6 道，可选 5～10 道）</text>
@@ -59,9 +49,7 @@
       <svg-icon name="sparkles" color="#135D49" size="38" />
     </view>
     <text class="empty-state-title">{{sheet.status_label}}</text>
-    <text class="empty-state-desc">
-      后台正在生成同知识点变式题并排版中文 A4 PDF（含独立尾页参考答案），每 1.5 秒自动刷新进度。
-    </text>
+    <text class="empty-state-desc">后台正在生成同知识点变式题并排版中文 A4 PDF（含独立尾页参考答案），每 1.5 秒自动刷新进度。</text>
     <button
       class="btn btn-secondary btn-block"
       hover-class="btn-hover"
@@ -93,12 +81,12 @@
   <!-- 就绪态：2 秒反向勾错一键复测结算区 + 暖宣纸仿真 A4 纸面排版预览 -->
   <block wx:else>
     <view class="ps-meta-strip">
-      <text class="tag tag-green num">{{sheet.question_count}} 道变式题 · A4 PDF 就绪</text>
-      <text wx:if="{{sheet.is_published}}" class="tag tag-green">已确认下发并放行</text>
-      <text wx:else class="tag tag-amber">待确认下发</text>
-      <text wx:if="{{isSettled}}" class="tag tag-green">已完成复测结算</text>
-      <text wx:elif="{{sheet.all_source_mistakes_mastered}}" class="tag tag-green">关联错题已全部通关</text>
-      <text wx:else class="tag tag-amber num">关联 {{sheet.source_mistake_ids.length}} 道错题待结算</text>
+      <view class="tag tag-green num">{{sheet.question_count}} 道变式题 · A4 PDF 就绪</view>
+      <view wx:if="{{sheet.is_published}}" class="tag tag-green">已确认下发并放行</view>
+      <view wx:else class="tag tag-amber">待确认下发</view>
+      <view wx:if="{{isSettled}}" class="tag tag-green">已完成复测结算</view>
+      <view wx:elif="{{sheet.all_source_mistakes_mastered}}" class="tag tag-green">关联错题已全部通关</view>
+      <view wx:else class="tag tag-amber num">关联 {{sheet.source_mistake_ids.length}} 道错题待结算</view>
     </view>
 
     <!-- 随卷打包放行防剧透启发式讲题卡折叠预览区 -->
@@ -110,20 +98,16 @@
       >
         <view class="ps-guide-toggle-copy">
           <svg-icon name="sparkles" color="#135D49" size="28" />
-          <text class="ps-settle-title num">
-            随卷打包讲题卡（{{bundledGuideRows.length}} 张）
-          </text>
+          <text class="ps-settle-title num">随卷打包讲题卡（{{bundledGuideRows.length}} 张）</text>
         </view>
-        <text class="tag tag-green ps-badge ps-toggle-tag">{{guideCardsExpanded ? '收起抽检' : '展开抽检微调'}}</text>
+        <view class="tag tag-green ps-badge ps-toggle-tag">{{guideCardsExpanded ? '收起抽检' : '展开抽检微调'}}</view>
       </view>
 
       <view wx:if="{{guideCardsExpanded}}" class="ps-guide-list">
         <view wx:for="{{bundledGuideRows}}" wx:key="id" class="ps-guide-item">
           <view class="ps-guide-head">
             <text class="ps-settle-meta ps-guide-meta">【{{item.subject}}】{{item.question_summary}}</text>
-            <text class="tag ps-badge {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : 'tag-green'}}">
-              {{item.guide_card.status_label}}
-            </text>
+            <view class="tag ps-badge {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : 'tag-green'}}">{{item.guide_card.status_label}}</view>
           </view>
           <text class="ps-settle-tip">1. 圈题眼：{{item.guide_card.step1_focus}}</text>
           <text class="ps-settle-tip">2. 提示思路：{{item.guide_card.step2_hint}}</text>
@@ -148,22 +132,16 @@
           <svg-icon name="shield" color="#135D49" size="30" />
           <text>本卷已完成复测结算（只读记录）</text>
         </view>
-        <text class="tag tag-green ps-badge">已结算</text>
+        <view class="tag tag-green ps-badge">已结算</view>
       </view>
 
-      <text class="ps-settle-tip num">
-        结算时间：{{sheet.latest_review_batch.settled_time_label || '--:--'}} · 操作人：{{sheet.latest_review_batch.operator_name}}
-      </text>
+      <text class="ps-settle-tip num">结算时间：{{sheet.latest_review_batch.settled_time_label || '--:--'}} · 操作人：{{sheet.latest_review_batch.operator_name}}</text>
 
       <view class="ps-settled-stats">
-        <text class="tag tag-gray num">共结算 {{sheet.latest_review_batch.total_count}} 题</text>
-        <text class="tag tag-green num">通过 {{sheet.latest_review_batch.passed_count}} 题</text>
-        <text wx:if="{{sheet.latest_review_batch.mastered_count > 0}}" class="tag tag-green num">
-          巩固通关 {{sheet.latest_review_batch.mastered_count}} 题
-        </text>
-        <text wx:if="{{sheet.latest_review_batch.failed_count > 0}}" class="tag tag-red num">
-          仍错回流 {{sheet.latest_review_batch.failed_count}} 题
-        </text>
+        <view class="tag tag-gray num">共结算 {{sheet.latest_review_batch.total_count}} 题</view>
+        <view class="tag tag-green num">通过 {{sheet.latest_review_batch.passed_count}} 题</view>
+        <view wx:if="{{sheet.latest_review_batch.mastered_count > 0}}" class="tag tag-green num">巩固通关 {{sheet.latest_review_batch.mastered_count}} 题</view>
+        <view wx:if="{{sheet.latest_review_batch.failed_count > 0}}" class="tag tag-red num">仍错回流 {{sheet.latest_review_batch.failed_count}} 题</view>
       </view>
 
       <view wx:if="{{settlementRows.length > 0}}" class="ps-settle-list">
@@ -171,9 +149,7 @@
           <view class="ps-settle-main">
             <view class="ps-settle-top">
               <text class="ps-settle-meta num">【{{item.subject}}】{{item.status_label}} · {{item.review_stage_label}}</text>
-              <text wx:if="{{item.next_review_on}}" class="ps-settle-outcome ps-outcome-pass num">
-                下次复测 {{item.next_review_on}}
-              </text>
+              <text wx:if="{{item.next_review_on}}" class="ps-settle-outcome ps-outcome-pass num">下次复测 {{item.next_review_on}}</text>
             </view>
             <text class="ps-settle-summary">{{item.question_summary}}</text>
           </view>
@@ -188,14 +164,10 @@
           <svg-icon name="shield" color="#135D49" size="30" />
           <text>2 秒反向勾错 · 复测清单</text>
         </view>
-        <text class="tag ps-badge {{failedCount > 0 ? 'tag-red' : 'tag-green'}} num">
-          通过 {{passCount}} · 仍错 {{failedCount}}
-        </text>
+        <view class="tag ps-badge {{failedCount > 0 ? 'tag-red' : 'tag-green'}} num">通过 {{passCount}} · 仍错 {{failedCount}}</view>
       </view>
 
-      <text class="ps-settle-tip">
-        默认全部复测题已做对，仅需反向轻点勾选依然做错的题；未勾条目自动按 3 / 7 / 21 天推进至巩固已通关，勾选条目回流待订正。
-      </text>
+      <text class="ps-settle-tip">默认全部复测题已做对，仅需反向轻点勾选依然做错的题；未勾条目自动按 3 / 7 / 21 天推进至巩固已通关，勾选条目回流待订正。</text>
 
       <view class="ps-settle-list">
         <view
@@ -216,9 +188,7 @@
           <view class="ps-settle-main">
             <view class="ps-settle-top">
               <text class="ps-settle-meta num">【{{item.subject}}】{{item.review_stage_label || item.status_label}}</text>
-              <text class="ps-settle-outcome {{item.flaggedFailed ? 'ps-outcome-failed' : 'ps-outcome-pass'}}">
-                {{item.outcomeLabel}}
-              </text>
+              <text class="ps-settle-outcome {{item.flaggedFailed ? 'ps-outcome-failed' : 'ps-outcome-pass'}}">{{item.outcomeLabel}}</text>
             </view>
             <text class="ps-settle-summary">{{item.question_summary}}</text>
           </view>
@@ -234,9 +204,7 @@
           <text class="a4-student num">学员：{{studentName}}（{{studentGrade}}年级）· {{sheet.practice_date}}</text>
         </view>
 
-        <text class="a4-sub num">
-          针对近期 {{sheet.source_mistake_ids.length}} 条薄弱错题记录，由 AI 按同知识点变式生成：
-        </text>
+        <text class="a4-sub num">针对近期 {{sheet.source_mistake_ids.length}} 条薄弱错题记录，由 AI 按同知识点变式生成：</text>
 
         <view class="a4-question-list">
           <view wx:for="{{sheet.questions}}" wx:key="index" class="a4-question-item">
@@ -273,9 +241,7 @@
       bindtap="onConfirmPublishSheet"
     >
       <svg-icon name="shield" color="#7C3806" size="28" />
-      <text class="num">
-        {{publishingSheet ? '正在确认下发...' : (bundledGuideRows.length > 0 ? '确认下发并放行 ' + bundledGuideRows.length + ' 张讲题卡' : '确认下发本份练习卷')}}
-      </text>
+      <text class="num">{{publishingSheet ? '正在确认下发...' : (bundledGuideRows.length > 0 ? '确认下发并放行 ' + bundledGuideRows.length + ' 张讲题卡' : '确认下发本份练习卷')}}</text>
     </button>
 
     <view class="ps-footer">
@@ -296,9 +262,7 @@
         bindtap="onSettleReviews"
       >
         <svg-icon name="check" color="#FFFFFF" size="26" />
-        <text class="num">
-          {{isSettled ? '已完成结算' : (sheet.all_source_mistakes_mastered ? '已全部通关' : (settling ? '结算提交中...' : (failedCount > 0 ? '结算(仍错' + failedCount + '题)' : '全对一键结算(' + passCount + '题)')))}}
-        </text>
+        <text class="num">{{isSettled ? '已完成结算' : (sheet.all_source_mistakes_mastered ? '已全部通关' : (settling ? '结算提交中...' : (failedCount > 0 ? '结算(仍错' + failedCount + '题)' : '全对一键结算(' + passCount + '题)')))}}</text>
       </button>
     </view>
   </view>

@@ -17,9 +17,7 @@
         <text class="login-headline">伴读学</text>
         <text class="login-headline-sub">让每一晚的成长都有迹可循</text>
         <view class="login-accent-rule"></view>
-        <text class="login-lead">
-          无需额外注册密码。授权微信手机号后，系统自动识别您在本校区的身份（店长、辅导老师、家长）；未登记的新手机号将进入访客体验页。
-        </text>
+        <text class="login-lead">无需额外注册密码。授权微信手机号后，系统自动识别您在本校区的身份（管理员、辅导老师、家长）；未登记的新手机号将进入访客体验页。</text>
       </view>
 
       <view class="login-cta-group">
@@ -81,8 +79,8 @@
             <svg-icon name="building" color="#135D49" size="28" />
           </view>
           <view class="dev-account-info">
-            <text class="dev-account-name">王店长</text>
-            <text class="dev-account-role">店长 + 辅导老师 + 家长</text>
+            <text class="dev-account-name">王管理员</text>
+            <text class="dev-account-role">管理员 + 辅导老师 + 家长</text>
           </view>
           <svg-icon name="chevronRight" color="#5A665F" size="26" />
         </view>
@@ -137,4 +135,7 @@
       </view>
     </view>
   </view>
+
+  <t-toast id="t-toast" />
+  <t-message id="t-message" />
 </view>

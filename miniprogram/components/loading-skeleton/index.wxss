@@ -1,0 +1,37 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.ls-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.ls-card {
+  display: flex;
+  flex-direction: column;
+  gap: 22rpx;
+  --td-skeleton-row-spacing: 24rpx;
+}
+
+.ls-block {
+  padding: 16rpx 0 8rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 22rpx;
+  --td-skeleton-row-spacing: 24rpx;
+}
+
+.card-hero.ls-card {
+  --td-skeleton-bg-color: rgba(255, 255, 255, 0.18);
+  --td-skeleton-animation-gradient: rgba(255, 255, 255, 0.28);
+}
+
+.ls-loading-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 6rpx;
+}

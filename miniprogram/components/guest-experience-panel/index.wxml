@@ -1,5 +1,13 @@
 <!-- Variant A 未报名访客体验页（零底部 Tab：深松墨绿推荐背书卡 + 限 2 次免费 AI 诊断 + 纸质《试托体验卡》） -->
 <view class="ge-shell">
+  <!-- 首屏未完成加载时的暖宣纸骨架屏，已有数据或后续刷新不闪回 -->
+  <loading-skeleton
+    wx:if="{{loading && !hasLoadedLanding && !referrer && diagnoses.length === 0}}"
+    preset="guest"
+    text="正在加载访客体验页..."
+  />
+
+  <block wx:else>
   <!-- 顶部深松墨绿推荐背书 Hero 卡 -->
   <view class="card-hero ge-referrer-card ge-order-1">
     <view class="ge-referrer-head">
@@ -7,18 +15,12 @@
         <svg-icon name="sparkles" color="#FFFFFF" size="24" />
         <text>{{referrer ? '老家长真实推荐' : '限时免费体验'}}</text>
       </view>
-      <text wx:if="{{referrer && referrer.campus_name}}" class="ge-campus-tag">
-        {{referrer.campus_name}}
-      </text>
+      <text wx:if="{{referrer && referrer.campus_name}}" class="ge-campus-tag">{{referrer.campus_name}}</text>
     </view>
 
-    <text class="ge-referrer-label">
-      {{referrer ? referrer.endorsement_label : '伴读学小学晚托 · 1–6 年级习惯与错题档案'}}
-    </text>
+    <text class="ge-referrer-label">{{referrer ? referrer.endorsement_label : '伴读学小学晚托 · 1–6 年级习惯与错题档案'}}</text>
 
-    <text class="ge-referrer-sub">
-      拍下孩子近期作业或试卷错题，免费获取通俗易懂的 AI 薄弱知识点拆解与家庭陪伴建议，并可预约线下免费试托一晚。
-    </text>
+    <text class="ge-referrer-sub">拍下孩子近期作业或试卷错题，免费获取通俗易懂的 AI 薄弱知识点拆解与家庭陪伴建议，并可预约线下免费试托一晚。</text>
 
     <view class="ge-perks-strip num">
       <text>2 次免费 AI 诊断</text>
@@ -36,22 +38,16 @@
         <text class="card-title">拍照 AI 错题薄弱点诊断</text>
         <text class="card-sub">聚焦作业习惯、审题漏洞与订正方法，一拍即得通俗建议</text>
       </view>
-      <text class="tag {{quotaExhausted ? 'tag-red' : 'tag-green'}} ge-head-tag num">
-        剩余 {{remainingQuota}}/{{quotaLimit}} 次
-      </text>
+      <view class="tag {{quotaExhausted ? 'tag-red' : 'tag-green'}} ge-head-tag num">剩余 {{remainingQuota}}/{{quotaLimit}} 次</view>
     </view>
 
     <!-- 手机号授权状态条 -->
     <view class="stripe-box {{authenticated ? 'stripe-forest' : 'stripe-amber'}} ge-auth-row">
       <view class="ge-auth-info">
         <svg-icon name="shield" color="{{authenticated ? '#135D49' : '#B45309'}}" size="28" />
-        <text class="ge-auth-text num">
-          {{authenticated ? '已授权手机号：' + phoneMasked : '体验前请先一键授权微信手机号（每人限免 2 次）'}}
-        </text>
+        <text class="ge-auth-text num">{{authenticated ? '已授权手机号：' + phoneMasked : '体验前请先一键授权微信手机号（每人限免 2 次）'}}</text>
       </view>
-      <text class="tag {{authenticated ? 'tag-green' : 'tag-amber'}} ge-head-tag">
-        {{authenticated ? '已授权' : '待授权'}}
-      </text>
+      <view class="tag {{authenticated ? 'tag-green' : 'tag-amber'}} ge-head-tag">{{authenticated ? '已授权' : '待授权'}}</view>
     </view>
 
     <!-- 未授权状态：微信手机号一键授权 -->
@@ -115,13 +111,9 @@
       <view wx:else class="stripe-box stripe-coral ge-exhausted-banner">
         <view class="ge-exhausted-head">
           <svg-icon name="alert" color="#C83E37" size="30" />
-          <text class="ge-exhausted-title num">
-            {{quotaLimit}} 次免费 AI 访客诊断已用完（0/{{quotaLimit}} 次）
-          </text>
+          <text class="ge-exhausted-title num">{{quotaLimit}} 次免费 AI 访客诊断已用完（0/{{quotaLimit}} 次）</text>
         </view>
-        <text class="ge-exhausted-desc">
-          想为孩子建立长期个人错题本、每日学情日报与习惯积分激励？立即在下方领取电子《试托体验卡》，带孩子到校区免费实地体验一晚！
-        </text>
+        <text class="ge-exhausted-desc">想为孩子建立长期个人错题本、每日学情日报与习惯积分激励？立即在下方领取电子《试托体验卡》，带孩子到校区免费实地体验一晚！</text>
       </view>
     </block>
 
@@ -141,14 +133,10 @@
     <view wx:for="{{diagnoses}}" wx:key="id" class="card ge-result-card">
       <view class="card-header ge-card-head">
         <view class="ge-head-copy">
-          <text class="card-title num">
-            {{item.subject ? '【' + item.subject + '】' : ''}}{{item.child_grade ? item.child_grade + '年级' : ''}}AI 诊断报告
-          </text>
+          <text class="card-title num">{{item.subject ? '【' + item.subject + '】' : ''}}{{item.child_grade ? item.child_grade + '年级' : ''}}AI 诊断报告</text>
           <text class="card-sub num">{{item.time_label}} · 剩余免费体验 {{remainingQuota}}/{{quotaLimit}} 次</text>
         </view>
-        <text class="tag {{item.status === 'succeeded' ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}} ge-head-tag">
-          {{item.status_label}}
-        </text>
+        <view class="tag {{item.status === 'succeeded' ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}} ge-head-tag">{{item.status_label}}</view>
       </view>
 
       <view
@@ -158,11 +146,7 @@
         data-url="{{item.source_photo.signed_url}}"
         bindtap="onPreviewDiagnosisPhoto"
       >
-        <image
-          class="ge-photo-thumb"
-          src="{{item.source_photo.signed_url}}"
-          mode="aspectFill"
-        />
+        <media-photo class="ge-photo-thumb" src="{{item.source_photo.signed_url}}" compact="{{true}}" />
         <view class="ge-photo-copy">
           <text class="ge-photo-title">查看原始错题照片</text>
           <text class="card-sub">已加密私有存储（15 分钟临时签名），点击放大核对</text>
@@ -176,14 +160,12 @@
 
       <block wx:elif="{{item.status === 'succeeded'}}">
         <view wx:if="{{item.weak_knowledge_points.length > 0}}" class="ge-tags-row">
-          <text
+          <view
             wx:for="{{item.weak_knowledge_points}}"
             wx:for-item="pt"
             wx:key="*this"
             class="tag tag-green"
-          >
-            {{pt}}
-          </text>
+          >{{pt}}</view>
         </view>
 
         <view class="ge-summary-block">
@@ -236,7 +218,7 @@
       bindtap="onOpenStaffLogin"
     >
       <svg-icon name="users" color="#135D49" size="28" />
-      <text>店长 / 辅导老师 / 已报名家长登录</text>
+      <text>管理员 / 辅导老师 / 已报名家长登录</text>
     </button>
     <button
       wx:else
@@ -248,4 +230,5 @@
       <text>查看账号与切换 / 退出登录</text>
     </button>
   </view>
+  </block>
 </view>

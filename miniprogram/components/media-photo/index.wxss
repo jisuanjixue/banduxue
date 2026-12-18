@@ -1,0 +1,25 @@
+/* 承载调用方尺寸/圆角/边框，隔离 t-image--lazy 内部 z-index: -1 并裁切 1rpx 边框内缘 */
+:host {
+  display: block;
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.mp-error {
+  width: 100%;
+  height: 100%;
+  padding: 6rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+  color: var(--ink-muted);
+  font-size: 22rpx;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  box-sizing: border-box;
+}

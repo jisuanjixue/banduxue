@@ -9,6 +9,7 @@
     "tutor-daily-report-drawer": "../tutor-daily-report-drawer/index",
     "tutor-student-profile-drawer": "../tutor-student-profile-drawer/index",
     "staff-redeem-points-modal": "../staff-redeem-points-modal/index",
-    "staff-growth-report-drawer": "../staff-growth-report-drawer/index"
+    "staff-growth-report-drawer": "../staff-growth-report-drawer/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

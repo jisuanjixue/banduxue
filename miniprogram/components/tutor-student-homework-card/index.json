@@ -4,6 +4,7 @@
   "usingComponents": {
     "svg-icon": "../svg-icon/index",
     "overlay-sheet": "../overlay-sheet/index",
-    "pinned-next-day-note-banner": "../pinned-next-day-note-banner/index"
+    "pinned-next-day-note-banner": "../pinned-next-day-note-banner/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

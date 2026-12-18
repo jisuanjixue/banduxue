@@ -3,6 +3,7 @@
   "styleIsolation": "apply-shared",
   "usingComponents": {
     "manager-trial-passes-panel": "../manager-trial-passes-panel/index",
-    "svg-icon": "../svg-icon/index"
+    "svg-icon": "../svg-icon/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

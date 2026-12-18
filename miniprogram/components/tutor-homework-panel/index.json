@@ -3,6 +3,7 @@
   "styleIsolation": "apply-shared",
   "usingComponents": {
     "svg-icon": "../svg-icon/index",
-    "tutor-student-homework-card": "../tutor-student-homework-card/index"
+    "tutor-student-homework-card": "../tutor-student-homework-card/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

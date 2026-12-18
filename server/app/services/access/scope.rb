@@ -33,7 +33,7 @@ module Access
       active_role == User::PARENT
     end
 
-    def require_manager!(message: "仅店长视角可执行该操作")
+    def require_manager!(message: "仅管理员视角可执行该操作")
       return true if manager?
 
       raise Access::DeniedError.new(code: "forbidden_role", message: message)
@@ -230,14 +230,14 @@ module Access
       Campus.find(campus_id)
     end
 
-    def load_tutor_assignment!(assignment_id, message: "当前店长无权修改其他校区的辅导老师白名单")
+    def load_tutor_assignment!(assignment_id, message: "当前管理员无权修改其他校区的辅导老师白名单")
       assignment = TutorAssignment.find(assignment_id)
       authorize_campus!(assignment.campus_id, message: message)
       assignment
     end
 
-    def load_trial_pass!(trial_pass_id: nil, code: nil, message: "当前店长仅可查看或操作获授权校区的《试托体验卡》")
-      require_manager!(message: "仅店长视角可操作《试托体验卡》")
+    def load_trial_pass!(trial_pass_id: nil, code: nil, message: "当前管理员仅可查看或操作获授权校区的《试托体验卡》")
+      require_manager!(message: "仅管理员视角可操作《试托体验卡》")
 
       pass =
         if trial_pass_id.present?
@@ -297,7 +297,7 @@ module Access
       if manager?
         raise Access::DeniedError.new(
           code: "campus_access_denied",
-          message: message || "当前店长仅可查看或操作获授权校区的数据"
+          message: message || "当前管理员仅可查看或操作获授权校区的数据"
         )
       elsif tutor?
         raise Access::DeniedError.new(
@@ -332,7 +332,7 @@ module Access
       else
         raise Access::DeniedError.new(
           code: "forbidden_role",
-          message: "仅店长或所属校区辅导老师可执行该操作"
+          message: "仅管理员或所属校区辅导老师可执行该操作"
         )
       end
     end

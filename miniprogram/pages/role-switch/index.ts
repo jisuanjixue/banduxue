@@ -1,6 +1,7 @@
 import { ApiRequestError } from "../../services/api";
 import { SessionService } from "../../services/session";
 import { SessionUser, UserRoleKey } from "../../types/session";
+import { queueToast } from "../../utils/feedback";
 
 Page({
   data: {
@@ -50,10 +51,7 @@ Page({
       const updated = await SessionService.switchActiveRole(targetRole);
       this.setData({ user: updated.user });
 
-      wx.showToast({
-        title: `已切换至${updated.user.active_role_label}`,
-        icon: "none"
-      });
+      queueToast(`已切换至${updated.user.active_role_label}`);
       wx.reLaunch({ url: "/pages/workspace/index" });
     } catch (error) {
       const message =

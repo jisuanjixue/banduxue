@@ -1,0 +1,8 @@
+{
+  "component": true,
+  "styleIsolation": "apply-shared",
+  "usingComponents": {
+    "svg-icon": "../svg-icon/index",
+    "t-image": "tdesign-miniprogram/image/image"
+  }
+}

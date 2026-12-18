@@ -17,7 +17,7 @@ module Api
 
         # POST /api/v1/manager/tutor_assignments
         def create
-          campus = load_authorized_campus!(params[:campus_id], message: "当前店长无权为未授权校区添加辅导老师白名单")
+          campus = load_authorized_campus!(params[:campus_id], message: "当前管理员无权为未授权校区添加辅导老师白名单")
           care_group = params[:care_group_id].present? ? current_access.authorize_care_group!(params[:care_group_id]) : nil
           moderate_texts!(params[:tutor_name])
 
@@ -35,10 +35,10 @@ module Api
 
         # PATCH /api/v1/manager/tutor_assignments/:id
         def update
-          assignment = current_access.load_tutor_assignment!(params[:id], message: "当前店长无权修改其他校区的辅导老师白名单")
+          assignment = current_access.load_tutor_assignment!(params[:id], message: "当前管理员无权修改其他校区的辅导老师白名单")
           attrs = update_params
           if attrs[:campus_id].present?
-            current_access.authorize_campus!(attrs[:campus_id], message: "当前店长无权将辅导老师调拨至未授权校区")
+            current_access.authorize_campus!(attrs[:campus_id], message: "当前管理员无权将辅导老师调拨至未授权校区")
           end
           if attrs[:care_group_id].present?
             current_access.authorize_care_group!(attrs[:care_group_id])

@@ -49,7 +49,7 @@
 .chip-wrap {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 10rpx;
+  gap: 0 12rpx;
 }
 
 .me-textarea {
@@ -59,7 +59,7 @@
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline-strong);
   background-color: var(--paper-warm);
-  font-size: 27rpx;
+  font-size: 28rpx;
   color: var(--ink-strong);
   line-height: 1.55;
 }

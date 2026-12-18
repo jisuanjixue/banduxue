@@ -11,7 +11,7 @@
 >
   <view class="me-form-stack">
     <view wx:if="{{resolvedPhotoUrl}}" class="me-modal-photo" hover-class="btn-hover" bindtap="onPreviewPhoto">
-      <image class="me-photo-thumb" src="{{resolvedPhotoUrl}}" mode="aspectFill" />
+      <media-photo class="me-photo-thumb" src="{{resolvedPhotoUrl}}" compact="{{true}}" />
       <text class="card-sub me-photo-caption">已自动关联原错题私有照片，点击可放大对照</text>
       <svg-icon class="me-photo-arrow" name="chevronRight" color="#525E57" size="28" />
     </view>

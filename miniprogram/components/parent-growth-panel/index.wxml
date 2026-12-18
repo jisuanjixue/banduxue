@@ -7,7 +7,7 @@
         <text class="card-title">{{readonlyExpiredNotice.title}}</text>
         <text class="card-sub pg-expired-sub">{{readonlyExpiredNotice.message}}</text>
       </view>
-      <text class="tag tag-amber pg-badge">历史只读</text>
+      <view class="tag tag-amber pg-badge">历史只读</view>
     </view>
     <button
       wx:if="{{readonlyExpiredNotice.contact_phone}}"
@@ -24,17 +24,11 @@
   <view class="card pg-report-card {{activeGrowthReport ? 'is-published' : ''}}">
     <view class="card-header pg-card-header">
       <view class="pg-title-col">
-        <text class="card-title">
-          {{activeGrowthReport ? activeGrowthReport.title : '周/月成长报告 · 书写样本对比'}}
-        </text>
-        <text wx:if="{{activeGrowthReport}}" class="card-sub num">
-          {{activeGrowthReport.period_label}} · {{activeGrowthReport.period_start_on}} 至 {{activeGrowthReport.period_end_on}}
-        </text>
-        <text wx:else class="card-sub">
-          每周五与每月底汇总出勤、作业效率、错题攻克与书写进步前后对比
-        </text>
+        <text class="card-title">{{activeGrowthReport ? activeGrowthReport.title : '周/月成长报告 · 书写样本对比'}}</text>
+        <text wx:if="{{activeGrowthReport}}" class="card-sub num">{{activeGrowthReport.period_label}} · {{activeGrowthReport.period_start_on}} 至 {{activeGrowthReport.period_end_on}}</text>
+        <text wx:else class="card-sub">每周五与每月底汇总出勤、作业效率、错题攻克与书写进步前后对比</text>
       </view>
-      <text wx:if="{{activeGrowthReport}}" class="tag tag-green pg-badge">已推送</text>
+      <view wx:if="{{activeGrowthReport}}" class="tag tag-green pg-badge">已推送</view>
     </view>
 
     <!-- 多份历史周/月报告单行横向切换 -->
@@ -61,21 +55,14 @@
       </view>
     </scroll-view>
 
-    <view wx:if="{{loading && !activeGrowthReport}}" class="empty-state">
-      <view class="empty-state-icon">
-        <svg-icon name="clock" color="#525E57" size="38" />
-      </view>
-      <text class="empty-state-title">正在加载学员成长报告与书写对比...</text>
-    </view>
+    <loading-skeleton wx:if="{{loading && !activeGrowthReport}}" preset="growth-report" text="正在加载学员成长报告与书写对比..." />
 
     <view wx:elif="{{!activeGrowthReport}}" class="empty-state">
       <view class="empty-state-icon">
         <svg-icon name="award" color="#5A665F" size="38" />
       </view>
       <text class="empty-state-title">暂未收到阶段成长报告</text>
-      <text class="empty-state-desc">
-        暂未收到辅导老师确认推送的周度或月度成长报告，老师审核确认后将第一时间同步至此。
-      </text>
+      <text class="empty-state-desc">暂未收到辅导老师确认推送的周度或月度成长报告，老师审核确认后将第一时间同步至此。</text>
     </view>
 
     <block wx:else>
@@ -97,11 +84,9 @@
             bindtap="onPreviewHandwritingSamples"
           >
             <text class="hw-page-title">入托初期基准</text>
-            <text class="hw-date num">
-              {{activeGrowthReport.early_handwriting && activeGrowthReport.early_handwriting.report_date ? activeGrowthReport.early_handwriting.report_date : '待采集'}}
-            </text>
+            <text class="hw-date num">{{activeGrowthReport.early_handwriting && activeGrowthReport.early_handwriting.report_date ? activeGrowthReport.early_handwriting.report_date : '待采集'}}</text>
             <view class="hw-grid-paper">
-              <image
+              <media-photo
                 wx:if="{{activeGrowthReport.early_handwriting && activeGrowthReport.early_handwriting.signed_url}}"
                 class="hw-img"
                 src="{{activeGrowthReport.early_handwriting.signed_url}}"
@@ -118,11 +103,9 @@
             bindtap="onPreviewHandwritingSamples"
           >
             <text class="hw-page-title hw-page-title-green">最新工整样本</text>
-            <text class="hw-date hw-date-green num">
-              {{activeGrowthReport.latest_handwriting && activeGrowthReport.latest_handwriting.report_date ? activeGrowthReport.latest_handwriting.report_date : '待采集'}}
-            </text>
+            <text class="hw-date hw-date-green num">{{activeGrowthReport.latest_handwriting && activeGrowthReport.latest_handwriting.report_date ? activeGrowthReport.latest_handwriting.report_date : '待采集'}}</text>
             <view class="hw-grid-paper hw-grid-paper-latest">
-              <image
+              <media-photo
                 wx:if="{{activeGrowthReport.latest_handwriting && activeGrowthReport.latest_handwriting.signed_url}}"
                 class="hw-img"
                 src="{{activeGrowthReport.latest_handwriting.signed_url}}"
@@ -151,9 +134,7 @@
           <text class="bento-lbl">日均作业耗时</text>
         </view>
         <view class="bento-tile bento-tile-warm">
-          <text class="bento-val bento-val-forest num">
-            {{activeGrowthReport.stats_snapshot.mastered_mistakes_count}}/{{activeGrowthReport.stats_snapshot.new_mistakes_count}}
-          </text>
+          <text class="bento-val bento-val-forest num">{{activeGrowthReport.stats_snapshot.mastered_mistakes_count}}/{{activeGrowthReport.stats_snapshot.new_mistakes_count}}</text>
           <text class="bento-lbl">攻克 / 新增错题</text>
         </view>
         <view class="bento-tile bento-tile-warm">
@@ -169,12 +150,10 @@
       <view wx:if="{{durationBars.length > 0}}" class="pg-gr-trend-box">
         <view class="pg-gr-trend-head">
           <text class="pg-gr-section-label">日均作业完成耗时变化趋势</text>
-          <text
+          <view
             wx:if="{{activeGrowthReport.stats_snapshot.duration_delta_minutes !== null}}"
             class="tag {{activeGrowthReport.stats_snapshot.duration_delta_minutes <= 0 ? 'tag-green' : 'tag-amber'}} num"
-          >
-            {{activeGrowthReport.stats_snapshot.duration_delta_minutes === 0 ? '较上周期 持平' : (activeGrowthReport.stats_snapshot.duration_delta_minutes < 0 ? '较上周期 提速 ' + (-activeGrowthReport.stats_snapshot.duration_delta_minutes) + ' 分钟' : '较上周期 多用 ' + activeGrowthReport.stats_snapshot.duration_delta_minutes + ' 分钟')}}
-          </text>
+          >{{activeGrowthReport.stats_snapshot.duration_delta_minutes === 0 ? '较上周期 持平' : (activeGrowthReport.stats_snapshot.duration_delta_minutes < 0 ? '较上周期 提速 ' + (-activeGrowthReport.stats_snapshot.duration_delta_minutes) + ' 分钟' : '较上周期 多用 ' + activeGrowthReport.stats_snapshot.duration_delta_minutes + ' 分钟')}}</view>
         </view>
         <view class="pg-gr-bar-list">
           <view wx:for="{{durationBars}}" wx:key="dateLabel" class="pg-gr-bar-row">
@@ -233,12 +212,8 @@
   <view class="card pg-passbook-card">
     <view class="card-header pg-card-header">
       <view class="pg-title-col">
-        <text class="card-title">
-          {{studentNickname ? studentNickname + ' · ' : ''}}习惯积分存折
-        </text>
-        <text class="card-sub">
-          按时完成、字迹工整、主动订正均可攒习惯积分在线下换文具礼盒
-        </text>
+        <text class="card-title">{{studentNickname ? studentNickname + ' · ' : ''}}习惯积分存折</text>
+        <text class="card-sub">按时完成、字迹工整、主动订正均可攒习惯积分在线下换文具礼盒</text>
       </view>
     </view>
 
@@ -260,12 +235,7 @@
       </view>
     </view>
 
-    <view wx:if="{{loading && badges.length === 0 && ledgers.length === 0}}" class="empty-state">
-      <view class="empty-state-icon">
-        <svg-icon name="clock" color="#525E57" size="38" />
-      </view>
-      <text class="empty-state-title">正在加载习惯积分存折与勋章墙...</text>
-    </view>
+    <loading-skeleton wx:if="{{loading && badges.length === 0 && ledgers.length === 0}}" preset="badge-wall" text="正在加载习惯积分存折与勋章墙..." />
 
     <block wx:else>
       <!-- 双列居中对称荣誉勋章墙（徽章 -> 名称 -> 说明 -> 底部齐平状态胶囊） -->
@@ -283,12 +253,8 @@
             />
           </view>
           <text class="pg-badge-name">{{item.name}}</text>
-          <text class="pg-badge-desc num">
-            {{item.unlocked && item.unlocked_on ? '获得于 ' + item.unlocked_on : item.description}}
-          </text>
-          <text class="tag pg-badge-status {{item.unlocked ? 'tag-green' : 'tag-gray'}} num">
-            {{item.unlocked ? '已点亮' : (item.remaining_points > 0 ? '差 ' + item.remaining_points + ' 分' : '待下次加分点亮')}}
-          </text>
+          <text class="pg-badge-desc num">{{item.unlocked && item.unlocked_on ? '获得于 ' + item.unlocked_on : item.description}}</text>
+          <view class="tag pg-badge-status {{item.unlocked ? 'tag-green' : 'tag-gray'}} num">{{item.unlocked ? '已点亮' : (item.remaining_points > 0 ? '差 ' + item.remaining_points + ' 分' : '待下次加分点亮')}}</view>
         </view>
       </view>
 
@@ -321,13 +287,9 @@
           <view wx:for="{{ledgers}}" wx:key="id" class="pg-ledger-row">
             <view class="pg-ledger-info">
               <text class="pg-ledger-title">{{item.title}}</text>
-              <text class="pg-ledger-meta num">
-                {{item.time_label}} · 余额 {{item.balance_after}} 分
-              </text>
+              <text class="pg-ledger-meta num">{{item.time_label}} · 余额 {{item.balance_after}} 分</text>
             </view>
-            <text class="pg-ledger-delta num {{item.points_delta > 0 ? 'pg-delta-pos' : 'pg-delta-neg'}}">
-              {{item.points_delta > 0 ? '+' + item.points_delta : item.points_delta}}
-            </text>
+            <text class="pg-ledger-delta num {{item.points_delta > 0 ? 'pg-delta-pos' : 'pg-delta-neg'}}">{{item.points_delta > 0 ? '+' + item.points_delta : item.points_delta}}</text>
           </view>
         </view>
       </view>

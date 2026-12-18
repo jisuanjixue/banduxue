@@ -3,6 +3,8 @@
   "styleIsolation": "apply-shared",
   "usingComponents": {
     "guest-trial-pass-card": "../guest-trial-pass-card/index",
-    "svg-icon": "../svg-icon/index"
+    "svg-icon": "../svg-icon/index",
+    "media-photo": "../media-photo/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

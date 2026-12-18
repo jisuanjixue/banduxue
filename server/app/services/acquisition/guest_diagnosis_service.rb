@@ -222,7 +222,7 @@ module Acquisition
 
       # Manager prospective leads feed (Manager Tab 3 `试托线索` lower half).
       def manager_index(access:, referral_type: nil, diagnosed_only: false)
-        access.require_manager!(message: "仅店长视角可查看潜客手机号诊断线索")
+        access.require_manager!(message: "仅管理员视角可查看潜客手机号诊断线索")
 
         all_leads = access.guest_leads.with_associations.recent_activity_first.to_a
         filtered = all_leads

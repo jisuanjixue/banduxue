@@ -5,6 +5,7 @@
     "overlay-sheet": "../overlay-sheet/index",
     "svg-icon": "../svg-icon/index",
     "mistake-editor-modal": "../mistake-editor-modal/index",
-    "tutor-guide-card-modal": "../tutor-guide-card-modal/index"
+    "tutor-guide-card-modal": "../tutor-guide-card-modal/index",
+    "media-photo": "../media-photo/index"
   }
 }

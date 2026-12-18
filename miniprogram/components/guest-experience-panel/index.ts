@@ -26,6 +26,7 @@ Component({
 
   data: {
     loading: false,
+    hasLoadedLanding: false,
     busy: false,
     authorizing: false,
     authenticated: false,
@@ -62,6 +63,14 @@ Component({
   },
 
   observers: {
+    loading(isLoading: boolean) {
+      const self = this as unknown as { _sawLandingLoading?: boolean };
+      if (isLoading) {
+        self._sawLandingLoading = true;
+      } else if (self._sawLandingLoading && !this.data.hasLoadedLanding) {
+        this.setData({ hasLoadedLanding: true });
+      }
+    },
     "refreshNonce, referralCode, referralScene"() {
       const host = this as unknown as { _flow?: GuestFlow };
       host._flow?.syncRoute({

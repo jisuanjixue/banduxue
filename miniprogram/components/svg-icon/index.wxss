@@ -1,8 +1,11 @@
+/* 锁定零行高与基线中对齐，避免在行内或非 flex 包裹层中产生额外底部缝隙 */
 :host {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  line-height: 0;
+  vertical-align: middle;
 }
 
 .svg-icon-img {

@@ -54,19 +54,24 @@
 }
 
 .rs-hero-badge {
-  padding: 6rpx 18rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8rpx 18rpx;
   border-radius: var(--radius-pill);
   background-color: var(--hero-surface-glass);
   border: 1rpx solid var(--hero-border-glass);
   color: var(--hero-ink);
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .rs-hero-copy {
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: var(--hero-ink-soft);
   line-height: 1.55;
 }
@@ -138,13 +143,13 @@
 }
 
 .role-option-title {
-  font-size: 29rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
 
 .role-option-desc {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
   line-height: 1.45;
 }

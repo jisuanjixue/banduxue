@@ -85,7 +85,7 @@
           <svg-icon name="users" color="#135D49" size="38" />
         </view>
         <text class="empty-state-title">暂未绑定学员档案</text>
-        <text class="empty-state-desc">请联系校区店长或辅导老师转发首位家长绑定邀请卡片。</text>
+        <text class="empty-state-desc">请联系校区管理员或辅导老师转发首位家长绑定邀请卡片。</text>
       </view>
     </view>
 
@@ -111,7 +111,7 @@
           <text class="card-title">{{activeTabLabel}}</text>
           <text class="card-sub">Variant A 锁定架构 · {{roleLabel}}模块入口</text>
         </view>
-        <text class="tag tag-green">已鉴权</text>
+        <view class="tag tag-green">已鉴权</view>
       </view>
       <text class="section-copy">{{activeTabDescription}}</text>
     </view>
@@ -173,4 +173,9 @@
     activeTab="{{activeTab}}"
     bind:change="onTabChange"
   />
+
+  <!-- 统一反馈挂载点（层级高于 top 层弹出层，供 utils/feedback.ts 调度） -->
+  <t-toast id="t-toast" />
+  <t-message id="t-message" />
+  <t-dialog id="t-dialog" />
 </view>

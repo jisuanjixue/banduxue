@@ -1,4 +1,4 @@
-<!-- Variant A 辅导老师/店长 成长报告审核与书写样本对比底部抽屉（2x2 Bento + 书页田字格） -->
+<!-- Variant A 辅导老师/管理员 成长报告审核与书写样本对比底部抽屉（2x2 Bento + 书页田字格） -->
 <overlay-sheet
   visible="{{visible}}"
   mode="sheet"
@@ -63,20 +63,14 @@
         <svg-icon name="award" color="#135D49" size="38" />
       </view>
       <text class="empty-state-title">暂未生成周度或月度成长报告</text>
-      <text class="empty-state-desc">
-        点击上方按钮可立即汇总最新出勤、作业效率、错题攻克与习惯积分生成草稿。
-      </text>
+      <text class="empty-state-desc">点击上方按钮可立即汇总最新出勤、作业效率、错题攻克与习惯积分生成草稿。</text>
     </view>
 
     <block wx:else>
       <!-- 状态提示条 -->
       <view class="gr-badge-row">
-        <text class="tag {{activeReport.status === 'sent' ? 'tag-green' : (activeReport.status === 'ai_fallback' ? 'tag-red' : 'tag-amber')}}">
-          {{activeReport.status_label}}
-        </text>
-        <text class="tag tag-gray num">
-          {{activeReport.period_start_on}} ~ {{activeReport.period_end_on}}
-        </text>
+        <view class="tag {{activeReport.status === 'sent' ? 'tag-green' : (activeReport.status === 'ai_fallback' ? 'tag-red' : 'tag-amber')}}">{{activeReport.status_label}}</view>
+        <view class="tag tag-gray num">{{activeReport.period_start_on}} ~ {{activeReport.period_end_on}}</view>
       </view>
 
       <!-- 2x2 Bento 核心统计指标（彻底告别 4 列挤字） -->
@@ -90,9 +84,7 @@
           <text class="bento-lbl">日均作业耗时</text>
         </view>
         <view class="bento-tile bento-tile-warm">
-          <text class="bento-val bento-val-forest num">
-            {{activeReport.stats_snapshot.mastered_mistakes_count || 0}}/{{activeReport.stats_snapshot.new_mistakes_count || 0}}
-          </text>
+          <text class="bento-val bento-val-forest num">{{activeReport.stats_snapshot.mastered_mistakes_count || 0}}/{{activeReport.stats_snapshot.new_mistakes_count || 0}}</text>
           <text class="bento-lbl">攻克 / 新增错题</text>
         </view>
         <view class="bento-tile bento-tile-warm">
@@ -106,12 +98,10 @@
         wx:if="{{activeReport.stats_snapshot.duration_delta_minutes !== null || activeReport.stats_snapshot.unlocked_badges.length > 0}}"
         class="gr-meta-strip"
       >
-        <text
+        <view
           wx:if="{{activeReport.stats_snapshot.duration_delta_minutes !== null}}"
           class="tag {{activeReport.stats_snapshot.duration_delta_minutes <= 0 ? 'tag-green' : 'tag-amber'}} num"
-        >
-          {{activeReport.stats_snapshot.duration_delta_minutes === 0 ? '日均耗时较上周期持平' : (activeReport.stats_snapshot.duration_delta_minutes < 0 ? '较上周期提速 ' + (-activeReport.stats_snapshot.duration_delta_minutes) + ' 分钟' : '较上周期多用 ' + activeReport.stats_snapshot.duration_delta_minutes + ' 分钟')}}
-        </text>
+        >{{activeReport.stats_snapshot.duration_delta_minutes === 0 ? '日均耗时较上周期持平' : (activeReport.stats_snapshot.duration_delta_minutes < 0 ? '较上周期提速 ' + (-activeReport.stats_snapshot.duration_delta_minutes) + ' 分钟' : '较上周期多用 ' + activeReport.stats_snapshot.duration_delta_minutes + ' 分钟')}}</view>
         <view
           wx:for="{{activeReport.stats_snapshot.unlocked_badges}}"
           wx:key="student_badge_id"
@@ -127,9 +117,7 @@
         wx:if="{{(activeReport.status === 'ai_fallback' || (activeReport.status === 'ai_generating' && pollTimedOut)) && !isReadonly}}"
         class="stripe-box stripe-coral gr-fallback-box"
       >
-        <text class="gr-fallback-text">
-          {{activeReport.ai_fallback_message || 'AI 总结耗时较长，可直接重试或先填入标准模板后人工润色发送。'}}
-        </text>
+        <text class="gr-fallback-text">{{activeReport.ai_fallback_message || 'AI 总结耗时较长，可直接重试或先填入标准模板后人工润色发送。'}}</text>
         <view class="gr-gen-row">
           <button class="btn btn-secondary gr-gen-btn" hover-class="btn-hover" disabled="{{busy}}" bindtap="onRetryAi">
             <text>重试 AI 总结</text>
@@ -145,39 +133,33 @@
         <text class="field-label">书写样本前后对比（点击田字格放大核对）</text>
         <view class="hw-book-spread">
           <view class="hw-page hw-page-left">
-            <text class="hw-date num">
-              {{activeReport.early_handwriting && activeReport.early_handwriting.report_date ? activeReport.early_handwriting.report_date : '待采集早期样本'}}
-            </text>
+            <text class="hw-date num">{{activeReport.early_handwriting && activeReport.early_handwriting.report_date ? activeReport.early_handwriting.report_date : '待采集早期样本'}}</text>
             <view class="hw-grid-paper">
-              <image
+              <media-photo
                 wx:if="{{activeReport.early_handwriting && activeReport.early_handwriting.signed_url}}"
                 class="hw-img"
                 src="{{activeReport.early_handwriting.signed_url}}"
-                mode="aspectFill"
                 data-url="{{activeReport.early_handwriting.signed_url}}"
                 bindtap="onPreviewSamples"
               />
               <text wx:else class="hw-placeholder">暂无早期样本</text>
             </view>
-            <text class="tag tag-gray">入托初期基准</text>
+            <view class="tag tag-gray">入托初期基准</view>
           </view>
 
           <view class="hw-page">
-            <text class="hw-date hw-date-green num">
-              {{activeReport.latest_handwriting && activeReport.latest_handwriting.report_date ? activeReport.latest_handwriting.report_date : '待采集最新样本'}}
-            </text>
+            <text class="hw-date hw-date-green num">{{activeReport.latest_handwriting && activeReport.latest_handwriting.report_date ? activeReport.latest_handwriting.report_date : '待采集最新样本'}}</text>
             <view class="hw-grid-paper">
-              <image
+              <media-photo
                 wx:if="{{activeReport.latest_handwriting && activeReport.latest_handwriting.signed_url}}"
                 class="hw-img"
                 src="{{activeReport.latest_handwriting.signed_url}}"
-                mode="aspectFill"
                 data-url="{{activeReport.latest_handwriting.signed_url}}"
                 bindtap="onPreviewSamples"
               />
               <text wx:else class="hw-placeholder">暂无最新样本</text>
             </view>
-            <text class="tag tag-green">最新工整样本</text>
+            <view class="tag tag-green">最新工整样本</view>
           </view>
         </view>
 
@@ -223,14 +205,12 @@
                 data-photo-id="{{item.photo_id}}"
                 bindtap="onChooseHandwritingSample"
               >
-                <image class="gr-sample-thumb" src="{{item.signed_url}}" mode="aspectFill" />
+                <media-photo class="gr-sample-thumb" src="{{item.signed_url}}" compact="{{true}}" />
                 <text class="gr-sample-date num">{{item.report_date}}</text>
                 <text
                   wx:if="{{(swapTargetSlot === 'early' && activeReport.latest_handwriting && activeReport.latest_handwriting.photo_id === item.photo_id) || (swapTargetSlot === 'latest' && activeReport.early_handwriting && activeReport.early_handwriting.photo_id === item.photo_id)}}"
                   class="gr-sample-used-tag"
-                >
-                  已用于对侧
-                </text>
+                >已用于对侧</text>
               </view>
             </view>
           </scroll-view>

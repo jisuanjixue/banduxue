@@ -7,7 +7,7 @@
         <text class="card-title">{{readonlyExpiredNotice.title}}</text>
         <text class="card-sub pm-expired-sub">{{readonlyExpiredNotice.message}}</text>
       </view>
-      <text class="tag tag-amber pm-badge">历史只读</text>
+      <view class="tag tag-amber pm-badge">历史只读</view>
     </view>
     <button
       wx:if="{{readonlyExpiredNotice.contact_phone}}"
@@ -24,11 +24,9 @@
   <view class="card pm-filter-card">
     <view class="card-header pm-card-header">
       <view class="pm-title-col">
-        <text class="card-title">
-          {{studentNickname ? studentNickname + '（' + studentGrade + '年级）· 个人错题档案' : '个人错题档案'}}
-        </text>
+        <text class="card-title">{{studentNickname ? studentNickname + '（' + studentGrade + '年级）· 个人错题档案' : '个人错题档案'}}</text>
       </view>
-      <text class="tag tag-green pm-badge">只读档案</text>
+      <view class="tag tag-green pm-badge">只读档案</view>
     </view>
 
     <view class="pm-stat-strip num">
@@ -113,12 +111,7 @@
     <text>{{errorMessage}}</text>
   </view>
 
-  <view wx:if="{{loading && mistakes.length === 0}}" class="card empty-state">
-    <view class="empty-state-icon">
-      <svg-icon name="clock" color="#525E57" size="38" />
-    </view>
-    <text class="empty-state-title">正在加载学员个人错题档案...</text>
-  </view>
+  <loading-skeleton wx:if="{{loading && mistakes.length === 0}}" preset="mistakes" text="正在加载学员个人错题档案..." />
 
   <view wx:elif="{{!loading && mistakes.length === 0}}" class="card empty-state">
     <view class="empty-state-icon">
@@ -132,16 +125,12 @@
   <view wx:for="{{mistakes}}" wx:key="id" class="card pm-mistake-card">
     <view class="card-header pm-card-header pm-mistake-head">
       <view class="pm-meta-lead">
-        <text class="pm-subject-mark">{{item.subject}}</text>
+        <view class="pm-subject-mark">{{item.subject}}</view>
         <text class="pm-date-text num">{{item.recorded_date}}</text>
       </view>
       <view class="pm-status-badges">
-        <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
-          {{item.review_progress_label || item.status_label}}
-        </text>
-        <text wx:if="{{item.mastery_evidence_count > 0}}" class="tag tag-green num">
-          {{item.mastery_evidence_count}} 次复测印证
-        </text>
+        <view class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">{{item.review_progress_label || item.status_label}}</view>
+        <view wx:if="{{item.mastery_evidence_count > 0}}" class="tag tag-green num">{{item.mastery_evidence_count}} 次复测印证</view>
       </view>
     </view>
 
@@ -154,9 +143,7 @@
     </view>
 
     <view wx:if="{{item.knowledge_tags && item.knowledge_tags.length > 0}}" class="pm-tag-list">
-      <text wx:for="{{item.knowledge_tags}}" wx:for-item="tagText" wx:key="*this" class="tag tag-gray">
-        {{tagText}}
-      </text>
+      <view wx:for="{{item.knowledge_tags}}" wx:for-item="tagText" wx:key="*this" class="tag tag-gray">{{tagText}}</view>
     </view>
 
     <!-- 整行可点击的原图预览入口 -->
@@ -167,7 +154,7 @@
       data-url="{{item.source_photo.signed_url}}"
       bindtap="onPreviewPhoto"
     >
-      <image class="pm-photo-thumb" src="{{item.source_photo.signed_url}}" mode="aspectFill" />
+      <media-photo class="pm-photo-thumb" src="{{item.source_photo.signed_url}}" compact="{{true}}" />
       <view class="pm-photo-copy">
         <view class="pm-photo-title-row">
           <svg-icon name="camera" color="#135D49" size="26" />

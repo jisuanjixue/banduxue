@@ -2,6 +2,8 @@
   "component": true,
   "styleIsolation": "apply-shared",
   "usingComponents": {
-    "svg-icon": "../svg-icon/index"
+    "svg-icon": "../svg-icon/index",
+    "media-photo": "../media-photo/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

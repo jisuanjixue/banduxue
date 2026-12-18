@@ -21,8 +21,14 @@ default: &default
 
 
 development:
-  <<: *default
-  database: banduxue_development
+  primary: &primary_development
+    <<: *default
+    database: banduxue_development
+  # 对齐 production，为 Solid Queue 拆出独立队列库，使 bin/rails db:prepare 自动载入 db/queue_schema.rb
+  queue:
+    <<: *primary_development
+    database: banduxue_development_queue
+    migrations_paths: db/queue_migrate
 
   # The specified database role being used to connect to PostgreSQL.
   # To create additional roles in PostgreSQL see `$ createuser --help`.

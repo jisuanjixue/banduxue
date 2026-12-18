@@ -21,24 +21,20 @@
   <view wx:if="{{workspace}}" class="dr-root">
     <!-- 顶部状态与今日出勤/作业耗时概览（无套娃） -->
     <view class="badge-strip">
-      <text class="tag tag-green">已匹配 {{report.grade_band_label}}</text>
-      <text wx:if="{{report.status === 'sent'}}" class="tag tag-green">已发送家长</text>
-      <text wx:elif="{{report.status === 'ai_generating'}}" class="tag tag-amber">AI 正在生成草稿...</text>
-      <text wx:elif="{{report.status === 'ai_fallback'}}" class="tag tag-red">AI 超时·手动降级待发</text>
-      <text wx:else class="tag tag-amber">未经人工确认家长不可见</text>
+      <view class="tag tag-green">已匹配 {{report.grade_band_label}}</view>
+      <view wx:if="{{report.status === 'sent'}}" class="tag tag-green">已发送家长</view>
+      <view wx:elif="{{report.status === 'ai_generating'}}" class="tag tag-amber">AI 正在生成草稿...</view>
+      <view wx:elif="{{report.status === 'ai_fallback'}}" class="tag tag-red">AI 超时·手动降级待发</view>
+      <view wx:else class="tag tag-amber">未经人工确认家长不可见</view>
     </view>
 
     <view class="summary-banner">
       <view class="summary-cell">
         <text class="summary-val">{{workspace.attendance_summary.status_label}}</text>
-        <text class="summary-lbl num">
-          {{workspace.attendance_summary.arrived_time_label ? '到校 ' + workspace.attendance_summary.arrived_time_label : '今日出勤'}}
-        </text>
+        <text class="summary-lbl num">{{workspace.attendance_summary.arrived_time_label ? '到校 ' + workspace.attendance_summary.arrived_time_label : '今日出勤'}}</text>
       </view>
       <view class="summary-cell">
-        <text class="summary-val summary-val-green num">
-          {{workspace.homework_summary.completed_count}}/{{workspace.homework_summary.total_count}}
-        </text>
+        <text class="summary-val summary-val-green num">{{workspace.homework_summary.completed_count}}/{{workspace.homework_summary.total_count}}</text>
         <text class="summary-lbl">作业已完成</text>
       </view>
       <view class="summary-cell">
@@ -49,15 +45,13 @@
 
     <!-- 非在托学员历史未发草稿只读提示 -->
     <view wx:if="{{isNonInCareReadonly}}" class="stripe-box stripe-amber dr-readonly-banner">
-      <text>
-        该学员当前处于{{workspace.student.lifecycle_label}}状态，历史未发草稿仅支持只读预览，不支持补发或修改。
-      </text>
+      <text>该学员当前处于{{workspace.student.lifecycle_label}}状态，历史未发草稿仅支持只读预览，不支持补发或修改。</text>
     </view>
 
     <!-- AI 超时 / 异常降级提示与一键兜底按钮 -->
     <view wx:if="{{report.status === 'ai_fallback' && !isReadonly}}" class="stripe-box stripe-coral fallback-box">
       <view class="fallback-head">
-        <svg-icon name="alert" color="#C83E37" size="30" />
+        <svg-icon class="fallback-icon" name="alert" color="#C83E37" size="30" />
         <text class="fallback-text">{{report.ai_fallback_message}}</text>
       </view>
       <view class="fallback-actions">
@@ -89,15 +83,15 @@
           <text class="dr-sec-num num">01</text>
           <text class="dr-sec-title">作业照片与错题</text>
         </view>
-        <text class="tag tag-gray num">{{report.photos.length}}/{{report.max_photos}} 张 · 私有加密</text>
+        <view class="tag tag-gray num">{{report.photos.length}}/{{report.max_photos}} 张 · 私有加密</view>
       </view>
 
       <view wx:if="{{report.photos.length > 0}}" class="photo-list">
         <view wx:for="{{report.photos}}" wx:key="id" class="photo-row">
-          <image
+          <media-photo
             class="photo-thumb"
             src="{{item.signed_url}}"
-            mode="aspectFill"
+            compact="{{true}}"
             data-url="{{item.signed_url}}"
             bindtap="onPreviewPhoto"
           />
@@ -127,9 +121,7 @@
             <text
               wx:if="{{item.contains_mistake && item.mistake_extraction}}"
               class="card-sub num"
-            >
-              {{item.mistake_extraction.status === 'succeeded' ? 'AI 已自动切分入库 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.status === 'resolved_manual' ? '已手动补录 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.can_retry ? '错题识题未完成，可在“错题巩固”重试或手动补录' : '后台 AI 正在自动切分错题...'))}}
-            </text>
+            >{{item.mistake_extraction.status === 'succeeded' ? 'AI 已自动切分入库 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.status === 'resolved_manual' ? '已手动补录 ' + item.mistake_extraction.extracted_count + ' 道错题' : (item.mistake_extraction.can_retry ? '错题识题未完成，可在“错题巩固”重试或手动补录' : '后台 AI 正在自动切分错题...'))}}</text>
             <view
               wx:if="{{!isReadonly}}"
               class="photo-remove-btn"
@@ -157,24 +149,18 @@
 
       <!-- 本份日报已切分错题记录（扁平分隔线列表） -->
       <view wx:if="{{report.extracted_mistakes && report.extracted_mistakes.length > 0}}" class="dr-mistake-block">
-        <text class="field-label num">
-          已切分错题记录（{{report.extracted_mistakes.length}} 道 · 可直接修正与推进状态）
-        </text>
+        <text class="field-label num">已切分错题记录（{{report.extracted_mistakes.length}} 道 · 可直接修正与推进状态）</text>
         <view class="dr-mistake-list">
           <view wx:for="{{report.extracted_mistakes}}" wx:key="id" class="dr-mistake-row">
             <view class="dr-mistake-head">
               <text class="dr-mistake-sub">【{{item.subject}}】{{item.source_label}}</text>
-              <text class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
-                {{item.status_label}}
-              </text>
+              <view class="tag {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">{{item.status_label}}</view>
             </view>
 
             <text class="dr-mistake-summary">{{item.question_summary}}</text>
             <text class="dr-mistake-cause">错因诊断：{{item.cause_diagnosis}}</text>
             <view wx:if="{{item.knowledge_tags && item.knowledge_tags.length > 0}}" class="dr-mistake-tags">
-              <text wx:for="{{item.knowledge_tags}}" wx:for-item="tg" wx:key="*this" class="tag tag-gray">
-                {{tg}}
-              </text>
+              <view wx:for="{{item.knowledge_tags}}" wx:for-item="tg" wx:key="*this" class="tag tag-gray">{{tg}}</view>
             </view>
             <view wx:if="{{!isNonInCareReadonly}}" class="dr-mistake-actions">
               <button
@@ -222,9 +208,7 @@
           bindtouchcancel="onCancelVoiceRecord"
         >
           <svg-icon name="mic" color="{{recording ? '#7C3806' : '#135D49'}}" size="30" />
-          <text class="num">
-            {{recording ? '正在录音(' + recordSeconds + 's) · 松开完成上传' : (report.voice_media_asset_id ? '已录语音 · 长按重录 10 秒点评' : '按住录制约 10 秒口语点评')}}
-          </text>
+          <text class="num">{{recording ? '正在录音(' + recordSeconds + 's) · 松开完成上传' : (report.voice_media_asset_id ? '已录语音 · 长按重录 10 秒点评' : '按住录制约 10 秒口语点评')}}</text>
         </button>
 
         <view wx:if="{{report.voice_transcript}}" class="stripe-box stripe-forest transcript-box">
@@ -319,9 +303,7 @@
           <text class="dr-sec-num num">03</text>
           <text class="dr-sec-title">随单讲题卡与习惯积分</text>
         </view>
-        <text wx:if="{{!isReadonly && selectedHabitPointsTotal > 0}}" class="tag tag-amber num">
-          本次 +{{selectedHabitPointsTotal}} 分
-        </text>
+        <view wx:if="{{!isReadonly && selectedHabitPointsTotal > 0}}" class="tag tag-amber num">本次 +{{selectedHabitPointsTotal}} 分</view>
       </view>
 
       <!-- 打包审核折叠预览区：关联防剧透启发式讲题卡 -->
@@ -333,20 +315,16 @@
         >
           <view class="dr-guide-toggle-copy">
             <svg-icon name="sparkles" color="#135D49" size="28" />
-            <text class="dr-guide-toggle-title num">
-              随日报打包放行讲题卡（{{bundledGuideCards.length}} 张）
-            </text>
+            <text class="dr-guide-toggle-title num">随日报打包放行讲题卡（{{bundledGuideCards.length}} 张）</text>
           </view>
-          <text class="tag tag-green">{{guideCardsExpanded ? '收起抽检' : '展开抽检微调'}}</text>
+          <view class="tag tag-green">{{guideCardsExpanded ? '收起抽检' : '展开抽检微调'}}</view>
         </view>
 
         <view wx:if="{{guideCardsExpanded}}" class="dr-guide-list">
           <view wx:for="{{bundledGuideCards}}" wx:key="mistake_id" class="dr-guide-row">
             <view class="dr-guide-head">
               <text class="dr-mistake-sub">【{{item.subject}}】{{item.question_summary}}</text>
-              <text class="tag {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : 'tag-green'}}">
-                {{item.guide_card.status_label}}
-              </text>
+              <view class="tag {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : 'tag-green'}}">{{item.guide_card.status_label}}</view>
             </view>
             <text class="dr-guide-step">1. 圈题眼：{{item.guide_card.step1_focus}}</text>
             <text class="dr-guide-step">2. 提示思路：{{item.guide_card.step2_hint}}</text>
@@ -385,17 +363,13 @@
       </view>
 
       <view wx:elif="{{report.status === 'sent' && report.awarded_habit_points > 0}}" class="dr-habit-block">
-        <text class="field-label num">
-          本份日报已原子发放习惯积分 +{{report.awarded_habit_points}} 分
-        </text>
+        <text class="field-label num">本份日报已原子发放习惯积分 +{{report.awarded_habit_points}} 分</text>
         <view class="dr-mistake-tags">
-          <text
+          <view
             wx:for="{{report.awarded_habit_rules}}"
             wx:key="rule_id"
             class="tag tag-amber num"
-          >
-            {{item.label}} +{{item.points}}
-          </text>
+          >{{item.label}} +{{item.points}}</view>
         </view>
       </view>
     </view>

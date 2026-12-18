@@ -70,6 +70,142 @@ page {
   --z-drawer-top: 500;
   --backdrop-scrim: rgba(28, 35, 31, 0.52);
 
+  /* ------------------------------------------------------------------------
+   * TDesign Miniprogram (--td-*) 暖宣纸书斋主题映射桥（ADR-0011 / Phase 1）
+   * 不导入 TDesign 默认 _index.wxss / _dark.wxss，禁用暗黑模式与默认蓝灰色板
+   * 所有语义前景色与底色均保持 >= 4.5:1 WCAG AA 对比度
+   * ------------------------------------------------------------------------ */
+  --td-brand-color: var(--forest-primary);
+  --td-brand-color-hover: var(--forest-bright);
+  --td-brand-color-focus: var(--forest-soft);
+  --td-brand-color-active: var(--forest-hover);
+  --td-brand-color-disabled: var(--forest-soft);
+  --td-brand-color-light: var(--forest-soft);
+  --td-brand-color-light-active: var(--forest-tint);
+  --td-primary-color-1: var(--forest-tint);
+  --td-primary-color-2: var(--forest-soft);
+  --td-primary-color-3: var(--border-strong);
+  --td-primary-color-7: var(--forest-primary);
+  --td-primary-color-8: var(--forest-hover);
+
+  --td-warning-color: var(--amber-warm);
+  --td-warning-color-focus: var(--amber-soft);
+  --td-warning-color-active: var(--amber-ink);
+  --td-warning-color-disabled: var(--amber-soft);
+  --td-warning-color-light: var(--amber-soft);
+  --td-warning-color-light-active: var(--amber-tint);
+  --td-warning-color-5: var(--amber-warm);
+  --td-warning-color-6: var(--amber-ink);
+
+  --td-error-color: var(--coral-mistake);
+  --td-error-color-focus: var(--coral-soft);
+  --td-error-color-active: var(--coral-ink);
+  --td-error-color-disabled: var(--coral-soft);
+  --td-error-color-light: var(--coral-soft);
+  --td-error-color-light-active: var(--coral-tint);
+  --td-error-color-3: var(--coral-border);
+  --td-error-color-6: var(--coral-mistake);
+  --td-error-color-7: var(--coral-ink);
+
+  --td-success-color: var(--forest-primary);
+  --td-success-color-focus: var(--forest-soft);
+  --td-success-color-active: var(--forest-hover);
+  --td-success-color-disabled: var(--forest-soft);
+  --td-success-color-light: var(--forest-soft);
+  --td-success-color-light-active: var(--forest-tint);
+  --td-success-color-5: var(--forest-primary);
+  --td-success-color-6: var(--forest-hover);
+
+  --td-bg-color-page: var(--paper-bg);
+  --td-bg-color-container: var(--surface);
+  --td-bg-color-container-active: var(--paper-tint);
+  --td-bg-color-secondarycontainer: var(--paper-inset);
+  --td-bg-color-secondarycontainer-active: var(--border-subtle);
+  --td-bg-color-component: var(--paper-inset);
+  --td-bg-color-component-active: var(--border-subtle);
+  --td-bg-color-component-disabled: var(--paper-warm);
+  --td-bg-color-specialcomponent: var(--surface);
+  --td-mask-active: var(--backdrop-scrim);
+  --td-mask-disabled: rgba(247, 245, 240, 0.72);
+  --td-mask-background: var(--surface-frosted);
+
+  --td-text-color-primary: var(--ink-strong);
+  --td-text-color-secondary: var(--ink-secondary);
+  --td-text-color-placeholder: var(--ink-muted);
+  --td-text-color-disabled: var(--ink-muted);
+  --td-text-color-anti: var(--surface);
+  --td-text-color-brand: var(--forest-primary);
+  --td-text-color-link: var(--forest-primary);
+  --td-font-white-1: var(--surface);
+  --td-font-gray-1: var(--ink-strong);
+  --td-font-gray-2: var(--ink-secondary);
+  --td-font-gray-3: var(--ink-muted);
+  --td-font-gray-4: var(--ink-muted);
+
+  --td-border-level-1-color: var(--hairline);
+  --td-border-level-2-color: var(--hairline-strong);
+  --td-component-stroke: var(--hairline);
+  --td-component-border: var(--border-strong);
+  --td-gray-color-1: var(--paper-warm);
+  --td-gray-color-2: var(--paper-bg);
+  --td-gray-color-3: var(--paper-inset);
+  --td-gray-color-4: var(--border-subtle);
+  --td-gray-color-6: var(--border-strong);
+
+  --td-font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, sans-serif;
+  --td-font-size: 22rpx;
+  --td-font-size-body-extraSmall: 22rpx;
+  --td-font-size-mark-extraSmall: 22rpx;
+  /* 统一 TDesign 弹窗/正文/加载提示字号与 375px 偶数像素阶梯对齐 */
+  --td-font-body-medium: 28rpx / 42rpx var(--td-font-family);
+
+  --td-radius-small: 12rpx;
+  --td-radius-default: var(--radius-sm);
+  --td-radius-large: var(--radius-md);
+  --td-radius-extra: var(--radius-lg);
+  --td-radius-extraLarge: var(--radius-lg);
+  --td-radius-round: var(--radius-pill);
+  --td-shadow-1: var(--shadow-card);
+  --td-shadow-2: var(--shadow-elevated);
+  --td-shadow-3: var(--shadow-sheet);
+  --td-shadow-4: var(--shadow-xs);
+
+  /* Phase 1 组件级暖宣纸精调（显式避免 Toast 回退到半透明遮罩或禁用按钮对比度不足） */
+  --td-overlay-bg-color: var(--backdrop-scrim);
+  --td-popup-bg-color: var(--surface);
+  --td-popup-border-radius: var(--radius-lg);
+  --td-toast-bg-color: rgba(28, 35, 31, 0.92);
+  --td-toast-color: var(--surface);
+  --td-toast-radius: var(--radius-sm);
+  --td-toast-max-width: 520rpx;
+  --td-message-bg-color: var(--surface);
+  --td-message-border-radius: var(--radius-sm);
+  --td-message-box-shadow: var(--shadow-elevated);
+  --td-message-content-color: var(--ink-strong);
+  --td-message-info-color: var(--forest-primary);
+  --td-message-success-color: var(--forest-primary);
+  --td-message-warning-color: var(--amber-warm);
+  --td-message-error-color: var(--coral-mistake);
+  --td-dialog-border-radius: var(--radius-lg);
+  --td-dialog-title-color: var(--ink-strong);
+  --td-dialog-title-font: 600 34rpx / 48rpx var(--td-font-family);
+  --td-dialog-content-color: var(--ink-secondary);
+  --td-dialog-content-font: 28rpx / 44rpx var(--td-font-family);
+  --td-skeleton-bg-color: var(--paper-inset);
+  --td-skeleton-animation-gradient: rgba(255, 255, 255, 0.65);
+  --td-loading-color: var(--forest-primary);
+  --td-loading-text-color: var(--ink-secondary);
+  --td-loading-text-font: 24rpx / 36rpx var(--td-font-family);
+  --td-image-loading-bg-color: var(--paper-inset);
+  --td-image-loading-color: var(--ink-muted);
+  --td-image-color: var(--ink-muted);
+  --td-button-primary-disabled-bg: var(--forest-soft);
+  --td-button-primary-disabled-color: var(--ink-secondary);
+  --td-button-primary-disabled-border-color: var(--hairline-forest);
+  --td-button-danger-disabled-bg: var(--coral-soft);
+  --td-button-danger-disabled-color: var(--coral-ink);
+  --td-button-danger-disabled-border-color: var(--coral-border);
+
   background-color: var(--paper-bg);
   color: var(--ink-strong);
   font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, sans-serif;
@@ -86,6 +222,25 @@ textarea,
 picker,
 scroll-view {
   box-sizing: border-box;
+}
+
+/* 非 style:v2 下的原生表单重置基线（低权重元素选择器，补齐 line-height 确保单行输入垂直居中） */
+input {
+  height: 88rpx;
+  line-height: 88rpx;
+  font-family: inherit;
+  color: var(--ink-strong);
+}
+
+textarea {
+  width: 100%;
+  font-family: inherit;
+  color: var(--ink-strong);
+}
+
+input[disabled],
+textarea[disabled] {
+  opacity: 0.6;
 }
 
 .num {
@@ -118,7 +273,7 @@ scroll-view {
   background-color: var(--surface);
   border: 1rpx solid var(--hairline);
   border-radius: var(--radius-md);
-  padding: 32rpx 28rpx;
+  padding: 30rpx 28rpx;
   box-shadow: var(--shadow-card);
 }
 
@@ -134,14 +289,15 @@ scroll-view {
 
 .card-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 18rpx;
-  margin-bottom: 20rpx;
+  gap: 16rpx;
+  margin-bottom: 18rpx;
 }
 
 .card-title {
-  font-size: 33rpx;
+  display: block;
+  font-size: 34rpx;
   font-weight: 700;
   color: var(--ink-strong);
   letter-spacing: 0.4rpx;
@@ -149,21 +305,28 @@ scroll-view {
 }
 
 .card-sub {
-  margin-top: 8rpx;
-  font-size: 25rpx;
+  display: block;
+  margin-top: 6rpx;
+  font-size: 26rpx;
   color: var(--ink-secondary);
   line-height: 1.5;
 }
 
+/* 标签胶囊统一挂在 <view> 上（避免 wx-text 在 glass-easel 下把换行拆成 <br>/空白节点导致偏移） */
 .tag {
   display: inline-flex;
   align-items: center;
-  gap: 8rpx;
+  justify-content: center;
   padding: 6rpx 18rpx;
   border-radius: var(--radius-pill);
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 600;
+  line-height: 32rpx;
+  text-align: center;
   white-space: nowrap;
+  vertical-align: middle;
+  flex-shrink: 0;
+  box-sizing: border-box;
   border: 1rpx solid transparent;
 }
 
@@ -191,9 +354,10 @@ scroll-view {
   color: var(--ink-secondary);
 }
 
-/* >= 44px (88rpx) 触控高度；显式覆盖微信 style:v2 的 184px 默认按钮宽度与置灰样式 */
-.btn,
-button.btn:not([size='mini']) {
+/* >= 44px (88rpx) 触控高度；非 style:v2 下保持单类 (0,1,0) 权重，避免压过各组件单类修饰符，同时不污染 TDesign t-button */
+.btn {
+  background-color: transparent;
+  color: var(--ink-strong);
   width: auto;
   max-width: 100%;
   display: flex;
@@ -201,17 +365,23 @@ button.btn:not([size='mini']) {
   justify-content: center;
   gap: 12rpx;
   min-height: 88rpx;
-  padding: 0 28rpx;
+  padding: 0 24rpx;
   border-radius: 20rpx;
   border: 1rpx solid transparent;
+  font-family: inherit;
   font-size: 28rpx;
   font-weight: 600;
   line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
   margin: 0;
   transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
-.btn::after {
+.btn::after,
+button.btn::after {
   border: none;
 }
 
@@ -244,38 +414,49 @@ button.btn:not([size='mini']) {
   border-color: var(--hairline-coral);
 }
 
+button.btn[disabled],
 button.btn[disabled]:not([type]),
+button.btn[disabled][type='default'],
 .btn[disabled] {
   opacity: 0.5;
 }
 
-button.btn-primary[disabled]:not([type]) {
+button.btn-primary[disabled],
+button.btn-primary[disabled]:not([type]),
+button.btn-primary[disabled][type='default'] {
   background: var(--hero-gradient);
   color: var(--surface);
 }
 
-button.btn-secondary[disabled]:not([type]) {
+button.btn-secondary[disabled],
+button.btn-secondary[disabled]:not([type]),
+button.btn-secondary[disabled][type='default'] {
   background-color: var(--surface);
   color: var(--ink-strong);
 }
 
-button.btn-soft-green[disabled]:not([type]) {
+button.btn-soft-green[disabled],
+button.btn-soft-green[disabled]:not([type]),
+button.btn-soft-green[disabled][type='default'] {
   background-color: var(--forest-soft);
   color: var(--forest-primary);
 }
 
-button.btn-amber[disabled]:not([type]) {
+button.btn-amber[disabled],
+button.btn-amber[disabled]:not([type]),
+button.btn-amber[disabled][type='default'] {
   background-color: var(--amber-tint);
   color: var(--amber-ink);
 }
 
-button.btn-danger[disabled]:not([type]) {
+button.btn-danger[disabled],
+button.btn-danger[disabled]:not([type]),
+button.btn-danger[disabled][type='default'] {
   background-color: var(--coral-tint);
   color: var(--coral-ink);
 }
 
-.btn-block,
-button.btn-block:not([size='mini']) {
+.btn-block {
   width: 100%;
 }
 
@@ -283,43 +464,47 @@ button.btn-block:not([size='mini']) {
   display: block;
   font-size: 26rpx;
   font-weight: 600;
+  line-height: 1.35;
   color: var(--ink-strong);
-  margin-bottom: 10rpx;
+  margin-bottom: 12rpx;
 }
 
 .input-box {
   width: 100%;
+  height: 88rpx;
   min-height: 88rpx;
   padding: 0 24rpx;
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline-strong);
   background-color: var(--paper-warm);
+  font-family: inherit;
   font-size: 28rpx;
+  line-height: 88rpx;
   color: var(--ink-strong);
 }
 
 .inline-error {
   margin-top: 14rpx;
-  padding: 18rpx 22rpx;
+  padding: 20rpx 24rpx;
   border-radius: var(--radius-sm);
   background-color: var(--coral-tint);
   border: 1rpx solid var(--hairline-coral);
   border-left: 6rpx solid var(--coral-mistake);
   color: var(--coral-ink);
   font-size: 26rpx;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .inline-notice {
   margin-top: 14rpx;
-  padding: 18rpx 22rpx;
+  padding: 20rpx 24rpx;
   border-radius: var(--radius-sm);
   background-color: var(--forest-tint);
   border: 1rpx solid var(--hairline-forest);
   border-left: 6rpx solid var(--forest-primary);
   color: var(--forest-primary);
   font-size: 26rpx;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 /* 通用 4 宫格 KPI 指标条与 >= 88rpx 筛选胶囊基座样式 */
@@ -330,13 +515,15 @@ button.btn-block:not([size='mini']) {
 }
 
 .kpi-cell {
-  padding: 18rpx 10rpx;
+  padding: 20rpx 10rpx;
   border-radius: var(--radius-sm);
   background-color: var(--paper-tint);
   border: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 6rpx;
 }
 
@@ -360,7 +547,7 @@ button.btn-block:not([size='mini']) {
 }
 
 .kpi-lbl {
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
 }
 
@@ -377,8 +564,10 @@ button.btn-block:not([size='mini']) {
   border: 1rpx solid var(--hairline-strong);
   background-color: var(--surface);
   color: var(--ink-strong);
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   box-shadow: var(--shadow-xs);
   display: inline-flex;
   align-items: center;
@@ -409,14 +598,17 @@ button.btn-block:not([size='mini']) {
 }
 
 .bento-tile {
-  padding: 24rpx 22rpx;
+  padding: 26rpx 20rpx;
   border-radius: var(--radius-md);
   background-color: var(--surface);
   border: 1rpx solid var(--hairline);
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  gap: 6rpx;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8rpx;
 }
 
 .bento-tile-warm {
@@ -425,7 +617,7 @@ button.btn-block:not([size='mini']) {
 }
 
 .bento-val {
-  font-size: 42rpx;
+  font-size: 44rpx;
   font-weight: 700;
   letter-spacing: -0.5rpx;
   line-height: 1.15;
@@ -451,7 +643,7 @@ button.btn-block:not([size='mini']) {
 }
 
 .bento-sub {
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--ink-muted);
 }
 
@@ -459,10 +651,10 @@ button.btn-block:not([size='mini']) {
 .segmented-bar {
   display: flex;
   align-items: center;
-  padding: 6rpx;
+  padding: 6rpx 8rpx;
   border-radius: var(--radius-md);
   background-color: var(--paper-inset);
-  gap: 6rpx;
+  gap: 8rpx;
 }
 
 .seg-hit {
@@ -482,6 +674,8 @@ button.btn-block:not([size='mini']) {
   justify-content: center;
   font-size: 26rpx;
   font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   color: var(--ink-secondary);
 }
 
@@ -501,7 +695,7 @@ button.btn-block:not([size='mini']) {
 .chip-track {
   display: inline-flex;
   align-items: center;
-  gap: 10rpx;
+  gap: 12rpx;
 }
 
 .chip-hit {
@@ -521,6 +715,8 @@ button.btn-block:not([size='mini']) {
   color: var(--ink-secondary);
   font-size: 24rpx;
   font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -538,7 +734,7 @@ button.btn-block:not([size='mini']) {
 .card-action-bar {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 14rpx;
   padding-top: 6rpx;
 }
 
@@ -562,7 +758,7 @@ button.btn-block:not([size='mini']) {
 .sheet-action-list {
   display: flex;
   flex-direction: column;
-  gap: 8rpx;
+  gap: 14rpx;
 }
 
 .sheet-action-row {
@@ -587,10 +783,10 @@ button.btn-block:not([size='mini']) {
 
 /* 左侧语义提示条 */
 .stripe-box {
-  padding: 18rpx 22rpx;
+  padding: 20rpx 24rpx;
   border-radius: var(--radius-sm);
-  font-size: 25rpx;
-  line-height: 1.55;
+  font-size: 26rpx;
+  line-height: 1.6;
 }
 
 .stripe-forest {
@@ -616,12 +812,13 @@ button.btn-block:not([size='mini']) {
 
 /* 统一矢量空状态 */
 .empty-state {
-  padding: 44rpx 28rpx;
+  padding: 48rpx 32rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
-  gap: 14rpx;
+  gap: 16rpx;
 }
 
 .empty-state-icon {
@@ -635,13 +832,14 @@ button.btn-block:not([size='mini']) {
 }
 
 .empty-state-title {
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
 
 .empty-state-desc {
-  font-size: 25rpx;
+  max-width: 520rpx;
+  font-size: 26rpx;
   color: var(--ink-secondary);
   line-height: 1.55;
 }

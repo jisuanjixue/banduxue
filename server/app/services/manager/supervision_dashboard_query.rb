@@ -48,7 +48,7 @@ module Manager
 
       raw_campus = @raw_campus_id.to_s.strip
       if raw_campus.present? && raw_campus != "all"
-        @access&.authorize_campus!(raw_campus.to_i, message: "当前店长仅可查看获授权校区的督办与运营指标")
+        @access&.authorize_campus!(raw_campus.to_i, message: "当前管理员仅可查看获授权校区的督办与运营指标")
       end
 
       selected_campus = resolve_record!(campuses, @raw_campus_id, "所选校区不存在")

@@ -55,8 +55,9 @@
 }
 
 .date-text {
-  font-size: 27rpx;
+  font-size: 28rpx;
   font-weight: 700;
+  line-height: 1.25;
   color: var(--ink-strong);
 }
 
@@ -70,7 +71,7 @@
 .active-group-text {
   flex: 1;
   min-width: 0;
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: var(--forest-primary);
 }
@@ -85,8 +86,9 @@
   background-color: var(--surface);
   border: 1rpx solid var(--hairline-forest);
   color: var(--forest-primary);
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 600;
+  line-height: 1.2;
   flex-shrink: 0;
 }
 
@@ -118,7 +120,7 @@
 }
 
 .hero-scope {
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: var(--hero-ink-soft);
   overflow: hidden;
@@ -127,12 +129,18 @@
 }
 
 .hero-badge {
-  padding: 6rpx 16rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8rpx 16rpx;
   border-radius: var(--radius-pill);
   background-color: var(--hero-surface-glass);
   border: 1rpx solid var(--hero-border-glass);
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
   color: var(--hero-ink);
   flex-shrink: 0;
 }
@@ -172,7 +180,7 @@
 }
 
 .hero-figure-sub {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--hero-ink-soft);
 }
 
@@ -184,6 +192,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 4rpx;
   flex-shrink: 0;
 }
@@ -214,7 +224,7 @@
 }
 
 .hero-progress-lbl {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--hero-ink-soft);
 }
 
@@ -270,7 +280,7 @@
 
 .empty-ok-text {
   flex: 1;
-  font-size: 25rpx;
+  font-size: 26rpx;
   color: var(--forest-primary);
   font-weight: 600;
 }
@@ -310,13 +320,13 @@
 }
 
 .student-name {
-  font-size: 29rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
 
 .student-meta {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
 }
 
@@ -329,14 +339,14 @@
 
 .detail-sub,
 .tutor-line {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
 }
 
 .proxy-btn {
   min-height: 88rpx;
   padding: 0 22rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
   flex-shrink: 0;
   width: auto;
 }
@@ -386,16 +396,23 @@
 }
 
 .group-campus-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 22rpx;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  flex-shrink: 0;
   color: var(--ink-secondary);
-  padding: 4rpx 12rpx;
+  padding: 6rpx 12rpx;
   border-radius: var(--radius-pill);
   background-color: var(--surface);
   border: 1rpx solid var(--hairline);
 }
 
 .group-tutor-line {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
 }
 
@@ -425,7 +442,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8rpx;
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
 }
 
@@ -433,6 +450,11 @@
   display: flex;
   flex-direction: column;
   gap: 16rpx;
+}
+
+/* 避免与 .loop-card 的纵向 gap 叠加出双倍标题间距 */
+.loop-card .card-header {
+  margin-bottom: 0;
 }
 
 .campus-compare-wrap {
@@ -481,6 +503,6 @@
 }
 
 .cc-cell {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
 }

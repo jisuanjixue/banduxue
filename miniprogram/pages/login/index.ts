@@ -1,6 +1,7 @@
 import { ENV_CONFIG } from "../../config/env";
 import { ApiRequestError } from "../../services/api";
 import { SessionService } from "../../services/session";
+import { queueToast } from "../../utils/feedback";
 
 interface PhoneNumberEventDetail {
   code?: string;
@@ -57,10 +58,7 @@ Page({
     try {
       const session = await SessionService.loginWithPhoneCode(phoneCode);
 
-      wx.showToast({
-        title: `已进入${session.user.active_role_label}`,
-        icon: "none"
-      });
+      queueToast(`已进入${session.user.active_role_label}`);
       wx.reLaunch({ url: "/pages/workspace/index" });
     } catch (error) {
       const message =

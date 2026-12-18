@@ -14,7 +14,7 @@
 }
 
 .expiring-alert-icon {
-  margin-top: 2rpx;
+  margin-top: 4rpx;
   flex-shrink: 0;
 }
 
@@ -30,7 +30,7 @@
 .expiring-alert-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 10rpx;
+  gap: 12rpx;
 }
 
 /* 在浅朱砂底横幅上改用纯白标签底，避免与横幅底色融为一体 */

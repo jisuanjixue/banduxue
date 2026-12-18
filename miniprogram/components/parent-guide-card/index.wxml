@@ -5,13 +5,13 @@
       <svg-icon name="sparkles" color="#135D49" size="28" />
       <text class="pgc-title">防剧透启发式讲题卡</text>
     </view>
-    <text class="tag tag-green pgc-badge">不泄答案 · 3 步引导</text>
+    <view class="tag tag-green pgc-badge">不泄答案 · 3 步引导</view>
   </view>
 
   <view class="pgc-timeline">
     <view class="pgc-step-row">
       <view class="pgc-rail">
-        <text class="pgc-step-badge num">1</text>
+        <view class="pgc-step-badge num">1</view>
         <view class="pgc-rail-line"></view>
       </view>
       <view class="pgc-step-body">
@@ -22,7 +22,7 @@
 
     <view class="pgc-step-row">
       <view class="pgc-rail">
-        <text class="pgc-step-badge num">2</text>
+        <view class="pgc-step-badge num">2</view>
         <view class="pgc-rail-line"></view>
       </view>
       <view class="pgc-step-body">
@@ -33,7 +33,7 @@
 
     <view class="pgc-step-row pgc-step-row-last">
       <view class="pgc-rail">
-        <text class="pgc-step-badge num">3</text>
+        <view class="pgc-step-badge num">3</view>
       </view>
       <view class="pgc-step-body">
         <text class="pgc-step-label">同类小检验</text>
@@ -57,9 +57,7 @@
     <view wx:elif="{{answerRevealStep === 1}}" class="pgc-confirm-box">
       <view class="pgc-confirm-head">
         <svg-icon class="pgc-confirm-icon" name="alert" color="#B45309" size="26" />
-        <text class="pgc-confirm-tip">
-          为防止学员一眼看到答案直接照抄，请确认已完成前三步口头启发后再次点击展开。
-        </text>
+        <text class="pgc-confirm-tip">为防止学员一眼看到答案直接照抄，请确认已完成前三步口头启发后再次点击展开。</text>
       </view>
       <view class="pgc-confirm-actions">
         <button

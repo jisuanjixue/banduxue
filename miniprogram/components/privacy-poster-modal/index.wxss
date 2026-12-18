@@ -12,14 +12,14 @@
 }
 
 .pp-privacy-icon {
-  margin-top: 2rpx;
+  margin-top: 4rpx;
   flex-shrink: 0;
 }
 
 .pp-privacy-text {
   flex: 1;
   min-width: 0;
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 600;
   color: var(--forest-primary);
   line-height: 1.45;
@@ -56,7 +56,7 @@
 }
 
 .pp-loading-text {
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: var(--ink-secondary);
 }
@@ -81,7 +81,7 @@
 }
 
 .pp-stage-caption {
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--ink-muted);
   text-align: center;
 }

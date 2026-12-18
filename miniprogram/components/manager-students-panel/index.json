@@ -7,6 +7,7 @@
     "expiring-alert-banner": "../expiring-alert-banner/index",
     "staff-redeem-points-modal": "../staff-redeem-points-modal/index",
     "staff-growth-report-drawer": "../staff-growth-report-drawer/index",
-    "tutor-student-profile-drawer": "../tutor-student-profile-drawer/index"
+    "tutor-student-profile-drawer": "../tutor-student-profile-drawer/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

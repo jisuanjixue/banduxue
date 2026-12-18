@@ -1,17 +1,13 @@
 <view wx:if="{{students.length > 0}}" class="stripe-box stripe-coral expiring-alert-card">
   <view class="expiring-alert-head">
     <svg-icon class="expiring-alert-icon" name="alert" color="#8E2520" size="30" />
-    <text class="expiring-alert-title num">
-      {{title}}（未来 5 天内共 {{students.length}} 名在托学员）
-    </text>
+    <text class="expiring-alert-title num">{{title}}（未来 5 天内共 {{students.length}} 名在托学员）</text>
   </view>
   <view class="expiring-alert-chips">
-    <text
+    <view
       wx:for="{{students}}"
       wx:key="id"
       class="tag tag-red expiring-student-tag num"
-    >
-      {{item.nickname}} · {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
-    </text>
+    >{{item.nickname}} · {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}</view>
   </view>
 </view>

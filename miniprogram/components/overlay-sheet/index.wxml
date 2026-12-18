@@ -1,17 +1,33 @@
-<view
-  wx:if="{{visible}}"
-  class="os-backdrop os-mode-{{mode}} os-tier-{{zTier}}"
-  bindtap="onBackdropTap"
+<!-- 共享弹出层适配器：内部委托 TDesign t-popup，对外保持既有属性、close 事件与双插槽不变 -->
+<t-popup
+  visible="{{visible}}"
+  placement="{{mode === 'dialog' ? 'center' : 'bottom'}}"
+  z-index="{{popupZIndex}}"
+  overlay-props="{{overlayProps}}"
+  duration="{{240}}"
+  close-btn="{{false}}"
+  close-on-overlay-click="{{true}}"
+  prevent-scroll-through="{{true}}"
+  using-custom-navbar="{{false}}"
+  t-class="{{mode === 'dialog' ? 'os-popup-dialog' : 'os-popup-sheet'}}"
+  t-class-content="os-popup-content"
+  custom-style="background-color: transparent; padding-bottom: 0;"
+  bind:visible-change="onPopupVisibleChange"
 >
-  <view
-    class="os-panel {{mode === 'dialog' ? 'os-panel-dialog' : 'os-panel-sheet'}}"
-    catchtap="onStopPropagation"
-  >
-    <view wx:if="{{mode === 'sheet'}}" class="os-handle-row">
+  <view class="os-panel {{mode === 'dialog' ? 'os-panel-dialog' : 'os-panel-sheet'}}">
+    <view
+      wx:if="{{mode === 'sheet'}}"
+      class="os-handle-row"
+      catchtouchmove="onPreventTouchMove"
+    >
       <view class="os-handle-bar"></view>
     </view>
 
-    <view wx:if="{{title || subtitle}}" class="os-header">
+    <view
+      wx:if="{{title || subtitle}}"
+      class="os-header"
+      catchtouchmove="onPreventTouchMove"
+    >
       <view class="os-header-copy">
         <text wx:if="{{title}}" class="card-title">{{title}}</text>
         <text wx:if="{{subtitle}}" class="card-sub num">{{subtitle}}</text>
@@ -35,12 +51,20 @@
     >
       <slot />
     </scroll-view>
-    <view wx:else class="os-body-static {{hasFooter ? 'os-body-with-footer' : 'os-body-safe'}}">
+    <view
+      wx:else
+      class="os-body-static {{hasFooter ? 'os-body-with-footer' : 'os-body-safe'}}"
+      catchtouchmove="onPreventTouchMove"
+    >
       <slot />
     </view>
 
-    <view wx:if="{{hasFooter}}" class="os-footer">
+    <view
+      wx:if="{{hasFooter}}"
+      class="os-footer"
+      catchtouchmove="onPreventTouchMove"
+    >
       <slot name="footer" />
     </view>
   </view>
-</view>
+</t-popup>

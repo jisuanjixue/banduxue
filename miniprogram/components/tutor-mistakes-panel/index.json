@@ -6,6 +6,8 @@
     "overlay-sheet": "../overlay-sheet/index",
     "mistake-editor-modal": "../mistake-editor-modal/index",
     "tutor-practice-sheet-modal": "../tutor-practice-sheet-modal/index",
-    "tutor-guide-card-modal": "../tutor-guide-card-modal/index"
+    "tutor-guide-card-modal": "../tutor-guide-card-modal/index",
+    "media-photo": "../media-photo/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

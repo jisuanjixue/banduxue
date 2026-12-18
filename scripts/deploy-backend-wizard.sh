@@ -265,7 +265,7 @@ pause "确认阿里云 OSS 私有桶与 RAM 密钥已就绪后按 Enter 继续"
 
 # ── Stage 4: 微信小程序 & 服务号凭证 + 域名/IP 白名单 ─────────────────────
 stage "微信小程序与服务号凭证 + 合法域名 / IP 白名单"
-say "后端通过 WechatGateway 对接小程序（登录/手机号/太阳码/内容安全审核）与服务号（家长及店长模板消息）。"
+say "后端通过 WechatGateway 对接小程序（登录/手机号/太阳码/内容安全审核）与服务号（家长及管理员模板消息）。"
 open_url "https://mp.weixin.qq.com/"
 step "1) 登录「小程序」后台 →「开发管理 → 开发设置」："
 step "   - 复制 AppID 与 AppSecret；"
@@ -296,7 +296,7 @@ step "进入微信服务号后台 →「广告与服务 → 模板消息 → 我
 ask WECHAT_TEMPLATE_ATTENDANCE "1/5 到离校出勤通知模板 ID (WECHAT_TEMPLATE_ATTENDANCE):"
 ask WECHAT_TEMPLATE_DAILY_REPORT "2/5 每日学情日报送达模板 ID (WECHAT_TEMPLATE_DAILY_REPORT):"
 ask WECHAT_GROWTH_REPORT_TEMPLATE_ID "3/5 周/月成长报告送达模板 ID (WECHAT_GROWTH_REPORT_TEMPLATE_ID):"
-ask WECHAT_TEMPLATE_TRIAL_PASS_BOOKING "4/5 店长新试托预约提醒模板 ID (WECHAT_TEMPLATE_TRIAL_PASS_BOOKING):"
+ask WECHAT_TEMPLATE_TRIAL_PASS_BOOKING "4/5 管理员新试托预约提醒模板 ID (WECHAT_TEMPLATE_TRIAL_PASS_BOOKING):"
 ask WECHAT_TEMPLATE_REFERRAL_REWARD "5/5 老家长转介绍奖励到账模板 ID (WECHAT_TEMPLATE_REFERRAL_REWARD):"
 write_env WECHAT_TEMPLATE_ATTENDANCE "$WECHAT_TEMPLATE_ATTENDANCE"
 write_env WECHAT_TEMPLATE_DAILY_REPORT "$WECHAT_TEMPLATE_DAILY_REPORT"
@@ -328,9 +328,9 @@ write_env AI_VISION_MODEL "$AI_VISION_MODEL"
 write_env AI_TEXT_MODEL "$AI_TEXT_MODEL"
 write_env AI_GATEWAY_TIMEOUT_SECONDS "$AI_GATEWAY_TIMEOUT_SECONDS"
 
-# ── Stage 7: 初始店长白名单、Rails Master Key、PDF 字体与队列模式 ─────────
-stage "初始店长白名单、RAILS_MASTER_KEY、PDF 中文字体与队列模式"
-say "配置首位店长手机号白名单、Rails 密钥、巩固练习卷 PDF 中文字体路径与 Solid Queue 运行模式。"
+# ── Stage 7: 初始管理员白名单、Rails Master Key、PDF 字体与队列模式 ─────────
+stage "初始管理员白名单、RAILS_MASTER_KEY、PDF 中文字体与队列模式"
+say "配置首位管理员手机号白名单、Rails 密钥、巩固练习卷 PDF 中文字体路径与 Solid Queue 运行模式。"
 local local_master_key=""
 if [[ -f "${repo_root}/server/config/master.key" ]]; then
   local_master_key="$(tr -d '[:space:]' < "${repo_root}/server/config/master.key")"
@@ -344,8 +344,8 @@ if [[ -n "$RAILS_MASTER_KEY" ]] && confirm "是否顺手将 RAILS_MASTER_KEY 写
   set_secret RAILS_MASTER_KEY "$RAILS_MASTER_KEY"
 fi
 
-step "首位店长首次使用微信手机号登录时，系统将根据 INITIAL_MANAGER_PHONES 自动授予店长角色。"
-ask INITIAL_MANAGER_PHONES "输入初始店长 11 位手机号（多个用英文逗号分隔，如 13800138000）:"
+step "首位管理员首次使用微信手机号登录时，系统将根据 INITIAL_MANAGER_PHONES 自动授予管理员角色。"
+ask INITIAL_MANAGER_PHONES "输入初始管理员 11 位手机号（多个用英文逗号分隔，如 13800138000）:"
 write_env INITIAL_MANAGER_PHONES "$INITIAL_MANAGER_PHONES"
 
 step "巩固练习卷 A4 PDF 使用 Prawn/TTFunk，依赖 Linux 宿主 TrueType 中文字体（Ubuntu/Debian 请安装：sudo apt-get install -y fonts-wqy-microhei，勿用 CFF 格式字体）。"
@@ -400,7 +400,7 @@ else
 fi
 
 step "2) 微信真机体验版闭环检查清单："
-step "   - 店长使用白名单手机号微信一键登录 → 自动进入店长端，新建校区/日校班级/晚托组/学员；"
+step "   - 管理员使用白名单手机号微信一键登录 → 自动进入管理员端，新建校区/日校班级/晚托组/学员；"
 step "   - 拍照上传一张作业照 → 验证阿里云 OSS 私有桶写入成功、15 分钟签名图可正常预览、直链去掉签名返回 403；"
 step "   - 生成一份巩固练习卷 PDF → 验证中文与数学符号渲染清晰无方块乱码；"
 step "   - 用未报名微信扫码进入访客体验页 → 验证 2 次免费 AI 诊断、领取试托体验卡及服务号模板消息送达。"

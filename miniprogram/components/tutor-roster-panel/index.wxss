@@ -59,8 +59,11 @@
 }
 
 .picker-text {
-  font-size: 27rpx;
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--ink-strong);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -82,14 +85,14 @@ button.btn.batch-top-btn:not([size='mini']),
 }
 
 .cover-audit-icon {
-  margin-top: 2rpx;
+  margin-top: 4rpx;
   flex-shrink: 0;
 }
 
 .cover-audit-text {
   flex: 1;
   min-width: 0;
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: var(--amber-ink);
   line-height: 1.5;
@@ -99,7 +102,7 @@ button.btn.batch-top-btn:not([size='mini']),
 .status-filter-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10rpx;
+  gap: 12rpx;
 }
 
 .status-dot-hit {
@@ -110,7 +113,7 @@ button.btn.batch-top-btn:not([size='mini']),
 
 .status-dot-visual {
   flex: 1;
-  padding: 14rpx 8rpx;
+  padding: 16rpx 8rpx;
   border-radius: var(--radius-sm);
   background-color: var(--paper-warm);
   border: 1rpx solid var(--hairline);
@@ -118,6 +121,7 @@ button.btn.batch-top-btn:not([size='mini']),
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  text-align: center;
   gap: 6rpx;
 }
 
@@ -429,13 +433,13 @@ button.btn.batch-half-btn:not([size='mini']),
 }
 
 .leave-reason-label {
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 600;
   color: var(--ink-muted);
 }
 
 .leave-reason-text {
-  font-size: 25rpx;
+  font-size: 26rpx;
   color: var(--ink-secondary);
   line-height: 1.5;
 }
@@ -450,7 +454,7 @@ button.btn.batch-half-btn:not([size='mini']),
 }
 
 .audit-line {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
   line-height: 1.45;
 }

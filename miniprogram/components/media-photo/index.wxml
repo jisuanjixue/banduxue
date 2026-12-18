@@ -1,0 +1,14 @@
+<t-image
+  src="{{src}}"
+  mode="{{mode}}"
+  lazy="{{true}}"
+  width="100%"
+  height="100%"
+  custom-style="display: block; width: 100%; height: 100%;"
+  error="slot"
+>
+  <view slot="error" class="mp-error">
+    <svg-icon name="alert" color="#5A665F" size="{{compact ? 26 : 30}}" />
+    <text>{{compact ? '加载失败' : '图片加载失败'}}</text>
+  </view>
+</t-image>

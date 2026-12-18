@@ -13,7 +13,7 @@
 }
 
 .section-copy {
-  font-size: 27rpx;
+  font-size: 28rpx;
   color: var(--ink-secondary);
   line-height: 1.6;
 }

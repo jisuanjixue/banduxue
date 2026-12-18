@@ -2,6 +2,7 @@
   "component": true,
   "styleIsolation": "apply-shared",
   "usingComponents": {
-    "svg-icon": "../svg-icon/index"
+    "svg-icon": "../svg-icon/index",
+    "t-popup": "tdesign-miniprogram/popup/popup"
   }
 }

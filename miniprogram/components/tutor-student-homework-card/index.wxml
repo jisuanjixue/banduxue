@@ -5,9 +5,7 @@
       <text class="card-title">单人辅导任务与计时</text>
       <text class="card-sub">轻点左侧圆圈推进状态，右侧胶囊一键启动秒表或调时</text>
     </view>
-    <text wx:if="{{selectedStudent}}" class="tag tag-green shw-badge num">
-      {{summary.completed_count}}/{{summary.total_count}}项 · {{summary.total_duration_minutes}}分
-    </text>
+    <view wx:if="{{selectedStudent}}" class="tag tag-green shw-badge num">{{summary.completed_count}}/{{summary.total_count}}项 · {{summary.total_duration_minutes}}分</view>
   </view>
 
   <!-- 在托学员下拉切换 -->
@@ -32,7 +30,7 @@
       <svg-icon name="users" color="#5A665F" size="38" />
     </view>
     <text class="empty-state-title">当前校区暂无在托学员</text>
-    <text class="empty-state-desc">请先由店长在“学员续期”中建档或办理续期。</text>
+    <text class="empty-state-desc">请先由管理员在“学员续期”中建档或办理续期。</text>
   </view>
 
   <!-- 上一篇日报留下的明日叮嘱置顶条 -->
@@ -65,13 +63,7 @@
   </view>
 
   <!-- 作业任务行列表：左勾选圈 + 中任务内容 + 右秒表胶囊与「···」溢出按钮 -->
-  <view wx:if="{{loading}}" class="empty-state">
-    <view class="empty-state-icon">
-      <svg-icon name="clock" color="#5A665F" size="38" />
-    </view>
-    <text class="empty-state-title">正在加载学员辅导清单</text>
-    <text class="empty-state-desc">正在同步该学员今日作业进度与秒表状态...</text>
-  </view>
+  <loading-skeleton wx:if="{{loading && items.length === 0}}" preset="list" text="正在加载学员辅导清单..." />
 
   <view wx:elif="{{items.length > 0}}" class="task-list">
     <view
@@ -105,20 +97,16 @@
         <!-- 中间任务主体信息 -->
         <view class="task-body">
           <view class="task-badges">
-            <text class="tag {{item.subjectTagClass}}">{{item.subject}}</text>
-            <text wx:if="{{item.task_kind === 'custom'}}" class="tag tag-amber">个体加餐</text>
-            <text class="tag {{item.statusTagClass}}">{{item.status_label}}</text>
+            <view class="tag {{item.subjectTagClass}}">{{item.subject}}</view>
+            <view wx:if="{{item.task_kind === 'custom'}}" class="tag tag-amber">个体加餐</view>
+            <view class="tag {{item.statusTagClass}}">{{item.status_label}}</view>
           </view>
 
           <text
             class="task-title {{item.exempt ? 'task-title-exempt' : (item.status === 'completed' || item.status === 'corrected' ? 'task-title-done' : '')}}"
-          >
-            {{item.title}}
-          </text>
+          >{{item.title}}</text>
 
-          <text class="task-meta-text num">
-            {{item.exempt ? '已标记今日免做 · 不计入今日完成率' : '预计 ' + item.estimated_minutes + ' 分 · 已记 ' + item.duration_minutes + ' 分'}}
-          </text>
+          <text class="task-meta-text num">{{item.exempt ? '已标记今日免做 · 不计入今日完成率' : '预计 ' + item.estimated_minutes + ' 分 · 已记 ' + item.duration_minutes + ' 分'}}</text>
         </view>
 
         <!-- 右侧一体计时胶囊 + ··· 更多按钮 -->
@@ -136,9 +124,7 @@
                 color="{{item.timer_running ? '#7C3806' : '#135D49'}}"
                 size="26"
               />
-              <text class="timer-capsule-text num">
-                {{item.timer_running ? item.liveTimerText : (item.duration_minutes > 0 ? item.duration_minutes + '分' : '计时')}}
-              </text>
+              <text class="timer-capsule-text num">{{item.timer_running ? item.liveTimerText : (item.duration_minutes > 0 ? item.duration_minutes + '分' : '计时')}}</text>
             </view>
           </view>
 
@@ -322,12 +308,8 @@
             />
           </view>
           <view class="sheet-row-body">
-            <text class="sheet-row-title">
-              {{activeSheetTask.exempt ? '恢复该项日校作业辅导' : '标记为今日免做'}}
-            </text>
-            <text class="sheet-row-sub">
-              {{activeSheetTask.exempt ? '恢复后重新计入该学员今日作业进度与完成率' : '仅对当前学员生效，不影响同日校班级其他学员'}}
-            </text>
+            <text class="sheet-row-title">{{activeSheetTask.exempt ? '恢复该项日校作业辅导' : '标记为今日免做'}}</text>
+            <text class="sheet-row-sub">{{activeSheetTask.exempt ? '恢复后重新计入该学员今日作业进度与完成率' : '仅对当前学员生效，不影响同日校班级其他学员'}}</text>
           </view>
           <svg-icon class="sheet-row-arrow" name="chevronRight" color="#5A665F" size="28" />
         </view>

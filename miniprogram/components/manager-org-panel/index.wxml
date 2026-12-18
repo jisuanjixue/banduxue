@@ -1,4 +1,4 @@
-<!-- Variant A 店长端 Tab 4：校区组织（顶部三段式分段切换 + 吸底编辑抽屉） -->
+<!-- Variant A 管理员端 Tab 4：校区组织（顶部三段式分段切换 + 吸底编辑抽屉） -->
 <view class="org-stack">
   <view class="segmented-bar">
     <view
@@ -69,12 +69,7 @@
         </button>
       </view>
 
-      <view wx:if="{{loading}}" class="empty-state">
-        <view class="empty-state-icon">
-          <svg-icon name="clock" color="#5A665F" size="36" />
-        </view>
-        <text class="empty-state-desc">正在加载校区组织数据...</text>
-      </view>
+      <loading-skeleton wx:if="{{loading && campuses.length === 0}}" preset="list" text="正在加载校区组织数据..." />
 
       <view wx:elif="{{campuses.length === 0}}" class="empty-state">
         <view class="empty-state-icon org-icon-forest">
@@ -98,14 +93,10 @@
           >
             <view class="row-title-line">
               <text class="row-title">{{item.name}}</text>
-              <text class="tag {{item.status === 'open' ? 'tag-green' : 'tag-gray'}}">
-                {{item.status_label}}
-              </text>
+              <view class="tag {{item.status === 'open' ? 'tag-green' : 'tag-gray'}}">{{item.status_label}}</view>
             </view>
             <text class="row-meta">{{item.address || '未填写校区地址'}}</text>
-            <text wx:if="{{item.contact_phone}}" class="row-meta num">
-              联系电话：{{item.contact_phone}}
-            </text>
+            <text wx:if="{{item.contact_phone}}" class="row-meta num">联系电话：{{item.contact_phone}}</text>
           </view>
           <button
             class="btn btn-secondary row-action-btn"
@@ -176,9 +167,7 @@
           <view wx:for="{{careGroups}}" wx:key="id" class="flat-row">
             <view class="dict-row-info">
               <text class="row-title">{{item.name}}</text>
-              <text class="row-meta">
-                {{item.grade_band_description || '未填写适用学段说明'}} · 主教：{{item.lead_tutor_name || '待指派'}}
-              </text>
+              <text class="row-meta">{{item.grade_band_description || '未填写适用学段说明'}} · 主教：{{item.lead_tutor_name || '待指派'}}</text>
             </view>
             <button
               class="btn btn-secondary row-action-btn"
@@ -200,7 +189,7 @@
       <view class="card-header org-head">
         <view class="org-head-copy">
           <text class="card-title">辅导老师手机号白名单</text>
-          <text class="card-sub">授权后扫码即进入辅导老师工作台；可录店长手机号兼任</text>
+          <text class="card-sub">授权后扫码即进入辅导老师工作台；可录管理员手机号兼任</text>
         </view>
         <button
           class="btn btn-primary compact-btn"
@@ -230,15 +219,11 @@
           <view class="tutor-row-info">
             <view class="row-title-line">
               <text class="row-title">{{item.tutor_name}}</text>
-              <text class="tag {{item.active ? 'tag-green' : 'tag-gray'}}">
-                {{item.status_label}}
-              </text>
-              <text wx:if="{{item.isManagerDualRole}}" class="tag tag-amber">店长兼任</text>
+              <view class="tag {{item.active ? 'tag-green' : 'tag-gray'}}">{{item.status_label}}</view>
+              <view wx:if="{{item.isManagerDualRole}}" class="tag tag-amber">管理员兼任</view>
             </view>
             <text class="row-meta num">手机号：{{item.phone_number}}</text>
-            <text class="row-meta">
-              负责晚托组：{{item.care_group_name || '暂未指定晚托组'}}
-            </text>
+            <text class="row-meta">负责晚托组：{{item.care_group_name || '暂未指定晚托组'}}</text>
           </view>
 
           <view class="tutor-row-actions">
@@ -442,7 +427,7 @@
           type="number"
           maxlength="11"
           value="{{tutorForm.phone_number}}"
-          placeholder="录入店长本人手机号即可兼任带班"
+          placeholder="录入管理员本人手机号即可兼任带班"
           data-form="tutorForm"
           data-field="phone_number"
           bindinput="onFormInput"

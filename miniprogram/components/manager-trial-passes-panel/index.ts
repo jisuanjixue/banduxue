@@ -4,6 +4,7 @@ import {
   ManagerTrialPassesSummary,
   TrialPassStatus
 } from "../../types/acquisition";
+import { showConfirm, showToast } from "../../utils/feedback";
 import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 type PassStatusFilterKey = "all" | TrialPassStatus;
@@ -162,7 +163,7 @@ Component({
             verifyCodeInput: "",
             passNoticeMessage: `核销码 ${trial_pass.code}（${trial_pass.child_nickname}）已确认到店核销！`
           });
-          wx.showToast({ title: "已确认到店核销", icon: "none" });
+          showToast("已确认到店核销");
           this.loadTrialPasses();
         },
         onError: (error) => {
@@ -174,7 +175,7 @@ Component({
       });
     },
 
-    onRedeemPassTap(event: WechatMiniprogram.BaseEvent) {
+    async onRedeemPassTap(event: WechatMiniprogram.BaseEvent) {
       const passId = Number(event.currentTarget.dataset.id || 0);
       const childName = String(event.currentTarget.dataset.child || "该潜客");
       const code = String(event.currentTarget.dataset.code || "");
@@ -182,35 +183,32 @@ Component({
         return;
       }
 
-      wx.showModal({
+      const confirmed = await showConfirm({
         title: "确认到店核销",
         content: `确认「${childName}」（核销码 ${code}）已到店体验并核销该《试托体验卡》吗？`,
-        confirmText: "确认核销",
-        confirmColor: "#146C54",
-        success: async (res) => {
-          if (!res.confirm) {
-            return;
-          }
-          await getComponentAsyncController(this, "_passActionController").run({
-            getContextKey: () => "manager-pass-action",
-            onStart: () =>
-              this.setData({ passActionBusy: true, passErrorMessage: "", passNoticeMessage: "" }),
-            task: () => ApiClient.redeemTrialPass(passId),
-            onSuccess: ({ trial_pass }) => {
-              this.setData({
-                passNoticeMessage: `「${trial_pass.child_nickname}」（${trial_pass.code}）已推进为「已到店核销」。`
-              });
-              wx.showToast({ title: "到店核销成功", icon: "none" });
-              this.loadTrialPasses();
-            },
-            onError: (error) => {
-              this.setData({
-                passErrorMessage: formatApiError(error, "确认到店核销失败，请稍后重试")
-              });
-            },
-            onFinally: () => this.setData({ passActionBusy: false })
+        confirmText: "确认核销"
+      });
+      if (!confirmed) {
+        return;
+      }
+      await getComponentAsyncController(this, "_passActionController").run({
+        getContextKey: () => "manager-pass-action",
+        onStart: () =>
+          this.setData({ passActionBusy: true, passErrorMessage: "", passNoticeMessage: "" }),
+        task: () => ApiClient.redeemTrialPass(passId),
+        onSuccess: ({ trial_pass }) => {
+          this.setData({
+            passNoticeMessage: `「${trial_pass.child_nickname}」（${trial_pass.code}）已推进为「已到店核销」。`
           });
-        }
+          showToast("到店核销成功");
+          this.loadTrialPasses();
+        },
+        onError: (error) => {
+          this.setData({
+            passErrorMessage: formatApiError(error, "确认到店核销失败，请稍后重试")
+          });
+        },
+        onFinally: () => this.setData({ passActionBusy: false })
       });
     },
 
@@ -289,7 +287,7 @@ Component({
               ? `「${trial_pass.child_nickname}」已确认报名转化：${trial_pass.reward_note}`
               : `「${trial_pass.child_nickname}」已确认报名转化！`
           });
-          wx.showToast({ title: "已确认报名转化", icon: "none" });
+          showToast("已确认报名转化");
           this.loadTrialPasses();
         },
         onError: (error) => {

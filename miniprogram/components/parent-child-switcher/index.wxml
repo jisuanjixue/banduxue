@@ -24,8 +24,6 @@
     class="stripe-box stripe-amber expired-strip"
   >
     <svg-icon class="expired-strip-icon" name="alert" color="#B45309" size="28" />
-    <text class="expired-banner-text num">
-      温情留存只读：{{selectedStudent.nickname}}当前托管周期已于 {{selectedStudent.care_expires_on}} 结束，仍可查阅历史档案；联系校区{{selectedStudent.campus_contact_phone ? '（' + selectedStudent.campus_contact_phone + '）' : ''}}续期即可恢复每日记录。
-    </text>
+    <text class="expired-banner-text num">温情留存只读：{{selectedStudent.nickname}}当前托管周期已于 {{selectedStudent.care_expires_on}} 结束，仍可查阅历史档案；联系校区{{selectedStudent.campus_contact_phone ? '（' + selectedStudent.campus_contact_phone + '）' : ''}}续期即可恢复每日记录。</text>
   </view>
 </view>

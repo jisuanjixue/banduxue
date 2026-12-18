@@ -14,9 +14,7 @@
     <!-- 顶部深松墨绿隐私脱敏保护徽章 -->
     <view class="stripe-box stripe-forest pp-privacy-badge">
       <svg-icon class="pp-privacy-icon" name="shield" color="#135D49" size="28" />
-      <text class="pp-privacy-text">
-        {{poster ? poster.privacy_badge_text : '隐私脱敏已开启：仅展示小名，自动隐藏真实大名与日校班级'}}
-      </text>
+      <text class="pp-privacy-text">{{poster ? poster.privacy_badge_text : '隐私脱敏已开启：仅展示小名，自动隐藏真实大名与日校班级'}}</text>
     </view>
 
     <!-- 主题快捷切换分段条 -->
@@ -46,9 +44,7 @@
         type="2d"
         class="pp-canvas {{canvasReady ? 'pp-canvas-visible' : 'pp-canvas-hidden'}}"
       />
-      <text class="pp-stage-caption">
-        {{canvasReady ? '2:3 竖版高清 · 保存后可直接分享朋友圈' : '正在绘制 2:3 竖版海报，请稍候'}}
-      </text>
+      <text class="pp-stage-caption">{{canvasReady ? '2:3 竖版高清 · 保存后可直接分享朋友圈' : '正在绘制 2:3 竖版海报，请稍候'}}</text>
     </view>
 
     <view wx:if="{{noticeMessage}}" class="inline-notice pp-feedback">

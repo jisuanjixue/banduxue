@@ -65,8 +65,9 @@
   display: flex;
   align-items: center;
   gap: 8rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 700;
+  line-height: 1.2;
   color: var(--amber-ink);
   letter-spacing: 0.6rpx;
 }
@@ -165,6 +166,9 @@
 .gtp-stub-cell {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 4rpx;
   min-width: 0;
 }
@@ -175,7 +179,7 @@
 }
 
 .gtp-stub-val {
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 700;
   color: var(--ink-strong);
   line-height: 1.35;
@@ -244,8 +248,9 @@
 .gtp-picker-text {
   flex: 1;
   min-width: 0;
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--ink-strong);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -255,5 +260,5 @@
 .gtp-claim-btn {
   min-height: 96rpx;
   border-radius: 24rpx;
-  font-size: 29rpx;
+  font-size: 30rpx;
 }

@@ -6,17 +6,10 @@
         <text class="card-title">家庭共享成员（{{studentNickname}}）</text>
         <text class="card-sub">一人绑定，全家同步查收安全接送动态与每日学情日报</text>
       </view>
-      <text class="tag pf-badge {{boundCount >= maxParents ? 'tag-amber' : 'tag-green'}} num">
-        {{boundCount}}/{{maxParents}} 人
-      </text>
+      <view class="tag pf-badge {{boundCount >= maxParents ? 'tag-amber' : 'tag-green'}} num">{{boundCount}}/{{maxParents}} 人</view>
     </view>
 
-    <view wx:if="{{loading}}" class="empty-state">
-      <view class="empty-state-icon">
-        <svg-icon name="clock" color="#525E57" size="36" />
-      </view>
-      <text class="empty-state-title">正在加载已绑定家庭成员...</text>
-    </view>
+    <loading-skeleton wx:if="{{loading && members.length === 0}}" preset="list" text="正在加载已绑定家庭成员..." />
 
     <view wx:elif="{{members.length === 0}}" class="empty-state">
       <view class="empty-state-icon">
@@ -33,8 +26,8 @@
         <view class="member-info">
           <view class="member-title-row">
             <text class="member-relation">{{item.relation_label}}</text>
-            <text wx:if="{{item.is_primary}}" class="tag tag-green">主家长</text>
-            <text wx:elif="{{item.is_self}}" class="tag tag-gray">当前账号</text>
+            <view wx:if="{{item.is_primary}}" class="tag tag-green">主家长</view>
+            <view wx:elif="{{item.is_self}}" class="tag tag-gray">当前账号</view>
           </view>
           <text class="member-phone num">{{item.masked_phone}}</text>
         </view>
@@ -86,11 +79,9 @@
     <view class="card-header pf-card-header">
       <view class="pf-title-col">
         <text class="card-title">赠同班好朋友：免费《试托体验卡》</text>
-        <text class="card-sub">
-          分享本人专属邀请卡片，好朋友到店正式报名后可获托管顺延或习惯积分奖励
-        </text>
+        <text class="card-sub">分享本人专属邀请卡片，好朋友到店正式报名后可获托管顺延或习惯积分奖励</text>
       </view>
-      <text class="tag tag-amber pf-badge num">已转化 {{referralSummary.converted_count}} 位</text>
+      <view class="tag tag-amber pf-badge num">已转化 {{referralSummary.converted_count}} 位</view>
     </view>
 
     <view wx:if="{{canShareReferral && referralShareCard}}" class="ref-cta-stack">
@@ -137,9 +128,7 @@
       class="stripe-box stripe-forest ref-reward-row"
     >
       <svg-icon class="ref-reward-icon" name="award" color="#135D49" size="28" />
-      <text class="ref-reward-banner-text num">
-        累计已获转介绍奖励：{{referralSummary.total_reward_days > 0 ? '顺延托管 ' + referralSummary.total_reward_days + ' 天' : ''}}{{referralSummary.total_reward_days > 0 && referralSummary.total_reward_points > 0 ? ' · ' : ''}}{{referralSummary.total_reward_points > 0 ? '习惯积分 +' + referralSummary.total_reward_points + ' 分' : ''}}
-      </text>
+      <text class="ref-reward-banner-text num">累计已获转介绍奖励：{{referralSummary.total_reward_days > 0 ? '顺延托管 ' + referralSummary.total_reward_days + ' 天' : ''}}{{referralSummary.total_reward_days > 0 && referralSummary.total_reward_points > 0 ? ' · ' : ''}}{{referralSummary.total_reward_points > 0 ? '习惯积分 +' + referralSummary.total_reward_points + ' 分' : ''}}</text>
     </view>
 
     <view wx:if="{{referralError}}" class="inline-error pf-error">
@@ -150,37 +139,24 @@
       <text>我的转介绍记录</text>
     </view>
 
-    <view wx:if="{{referralLoading && referrals.length === 0}}" class="empty-state">
-      <view class="empty-state-icon">
-        <svg-icon name="clock" color="#525E57" size="36" />
-      </view>
-      <text class="empty-state-title">正在加载转介绍进度...</text>
-    </view>
+    <loading-skeleton wx:if="{{referralLoading && referrals.length === 0}}" preset="two-rows" text="正在加载转介绍进度..." />
 
     <view wx:elif="{{referrals.length === 0}}" class="empty-state">
       <view class="empty-state-icon">
         <svg-icon name="ticket" color="#5A665F" size="38" />
       </view>
       <text class="empty-state-title">暂未有好朋友领卡</text>
-      <text class="empty-state-desc">
-        点击上方按钮分享您的专属邀请卡片给同班家长，好友到店体验报名即可获得奖励。
-      </text>
+      <text class="empty-state-desc">点击上方按钮分享您的专属邀请卡片给同班家长，好友到店体验报名即可获得奖励。</text>
     </view>
 
     <view wx:else class="ref-list">
       <view wx:for="{{referrals}}" wx:key="id" class="ref-item">
         <view class="ref-item-head">
           <view class="ref-item-title-block">
-            <text class="ref-item-title">
-              好朋友：{{item.child_nickname}}（{{item.grade_label}}）
-            </text>
-            <text class="ref-item-sub num">
-              手机 {{item.masked_phone}} · 预约到店 {{item.planned_visit_date}}
-            </text>
+            <text class="ref-item-title">好朋友：{{item.child_nickname}}（{{item.grade_label}}）</text>
+            <text class="ref-item-sub num">手机 {{item.masked_phone}} · 预约到店 {{item.planned_visit_date}}</text>
           </view>
-          <text class="tag pf-badge {{item.status === 'converted' ? 'tag-green' : (item.status === 'redeemed' ? 'tag-amber' : 'tag-gray')}}">
-            {{item.status_label}}
-          </text>
+          <view class="tag pf-badge {{item.status === 'converted' ? 'tag-green' : (item.status === 'redeemed' ? 'tag-amber' : 'tag-gray')}}">{{item.status_label}}</view>
         </view>
 
         <!-- 三步转介绍进度阶梯条 -->

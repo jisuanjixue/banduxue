@@ -9,6 +9,7 @@ import {
   buildInvitationSharePayload,
   buildTrialPassReferralSharePayload
 } from "../../types/share";
+import { showConfirm, showToast } from "../../utils/feedback";
 import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 const EMPTY_REFERRAL_SUMMARY: ParentReferralsSummary = {
@@ -121,7 +122,7 @@ Component({
     onShareTrialPassInvite() {
       const card = this.data.referralShareCard;
       if (!this.data.canShareReferral || !card) {
-        wx.showToast({ title: "仅在托学员支持发起好朋友试托邀请", icon: "none" });
+        showToast("仅在托学员支持发起好朋友试托邀请");
         return;
       }
       this.triggerEvent("openshare", {
@@ -152,33 +153,31 @@ Component({
       }
     },
 
-    onRemoveMember(event: WechatMiniprogram.TouchEvent) {
+    async onRemoveMember(event: WechatMiniprogram.TouchEvent) {
       const bindingId = Number(event.currentTarget.dataset.id || 0);
       const relation = String(event.currentTarget.dataset.relation || "该家人");
       if (!bindingId || !this.data.studentId) {
         return;
       }
 
-      wx.showModal({
+      const confirmed = await showConfirm({
         title: "确认移除家庭成员",
         content: `确认移除「${relation}」的绑定权限吗？移除后对方将不再收到本学员的通知与日报。`,
         confirmText: "确认移除",
-        confirmColor: "#C83E37",
-        success: async (res) => {
-          if (!res.confirm) {
-            return;
-          }
-          try {
-            await ApiClient.removeFamilyMember(this.data.studentId, bindingId);
-            await this.loadFamilyMembers(this.data.studentId);
-            wx.showToast({ title: "已移除家庭成员", icon: "none" });
-          } catch (error) {
-            const message =
-              error instanceof ApiRequestError ? error.message : "移除失败，请稍后重试";
-            this.setData({ panelError: message });
-          }
-        }
+        destructive: true
       });
+      if (!confirmed) {
+        return;
+      }
+      try {
+        await ApiClient.removeFamilyMember(this.data.studentId, bindingId);
+        await this.loadFamilyMembers(this.data.studentId);
+        showToast("已移除家庭成员");
+      } catch (error) {
+        const message =
+          error instanceof ApiRequestError ? error.message : "移除失败，请稍后重试";
+        this.setData({ panelError: message });
+      }
     }
   }
 });

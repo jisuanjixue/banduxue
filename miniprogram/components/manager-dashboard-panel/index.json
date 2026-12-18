@@ -3,6 +3,7 @@
   "styleIsolation": "apply-shared",
   "usingComponents": {
     "svg-icon": "../svg-icon/index",
-    "tutor-daily-report-drawer": "../tutor-daily-report-drawer/index"
+    "tutor-daily-report-drawer": "../tutor-daily-report-drawer/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

@@ -432,7 +432,7 @@ export function createGuestFlow(
             viewPasses: decorateTrialPasses(rawTrialPasses),
             showClaimFormWhenHasPass: false,
             passChildNickname: "",
-            passNoticeMessage: `电子《试托体验卡》领取成功！核销码 ${trial_pass.code}，已实时同步校区店长。`
+            passNoticeMessage: `电子《试托体验卡》领取成功！核销码 ${trial_pass.code}，已实时同步校区管理员。`
           }
         );
         ports.device.toast("《试托体验卡》领取成功");

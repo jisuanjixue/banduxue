@@ -54,6 +54,7 @@
   min-width: 0;
   font-size: 28rpx;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--ink-strong);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -71,11 +72,13 @@
 }
 
 .summary-cell {
-  padding: 18rpx 10rpx;
+  padding: 20rpx 10rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4rpx;
+  justify-content: center;
+  text-align: center;
+  gap: 6rpx;
   min-width: 0;
 }
 
@@ -107,7 +110,7 @@
 }
 
 .summary-lbl {
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
   white-space: nowrap;
 }
@@ -233,7 +236,7 @@
 }
 
 .task-meta-text {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-muted);
 }
 

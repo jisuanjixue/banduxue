@@ -8,6 +8,7 @@ import {
   TutorSchoolHomeworkPayload
 } from "../../types/homework";
 import { formatIsoDate } from "../../utils/date";
+import { showConfirm } from "../../utils/feedback";
 import {
   CUSTOM_ESTIMATE_PRESETS,
   DEFAULT_SUBJECT_PRESETS,
@@ -411,36 +412,34 @@ Component({
       }
     },
 
-    onDeleteItem(event: WechatMiniprogram.BaseEvent) {
+    async onDeleteItem(event: WechatMiniprogram.BaseEvent) {
       const id = Number(event.currentTarget.dataset.id || 0);
       const title = String(event.currentTarget.dataset.title || "");
       if (!id) {
         return;
       }
 
-      wx.showModal({
+      const confirmed = await showConfirm({
         title: "确认移除该条作业？",
         content: `移除“${title}”后，同日校班级所有在托学员的今日清单将同步移除该条。`,
         confirmText: "确认移除",
-        confirmColor: "#C83E37",
-        success: async (res) => {
-          if (!res.confirm) {
-            return;
-          }
-          try {
-            const payload = await ApiClient.deleteSchoolHomeworkItem(id);
-            this.applyPayload(payload);
-            this.setData({
-              studentBoardSyncNonce: this.data.studentBoardSyncNonce + 1,
-              noticeMessage: "已从当日学校作业清单移除该条目。"
-            });
-          } catch (error) {
-            this.setData({
-              errorMessage: error instanceof ApiRequestError ? error.message : "移除失败，请重试"
-            });
-          }
-        }
+        destructive: true
       });
+      if (!confirmed) {
+        return;
+      }
+      try {
+        const payload = await ApiClient.deleteSchoolHomeworkItem(id);
+        this.applyPayload(payload);
+        this.setData({
+          studentBoardSyncNonce: this.data.studentBoardSyncNonce + 1,
+          noticeMessage: "已从当日学校作业清单移除该条目。"
+        });
+      } catch (error) {
+        this.setData({
+          errorMessage: error instanceof ApiRequestError ? error.message : "移除失败，请重试"
+        });
+      }
     }
   }
 });

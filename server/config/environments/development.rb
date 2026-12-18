@@ -31,6 +31,8 @@ Rails.application.configure do
 
   # Use Solid Queue by default in development (overridable via ACTIVE_JOB_ADAPTER=inline).
   config.active_job.queue_adapter = ENV.fetch("ACTIVE_JOB_ADAPTER", "solid_queue").to_sym
+  # 绑定到 database.yml 的 development.queue，避免误连不含 solid_queue_* 表的 primary 主库
+  config.solid_queue.connects_to = { database: { writing: :queue } }
 
   # Default host for Active Storage signed URL generation in local development.
   config.action_controller.default_url_options = { host: "127.0.0.1", port: 3000 }

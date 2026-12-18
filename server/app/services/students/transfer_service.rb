@@ -19,7 +19,7 @@ module Students
         unless access&.manager?
           raise Access::DeniedError.new(
             code: "forbidden_role",
-            message: "仅具备跨校区授权的店长或品牌负责人可执行学员转校操作"
+            message: "仅具备跨校区授权的管理员或品牌负责人可执行学员转校操作"
           )
         end
 

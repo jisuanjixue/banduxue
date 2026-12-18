@@ -1,11 +1,11 @@
-<!-- 店长端校区习惯积分快捷标签与阶段荣誉勋章配置卡（吸底表单） -->
+<!-- 管理员端校区习惯积分快捷标签与阶段荣誉勋章配置卡（吸底表单） -->
 <view wx:if="{{campusId}}" class="card mi-card">
   <view class="card-header mi-head">
     <view class="mi-head-copy">
       <text class="card-title">习惯积分规则与荣誉勋章</text>
       <text class="card-sub">自定义本校区日报快捷加分项与阶段荣誉勋章门槛</text>
     </view>
-    <text class="tag tag-amber">激励配置</text>
+    <view class="tag tag-amber">激励配置</view>
   </view>
 
   <view wx:if="{{noticeMessage}}" class="inline-notice">
@@ -39,10 +39,8 @@
         <view class="mi-row-info">
           <view class="mi-title-line">
             <text class="mi-row-title">{{item.label}}</text>
-            <text class="tag tag-green num">+{{item.points}} 分</text>
-            <text class="tag {{item.active ? 'tag-green' : 'tag-gray'}}">
-              {{item.active ? '已启用' : '已停用'}}
-            </text>
+            <view class="tag tag-green num">+{{item.points}} 分</view>
+            <view class="tag {{item.active ? 'tag-green' : 'tag-gray'}}">{{item.active ? '已启用' : '已停用'}}</view>
           </view>
         </view>
         <view class="mi-row-actions">
@@ -100,10 +98,8 @@
           <view class="mi-title-line">
             <svg-icon name="{{item.icon_key}}" color="#135D49" size="30" />
             <text class="mi-row-title">{{item.name}}</text>
-            <text class="tag tag-amber num">满 {{item.required_total_points}} 分解锁</text>
-            <text class="tag {{item.active ? 'tag-green' : 'tag-gray'}}">
-              {{item.active ? '已启用' : '已停用'}}
-            </text>
+            <view class="tag tag-amber num">满 {{item.required_total_points}} 分解锁</view>
+            <view class="tag {{item.active ? 'tag-green' : 'tag-gray'}}">{{item.active ? '已启用' : '已停用'}}</view>
           </view>
           <text wx:if="{{item.description}}" class="card-sub">{{item.description}}</text>
         </view>

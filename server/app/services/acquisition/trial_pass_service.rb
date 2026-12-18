@@ -110,11 +110,11 @@ module Acquisition
 
       # Manager TrialPass management list (Manager Tab 3 `试托线索` upper half).
       def manager_index(access:, status: nil, campus_id: nil, query: nil)
-        access.require_manager!(message: "仅店长视角可管理《试托体验卡》与老带新转化台账")
+        access.require_manager!(message: "仅管理员视角可管理《试托体验卡》与老带新转化台账")
 
         cid = campus_id.to_i
         if cid.positive?
-          access.authorize_campus!(cid, message: "当前店长仅可查看获授权校区的《试托体验卡》")
+          access.authorize_campus!(cid, message: "当前管理员仅可查看获授权校区的《试托体验卡》")
         end
 
         all_passes = access.trial_passes.with_associations.recent_first.to_a
@@ -153,12 +153,12 @@ module Acquisition
 
       # Manager redeems a TrialPass on-site by ID or by verification code (issued -> redeemed).
       def redeem!(access:, actor:, trial_pass_id: nil, code: nil)
-        access.require_manager!(message: "仅店长视角可核销《试托体验卡》")
+        access.require_manager!(message: "仅管理员视角可核销《试托体验卡》")
 
         target = access.load_trial_pass!(
           trial_pass_id: trial_pass_id,
           code: code,
-          message: "当前店长无权核销其他校区的《试托体验卡》"
+          message: "当前管理员无权核销其他校区的《试托体验卡》"
         )
 
         ActiveRecord::Base.transaction do
@@ -186,11 +186,11 @@ module Acquisition
       # Manager confirms enrollment conversion (redeemed -> converted) and atomically settles
       # optional referrer Student care expiry extension and/or HabitPoints reward.
       def convert!(access:, actor:, trial_pass_id:, reward_extend_days: nil, reward_habit_points: nil, reward_note: nil)
-        access.require_manager!(message: "仅店长视角可确认《试托体验卡》报名转化与发放转介绍奖励")
+        access.require_manager!(message: "仅管理员视角可确认《试托体验卡》报名转化与发放转介绍奖励")
 
         target = access.load_trial_pass!(
           trial_pass_id: trial_pass_id,
-          message: "当前店长无权确认其他校区《试托体验卡》的报名转化"
+          message: "当前管理员无权确认其他校区《试托体验卡》的报名转化"
         )
 
         extend_days = parse_non_negative_int!(

@@ -4,6 +4,7 @@
   "usingComponents": {
     "overlay-sheet": "../overlay-sheet/index",
     "svg-icon": "../svg-icon/index",
-    "tutor-guide-card-modal": "../tutor-guide-card-modal/index"
+    "tutor-guide-card-modal": "../tutor-guide-card-modal/index",
+    "loading-skeleton": "../loading-skeleton/index"
   }
 }

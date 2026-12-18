@@ -8,5 +8,5 @@ class ManagerCampusAssignment < ApplicationRecord
 
   scope :active, -> { where(active: true) }
 
-  validates :campus_id, uniqueness: { scope: :user_id, message: "该店长已授权该校区" }
+  validates :campus_id, uniqueness: { scope: :user_id, message: "该管理员已授权该校区" }
 end

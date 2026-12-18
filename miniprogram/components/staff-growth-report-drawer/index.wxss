@@ -11,9 +11,14 @@
   gap: 12rpx;
 }
 
+.gr-gen-row .btn {
+  width: 100%;
+  min-width: 0;
+}
+
 .gr-gen-btn {
   padding: 0 12rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
 }
 
 .gr-icon-forest {
@@ -39,10 +44,13 @@
   background-color: var(--forest-soft);
   border: 1rpx solid var(--hairline-forest);
   color: var(--forest-primary);
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6rpx;
 }
 
@@ -53,7 +61,7 @@
 }
 
 .gr-fallback-text {
-  font-size: 25rpx;
+  font-size: 26rpx;
   color: var(--coral-ink);
   line-height: 1.5;
 }
@@ -120,7 +128,7 @@
 }
 
 .hw-placeholder {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-muted);
 }
 
@@ -194,7 +202,7 @@
   border-radius: var(--radius-sm);
   border: 1rpx solid var(--hairline-strong);
   background-color: var(--paper-warm);
-  font-size: 27rpx;
+  font-size: 28rpx;
   color: var(--ink-strong);
   line-height: 1.6;
 }

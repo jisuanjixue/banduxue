@@ -64,7 +64,7 @@
 }
 
 .pm-stat-lbl {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
 }
 
@@ -124,16 +124,22 @@
 }
 
 .pm-subject-mark {
-  padding: 4rpx 14rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6rpx 14rpx;
   border-radius: 10rpx;
   background-color: var(--paper-inset);
   font-size: 24rpx;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
   color: var(--ink-strong);
+  flex-shrink: 0;
 }
 
 .pm-date-text {
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: var(--ink-secondary);
 }
@@ -162,13 +168,13 @@
 
 /* 在 --coral-soft 浅底上采用 --coral-ink 确保 >= 4.5:1 对比度 */
 .pm-cause-label {
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 700;
   color: var(--coral-ink);
 }
 
 .pm-cause-text {
-  font-size: 27rpx;
+  font-size: 28rpx;
   color: var(--coral-ink);
   line-height: 1.6;
 }
@@ -223,7 +229,7 @@
 }
 
 .pm-photo-sub {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
 }
 
@@ -232,7 +238,7 @@
 }
 
 .pm-audit-line {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-muted);
   border-top: 1rpx solid var(--hairline);
   padding-top: 14rpx;

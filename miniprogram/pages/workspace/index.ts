@@ -6,9 +6,10 @@ import { OpenPosterEventDetail, ProgressPosterTheme } from "../../types/acquisit
 import { ParentStudentItem } from "../../types/family";
 import { SessionPayload, SessionUser, TabItem, UserRoleKey } from "../../types/session";
 import { ShareSheetPayload } from "../../types/share";
+import { flushPendingToast } from "../../utils/feedback";
 
 const TAB_DESCRIPTIONS: Record<string, string> = {
-  dashboard: "店长督办看板：实时查看今日各晚托组到校签到进度与每日学情日报发送状态。",
+  dashboard: "管理员督办看板：实时查看今日各晚托组到校签到进度与每日学情日报发送状态。",
   students: "学员续期管理：维护学员在托、已到期、已归档档案与 5 天到期续期提醒。",
   leads: "试托线索管理：查看访客诊断手机号线索与试托体验卡核销转化进度。",
   org: "校区组织管理：维护自家校区、日校班级字典、晚托组与辅导老师手机号白名单。",
@@ -76,10 +77,18 @@ Page({
     }
   },
 
+  onReady() {
+    (this as unknown as { _pageReady?: boolean })._pageReady = true;
+    flushPendingToast();
+  },
+
   onShow() {
     const app = getApp<BanduxueAppOption>();
     const total = (app?.globalData?.statusBarHeight ?? 20) + (app?.globalData?.navBarHeight ?? 48);
     this.setData({ headerTotalHeight: total });
+    if ((this as unknown as { _pageReady?: boolean })._pageReady) {
+      flushPendingToast();
+    }
     this.bootstrapWorkspace();
   },
 

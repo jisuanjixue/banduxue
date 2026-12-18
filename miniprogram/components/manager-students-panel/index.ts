@@ -8,6 +8,7 @@ import {
   StudentLifecycleStatus
 } from "../../types/student";
 import { addDaysIsoDate } from "../../utils/date";
+import { showConfirm, showToast } from "../../utils/feedback";
 
 type StatusFilterKey = "all" | "in_care" | "expiring_soon" | "expired" | "archived";
 
@@ -416,7 +417,7 @@ Component({
 
         this.onCloseDrawer();
         await this.loadStudents();
-        wx.showToast({ title: "学员档案已保存", icon: "none" });
+        showToast("学员档案已保存");
       } catch (error) {
         const message =
           error instanceof ApiRequestError ? error.message : "保存学员档案失败，请检查输入";
@@ -436,7 +437,7 @@ Component({
       try {
         await ApiClient.renewStudent(id, { extend_days: 30 });
         await this.loadStudents();
-        wx.showToast({ title: "已续期 30 天并保持在托", icon: "none" });
+        showToast("已续期 30 天并保持在托");
       } catch (error) {
         const message =
           error instanceof ApiRequestError ? error.message : "续期操作失败，请稍后重试";
@@ -469,32 +470,30 @@ Component({
       this.archiveStudentById(id);
     },
 
-    archiveStudentById(id: number) {
+    async archiveStudentById(id: number) {
       const student = this.data.students.find((s) => s.id === id);
       if (!student) {
         return;
       }
 
-      wx.showModal({
+      const confirmed = await showConfirm({
         title: "确认归档学员",
         content: `确认将 ${student.full_name}（${student.nickname}）设为“已归档”吗？归档后不再出现在每日点名与到期提醒中。`,
         confirmText: "确认归档",
-        confirmColor: "#C83E37",
-        success: async (res) => {
-          if (!res.confirm) {
-            return;
-          }
-          try {
-            await ApiClient.archiveStudent(id);
-            await this.loadStudents();
-            wx.showToast({ title: "学员已归档", icon: "none" });
-          } catch (error) {
-            const message =
-              error instanceof ApiRequestError ? error.message : "归档失败，请稍后重试";
-            this.setData({ panelError: message });
-          }
-        }
+        destructive: true
       });
+      if (!confirmed) {
+        return;
+      }
+      try {
+        await ApiClient.archiveStudent(id);
+        await this.loadStudents();
+        showToast("学员已归档");
+      } catch (error) {
+        const message =
+          error instanceof ApiRequestError ? error.message : "归档失败，请稍后重试";
+        this.setData({ panelError: message });
+      }
     },
 
     onOpenMoreSheet(event: WechatMiniprogram.TouchEvent) {

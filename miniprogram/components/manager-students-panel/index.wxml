@@ -4,9 +4,7 @@
     <view class="card-header ms-toolbar-head">
       <view class="ms-head-copy">
         <text class="card-title">学员档案与到期续期</text>
-        <text class="card-sub num">
-          共 {{summary.total_count}} 名 · 在托 {{summary.in_care_count}} · 即将到期 {{summary.expiring_soon_count}} · 已到期 {{summary.expired_count}}
-        </text>
+        <text class="card-sub num">共 {{summary.total_count}} 名 · 在托 {{summary.in_care_count}} · 即将到期 {{summary.expiring_soon_count}} · 已到期 {{summary.expired_count}}</text>
       </view>
       <button
         class="btn btn-primary compact-btn"
@@ -94,15 +92,7 @@
     <text>{{panelError}}</text>
   </view>
 
-  <view wx:if="{{loading}}" class="card">
-    <view class="empty-state">
-      <view class="empty-state-icon">
-        <svg-icon name="clock" color="#5A665F" size="38" />
-      </view>
-      <text class="empty-state-title">正在加载学员档案</text>
-      <text class="empty-state-desc">正在同步在托状态、到期日期与习惯积分余额...</text>
-    </view>
-  </view>
+  <loading-skeleton wx:if="{{loading && students.length === 0}}" preset="roster" text="正在加载学员档案..." />
 
   <view wx:elif="{{campuses.length === 0}}" class="card">
     <view class="empty-state">
@@ -137,30 +127,16 @@
             <text>{{item.avatar_char}}</text>
           </view>
           <view class="student-main">
-            <text class="card-title {{item.lifecycle_status === 'archived' ? 'ms-title-muted' : ''}}">
-              {{item.full_name}}（{{item.nickname}} · {{item.grade}}年级）
-            </text>
-            <text class="card-sub">
-              {{item.school_class_name}} · {{item.care_group_name}}
-            </text>
-            <text class="card-sub num">
-              到期 {{item.care_expires_on}} · 家长 {{item.bound_parent_count}}/{{item.max_parents}} · 积分 {{item.habit_points_balance || 0}} 分
-            </text>
+            <text class="card-title {{item.lifecycle_status === 'archived' ? 'ms-title-muted' : ''}}">{{item.full_name}}（{{item.nickname}} · {{item.grade}}年级）</text>
+            <text class="card-sub">{{item.school_class_name}} · {{item.care_group_name}}</text>
+            <text class="card-sub num">到期 {{item.care_expires_on}} · 家长 {{item.bound_parent_count}}/{{item.max_parents}} · 积分 {{item.habit_points_balance || 0}} 分</text>
           </view>
         </view>
 
-        <text wx:if="{{item.expiring_soon}}" class="tag tag-red ms-status-tag num">
-          {{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}
-        </text>
-        <text wx:elif="{{item.lifecycle_status === 'in_care'}}" class="tag tag-green ms-status-tag">
-          在托
-        </text>
-        <text wx:elif="{{item.lifecycle_status === 'expired'}}" class="tag tag-gray ms-status-tag">
-          已到期
-        </text>
-        <text wx:else class="tag tag-gray ms-status-tag">
-          已归档
-        </text>
+        <view wx:if="{{item.expiring_soon}}" class="tag tag-red ms-status-tag num">{{item.days_until_expiry === 0 ? '今日到期' : '剩 ' + item.days_until_expiry + ' 天'}}</view>
+        <view wx:elif="{{item.lifecycle_status === 'in_care'}}" class="tag tag-green ms-status-tag">在托</view>
+        <view wx:elif="{{item.lifecycle_status === 'expired'}}" class="tag tag-gray ms-status-tag">已到期</view>
+        <view wx:else class="tag tag-gray ms-status-tag">已归档</view>
       </view>
 
       <!-- 2 槽极简动作栏：[一键续期+30天] + [··· 更多] -->
@@ -413,9 +389,7 @@
       </view>
 
       <view class="form-field">
-        <text class="field-label">
-          {{editingId && editingLifecycleStatus === 'archived' ? '托管到期日（已归档学员修改到期日不会自动恢复在托）' : '托管到期日（修改为今日及以后自动恢复在托）'}}
-        </text>
+        <text class="field-label">{{editingId && editingLifecycleStatus === 'archived' ? '托管到期日（已归档学员修改到期日不会自动恢复在托）' : '托管到期日（修改为今日及以后自动恢复在托）'}}</text>
         <picker
           mode="date"
           value="{{studentForm.care_expires_on}}"

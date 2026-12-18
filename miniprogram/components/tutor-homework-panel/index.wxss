@@ -78,6 +78,7 @@
   min-width: 0;
   font-size: 28rpx;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--ink-strong);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -194,7 +195,7 @@ button.btn.cta-primary:not([size='mini']),
   flex: 1.2;
   min-width: 0;
   padding: 0 14rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
   gap: 8rpx;
 }
 
@@ -203,7 +204,7 @@ button.btn.cta-secondary:not([size='mini']),
   flex: 1;
   min-width: 0;
   padding: 0 14rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
   gap: 8rpx;
 }
 
@@ -214,14 +215,14 @@ button.btn.cta-secondary:not([size='mini']),
 }
 
 .fallback-icon {
-  margin-top: 2rpx;
+  margin-top: 4rpx;
   flex-shrink: 0;
 }
 
 .fallback-text {
   flex: 1;
   min-width: 0;
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
   color: var(--coral-ink);
   line-height: 1.5;
@@ -280,7 +281,7 @@ button.btn.draft-cancel-btn:not([size='mini']),
   flex: 0.72;
   min-width: 0;
   padding: 0 14rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
 }
 
 button.btn.draft-confirm-btn:not([size='mini']),
@@ -288,6 +289,6 @@ button.btn.draft-confirm-btn:not([size='mini']),
   flex: 1.28;
   min-width: 0;
   padding: 0 14rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
   gap: 8rpx;
 }

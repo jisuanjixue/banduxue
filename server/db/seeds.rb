@@ -2,7 +2,7 @@
 # Safe to run repeatedly (idempotent).
 if Rails.env.development?
   manager_tutor_parent = User.find_or_create_by!(phone_number: "13800000001") do |u|
-    u.display_name = "王店长"
+    u.display_name = "王管理员"
     u.active_role = User::MANAGER
   end
   [ User::MANAGER, User::TUTOR, User::PARENT ].each do |role|

@@ -179,11 +179,10 @@ test("all components enable apply-shared styleIsolation and all overlays route e
   assert.ok(zTokens["--z-modal"] > zTokens["--z-sheet"], "--z-modal must stack above --z-sheet");
   assert.ok(zTokens["--z-drawer-top"] > zTokens["--z-modal"], "--z-drawer-top must stack above --z-modal");
 
-  // Only app-header, role-tabbar, and the single overlay-sheet deep module may declare position: fixed
+  // Only app-header and role-tabbar may declare position: fixed; overlay-sheet delegates to TDesign t-popup
   const allowedFixedFiles = new Set([
     "components/app-header/index.wxss",
-    "components/role-tabbar/index.wxss",
-    "components/overlay-sheet/index.wxss"
+    "components/role-tabbar/index.wxss"
   ]);
   const fixedOverlayFiles = walkMiniprogramFiles([".wxss"])
     .filter((file) => /position:\s*fixed/.test(fs.readFileSync(file, "utf8")))
@@ -196,13 +195,57 @@ test("all components enable apply-shared styleIsolation and all overlays route e
     `Hand-rolled position: fixed overlays are disallowed; use <overlay-sheet> instead:\n${unauthorizedFixed.join("\n")}`
   );
 
-  // Verify the single overlay-sheet deep module satisfies 84vh capsule clearance, safe-area padding & 88rpx close target
-  const sheetWxss = fs.readFileSync(
-    path.join(MINIPROGRAM_ROOT, "components", "overlay-sheet", "index.wxss"),
-    "utf8"
+  // Only overlay-sheet may import t-popup directly (adapter facade rule across all 17 callers)
+  const directPopupImporters = [];
+  for (const file of walkMiniprogramFiles([".json"])) {
+    const rel = relativeToMiniprogram(file);
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    const using = parsed.usingComponents || {};
+    const importsPopup = Object.entries(using).some(
+      ([name, target]) => name === "t-popup" || (typeof target === "string" && target.includes("tdesign-miniprogram/popup/"))
+    );
+    if (rel === "components/overlay-sheet/index.json") {
+      assert.equal(
+        using["t-popup"],
+        "tdesign-miniprogram/popup/popup",
+        "overlay-sheet must declare t-popup from tdesign-miniprogram/popup/popup"
+      );
+    } else if (importsPopup) {
+      directPopupImporters.push(rel);
+    }
+  }
+  assert.deepEqual(
+    directPopupImporters,
+    [],
+    `Pages and components must not import t-popup directly; use <overlay-sheet> instead:\n${directPopupImporters.join("\n")}`
   );
+
+  // Verify overlay-sheet delegates to t-popup with scroll-lock, canonical tier mapping, and dual slots
+  const sheetDir = path.join(MINIPROGRAM_ROOT, "components", "overlay-sheet");
+  const sheetWxml = fs.readFileSync(path.join(sheetDir, "index.wxml"), "utf8");
+  const sheetTs = fs.readFileSync(path.join(sheetDir, "index.ts"), "utf8");
+  const sheetWxss = fs.readFileSync(path.join(sheetDir, "index.wxss"), "utf8");
+
+  assert.match(sheetWxml, /<t-popup\b/, "overlay-sheet must delegate overlay rendering to <t-popup>");
+  assert.match(sheetWxml, /prevent-scroll-through="\{\{true\}\}"/, "overlay-sheet must enable t-popup scroll lock");
+  assert.match(sheetWxml, /close-btn="\{\{false\}\}"/, "overlay-sheet must keep its own local SVG 88rpx close button");
+  assert.match(sheetWxml, /z-index="\{\{popupZIndex\}\}"/, "overlay-sheet must forward mapped z-index to t-popup");
+  assert.match(sheetWxml, /bind:visible-change="onPopupVisibleChange"/, "overlay-sheet must bridge t-popup visible-change");
+  assert.match(sheetWxml, /os-handle-bar/, "overlay-sheet must keep top centered handle bar");
+  assert.match(sheetWxml, /os-close-btn/, "overlay-sheet must keep 88x88rpx close button");
+  assert.match(sheetWxml, /<slot\s*\/>/, "overlay-sheet must preserve default content slot");
+  assert.match(sheetWxml, /<slot\s+name="footer"\s*\/>/, "overlay-sheet must preserve named footer slot");
+  assert.doesNotMatch(sheetWxml, /os-backdrop/, "overlay-sheet must remove hand-rolled os-backdrop wrapper");
+
+  assert.match(sheetTs, new RegExp(`sheet:\\s*${zTokens["--z-sheet"]}`), "overlay-sheet sheet tier must match --z-sheet");
+  assert.match(sheetTs, new RegExp(`modal:\\s*${zTokens["--z-modal"]}`), "overlay-sheet modal tier must match --z-modal");
+  assert.match(sheetTs, new RegExp(`top:\\s*${zTokens["--z-drawer-top"]}`), "overlay-sheet top tier must match --z-drawer-top");
+  assert.match(sheetTs, /overlayProps/, "overlay-sheet must pass overlayProps to place backdrop strictly below popup");
+  assert.match(sheetTs, /onPopupVisibleChange/, "overlay-sheet must handle t-popup visible-change");
+
   assert.ok(sheetWxss.includes("safe-area-inset-bottom"), "overlay-sheet must apply env(safe-area-inset-bottom)");
   assert.ok(sheetWxss.includes("safe-area-inset-top"), "overlay-sheet dialog mode must clear top safe-area/capsule");
+  assert.match(sheetWxss, /\.os-popup-sheet\s*\{[^}]*padding-bottom:\s*0;/s, "overlay-sheet must clear t-popup--bottom duplicate safe-area padding");
   assert.match(sheetWxss, /\.os-close-btn\s*\{[^}]*width:\s*88rpx;[^}]*height:\s*88rpx;/s);
   for (const match of sheetWxss.matchAll(/max-height:\s*(\d+)vh/g)) {
     assert.ok(
@@ -338,4 +381,292 @@ test("Variant A 4-Tab ceiling, zero minor login or free AI chat window, and defa
   assert.match(pgcWxml, /answerRevealStep === 2[\s\S]*card\.folded_answer/);
   assert.doesNotMatch(pgcWxml, /<(?:input|textarea)\b/i, "Parent guide card must stay read-only with zero chat inputs");
   assert.match(pmWxml, /<parent-guide-card\b/);
+});
+
+test("TDesign Miniprogram foundation pins dependency, removes style: v2, keeps non-v2 resets, and maps core --td-* tokens (ADR-0011)", () => {
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(MINIPROGRAM_ROOT, "package.json"), "utf8"));
+  const tdesignVersion = pkgJson.dependencies?.["tdesign-miniprogram"];
+  assert.equal(typeof tdesignVersion, "string", "miniprogram/package.json must declare tdesign-miniprogram in dependencies");
+  assert.match(tdesignVersion, /^\d+\.\d+\.\d+/, `tdesign-miniprogram version must be pinned, got: ${tdesignVersion}`);
+
+  const projectConfig = JSON.parse(fs.readFileSync(path.join(MINIPROGRAM_ROOT, "project.config.json"), "utf8"));
+  assert.equal(projectConfig.setting?.packNpmManually, false, "Keep standard WeChat DevTools npm build (packNpmManually: false)");
+
+  const gitignore = fs.readFileSync(path.join(REPO_ROOT, ".gitignore"), "utf8");
+  assert.match(gitignore, /^miniprogram\/miniprogram_npm\/?$/m, ".gitignore must exclude miniprogram/miniprogram_npm/");
+
+  const appJson = JSON.parse(fs.readFileSync(path.join(MINIPROGRAM_ROOT, "app.json"), "utf8"));
+  assert.notEqual(appJson.style, "v2", 'miniprogram/app.json must omit "style": "v2" for TDesign compatibility');
+
+  const appWxss = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "app.wxss"), "utf8");
+  assert.doesNotMatch(
+    appWxss,
+    /@import\s+['"][^'"]*tdesign-miniprogram[^'"]*theme\/(?:_index|_dark)\.wxss['"]/,
+    "Do not import TDesign default/dark theme stylesheet; keep Warm Stationery single light theme"
+  );
+
+  const requiredTdTokens = [
+    "--td-brand-color",
+    "--td-brand-color-active",
+    "--td-brand-color-light",
+    "--td-warning-color",
+    "--td-error-color",
+    "--td-success-color",
+    "--td-bg-color-page",
+    "--td-bg-color-container",
+    "--td-bg-color-secondarycontainer",
+    "--td-text-color-primary",
+    "--td-text-color-secondary",
+    "--td-text-color-placeholder",
+    "--td-text-color-anti",
+    "--td-border-level-1-color",
+    "--td-component-stroke",
+    "--td-radius-default",
+    "--td-radius-large",
+    "--td-radius-extra",
+    "--td-radius-extraLarge",
+    "--td-toast-bg-color",
+    "--td-overlay-bg-color",
+    "--td-skeleton-bg-color",
+    "--td-loading-color",
+    "--td-image-loading-bg-color"
+  ];
+  for (const token of requiredTdTokens) {
+    assert.match(appWxss, new RegExp(`${token}:\\s*[^;]+;`), `Missing required TDesign theme token in app.wxss: ${token}`);
+  }
+
+  // Non-v2 baseline resets must stay intact without polluting TDesign internal t-button
+  assert.match(appWxss, /button\.btn::after\s*\{[^}]*border:\s*none;/s, "app.wxss must clear legacy non-v2 button::after border");
+  assert.match(
+    appWxss,
+    /button\.btn\[disabled\]\[type=['"]default['"]\]/,
+    "app.wxss must preserve disabled styles for legacy non-v2 default buttons"
+  );
+  assert.match(appWxss, /\binput\s*\{[^}]*height:\s*88rpx;/s, "app.wxss must normalize legacy non-v2 native input height");
+  assert.match(appWxss, /\btextarea\s*\{[^}]*width:\s*100%;/s, "app.wxss must normalize legacy non-v2 native textarea width");
+});
+
+test("unified feedback gateway and TDesign feedback mounts are wired across all 4 pages above top overlay tier", () => {
+  const appWxss = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "app.wxss"), "utf8");
+  const topTierMatch = appWxss.match(/--z-drawer-top:\s*(\d+);/);
+  assert.ok(topTierMatch, "Missing --z-drawer-top token in app.wxss");
+  const topTierZ = Number(topTierMatch[1]);
+
+  const feedbackPath = path.join(MINIPROGRAM_ROOT, "utils", "feedback.ts");
+  assert.equal(fs.existsSync(feedbackPath), true, "Missing unified feedback gateway at utils/feedback.ts");
+  const feedbackTs = fs.readFileSync(feedbackPath, "utf8");
+  for (const symbol of [
+    "export const FEEDBACK_SELECTORS",
+    "export const FEEDBACK_Z_INDEX",
+    "export function createFeedbackGateway",
+    "export function showToast",
+    "export function queueToast",
+    "export function flushPendingToast",
+    "export function showMessage",
+    "export function showConfirm"
+  ]) {
+    assert.ok(feedbackTs.includes(symbol), `utils/feedback.ts missing expected export: ${symbol}`);
+  }
+
+  for (const key of ["dialog", "toast", "message"]) {
+    const match = feedbackTs.match(new RegExp(`${key}:\\s*(\\d+)`));
+    assert.ok(match, `utils/feedback.ts missing FEEDBACK_Z_INDEX.${key}`);
+    assert.ok(
+      Number(match[1]) > topTierZ,
+      `FEEDBACK_Z_INDEX.${key} (${match[1]}) must stay strictly above --z-drawer-top (${topTierZ})`
+    );
+  }
+
+  const expectedMounts = [
+    { page: "workspace", components: ["t-toast", "t-message", "t-dialog"], forbidden: [] },
+    { page: "login", components: ["t-toast", "t-message"], forbidden: ["t-dialog"] },
+    { page: "role-switch", components: ["t-toast", "t-message"], forbidden: ["t-dialog"] },
+    { page: "invite-bind", components: ["t-toast", "t-message"], forbidden: ["t-dialog"] }
+  ];
+  const componentPaths = {
+    "t-toast": "tdesign-miniprogram/toast/toast",
+    "t-message": "tdesign-miniprogram/message/message",
+    "t-dialog": "tdesign-miniprogram/dialog/dialog"
+  };
+
+  for (const { page, components, forbidden } of expectedMounts) {
+    const jsonPath = path.join(MINIPROGRAM_ROOT, "pages", page, "index.json");
+    const wxmlPath = path.join(MINIPROGRAM_ROOT, "pages", page, "index.wxml");
+    const parsed = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
+    const using = parsed.usingComponents || {};
+    const wxml = fs.readFileSync(wxmlPath, "utf8");
+
+    for (const tag of components) {
+      assert.equal(using[tag], componentPaths[tag], `pages/${page}/index.json must register ${tag}`);
+      assert.match(wxml, new RegExp(`<${tag}\\b[^>]*id="${tag}"`), `pages/${page}/index.wxml must mount <${tag} id="${tag}">`);
+    }
+    for (const tag of forbidden) {
+      assert.equal(using[tag], undefined, `pages/${page}/index.json should not mount unused ${tag}`);
+      assert.doesNotMatch(wxml, new RegExp(`<${tag}\\b`), `pages/${page}/index.wxml should not render unused <${tag}>`);
+    }
+  }
+
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(MINIPROGRAM_ROOT, "package.json"), "utf8"));
+  assert.match(pkgJson.scripts?.["test:utils"] || "", /tests\/feedback\.test\.mjs/, "package.json test:utils must run tests/feedback.test.mjs");
+
+  // Disallow bare wx.showToast / wx.hideToast / wx.showModal outside utils/feedback.ts
+  const tsRoots = ["pages", "components", "adapters", "modules", "services", "utils"];
+  const productionTsFiles = [
+    path.join(MINIPROGRAM_ROOT, "app.ts"),
+    ...tsRoots.flatMap((dir) => walkFiles(path.join(MINIPROGRAM_ROOT, dir), [".ts"]))
+  ].filter((file) => fs.existsSync(file));
+
+  const bareToastHits = [];
+  const bareModalHits = [];
+  for (const file of productionTsFiles) {
+    const rel = relativeToMiniprogram(file);
+    if (rel === "utils/feedback.ts") continue;
+    const stripped = fs
+      .readFileSync(file, "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ""))
+      .replace(/\/\/.*$/gm, "");
+    stripped.split("\n").forEach((line, idx) => {
+      if (/\bwx\.(?:showToast|hideToast)\b/.test(line)) {
+        bareToastHits.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      }
+      if (/\bwx\.showModal\b/.test(line)) {
+        bareModalHits.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      }
+    });
+  }
+  assert.deepEqual(
+    bareToastHits,
+    [],
+    `Bare wx.showToast/wx.hideToast calls must route through utils/feedback.ts:\n${bareToastHits.join("\n")}`
+  );
+  assert.deepEqual(
+    bareModalHits,
+    [],
+    `Bare wx.showModal calls must route through utils/feedback.ts:\n${bareModalHits.join("\n")}`
+  );
+
+  // Entry pages must queueToast before wx.reLaunch so t-toast survives outgoing page teardown
+  for (const entryPage of ["login", "role-switch", "invite-bind"]) {
+    const src = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "pages", entryPage, "index.ts"), "utf8");
+    assert.doesNotMatch(
+      src,
+      /\bshowToast\([\s\S]{0,120}\bwx\.reLaunch\b/,
+      `pages/${entryPage}/index.ts must use queueToast() instead of showToast() right before wx.reLaunch`
+    );
+  }
+  const workspaceTs = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "pages", "workspace", "index.ts"), "utf8");
+  assert.match(workspaceTs, /\bflushPendingToast\(\)/, "pages/workspace/index.ts must flush queued cross-route toasts");
+});
+
+test("t-image is encapsulated exclusively inside media-photo while svg-icon and trial-pass barcode stay native", () => {
+  const mediaJsonRel = "components/media-photo/index.json";
+  assert.equal(fs.existsSync(path.join(MINIPROGRAM_ROOT, mediaJsonRel)), true, `Missing deep module ${mediaJsonRel}`);
+
+  const directImageImporters = [];
+  for (const file of walkMiniprogramFiles([".json"])) {
+    const rel = relativeToMiniprogram(file);
+    const using = JSON.parse(fs.readFileSync(file, "utf8")).usingComponents || {};
+    const importsImage = Object.entries(using).some(
+      ([name, target]) => name === "t-image" || (typeof target === "string" && target.includes("tdesign-miniprogram/image/"))
+    );
+    if (rel === mediaJsonRel) {
+      assert.equal(using["t-image"], "tdesign-miniprogram/image/image", `${mediaJsonRel} must register t-image`);
+      assert.equal(using["svg-icon"], "../svg-icon/index", `${mediaJsonRel} must register local svg-icon for error fallback`);
+    } else if (importsImage) {
+      directImageImporters.push(rel);
+    }
+  }
+  assert.deepEqual(
+    directImageImporters,
+    [],
+    `Pages and modules must not import t-image directly; use <media-photo> instead:\n${directImageImporters.join("\n")}`
+  );
+
+  const allowedNativeImages = new Set([
+    "components/svg-icon/index.wxml",
+    "components/guest-trial-pass-card/index.wxml"
+  ]);
+  const nativeImageFiles = [];
+  for (const file of walkMiniprogramFiles([".wxml"])) {
+    const rel = relativeToMiniprogram(file);
+    if (/<image\b/.test(fs.readFileSync(file, "utf8"))) {
+      nativeImageFiles.push(rel);
+    }
+  }
+  assert.deepEqual(
+    nativeImageFiles.filter((rel) => !allowedNativeImages.has(rel)),
+    [],
+    `Bare <image> tags outside svg-icon and trial-pass barcode must use <media-photo>:\n${nativeImageFiles.join("\n")}`
+  );
+  for (const required of allowedNativeImages) {
+    assert.ok(nativeImageFiles.includes(required), `${required} must keep its native <image> tag`);
+  }
+
+  const mediaWxml = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "components", "media-photo", "index.wxml"), "utf8");
+  assert.match(mediaWxml, /<t-image\b/, "media-photo must wrap <t-image>");
+  assert.match(mediaWxml, /lazy="\{\{true\}\}"/, "media-photo must enable lazy loading");
+  assert.match(mediaWxml, /error="slot"/, "media-photo must override default CDN icon error fallback");
+  assert.match(mediaWxml, /<view\b[^>]*slot="error"/, "media-photo must use <view slot=\"error\">");
+  assert.match(mediaWxml, /<svg-icon\b/, "media-photo error slot must render local svg-icon");
+
+  const appWxss = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "app.wxss"), "utf8");
+  assert.doesNotMatch(appWxss, /\.media-img-(?:frame|error)\b/, "media-photo styles should stay local to components/media-photo/index.wxss");
+});
+
+test("t-skeleton and t-loading are encapsulated exclusively inside loading-skeleton with private presets", () => {
+  const skeletonJsonRel = "components/loading-skeleton/index.json";
+  assert.equal(fs.existsSync(path.join(MINIPROGRAM_ROOT, skeletonJsonRel)), true, `Missing deep module ${skeletonJsonRel}`);
+
+  const directSkeletonImporters = [];
+  for (const file of walkMiniprogramFiles([".json"])) {
+    const rel = relativeToMiniprogram(file);
+    const using = JSON.parse(fs.readFileSync(file, "utf8")).usingComponents || {};
+    const importsSkeletonOrLoading = Object.entries(using).some(
+      ([name, target]) =>
+        name === "t-skeleton" ||
+        name === "t-loading" ||
+        (typeof target === "string" &&
+          (target.includes("tdesign-miniprogram/skeleton/") || target.includes("tdesign-miniprogram/loading/")))
+    );
+    if (rel === skeletonJsonRel) {
+      assert.equal(using["t-skeleton"], "tdesign-miniprogram/skeleton/skeleton", `${skeletonJsonRel} must register t-skeleton`);
+      assert.equal(using["t-loading"], "tdesign-miniprogram/loading/loading", `${skeletonJsonRel} must register t-loading`);
+    } else if (importsSkeletonOrLoading) {
+      directSkeletonImporters.push(rel);
+    }
+  }
+  assert.deepEqual(
+    directSkeletonImporters,
+    [],
+    `Pages and modules must not import t-skeleton/t-loading directly; use <loading-skeleton> instead:\n${directSkeletonImporters.join("\n")}`
+  );
+
+  const skeletonWxml = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "components", "loading-skeleton", "index.wxml"), "utf8");
+  assert.match(skeletonWxml, /<t-skeleton\b/, "loading-skeleton must wrap <t-skeleton>");
+  assert.match(skeletonWxml, /animation="gradient"/, "loading-skeleton must use gradient shimmer animation");
+  assert.match(skeletonWxml, /<t-loading\b/, "loading-skeleton must wrap <t-loading>");
+  assert.match(skeletonWxml, /theme="circular"/, "loading-skeleton must use pure-CSS circular indicator");
+
+  assert.equal(
+    fs.existsSync(path.join(MINIPROGRAM_ROOT, "utils", "skeleton.ts")),
+    false,
+    "utils/skeleton.ts presets must stay private inside components/loading-skeleton/index.ts"
+  );
+
+  const strayTsImports = walkMiniprogramFiles([".ts"])
+    .filter((file) => /utils\/skeleton/.test(fs.readFileSync(file, "utf8")))
+    .map(relativeToMiniprogram);
+  assert.deepEqual(strayTsImports, [], `Callers must not import utils/skeleton:\n${strayTsImports.join("\n")}`);
+
+  const strayWxmlWrappers = walkMiniprogramFiles([".wxml"])
+    .filter((file) => /\bskeleton-(?:stack|card|block|loading-row)\b/.test(fs.readFileSync(file, "utf8")))
+    .map(relativeToMiniprogram);
+  assert.deepEqual(strayWxmlWrappers, [], `Callers must not hand-roll skeleton wrappers:\n${strayWxmlWrappers.join("\n")}`);
+
+  const appWxss = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "app.wxss"), "utf8");
+  assert.doesNotMatch(
+    appWxss,
+    /\.skeleton-(?:stack|card|block|loading-row)\b/,
+    "loading-skeleton styles should stay local to components/loading-skeleton/index.wxss"
+  );
 });

@@ -65,8 +65,9 @@
   background-color: var(--forest-primary);
   box-shadow: 0 0 0 6rpx var(--forest-soft);
   color: var(--surface);
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 700;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -96,14 +97,14 @@
 }
 
 .pgc-step-label {
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 700;
   color: var(--forest-primary);
 }
 
 /* 长辈晚间讲题友好字号与舒朗行距 */
 .pgc-step-text {
-  font-size: 29rpx;
+  font-size: 30rpx;
   color: var(--ink-strong);
   line-height: 1.72;
 }
@@ -169,7 +170,7 @@ button.btn.pgc-action-btn:not([size='mini']),
   min-width: 0;
   min-height: 88rpx;
   padding: 0 18rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
 }
 
 .pgc-revealed-head {
@@ -204,15 +205,17 @@ button.btn.pgc-action-btn:not([size='mini']),
   background-color: var(--surface);
   border: 1rpx solid var(--hairline-amber);
   color: var(--amber-ink);
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .pgc-revealed-text {
-  font-size: 29rpx;
+  font-size: 30rpx;
   color: var(--ink-strong);
   line-height: 1.72;
 }

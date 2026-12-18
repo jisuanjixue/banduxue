@@ -2,6 +2,7 @@ import { ENV_CONFIG } from "../../config/env";
 import { ApiClient, ApiRequestError } from "../../services/api";
 import { SessionService } from "../../services/session";
 import { ParentInvitationPreview } from "../../types/family";
+import { queueToast } from "../../utils/feedback";
 
 interface PhoneNumberEventDetail {
   code?: string;
@@ -130,10 +131,7 @@ Page({
     try {
       const res = await ApiClient.acceptParentInvitation(this.data.token, relation);
       SessionService.saveSession(res.session);
-      wx.showToast({
-        title: res.already_bound ? "您已绑定该学员" : "绑定成功，已进入家长视角",
-        icon: "none"
-      });
+      queueToast(res.already_bound ? "您已绑定该学员" : "绑定成功，已进入家长视角");
       wx.reLaunch({ url: "/pages/workspace/index" });
     } catch (error) {
       if (error instanceof ApiRequestError && error.statusCode === 401) {

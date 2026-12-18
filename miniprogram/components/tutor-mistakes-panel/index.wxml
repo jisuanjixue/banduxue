@@ -22,12 +22,14 @@
     </view>
   </scroll-view>
 
+  <loading-skeleton wx:elif="{{loadingStudents}}" preset="card-rows" text="正在加载在托学员名单..." />
+
   <view wx:elif="{{!loadingStudents}}" class="card empty-state">
     <view class="empty-state-icon">
       <svg-icon name="users" color="#135D49" size="38" />
     </view>
     <text class="empty-state-title">当前校区暂无在托学员</text>
-    <text class="empty-state-desc">请先由店长在“学员续期”中建档在托学员。</text>
+    <text class="empty-state-desc">请先由管理员在“学员续期”中建档在托学员。</text>
   </view>
 
   <!-- 柔和暖琥珀色巩固复测队列到期提醒条 -->
@@ -40,17 +42,11 @@
         <svg-icon name="clock" color="#B45309" size="30" />
         <text>巩固复测队列提醒</text>
       </view>
-      <text class="tag tm-review-tag {{reviewQueue.overdue_count > 0 ? 'tag-red' : 'tag-amber'}} num">
-        待复测 {{reviewQueue.due_total_count}} 道
-      </text>
+      <view class="tag tm-review-tag {{reviewQueue.overdue_count > 0 ? 'tag-red' : 'tag-amber'}} num">待复测 {{reviewQueue.due_total_count}} 道</view>
     </view>
 
-    <text wx:if="{{reviewQueue.overdue_count > 0}}" class="tm-review-banner-sub num">
-      含逾期 {{reviewQueue.overdue_count}} 道 · 今日到期 {{reviewQueue.due_today_count}} 道，已自动预选至巩固练习卷。
-    </text>
-    <text wx:else class="tm-review-banner-sub num">
-      今日到期 {{reviewQueue.due_today_count}} 道，已自动置顶预选至巩固练习卷。
-    </text>
+    <text wx:if="{{reviewQueue.overdue_count > 0}}" class="tm-review-banner-sub num">含逾期 {{reviewQueue.overdue_count}} 道 · 今日到期 {{reviewQueue.due_today_count}} 道，已自动预选至巩固练习卷。</text>
+    <text wx:else class="tm-review-banner-sub num">今日到期 {{reviewQueue.due_today_count}} 道，已自动置顶预选至巩固练习卷。</text>
 
     <button
       class="btn btn-amber btn-block tm-review-cta"
@@ -67,12 +63,10 @@
   <view wx:if="{{selectedStudent}}" class="card tm-console-card">
     <view class="card-header tm-card-header">
       <view class="tm-title-col">
-        <text class="card-title">
-          {{selectedStudent.full_name}}（{{selectedStudent.grade}}年级）· 个人错题本
-        </text>
+        <text class="card-title">{{selectedStudent.full_name}}（{{selectedStudent.grade}}年级）· 个人错题本</text>
         <text class="card-sub">拍带红叉作业照自动切分多题，勾选薄弱题一键出巩固卷</text>
       </view>
-      <text class="tag tag-green tm-badge num">{{summary.total_count}} 道</text>
+      <view class="tag tag-green tm-badge num">{{summary.total_count}} 道</view>
     </view>
 
     <view class="tm-kpi-strip">
@@ -135,11 +129,11 @@
   <view wx:for="{{activeExtractions}}" wx:key="id" class="card tm-extraction-card">
     <view class="card-header tm-card-header">
       <view class="tm-ext-head">
-        <image
+        <media-photo
           wx:if="{{item.photo && item.photo.signed_url}}"
           class="tm-ext-thumb"
           src="{{item.photo.signed_url}}"
-          mode="aspectFill"
+          compact="{{true}}"
           data-url="{{item.photo.signed_url}}"
           bindtap="onPreviewPhoto"
         />
@@ -148,9 +142,7 @@
           <text class="card-sub num">{{item.recorded_date}} 上传原图</text>
         </view>
       </view>
-      <text class="tag tm-badge {{item.can_retry ? 'tag-red' : 'tag-amber'}}">
-        {{item.can_retry ? '需处理' : '识别中'}}
-      </text>
+      <view class="tag tm-badge {{item.can_retry ? 'tag-red' : 'tag-amber'}}">{{item.can_retry ? '需处理' : '识别中'}}</view>
     </view>
 
     <text wx:if="{{item.error_message}}" class="tm-ext-msg">{{item.error_message}}</text>
@@ -187,7 +179,7 @@
         <text class="card-title">近期巩固练习卷</text>
         <text class="card-sub">点击打开仿真 A4 卷面、打印或 2 秒反向勾错结算</text>
       </view>
-      <text class="tag tag-green tm-badge num">{{practiceSheets.length}} 份</text>
+      <view class="tag tag-green tm-badge num">{{practiceSheets.length}} 份</view>
     </view>
 
     <view class="tm-sheets-list">
@@ -201,14 +193,10 @@
       >
         <view class="tm-sheet-info">
           <text class="tm-sheet-title">{{item.title}}</text>
-          <text class="card-sub num">
-            {{item.question_count}} 道变式题 · 关联 {{item.source_mistake_ids.length}} 道错题
-          </text>
+          <text class="card-sub num">{{item.question_count}} 道变式题 · 关联 {{item.source_mistake_ids.length}} 道错题</text>
         </view>
         <view class="tm-sheet-right">
-          <text class="tag {{item.all_source_mistakes_mastered ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}}">
-            {{item.all_source_mistakes_mastered ? '已全部通关' : (item.status === 'ready' ? '可打印/结算' : item.status_label)}}
-          </text>
+          <view class="tag {{item.all_source_mistakes_mastered ? 'tag-green' : (item.status === 'failed' ? 'tag-red' : 'tag-amber')}}">{{item.all_source_mistakes_mastered ? '已全部通关' : (item.status === 'ready' ? '可打印/结算' : item.status_label)}}</view>
           <svg-icon class="tm-more-arrow" name="chevronRight" color="#5A665F" size="26" />
         </view>
       </view>
@@ -247,13 +235,7 @@
   </view>
 
   <!-- 错题记录加载与空状态 -->
-  <view wx:if="{{loadingMistakes && mistakes.length === 0}}" class="card empty-state">
-    <view class="empty-state-icon">
-      <svg-icon name="clock" color="#5A665F" size="38" />
-    </view>
-    <text class="empty-state-title">正在加载学员个人错题本</text>
-    <text class="empty-state-desc">正在同步错题记录、巩固复测队列与讲题卡状态...</text>
-  </view>
+  <loading-skeleton wx:if="{{loadingMistakes && mistakes.length === 0}}" preset="mistakes" text="正在加载学员个人错题本..." />
 
   <view wx:elif="{{selectedStudent && !loadingMistakes && mistakes.length === 0}}" class="card empty-state">
     <view class="empty-state-icon">
@@ -275,34 +257,22 @@
         <view class="tm-checkbox {{item.selected ? 'tm-checkbox-checked' : (item.status === 'mastered' ? 'tm-checkbox-disabled' : '')}}">
           <svg-icon wx:if="{{item.selected}}" name="check" color="#FFFFFF" size="26" />
         </view>
-        <text class="tm-subject-mark">{{item.subject}}</text>
+        <view class="tm-subject-mark">{{item.subject}}</view>
         <text class="tm-date-text num">{{item.recorded_date}}</text>
       </view>
 
-      <text class="tag tm-badge {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">
-        {{item.status_label}}
-      </text>
+      <view class="tag tm-badge {{item.status === 'mastered' ? 'tag-green' : (item.status === 'corrected_on_site' ? 'tag-amber' : 'tag-red')}}">{{item.status_label}}</view>
     </view>
 
     <view
       wx:if="{{item.status === 'corrected_on_site' && item.review_stage && item.review_stage > 0}}"
       class="tm-review-strip"
     >
-      <text wx:if="{{item.is_review_overdue}}" class="tag tag-red num">
-        已逾期 {{item.overdue_days}} 天 · {{item.review_stage_label}}
-      </text>
-      <text wx:elif="{{item.is_review_due}}" class="tag tag-amber num">
-        今日到期 · {{item.review_stage_label}}
-      </text>
-      <text wx:elif="{{item.next_review_on}}" class="tag tag-gray num">
-        {{item.review_stage_label}} · 计划 {{item.next_review_on}}
-      </text>
-      <text wx:if="{{item.mastery_evidence_count && item.mastery_evidence_count > 0}}" class="tag tag-green num">
-        已验证 {{item.mastery_evidence_count}} 次
-      </text>
-      <text wx:if="{{item.review_retry_count && item.review_retry_count > 0}}" class="tag tag-gray num">
-        重试 {{item.review_retry_count}} 次
-      </text>
+      <view wx:if="{{item.is_review_overdue}}" class="tag tag-red num">已逾期 {{item.overdue_days}} 天 · {{item.review_stage_label}}</view>
+      <view wx:elif="{{item.is_review_due}}" class="tag tag-amber num">今日到期 · {{item.review_stage_label}}</view>
+      <view wx:elif="{{item.next_review_on}}" class="tag tag-gray num">{{item.review_stage_label}} · 计划 {{item.next_review_on}}</view>
+      <view wx:if="{{item.mastery_evidence_count && item.mastery_evidence_count > 0}}" class="tag tag-green num">已验证 {{item.mastery_evidence_count}} 次</view>
+      <view wx:if="{{item.review_retry_count && item.review_retry_count > 0}}" class="tag tag-gray num">重试 {{item.review_retry_count}} 次</view>
     </view>
 
     <text class="tm-summary">{{item.question_summary}}</text>
@@ -312,9 +282,7 @@
     </view>
 
     <view wx:if="{{item.knowledge_tags && item.knowledge_tags.length > 0}}" class="tm-tags-wrap">
-      <text wx:for="{{item.knowledge_tags}}" wx:for-item="tg" wx:key="*this" class="tag tag-gray">
-        {{tg}}
-      </text>
+      <view wx:for="{{item.knowledge_tags}}" wx:for-item="tg" wx:key="*this" class="tag tag-gray">{{tg}}</view>
     </view>
 
     <view
@@ -324,7 +292,7 @@
       data-url="{{item.source_photo.signed_url}}"
       bindtap="onPreviewPhoto"
     >
-      <image class="tm-photo-thumb" src="{{item.source_photo.signed_url}}" mode="aspectFill" />
+      <media-photo class="tm-photo-thumb" src="{{item.source_photo.signed_url}}" compact="{{true}}" />
       <view class="tm-photo-copy">
         <view class="tm-photo-title-row">
           <svg-icon name="camera" color="#135D49" size="26" />
@@ -340,13 +308,11 @@
       <view class="tm-guide-status-wrap">
         <svg-icon name="sparkles" color="#135D49" size="24" />
         <text class="tm-guide-label">讲题卡</text>
-        <text
+        <view
           wx:if="{{item.guide_card}}"
           class="tag {{item.guide_card.status === 'ai_fallback' ? 'tag-red' : (item.guide_card.status === 'queued' || item.guide_card.status === 'generating' ? 'tag-amber' : 'tag-green')}}"
-        >
-          {{item.guide_card.status_label}}
-        </text>
-        <text wx:else class="tag tag-gray">按需未生成</text>
+        >{{item.guide_card.status_label}}</view>
+        <view wx:else class="tag tag-gray">按需未生成</view>
       </view>
       <text class="tm-audit num">{{item.status_updated_time_label || '--:--'}}{{item.status_updated_by_name ? ' · ' + item.status_updated_by_name : ''}}</text>
     </view>

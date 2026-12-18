@@ -7,6 +7,7 @@ import {
 } from "../modules/guest-flow";
 import { ApiClient } from "../services/api";
 import { SessionService } from "../services/session";
+import { showToast } from "../utils/feedback";
 import { previewSinglePhoto } from "../utils/mistakes";
 
 export interface WechatGuestFlowHost {
@@ -44,7 +45,7 @@ const wechatDeviceAdapter: GuestDevicePort = {
       });
     }),
   toast: (title) => {
-    wx.showToast({ title, icon: "none" });
+    showToast(title);
   },
   scrollTo: (selector) => {
     wx.pageScrollTo({ selector, duration: 300 });

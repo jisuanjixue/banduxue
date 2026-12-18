@@ -4,6 +4,7 @@ import {
   ProgressPosterTheme
 } from "../../types/acquisition";
 import { buildTrialPassReferralSharePayload } from "../../types/share";
+import { showConfirm, showToast } from "../../utils/feedback";
 import {
   drawPrivacyProgressPoster,
   POSTER_HEIGHT,
@@ -259,21 +260,19 @@ Component({
               saving: false,
               noticeMessage: "高清隐私脱敏进步海报已保存至系统相册，可随时留存或分享给亲友。"
             });
-            wx.showToast({ title: "已保存至系统相册", icon: "none" });
+            showToast("已保存至系统相册");
           },
           fail: (saveErr) => {
             this.setData({ saving: false });
             const errMsg = String(saveErr?.errMsg || "");
             if (errMsg.includes("auth deny") || errMsg.includes("authorize")) {
-              wx.showModal({
+              showConfirm({
                 title: "需要相册写入权限",
                 content: "请在小程序设置中允许「保存到相册」权限，以便保存高清进步海报。",
-                confirmText: "去开启",
-                confirmColor: "#146C54",
-                success: (modalRes) => {
-                  if (modalRes.confirm) {
-                    wx.openSetting({});
-                  }
+                confirmText: "去开启"
+              }).then((confirmed) => {
+                if (confirmed) {
+                  wx.openSetting({});
                 }
               });
             } else if (!errMsg.includes("cancel")) {

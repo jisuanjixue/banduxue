@@ -21,13 +21,13 @@
 .compact-btn {
   min-height: 88rpx;
   padding: 0 20rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
   flex-shrink: 0;
 }
 
 .empty-hint {
   padding: 14rpx 0;
-  font-size: 25rpx;
+  font-size: 26rpx;
   color: var(--ink-muted);
 }
 
@@ -78,7 +78,7 @@
 }
 
 .row-meta {
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-secondary);
   line-height: 1.45;
 }
@@ -87,7 +87,7 @@
   min-width: 112rpx;
   min-height: 88rpx;
   padding: 0 20rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
   flex-shrink: 0;
 }
 
@@ -108,7 +108,7 @@
 }
 
 .subsection-title {
-  font-size: 27rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: var(--ink-strong);
 }
@@ -168,7 +168,7 @@
 
 .tutor-action-btn {
   min-height: 88rpx;
-  font-size: 25rpx;
+  font-size: 26rpx;
 }
 
 .drawer-form {
@@ -204,7 +204,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 27rpx;
+  font-size: 28rpx;
+  line-height: 1.25;
   color: var(--ink-strong);
 }
 
@@ -212,4 +213,10 @@
   display: grid;
   grid-template-columns: 0.72fr 1.28fr;
   gap: 12rpx;
+}
+
+.tutor-row-actions .btn,
+.org-drawer-footer .btn {
+  width: 100%;
+  min-width: 0;
 }

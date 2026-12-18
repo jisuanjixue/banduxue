@@ -670,3 +670,78 @@ test("t-skeleton and t-loading are encapsulated exclusively inside loading-skele
     "loading-skeleton styles should stay local to components/loading-skeleton/index.wxss"
   );
 });
+
+test("login page dev quick-switch drawer and custom phone login are strictly gated behind enableDevMockLogin", () => {
+  const envTs = fs.readFileSync(path.join(MINIPROGRAM_ROOT, "config", "env.ts"), "utf8");
+  assert.match(envTs, /envVersion === "develop"/, "enableDevMockLogin must be gated strictly to develop builds");
+  assert.match(envTs, /enableDevMockLogin:\s*detectIsDevelopBuild\(\)/);
+
+  const loginDir = path.join(MINIPROGRAM_ROOT, "pages", "login");
+  const loginWxml = fs.readFileSync(path.join(loginDir, "index.wxml"), "utf8");
+  const loginTs = fs.readFileSync(path.join(loginDir, "index.ts"), "utf8");
+  const loginWxss = fs.readFileSync(path.join(loginDir, "index.wxss"), "utf8");
+
+  const openMatch = loginWxml.match(
+    /<view\b[^>]*wx:if="\{\{enableDevMockLogin\}\}"[^>]*class="[^"]*\bdev-collapse\b[^"]*"[^>]*>/
+  );
+  assert.ok(openMatch, "pages/login/index.wxml must wrap .dev-collapse inside wx:if=\"{{enableDevMockLogin}}\"");
+
+  // 平衡扫描 <view> / </view>，确保全部开发联调控件严格位于门禁容器内部
+  const startIdx = openMatch.index;
+  const tagRe = /<\/?view\b[^>]*\/?>/g;
+  tagRe.lastIndex = startIdx;
+  let depth = 0;
+  let endIdx = -1;
+  let tagMatch;
+  while ((tagMatch = tagRe.exec(loginWxml)) !== null) {
+    const token = tagMatch[0];
+    if (token.startsWith("</view")) {
+      depth -= 1;
+      if (depth === 0) {
+        endIdx = tagRe.lastIndex;
+        break;
+      }
+    } else if (!token.endsWith("/>")) {
+      depth += 1;
+    }
+  }
+  assert.ok(endIdx > startIdx, "Failed to locate matching closing </view> for gated .dev-collapse drawer");
+
+  const gatedWxml = loginWxml.slice(startIdx, endIdx);
+  const outsideWxml = loginWxml.slice(0, startIdx) + loginWxml.slice(endIdx);
+
+  const expectedPhones = [
+    "13800000001",
+    "13800000002",
+    "13800000003",
+    "13800000004",
+    "13800000005",
+    "13900008801",
+    "13900009999"
+  ];
+  for (const phone of expectedPhones) {
+    assert.ok(gatedWxml.includes(`data-phone="${phone}"`), `Missing gated quick-switch phone ${phone}`);
+    assert.equal(outsideWxml.includes(phone), false, `Dev phone ${phone} leaked outside enableDevMockLogin gate`);
+  }
+  assert.match(gatedWxml, /data-phone="13900009999"[\s\S]*?干净未报名/, "13900009999 must be clearly labeled as clean unregistered guest");
+
+  for (const marker of ["onDevMockLogin", "onDevCustomPhoneInput", "onDevCustomPhoneLogin", "dev-custom-input", "dev-custom-btn", "dev-account-row"]) {
+    assert.ok(gatedWxml.includes(marker), `Expected ${marker} inside enableDevMockLogin gate`);
+    assert.equal(outsideWxml.includes(marker), false, `${marker} leaked outside enableDevMockLogin gate`);
+  }
+  assert.equal(outsideWxml.includes("mock_phone"), false, "mock_phone marker leaked outside enableDevMockLogin gate");
+
+  assert.match(loginTs, /enableDevMockLogin:\s*ENV_CONFIG\.enableDevMockLogin/);
+  assert.match(loginTs, /devDrawerExpanded:\s*false/);
+  assert.match(loginTs, /\/\^1\\d\{10\}\$\//, "Custom dev phone login must validate 1-prefixed 11-digit mainland phone");
+  for (const handler of ["onToggleDevDrawer", "onDevMockLogin", "onDevCustomPhoneLogin"]) {
+    assert.match(
+      loginTs,
+      new RegExp(`${handler}\\([^)]*\\)\\s*\\{[\\s\\S]{0,120}!this\\.data\\.enableDevMockLogin`),
+      `${handler} must guard against invocation when enableDevMockLogin is false`
+    );
+  }
+
+  assert.match(loginWxss, /\.dev-custom-input\s*\{[^}]*height:\s*88rpx;[^}]*line-height:\s*88rpx;/s);
+  assert.match(loginWxss, /\.dev-custom-btn\s*\{[^}]*min-height:\s*88rpx;/s);
+});

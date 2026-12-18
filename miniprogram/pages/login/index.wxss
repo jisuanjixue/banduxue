@@ -183,7 +183,7 @@
 }
 
 .dev-drawer-body {
-  padding: 0 20rpx 12rpx;
+  padding: 0 20rpx 16rpx;
   border-top: 1rpx solid var(--hairline);
   display: flex;
   flex-direction: column;
@@ -198,8 +198,8 @@
   gap: 16rpx;
 }
 
-.dev-account-row:last-child {
-  border-bottom: none;
+.dev-account-row.is-disabled {
+  opacity: 0.5;
 }
 
 .dev-account-icon {
@@ -220,6 +220,10 @@
   background-color: var(--amber-soft);
 }
 
+.dev-icon-coral {
+  background-color: var(--coral-soft);
+}
+
 .dev-account-info {
   flex: 1;
   min-width: 0;
@@ -237,4 +241,42 @@
 .dev-account-role {
   font-size: 24rpx;
   color: var(--ink-muted);
+}
+
+/* 抽屉底部自定义手机号输入区（依赖末行账号的 bottom 细线分隔，不叠加双重边框） */
+.dev-custom-box {
+  padding: 20rpx 0 8rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.dev-custom-label {
+  display: block;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+.dev-custom-input {
+  width: 100%;
+  height: 88rpx;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  font-size: 28rpx;
+  background-color: var(--surface);
+}
+
+.dev-custom-error {
+  display: block;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--coral-ink);
+}
+
+.dev-custom-btn {
+  min-height: 88rpx;
+  font-size: 28rpx;
+  font-weight: 600;
 }

@@ -18,6 +18,11 @@ module DemoSeeds
   INVITE_TOKEN_FULL_FAMILY = "demo-invite-full-family-2026"
   INVITE_TOKEN_UNBOUND = "demo-invite-unbound-2026"
 
+  # 不含 0/O/1/I 的固定试托体验卡核销码（对应 issued / redeemed / converted）
+  TRIAL_PASS_CODE_ISSUED = "BDXDM22K"
+  TRIAL_PASS_CODE_REDEEMED = "BDXDM33M"
+  TRIAL_PASS_CODE_CONVERTED = "BDXDM44P"
+
   MAIN_CAMPUS_NAME = "实验小学南门总校"
   EAST_CAMPUS_NAME = "光明小学东门分校"
 
@@ -75,7 +80,22 @@ module DemoSeeds
     student_tutoring_profile_revisions
   ].freeze
 
-  SEEDED_TABLES = (ORG_MATRIX_TABLES + DAILY_CARE_TABLES + LEARNING_LOOP_TABLES).freeze
+  # Ticket 04 覆盖的最后 6 张成长留存与老带新获客业务表（合计 37 张业务表全覆盖）。
+  GROWTH_AND_ACQUISITION_TABLES = %w[
+    habit_point_ledgers
+    student_badges
+    growth_reports
+    guest_leads
+    guest_diagnoses
+    trial_passes
+  ].freeze
+
+  SEEDED_TABLES = (
+    ORG_MATRIX_TABLES +
+    DAILY_CARE_TABLES +
+    LEARNING_LOOP_TABLES +
+    GROWTH_AND_ACQUISITION_TABLES
+  ).freeze
 
   class Runner
     def self.seed!(today: Date.current, allow_non_development: false)
@@ -125,6 +145,9 @@ module DemoSeeds
       seed_mistakes_and_review_loop!
       seed_practice_sheets_and_guide_cards!
       seed_learning_memory_profiles!
+      seed_habit_points_and_badges!
+      seed_growth_reports!
+      seed_acquisition_and_trial_passes!
 
       build_summary
     end
@@ -798,7 +821,7 @@ module DemoSeeds
         selected_habit_rule_ids: main_rule_ids
       )
       attach_report_photo!(report: dr_lele_today, filename: "demo_hw_lele_today_1.png", uploaded_by: u[:tutor_li], owner_user: u[:parent_lele], position: 1, contains_mistake: true, variant: 1)
-      attach_report_photo!(report: dr_lele_today, filename: "demo_hw_lele_today_2.png", uploaded_by: u[:tutor_li], owner_user: u[:parent_lele], position: 2, is_handwriting_sample: true, theme: :handwriting, variant: 2)
+      attach_report_photo!(report: dr_lele_today, filename: "demo_hw_lele_today_2.png", uploaded_by: u[:tutor_li], owner_user: u[:parent_lele], position: 2, is_handwriting_sample: true, theme: :handwriting, handwriting_stage: :latest, variant: 2)
 
       # 昨日已发送日报：挂接未确认的长明日叮嘱，今日会在老师名册与作业卡片顶部置顶展示
       dr_lele_yday = ensure_daily_report!(
@@ -835,7 +858,7 @@ module DemoSeeds
         ai_advice: "每日抄写前先观察例字结构。",
         first_read_at: at_hour(today - 14.days, 19, 20), first_read_by_user: u[:parent_lele], first_read_by_label: "乐乐妈妈"
       )
-      attach_report_photo!(report: dr_lele_d14, filename: "demo_hw_lele_d14_1.png", uploaded_by: u[:tutor_li], owner_user: u[:parent_lele], position: 1, is_handwriting_sample: true, theme: :handwriting, variant: 0)
+      attach_report_photo!(report: dr_lele_d14, filename: "demo_hw_lele_d14_1.png", uploaded_by: u[:tutor_li], owner_user: u[:parent_lele], position: 1, is_handwriting_sample: true, theme: :handwriting, handwriting_stage: :early, variant: 0)
 
       # 2) 已发送已读 + 最长合法 .roster-reaction-tag（林浩宇，PARENT_REACTIONS 严格白名单校验）
       dr_haoyu_today = ensure_daily_report!(
@@ -1053,16 +1076,27 @@ module DemoSeeds
       end
     end
 
-    def attach_report_photo!(report:, filename:, uploaded_by:, owner_user:, position:, theme: :homework, is_handwriting_sample: false, contains_mistake: false, variant: 0)
-      asset = media_factory.ensure_png!(
-        filename: filename,
-        category: is_handwriting_sample ? "handwriting_sample" : "homework",
-        uploaded_by: uploaded_by,
-        owner_user: owner_user,
-        student: report.student,
-        theme: theme,
-        variant: variant
-      )
+    def attach_report_photo!(report:, filename:, uploaded_by:, owner_user:, position:, theme: :homework, is_handwriting_sample: false, contains_mistake: false, handwriting_stage: nil, variant: 0)
+      asset =
+        if handwriting_stage.present?
+          media_factory.ensure_handwriting_contrast_png!(
+            filename: filename,
+            uploaded_by: uploaded_by,
+            owner_user: owner_user,
+            student: report.student,
+            stage: handwriting_stage
+          )
+        else
+          media_factory.ensure_png!(
+            filename: filename,
+            category: is_handwriting_sample ? "handwriting_sample" : "homework",
+            uploaded_by: uploaded_by,
+            owner_user: owner_user,
+            student: report.student,
+            theme: theme,
+            variant: variant
+          )
+        end
       photo = DailyReportPhoto.find_or_create_by!(daily_report: report, media_asset: asset) do |p|
         p.position = position
         p.is_handwriting_sample = is_handwriting_sample
@@ -1633,22 +1667,685 @@ module DemoSeeds
       ]
     end
 
+    def seed_habit_points_and_badges!
+      u = ctx[:users]
+      s = ctx[:students]
+      dr = ctx[:daily_reports]
+      main_rules = ctx.dig(:campuses, :main).habit_point_rules.ordered.index_by(&:label)
+      east_rules = ctx.dig(:campuses, :east).habit_point_rules.ordered.index_by(&:label)
+
+      # 陈乐乐（总校，首枚勋章门槛 50 分）：
+      # 累计获得 8+12+30+8+5+8 = 71 分（在第 3 笔转介绍奖励时达到 50 分并点亮「高效专注小达人」），
+      # 线下核销 25 分后可用余额降至 46 分（低于 50 分门槛），已点亮勋章保持点亮不回收。
+      referral_title = "老带新好朋友报名奖励（糖糖）"
+      seed_student_habit_ledger_batch!(s[:lele], [
+        {
+          at: at_hour(today - 14.days, 18, 45),
+          entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD,
+          daily_report: dr[:lele_d14],
+          points_delta: 8,
+          title: "每日学情日报达标（高效按时完成作业+5、书写工整卷面整洁+3）",
+          rules_snapshot: build_rules_snapshot(main_rules, [ [ "高效按时完成作业", 5 ], [ "书写工整卷面整洁", 3 ] ]),
+          operator: u[:tutor_li]
+        },
+        {
+          at: at_hour(today - 10.days, 18, 40),
+          entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD,
+          points_delta: 12,
+          title: "每日学情日报达标（阶段专注与习惯累计加分）",
+          rules_snapshot: build_rules_snapshot(main_rules, [ [ "高效按时完成作业", 5 ], [ "书写工整卷面整洁", 3 ], [ "专注坐得住不离座", 2 ], [ "营养晚餐光盘行动", 2 ] ]),
+          operator: u[:tutor_li]
+        },
+        {
+          at: at_hour(today - 5.days, 19, 30),
+          entry_type: HabitPointLedger::TYPE_REFERRAL_REWARD,
+          points_delta: 30,
+          title: referral_title,
+          rules_snapshot: [ { "label" => "老带新好朋友奖励", "points" => 30 } ],
+          operator: u[:brand_owner]
+        },
+        {
+          at: at_hour(today - 3.days, 18, 50),
+          entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD,
+          daily_report: dr[:lele_d3],
+          points_delta: 8,
+          title: "每日学情日报达标（高效按时完成作业+5、书写工整卷面整洁+3）",
+          rules_snapshot: build_rules_snapshot(main_rules, [ [ "高效按时完成作业", 5 ], [ "书写工整卷面整洁", 3 ] ]),
+          operator: u[:tutor_li]
+        },
+        {
+          at: at_hour(today - 2.days, 19, 5),
+          entry_type: HabitPointLedger::TYPE_OFFLINE_REDEMPTION,
+          points_delta: -25,
+          title: "线下兑奖核销：定制护眼直尺文具套装",
+          reward_name: "定制护眼直尺文具套装",
+          operator: u[:brand_owner]
+        },
+        {
+          at: at_hour(today - 1.day, 18, 35),
+          entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD,
+          daily_report: dr[:lele_yday],
+          points_delta: 5,
+          title: "每日学情日报达标（高效按时完成作业+5）",
+          rules_snapshot: build_rules_snapshot(main_rules, [ [ "高效按时完成作业", 5 ] ]),
+          operator: u[:tutor_li]
+        },
+        {
+          at: at_hour(today, 18, 40),
+          entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD,
+          daily_report: dr[:lele_today],
+          points_delta: 8,
+          title: "每日学情日报达标（高效按时完成作业+5、书写工整卷面整洁+3）",
+          rules_snapshot: build_rules_snapshot(main_rules, [ [ "高效按时完成作业", 5 ], [ "书写工整卷面整洁", 3 ] ]),
+          operator: u[:tutor_li]
+        }
+      ])
+
+      # 林浩宇（总校，未达首枚勋章门槛）：余额 18 / 累计 18
+      seed_student_habit_ledger_batch!(s[:haoyu], [
+        {
+          at: at_hour(today - 3.days, 18, 30),
+          entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD,
+          points_delta: 10,
+          title: "每日学情日报达标（阶段作业与订正表现）",
+          rules_snapshot: build_rules_snapshot(main_rules, [ [ "高效按时完成作业", 5 ], [ "错题当场独立订正", 3 ], [ "专注坐得住不离座", 2 ] ]),
+          operator: u[:tutor_li]
+        },
+        {
+          at: at_hour(today, 18, 30),
+          entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD,
+          daily_report: dr[:haoyu_today],
+          points_delta: 8,
+          title: "每日学情日报达标（高效按时完成作业+5、书写工整卷面整洁+3）",
+          rules_snapshot: build_rules_snapshot(main_rules, [ [ "高效按时完成作业", 5 ], [ "书写工整卷面整洁", 3 ] ]),
+          operator: u[:tutor_li]
+        }
+      ])
+
+      # 苏沐辰（东门分校，首枚勋章门槛 40 分）：
+      # 累计 42 分点亮「东门专注启明星」，线下核销 15 分后余额 27 分（低于 40 分），勋章保持点亮。
+      seed_student_habit_ledger_batch!(s[:muchen], [
+        {
+          at: at_hour(today - 12.days, 18, 30),
+          entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD,
+          points_delta: 20,
+          title: "每日学情日报达标（转校初期连续专注表现）",
+          rules_snapshot: build_rules_snapshot(east_rules, [ [ "入座即开始作业", 4 ], [ "主动复查错题步骤", 4 ] ]),
+          operator: u[:tutor_zhao]
+        },
+        {
+          at: at_hour(today - 6.days, 18, 40),
+          entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD,
+          points_delta: 22,
+          title: "每日学情日报达标（书写规范与自主整理表现）",
+          rules_snapshot: build_rules_snapshot(east_rules, [ [ "口算草稿分区清晰", 3 ], [ "桌面文具整理归位", 2 ] ]),
+          operator: u[:tutor_zhao]
+        },
+        {
+          at: at_hour(today - 3.days, 19, 10),
+          entry_type: HabitPointLedger::TYPE_OFFLINE_REDEMPTION,
+          points_delta: -15,
+          title: "线下兑奖核销：晨光错题便利贴礼盒",
+          reward_name: "晨光错题便利贴礼盒",
+          operator: u[:manager_east]
+        }
+      ])
+
+      # 周依依（已到期学员历史只读留档）：余额 12 / 累计 12
+      seed_student_habit_ledger_batch!(s[:yiyi], [
+        {
+          at: at_hour(today - 7.days, 18, 20),
+          entry_type: HabitPointLedger::TYPE_DAILY_REPORT_AWARD,
+          daily_report: dr[:yiyi_hist],
+          points_delta: 12,
+          title: "每日学情日报达标（历史在托书写与拼音表现）",
+          rules_snapshot: build_rules_snapshot(main_rules, [ [ "高效按时完成作业", 5 ], [ "书写工整卷面整洁", 3 ], [ "专注坐得住不离座", 2 ], [ "营养晚餐光盘行动", 2 ] ]),
+          operator: u[:tutor_sun]
+        }
+      ])
+
+      ctx[:lele_referral_ledger] = HabitPointLedger.find_by(
+        student: s[:lele],
+        entry_type: HabitPointLedger::TYPE_REFERRAL_REWARD,
+        title: referral_title
+      )
+    end
+
+    # 按时间顺序幂等写入某学员的演示积分流水并同步余额/累计分与荣誉勋章；
+    # 若该学员已有任意流水记录则整体跳过，避免重复执行时破坏开发者手工流水或核销。
+    def seed_student_habit_ledger_batch!(student, entries)
+      return if HabitPointLedger.exists?(student_id: student.id)
+
+      balance = 0
+      total_earned = 0
+      campus_badges = student.campus.honor_badges.active.ordered.to_a
+
+      entries.each do |entry|
+        delta = entry.fetch(:points_delta)
+        balance += delta
+        raise ArgumentError, "演示积分流水余额不可为负（#{student.full_name}：#{balance}）" if balance.negative?
+
+        total_earned += delta if delta.positive?
+        occurred_at = entry.fetch(:at)
+
+        ledger = HabitPointLedger.create!(
+          campus: student.campus,
+          student: student,
+          daily_report: entry[:daily_report],
+          entry_type: entry.fetch(:entry_type),
+          points_delta: delta,
+          balance_after: balance,
+          title: entry.fetch(:title),
+          awarded_rules_snapshot: Array(entry[:rules_snapshot]),
+          reward_name: entry[:reward_name],
+          operator_user: entry.fetch(:operator),
+          created_at: occurred_at,
+          updated_at: occurred_at
+        )
+
+        next unless delta.positive?
+
+        campus_badges.each do |badge|
+          next if badge.required_total_points > total_earned
+
+          StudentBadge.find_or_create_by!(student: student, honor_badge: badge) do |sb|
+            sb.campus = student.campus
+            sb.badge_name_snapshot = badge.name
+            sb.badge_icon_key_snapshot = badge.icon_key
+            sb.required_total_points_snapshot = badge.required_total_points
+            sb.earned_total_points_at_unlock = total_earned
+            sb.unlocked_on = occurred_at.to_date
+            sb.unlocked_at = occurred_at
+            sb.source_ledger = ledger
+          end
+        end
+      end
+
+      student.update!(
+        habit_points_balance: balance,
+        habit_points_total_earned: total_earned
+      )
+    end
+
+    def build_rules_snapshot(rules_by_label, pairs)
+      pairs.map do |label, points|
+        rule = rules_by_label[label]
+        if rule.present?
+          { "rule_id" => rule.id, "label" => rule.label, "points" => points }
+        else
+          { "label" => label, "points" => points }
+        end
+      end
+    end
+
+    def seed_growth_reports!
+      u = ctx[:users]
+      s = ctx[:students]
+      early_photo = ctx.dig(:daily_report_photos, "demo_hw_lele_d14_1.png")
+      latest_photo = ctx.dig(:daily_report_photos, "demo_hw_lele_today_2.png")
+
+      # 1) 陈乐乐：周度已发送（挂接期初与近期 400×400 田字格书写对比图，家长可见）
+      ensure_growth_report!(
+        student: s[:lele],
+        period_type: GrowthReport::PERIOD_WEEKLY,
+        period_start_on: today - 6.days,
+        period_end_on: today,
+        status: GrowthReport::STATUS_SENT,
+        operator: u[:tutor_li],
+        sent_by: u[:tutor_li],
+        sent_at: at_hour(today, 18, 55),
+        early_photo: early_photo,
+        latest_photo: latest_photo,
+        ai_summary: "本周乐乐到校节奏稳定，入座后能快速开启书面作业；数学两位数乘法竖式进位漏加明显减少，并完成阶段错题巩固通关。对比期初与近期田字格留样，笔画横平竖直度与居中占位进步显著，同时点亮「高效专注小达人」荣誉勋章。",
+        ai_advice: "下周建议在家继续坚持“先标进位小数字、再列竖式验算”的习惯，每晚抽查 2 道同类小题并多肯定书写工整的细节。"
+      )
+
+      # 2) 陈乐乐：月度待人工确认草稿（家长视角严格不可见，用于验收审阅与确认发送）
+      ensure_growth_report!(
+        student: s[:lele],
+        period_type: GrowthReport::PERIOD_MONTHLY,
+        period_start_on: today - 29.days,
+        period_end_on: today,
+        status: GrowthReport::STATUS_READY_FOR_REVIEW,
+        operator: u[:tutor_li],
+        early_photo: early_photo,
+        latest_photo: latest_photo,
+        ai_summary: "本月乐乐整体专注时长与作业完成质量稳步提升，能够配合辅导老师在晚托内完成当场订正并形成 3/7/21 天巩固复测节奏，卷面整洁度较月初有清晰改善。",
+        ai_advice: "建议下月重点巩固连续进位乘法与长度单位换算两类易错点，保持每日晚托前先看错题本 5 分钟的良好习惯。"
+      )
+
+      # 3) 林浩宇：周度 AI 超时降级（家长视角严格不可见，用于验收降级重试与套用标准模板）
+      ensure_growth_report!(
+        student: s[:haoyu],
+        period_type: GrowthReport::PERIOD_WEEKLY,
+        period_start_on: today - 6.days,
+        period_end_on: today,
+        status: GrowthReport::STATUS_AI_FALLBACK,
+        operator: u[:tutor_li],
+        ai_fallback_reason: "timeout",
+        ai_fallback_message: "AI 生成成长报告评语超时（已达 15 秒上限），请重试生成或直接套用标准模板。",
+        used_standard_template: false
+      )
+
+      # 4) 周依依：已到期学员历史周度已发送（供乐乐妈妈在已到期只读模式下回看）
+      ensure_growth_report!(
+        student: s[:yiyi],
+        period_type: GrowthReport::PERIOD_WEEKLY,
+        period_start_on: today - 13.days,
+        period_end_on: today - 7.days,
+        status: GrowthReport::STATUS_SENT,
+        operator: u[:tutor_sun],
+        sent_by: u[:tutor_sun],
+        sent_at: at_hour(today - 7.days, 18, 40),
+        ai_summary: "历史在托周期内依依拼音拼读熟练、田字格抄写端正认真，能够按步骤完成一年级口算与生字练习，收获阶段习惯积分。",
+        ai_advice: "回家后可继续保持每天 15 分钟亲子共读与独立整理书包的习惯。"
+      )
+    end
+
+    def ensure_growth_report!(student:, period_type:, period_start_on:, period_end_on:, status:, operator:, early_photo: nil, latest_photo: nil, **attrs)
+      GrowthReport.find_or_create_by!(
+        student: student,
+        period_type: period_type,
+        period_start_on: period_start_on,
+        period_end_on: period_end_on
+      ) do |report|
+        report.campus = student.campus
+        report.status = status
+        report.title = "#{student.nickname} · #{GrowthReport.period_label_for(period_type)}（#{period_start_on.strftime('%m-%d')}~#{period_end_on.strftime('%m-%d')}）"
+        report.stats_snapshot = GrowthReports::Aggregator.aggregate_stats(
+          student: student,
+          period_start_on: period_start_on,
+          period_end_on: period_end_on
+        )
+        if early_photo.present?
+          report.early_handwriting_photo = early_photo
+          report.early_handwriting_media_asset = early_photo.media_asset
+          report.early_handwriting_date = early_photo.daily_report&.report_date
+        end
+        if latest_photo.present?
+          report.latest_handwriting_photo = latest_photo
+          report.latest_handwriting_media_asset = latest_photo.media_asset
+          report.latest_handwriting_date = latest_photo.daily_report&.report_date
+        end
+        report.ai_summary = attrs[:ai_summary]
+        report.ai_advice = attrs[:ai_advice]
+        report.ai_fallback_reason = attrs[:ai_fallback_reason]
+        report.ai_fallback_message = attrs[:ai_fallback_message]
+        report.used_standard_template = attrs[:used_standard_template] || false
+        report.operator_user = operator
+        report.sent_by_user = attrs[:sent_by]
+        report.sent_at = attrs[:sent_at]
+      end
+    end
+
+    def seed_acquisition_and_trial_passes!
+      u = ctx[:users]
+      s = ctx[:students]
+      campuses = ctx[:campuses]
+
+      scene_lele = Acquisition::LeadAttribution.encode(
+        parent_user_id: u[:parent_lele].id,
+        student_id: s[:lele].id,
+        campus_id: s[:lele].campus_id
+      )
+      scene_muchen = Acquisition::LeadAttribution.encode(
+        parent_user_id: u[:muchen_mom].id,
+        student_id: s[:muchen].id,
+        campus_id: s[:muchen].campus_id
+      )
+      scene_xinghe = Acquisition::LeadAttribution.encode(
+        parent_user_id: u[:xinghe_dad].id,
+        student_id: s[:xinghe].id,
+        campus_id: s[:xinghe].campus_id
+      )
+      ctx[:referral_scenes] = { lele: scene_lele, muchen: scene_muchen }
+
+      # 预置私有太阳码 PNG（确定性 demo_ 文件名，直接复用 WechatGateway::FakeAdapter）
+      media_factory.ensure_qrcode!(
+        filename: "demo_referral_qr_lele.png",
+        scene: scene_lele,
+        page: Notifications::WechatNotifier::WORKSPACE_PAGE_PATH,
+        uploaded_by: u[:parent_lele],
+        owner_user: u[:parent_lele],
+        student: s[:lele],
+        width: Acquisition::ProgressPosterService::QRCODE_WIDTH_PX
+      )
+      media_factory.ensure_qrcode!(
+        filename: "demo_referral_qr_muchen.png",
+        scene: scene_muchen,
+        page: Notifications::WechatNotifier::WORKSPACE_PAGE_PATH,
+        uploaded_by: u[:muchen_mom],
+        owner_user: u[:muchen_mom],
+        student: s[:muchen],
+        width: Acquisition::ProgressPosterService::QRCODE_WIDTH_PX
+      )
+
+      # 5 位访客账号（UserRole 仅允许 ASSIGNABLE_ROLES，访客必须传 roles: []）
+      g8801 = ensure_user!(phone_number: "13900008801", display_name: "林女士", active_role: User::GUEST, roles: [])
+      g8802 = ensure_user!(phone_number: "13900008802", display_name: "周先生", active_role: User::GUEST, roles: [])
+      g8803 = ensure_user!(phone_number: "13900008803", display_name: "吴女士", active_role: User::GUEST, roles: [])
+      g8804 = ensure_user!(phone_number: "13900008804", display_name: "郑女士", active_role: User::GUEST, roles: [])
+      g8805 = ensure_user!(phone_number: "13900008805", display_name: "徐先生", active_role: User::GUEST, roles: [])
+
+      # 1) 13900008801：2/2 配额已用尽，归因乐乐妈妈（总校），含 2 成功 + 1 失败诊断（失败退配额）
+      lead_8801 = ensure_guest_lead!(
+        phone_number: "13900008801",
+        user: g8801,
+        referrer_parent: u[:parent_lele],
+        referrer_student: s[:lele],
+        referrer_campus: campuses[:main],
+        referrer_relation_label: "妈妈",
+        referral_code: scene_lele,
+        first_referred_at: at_hour(today - 3.days, 20, 0),
+        diagnosis_used_count: 2,
+        latest_grade: 3,
+        latest_subject: "语文",
+        latest_weak_points_summary: "三年级语文、形近字辨析、审题漏字检查",
+        last_diagnosed_at: at_hour(today - 1.day, 20, 25),
+        authorized_at: at_hour(today - 3.days, 20, 0)
+      )
+      ensure_guest_diagnosis!(
+        lead: lead_8801,
+        user: g8801,
+        filename: "demo_guest_diag_8801_1.png",
+        variant: 1,
+        status: GuestDiagnosis::STATUS_SUCCEEDED,
+        child_grade: 3,
+        subject: "数学",
+        weak_knowledge_points: [ "三年级数学", "竖式进位计算", "审题画图习惯" ],
+        mistake_summary: "两位数乘法竖式十位漏加个位进位数字，导致结果偏小。",
+        cause_analysis: "核心并非知识点未学懂，而是计算时未随手标记进位小数字、缺少逆运算验算习惯。",
+        home_guidance: "建议每天先完成 5 分钟标进位竖式热身，读题时圈出关键限定词后再列式。",
+        created_at: at_hour(today - 3.days, 20, 10),
+        completed_at: at_hour(today - 3.days, 20, 10) + 12.seconds
+      )
+      ensure_guest_diagnosis!(
+        lead: lead_8801,
+        user: g8801,
+        filename: "demo_guest_diag_8801_2.png",
+        variant: 2,
+        status: GuestDiagnosis::STATUS_SUCCEEDED,
+        child_grade: 3,
+        subject: "语文",
+        weak_knowledge_points: [ "三年级语文", "形近字辨析", "审题漏字检查" ],
+        mistake_summary: "看拼音写词语出现偏旁混淆，句子仿写末尾遗漏标点。",
+        cause_analysis: "书写节奏偏快且完成后缺少通读指读复查步骤。",
+        home_guidance: "建议写完后预留 3 分钟指读复查，用彩笔圈出易错偏旁巩固记忆。",
+        created_at: at_hour(today - 1.day, 20, 20),
+        completed_at: at_hour(today - 1.day, 20, 20) + 10.seconds
+      )
+      ensure_guest_diagnosis!(
+        lead: lead_8801,
+        user: g8801,
+        filename: "demo_guest_diag_8801_3.png",
+        variant: 3,
+        status: GuestDiagnosis::STATUS_FAILED,
+        child_grade: 3,
+        error_code: "ai_timeout",
+        error_message: "AI 诊断响应超过 15 秒超时，本次未扣减免费配额，请重新拍照或稍后再试。",
+        created_at: at_hour(today - 2.days, 20, 15),
+        completed_at: at_hour(today - 2.days, 20, 15) + 15.seconds
+      )
+
+      # 2) 13900008802：1/2 剩余，归因沐辰妈妈（东门分校）
+      lead_8802 = ensure_guest_lead!(
+        phone_number: "13900008802",
+        user: g8802,
+        referrer_parent: u[:muchen_mom],
+        referrer_student: s[:muchen],
+        referrer_campus: campuses[:east],
+        referrer_relation_label: "妈妈",
+        referral_code: scene_muchen,
+        first_referred_at: at_hour(today - 4.days, 19, 30),
+        diagnosis_used_count: 1,
+        latest_grade: 4,
+        latest_subject: "数学",
+        latest_weak_points_summary: "四年级数学、三位数除以两位数、试商调整",
+        last_diagnosed_at: at_hour(today - 4.days, 19, 35),
+        authorized_at: at_hour(today - 4.days, 19, 30)
+      )
+      ensure_guest_diagnosis!(
+        lead: lead_8802,
+        user: g8802,
+        filename: "demo_guest_diag_8802_1.png",
+        variant: 4,
+        status: GuestDiagnosis::STATUS_SUCCEEDED,
+        child_grade: 4,
+        subject: "数学",
+        weak_knowledge_points: [ "四年级数学", "三位数除以两位数", "试商调整" ],
+        mistake_summary: "除数接近整十数时初商偏大，未及时调小导致余数计算出错。",
+        cause_analysis: "草稿区估算步骤偏少，缺少“余数必须小于除数”的即时校验习惯。",
+        home_guidance: "建议引导学员先写出估算试商过程，再养成每题核对余数大小的习惯。",
+        created_at: at_hour(today - 4.days, 19, 35),
+        completed_at: at_hour(today - 4.days, 19, 35) + 11.seconds
+      )
+
+      # 3) 13900008803：1/2 剩余，归因乐乐妈妈（总校），试托体验卡已报名转化
+      lead_8803 = ensure_guest_lead!(
+        phone_number: "13900008803",
+        user: g8803,
+        referrer_parent: u[:parent_lele],
+        referrer_student: s[:lele],
+        referrer_campus: campuses[:main],
+        referrer_relation_label: "妈妈",
+        referral_code: scene_lele,
+        first_referred_at: at_hour(today - 8.days, 18, 50),
+        diagnosis_used_count: 1,
+        latest_grade: 3,
+        latest_subject: "英语",
+        latest_weak_points_summary: "三年级英语、自然拼读记忆、书写占格",
+        last_diagnosed_at: at_hour(today - 8.days, 18, 55),
+        authorized_at: at_hour(today - 8.days, 18, 50)
+      )
+      ensure_guest_diagnosis!(
+        lead: lead_8803,
+        user: g8803,
+        filename: "demo_guest_diag_8803_1.png",
+        variant: 5,
+        status: GuestDiagnosis::STATUS_SUCCEEDED,
+        child_grade: 3,
+        subject: "英语",
+        weak_knowledge_points: [ "三年级英语", "自然拼读记忆", "书写占格" ],
+        mistake_summary: "单词拼写字母顺序偶有颠倒，四线三格字母占格不够稳定。",
+        cause_analysis: "机械抄写偏多，尚未结合读音分音节记忆与规范占格检查。",
+        home_guidance: "建议每天朗读 5 分钟并按音节拼读拼写，完成后核对四线三格上下线。",
+        created_at: at_hour(today - 8.days, 18, 55),
+        completed_at: at_hour(today - 8.days, 18, 55) + 9.seconds
+      )
+
+      # 4) 13900008804：1/2 剩余，自然流量无推荐人（仅品牌负责人可见，用于隔离验收）
+      lead_8804 = ensure_guest_lead!(
+        phone_number: "13900008804",
+        user: g8804,
+        diagnosis_used_count: 1,
+        latest_grade: 2,
+        latest_subject: "数学",
+        latest_weak_points_summary: "二年级数学、退位减法、口算粗心",
+        last_diagnosed_at: at_hour(today - 1.day, 15, 40),
+        authorized_at: at_hour(today - 1.day, 15, 35)
+      )
+      ensure_guest_diagnosis!(
+        lead: lead_8804,
+        user: g8804,
+        filename: "demo_guest_diag_8804_1.png",
+        variant: 0,
+        status: GuestDiagnosis::STATUS_SUCCEEDED,
+        child_grade: 2,
+        subject: "数学",
+        weak_knowledge_points: [ "二年级数学", "退位减法", "口算粗心" ],
+        mistake_summary: "100 以内两位数退位减法个位借位后十位忘记减 1。",
+        cause_analysis: "竖式上方未点退位点，连续口算时注意力略有分散。",
+        home_guidance: "建议每题借位后及时标出退位点，并用加法反向验算结果。",
+        created_at: at_hour(today - 1.day, 15, 40),
+        completed_at: at_hour(today - 1.day, 15, 40) + 10.seconds
+      )
+
+      # 5) 13900008805：0/2 已用（仅授权未诊断），归因星禾爸爸（东门分校）
+      ensure_guest_lead!(
+        phone_number: "13900008805",
+        user: g8805,
+        referrer_parent: u[:xinghe_dad],
+        referrer_student: s[:xinghe],
+        referrer_campus: campuses[:east],
+        referrer_relation_label: "爸爸",
+        referral_code: scene_xinghe,
+        first_referred_at: at_hour(today, 11, 20),
+        diagnosis_used_count: 0,
+        authorized_at: at_hour(today, 11, 20)
+      )
+
+      # 3 张试托体验卡（覆盖 issued / redeemed / converted 全部状态）
+      ensure_trial_pass!(
+        code: TRIAL_PASS_CODE_ISSUED,
+        lead: lead_8801,
+        user: g8801,
+        campus: campuses[:main],
+        child_nickname: "小宇",
+        school_name: "实验小学",
+        grade: 3,
+        planned_visit_date: today + 2.days,
+        status: TrialPass::STATUS_ISSUED
+      )
+      ensure_trial_pass!(
+        code: TRIAL_PASS_CODE_REDEEMED,
+        lead: lead_8802,
+        user: g8802,
+        campus: campuses[:east],
+        child_nickname: "朵朵",
+        school_name: "光明小学",
+        grade: 4,
+        planned_visit_date: today - 1.day,
+        status: TrialPass::STATUS_REDEEMED,
+        redeemed_at: at_hour(today - 1.day, 17, 20),
+        redeemed_by_user: u[:manager_east]
+      )
+      ensure_trial_pass!(
+        code: TRIAL_PASS_CODE_CONVERTED,
+        lead: lead_8803,
+        user: g8803,
+        campus: campuses[:main],
+        child_nickname: "糖糖",
+        school_name: "实验小学",
+        grade: 3,
+        planned_visit_date: today - 6.days,
+        status: TrialPass::STATUS_CONVERTED,
+        redeemed_at: at_hour(today - 6.days, 17, 10),
+        redeemed_by_user: u[:brand_owner],
+        converted_at: at_hour(today - 5.days, 19, 30),
+        converted_by_user: u[:brand_owner],
+        reward_extend_days: TrialPass::DEFAULT_REFERRAL_EXTEND_DAYS,
+        reward_habit_points: 30,
+        reward_student_expires_on_after: s[:lele].care_expires_on,
+        reward_habit_point_ledger: ctx[:lele_referral_ledger],
+        reward_note: "已为乐乐顺延托管 #{TrialPass::DEFAULT_REFERRAL_EXTEND_DAYS} 天（新到期日 #{s[:lele].care_expires_on.iso8601}），赠送 30 习惯积分"
+      )
+    end
+
+    def ensure_guest_lead!(phone_number:, user:, diagnosis_used_count:, authorized_at:, **attrs)
+      normalized = User.normalize_phone(phone_number)
+      if normalized == RESERVED_CLEAN_GUEST_PHONE
+        raise ArgumentError, "预留的干净访客手机号 #{RESERVED_CLEAN_GUEST_PHONE} 严禁写入 GuestLead"
+      end
+
+      GuestLead.find_or_create_by!(phone_number: normalized) do |lead|
+        lead.user = user
+        lead.referrer_parent_user = attrs[:referrer_parent]
+        lead.referrer_student = attrs[:referrer_student]
+        lead.referrer_campus = attrs[:referrer_campus]
+        lead.referrer_relation_label = attrs[:referrer_relation_label]
+        lead.referral_code = attrs[:referral_code]
+        lead.first_referred_at = attrs[:first_referred_at]
+        lead.diagnosis_used_count = diagnosis_used_count
+        lead.diagnosis_quota_limit = GuestLead::FREE_DIAGNOSIS_QUOTA
+        lead.latest_grade = attrs[:latest_grade]
+        lead.latest_subject = attrs[:latest_subject]
+        lead.latest_weak_points_summary = attrs[:latest_weak_points_summary]
+        lead.last_diagnosed_at = attrs[:last_diagnosed_at]
+        lead.authorized_at = authorized_at
+      end
+    end
+
+    def ensure_guest_diagnosis!(lead:, user:, filename:, variant:, status:, child_grade:, created_at:, completed_at:, **attrs)
+      asset = media_factory.ensure_png!(
+        filename: filename,
+        category: "guest_diagnosis",
+        uploaded_by: user,
+        owner_user: user,
+        student: nil,
+        campus: nil,
+        theme: :mistake,
+        variant: variant
+      )
+      GuestDiagnosis.find_or_create_by!(guest_lead: lead, media_asset: asset) do |diag|
+        diag.user = user
+        diag.phone_number = lead.phone_number
+        diag.status = status
+        diag.child_grade = child_grade
+        diag.subject = attrs[:subject]
+        diag.weak_knowledge_points = Array(attrs[:weak_knowledge_points])
+        diag.mistake_summary = attrs[:mistake_summary]
+        diag.cause_analysis = attrs[:cause_analysis]
+        diag.home_guidance = attrs[:home_guidance]
+        diag.error_code = attrs[:error_code]
+        diag.error_message = attrs[:error_message]
+        diag.created_at = created_at
+        diag.updated_at = completed_at || created_at
+        diag.completed_at = completed_at
+        Acquisition::LeadAttribution.snapshot_attributes(lead).each { |k, v| diag.public_send("#{k}=", v) }
+      end
+    end
+
+    def ensure_trial_pass!(code:, lead:, user:, campus:, child_nickname:, school_name:, grade:, planned_visit_date:, status:, **attrs)
+      TrialPass.find_or_create_by!(code: code) do |pass|
+        pass.guest_lead = lead
+        pass.user = user
+        pass.phone_number = lead.phone_number
+        pass.campus = campus
+        pass.child_nickname = child_nickname
+        pass.school_name = school_name
+        pass.grade = grade
+        pass.planned_visit_date = planned_visit_date
+        pass.status = status
+        pass.redeemed_at = attrs[:redeemed_at]
+        pass.redeemed_by_user = attrs[:redeemed_by_user]
+        pass.converted_at = attrs[:converted_at]
+        pass.converted_by_user = attrs[:converted_by_user]
+        pass.reward_extend_days = attrs[:reward_extend_days] || 0
+        pass.reward_habit_points = attrs[:reward_habit_points] || 0
+        pass.reward_student_expires_on_after = attrs[:reward_student_expires_on_after]
+        pass.reward_habit_point_ledger = attrs[:reward_habit_point_ledger]
+        pass.reward_note = attrs[:reward_note]
+        Acquisition::LeadAttribution.snapshot_attributes(lead, include_code: true).each { |k, v| pass.public_send("#{k}=", v) }
+      end
+    end
+
     def build_summary
       conn = ActiveRecord::Base.connection
       counts = SEEDED_TABLES.each_with_object({}) do |table, map|
         map[table] = conn.select_value("SELECT COUNT(*) FROM #{conn.quote_table_name(table)}").to_i
       end
+      storage_counts = %w[active_storage_blobs active_storage_attachments user_sessions].each_with_object({}) do |table, map|
+        map[table] = conn.select_value("SELECT COUNT(*) FROM #{conn.quote_table_name(table)}").to_i
+      end
       {
         today: today,
         counts: counts,
+        storage_counts: storage_counts,
         invitations: {
           lele_family: INVITE_TOKEN_LELE,
           full_family: INVITE_TOKEN_FULL_FAMILY,
           unbound_primary: INVITE_TOKEN_UNBOUND
         },
+        trial_passes: {
+          issued: TRIAL_PASS_CODE_ISSUED,
+          redeemed: TRIAL_PASS_CODE_REDEEMED,
+          converted: TRIAL_PASS_CODE_CONVERTED
+        },
+        referral_scenes: ctx[:referral_scenes] || {},
         clean_guest_phone: RESERVED_CLEAN_GUEST_PHONE,
         long_care_group_name: LONG_CARE_GROUP_NAME,
-        empty_care_group_name: EMPTY_CARE_GROUP_NAME
+        empty_care_group_name: EMPTY_CARE_GROUP_NAME,
+        long_knowledge_tag: LONG_KNOWLEDGE_TAG
       }
     end
   end

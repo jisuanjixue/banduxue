@@ -4,8 +4,8 @@ require "test_helper"
 require "tmpdir"
 require Rails.root.join("db/seeds/full_demo")
 
-# 后端单一集成测试骨架（工单 01–03）：验证开发环境安全守卫、demo:seed 幂等性、
-# demo:reset 平滑清理、组织/角色矩阵、日常托管主链路、深度辅学闭环与权限隔离。
+# 后端单一集成测试（工单 01–04）：验证开发环境安全守卫、demo:seed 37 表全量覆盖与幂等性、
+# demo:reset 平滑清理、日常托管、深度辅学、成长留存/获客、Solid Queue 零入队与跨角色首屏接口读通。
 class DemoSeedsTest < ActionDispatch::IntegrationTest
   test "safety guards reject non-development environment and non-development database by default" do
     existing = Campus.create!(name: "守卫保护测试校区", status: "open")
@@ -35,12 +35,30 @@ class DemoSeedsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "seed populates all 31 seeded tables idempotently and preserves manual records" do
+  test "seed populates all 37 business tables idempotently, leaves queues empty, and preserves manual records" do
+    enqueued_before = current_enqueued_jobs_count
     summary = DemoSeeds::Runner.seed!(allow_non_development: true)
+
+    assert_equal 37, DemoSeeds::SEEDED_TABLES.size, "应精确声明 37 张业务表"
+    ignored_tables = %w[
+      schema_migrations
+      ar_internal_metadata
+      user_sessions
+      active_storage_blobs
+      active_storage_attachments
+      active_storage_variant_records
+    ]
+    actual_business_tables = (ActiveRecord::Base.connection.tables - ignored_tables).sort
+    assert_equal actual_business_tables, DemoSeeds::SEEDED_TABLES.sort, "SEEDED_TABLES 必须与 schema 全部业务表严格一致"
 
     DemoSeeds::SEEDED_TABLES.each do |table|
       assert_operator summary[:counts].fetch(table), :>, 0, "预期表 #{table} 非空"
     end
+    assert_operator ActiveStorage::Blob.count, :>, 0, "应存在私有附件 Blob"
+    assert_operator ActiveStorage::Attachment.count, :>, 0, "应存在私有附件 Attachment"
+    assert_equal 0, UserSession.count, "demo:seed 不得预建运行时会话"
+    assert_equal enqueued_before, current_enqueued_jobs_count, "demo:seed 不得向后台队列投入任何任务"
+    assert_solid_queue_empty!
 
     assert_equal 2, Campus.count
     assert_equal 4, SchoolClass.count
@@ -48,6 +66,9 @@ class DemoSeedsTest < ActionDispatch::IntegrationTest
     assert_equal 11, Student.count
     assert_not User.exists?(phone_number: DemoSeeds::RESERVED_CLEAN_GUEST_PHONE),
       "13900009999 必须始终保持干净未创建"
+    assert_not GuestLead.exists?(phone_number: DemoSeeds::RESERVED_CLEAN_GUEST_PHONE)
+    assert_not GuestDiagnosis.exists?(phone_number: DemoSeeds::RESERVED_CLEAN_GUEST_PHONE)
+    assert_not TrialPass.exists?(phone_number: DemoSeeds::RESERVED_CLEAN_GUEST_PHONE)
 
     # 生命周期、空晚托组、长名称晚托组与跨校区转校覆盖
     assert_operator Student.in_care.count, :>=, 6
@@ -304,12 +325,176 @@ class DemoSeedsTest < ActionDispatch::IntegrationTest
     assert StudentTutoringProfile.find_by!(student: stu_nianchu).frozen_at.present?
   end
 
+  test "growth retention, acquisition, handwriting contrast PNGs, QR codes, and cross-role HTTP endpoints succeed" do
+    DemoSeeds::Runner.seed!(allow_non_development: true)
+    assert_solid_queue_empty!
+
+    stu_lele = Student.find_by!(full_name: "陈乐乐")
+    stu_haoyu = Student.find_by!(full_name: "林浩宇")
+    stu_yiyi = Student.find_by!(full_name: "周依依")
+    stu_muchen = Student.find_by!(full_name: "苏沐辰")
+
+    # 1) 习惯积分账实相符、三类流水齐备，且线下核销使余额低于门槛后已点亮勋章不回收
+    assert_empty HabitPointLedger::ENTRY_TYPES - HabitPointLedger.distinct.pluck(:entry_type)
+    [ stu_lele, stu_haoyu, stu_muchen, stu_yiyi ].each do |student|
+      running_balance = 0
+      running_earned = 0
+      student.habit_point_ledgers.order(created_at: :asc, id: :asc).each do |entry|
+        running_balance += entry.points_delta
+        running_earned += entry.points_delta if entry.points_delta.positive?
+        assert_operator entry.balance_after, :>=, 0
+        assert_equal running_balance, entry.balance_after, "#{student.full_name} 流水余额不连续"
+      end
+      assert_equal running_balance, student.habit_points_balance
+      assert_equal running_earned, student.habit_points_total_earned
+    end
+    assert_equal 46, stu_lele.habit_points_balance
+    assert_equal 71, stu_lele.habit_points_total_earned
+    assert_operator stu_lele.student_badges.where("required_total_points_snapshot > ?", stu_lele.habit_points_balance).count, :>=, 1
+    assert_equal 27, stu_muchen.habit_points_balance
+    assert_equal 42, stu_muchen.habit_points_total_earned
+    assert_operator stu_muchen.student_badges.where("required_total_points_snapshot > ?", stu_muchen.habit_points_balance).count, :>=, 1
+
+    # 2) 400×400 暖宣纸田字格书写样本对比图与私有太阳码 PNG
+    assert_empty GrowthReport::PERIOD_TYPES - GrowthReport.distinct.pluck(:period_type)
+    assert_empty [
+      GrowthReport::STATUS_SENT,
+      GrowthReport::STATUS_READY_FOR_REVIEW,
+      GrowthReport::STATUS_AI_FALLBACK
+    ] - GrowthReport.distinct.pluck(:status)
+
+    sent_weekly = GrowthReport.find_by!(student: stu_lele, period_type: GrowthReport::PERIOD_WEEKLY, status: GrowthReport::STATUS_SENT)
+    draft_monthly = GrowthReport.find_by!(student: stu_lele, period_type: GrowthReport::PERIOD_MONTHLY, status: GrowthReport::STATUS_READY_FOR_REVIEW)
+    fallback_weekly = GrowthReport.find_by!(student: stu_haoyu, period_type: GrowthReport::PERIOD_WEEKLY, status: GrowthReport::STATUS_AI_FALLBACK)
+    early_bytes = sent_weekly.early_handwriting_media_asset.file.download
+    latest_bytes = sent_weekly.latest_handwriting_media_asset.file.download
+    assert early_bytes.start_with?(DemoSeeds::MediaFactory::PNG_SIGNATURE)
+    assert latest_bytes.start_with?(DemoSeeds::MediaFactory::PNG_SIGNATURE)
+    assert_equal [ 400, 400 ], early_bytes[16, 8].unpack("N2"), "期初书写样本应为 400×400"
+    assert_equal [ 400, 400 ], latest_bytes[16, 8].unpack("N2"), "近期书写样本应为 400×400"
+    assert_not_equal early_bytes, latest_bytes, "期初与近期书写样本内容应存在明显差异"
+
+    qr_asset = MediaAsset.joins(file_attachment: :blob).find_by!(
+      category: "referral_qrcode",
+      active_storage_blobs: { filename: "demo_referral_qr_lele.png" }
+    )
+    assert qr_asset.file.download.start_with?(DemoSeeds::MediaFactory::PNG_SIGNATURE)
+
+    # 3) 潜客线索、访客诊断与 3 种试托体验卡（固定无歧义核销码）
+    assert_equal 5, GuestLead.count
+    lead_8801 = GuestLead.find_by!(phone_number: "13900008801")
+    assert lead_8801.quota_exhausted?
+    assert_equal 2, lead_8801.diagnosis_used_count
+    assert_equal 2, lead_8801.guest_diagnoses.where(status: GuestDiagnosis::STATUS_SUCCEEDED).count
+    assert_equal 1, lead_8801.guest_diagnoses.where(status: GuestDiagnosis::STATUS_FAILED).count
+    assert_empty TrialPass::STATUSES - TrialPass.distinct.pluck(:status)
+    converted_pass = TrialPass.find_by!(code: DemoSeeds::TRIAL_PASS_CODE_CONVERTED)
+    assert_equal TrialPass::STATUS_CONVERTED, converted_pass.status
+    assert_equal HabitPointLedger::TYPE_REFERRAL_REWARD, converted_pass.reward_habit_point_ledger&.entry_type
+
+    # 4) 跨角色真实 HTTP JSON 核心首屏读通与隔离核验
+    owner_token = login_as_phone("13800000001")
+    [
+      "/api/v1/manager/workspace",
+      "/api/v1/manager/supervision_dashboard",
+      "/api/v1/manager/students",
+      "/api/v1/manager/campuses",
+      "/api/v1/manager/guest_leads",
+      "/api/v1/manager/trial_passes"
+    ].each do |path|
+      get path, headers: auth_headers(owner_token), as: :json
+      assert_response :ok, "品牌负责人访问 #{path} 失败"
+    end
+    get "/api/v1/manager/guest_leads", headers: auth_headers(owner_token), as: :json
+    assert_equal 5, json_body.fetch("guest_leads").size
+    get "/api/v1/manager/trial_passes", headers: auth_headers(owner_token), as: :json
+    assert_equal 3, json_body.fetch("trial_passes").size
+
+    # 单校区受限管理员：仅见东门分校 2 条线索（8802/8805）与 1 张体验卡（BDXDM33M）
+    east_token = login_as_phone("13800000004")
+    get "/api/v1/manager/supervision_dashboard", headers: auth_headers(east_token), as: :json
+    assert_response :ok
+    get "/api/v1/manager/guest_leads", headers: auth_headers(east_token), as: :json
+    assert_response :ok
+    assert_equal %w[13900008802 13900008805], json_body.fetch("guest_leads").map { |l| l.fetch("phone_number") }.sort
+    get "/api/v1/manager/trial_passes", headers: auth_headers(east_token), as: :json
+    assert_response :ok
+    assert_equal [ DemoSeeds::TRIAL_PASS_CODE_REDEEMED ], json_body.fetch("trial_passes").map { |p| p.fetch("code") }
+
+    # 分校辅导老师：东门首屏读通，跨校区读取总校学员被拦截
+    tutor_east_token = login_as_phone("13800000005")
+    [
+      "/api/v1/tutor/workspace",
+      "/api/v1/tutor/organization",
+      "/api/v1/tutor/students",
+      "/api/v1/tutor/attendances",
+      "/api/v1/staff/review_queue"
+    ].each do |path|
+      get path, headers: auth_headers(tutor_east_token), as: :json
+      assert_response :ok, "东门辅导老师访问 #{path} 失败"
+    end
+    get "/api/v1/staff/students/#{stu_lele.id}/daily_report", headers: auth_headers(tutor_east_token), as: :json
+    assert_response :forbidden
+
+    # 家长（含在托陈乐乐 + 已到期周依依）：首屏读通，草稿与降级成长报告严格隔离
+    parent_token = login_as_phone("13800000003")
+    [
+      "/api/v1/parent/workspace",
+      "/api/v1/parent/students",
+      "/api/v1/parent/students/#{stu_lele.id}/daily_overview",
+      "/api/v1/parent/students/#{stu_lele.id}/daily_reports",
+      "/api/v1/parent/students/#{stu_lele.id}/mistakes",
+      "/api/v1/parent/students/#{stu_lele.id}/habit_points",
+      "/api/v1/parent/students/#{stu_lele.id}/growth_reports",
+      "/api/v1/parent/students/#{stu_lele.id}/referrals",
+      "/api/v1/parent/students/#{stu_lele.id}/progress_poster",
+      "/api/v1/parent/students/#{stu_yiyi.id}/daily_overview",
+      "/api/v1/parent/students/#{stu_yiyi.id}/habit_points",
+      "/api/v1/parent/students/#{stu_yiyi.id}/growth_reports"
+    ].each do |path|
+      get path, headers: auth_headers(parent_token), as: :json
+      assert_response :ok, "家长访问 #{path} 失败"
+    end
+    get "/api/v1/parent/students/#{stu_lele.id}/growth_reports", headers: auth_headers(parent_token), as: :json
+    assert_equal [ sent_weekly.id ], json_body.fetch("growth_reports").map { |r| r.fetch("id") }
+    get "/api/v1/parent/students/#{stu_lele.id}/growth_reports/#{draft_monthly.id}", headers: auth_headers(parent_token), as: :json
+    assert_response :not_found
+
+    haoyu_token = login_as_phone("13800000101")
+    get "/api/v1/parent/students/#{stu_haoyu.id}/growth_reports/#{fallback_weekly.id}", headers: auth_headers(haoyu_token), as: :json
+    assert_response :not_found
+
+    # 配额已用尽潜客（13900008801）：落地页读通且内部接口拦截
+    guest_token = login_as_phone("13900008801")
+    get "/api/v1/guest/landing", headers: auth_headers(guest_token), as: :json
+    assert_response :ok
+    assert_equal true, json_body.fetch("quota_exhausted")
+    assert_equal 2, json_body.fetch("used_count")
+    assert_equal 0, json_body.fetch("remaining_quota")
+    assert_equal 3, json_body.fetch("diagnoses").size
+    assert_equal [ DemoSeeds::TRIAL_PASS_CODE_ISSUED ], json_body.fetch("trial_passes").map { |p| p.fetch("code") }
+    get "/api/v1/manager/campuses", headers: auth_headers(guest_token), as: :json
+    assert_response :forbidden
+    assert_equal "guest_access_denied", json_body["code"]
+  end
+
   private
 
   def snapshot_table_counts
     conn = ActiveRecord::Base.connection
-    DemoSeeds::SEEDED_TABLES.each_with_object({}) do |table, map|
+    (DemoSeeds::SEEDED_TABLES + %w[active_storage_blobs active_storage_attachments]).each_with_object({}) do |table, map|
       map[table] = conn.select_value("SELECT COUNT(*) FROM #{conn.quote_table_name(table)}").to_i
     end
+  end
+
+  def current_enqueued_jobs_count
+    adapter = ActiveJob::Base.queue_adapter
+    adapter.respond_to?(:enqueued_jobs) ? adapter.enqueued_jobs.size : 0
+  end
+
+  def assert_solid_queue_empty!
+    return unless ActiveRecord::Base.configurations.configs_for(env_name: Rails.env, name: "queue").present?
+
+    assert_equal 0, SolidQueue::Job.count, "Solid Queue 队列必须保持为空"
   end
 end

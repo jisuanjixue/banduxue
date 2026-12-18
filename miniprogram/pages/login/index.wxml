@@ -70,8 +70,8 @@
 
       <view wx:if="{{devDrawerExpanded}}" class="dev-drawer-body">
         <view
-          class="dev-account-row"
-          hover-class="btn-hover"
+          class="dev-account-row {{loading ? 'is-disabled' : ''}}"
+          hover-class="{{loading ? 'none' : 'btn-hover'}}"
           data-phone="13800000001"
           bindtap="onDevMockLogin"
         >
@@ -79,15 +79,31 @@
             <svg-icon name="building" color="#135D49" size="28" />
           </view>
           <view class="dev-account-info">
-            <text class="dev-account-name">王管理员</text>
-            <text class="dev-account-role">管理员 + 辅导老师 + 家长</text>
+            <text class="dev-account-name">王管理员（品牌负责人）</text>
+            <text class="dev-account-role num">13800000001 · 管理员 + 辅导老师 + 家长</text>
           </view>
           <svg-icon name="chevronRight" color="#5A665F" size="26" />
         </view>
 
         <view
-          class="dev-account-row"
-          hover-class="btn-hover"
+          class="dev-account-row {{loading ? 'is-disabled' : ''}}"
+          hover-class="{{loading ? 'none' : 'btn-hover'}}"
+          data-phone="13800000004"
+          bindtap="onDevMockLogin"
+        >
+          <view class="dev-account-icon dev-icon-forest">
+            <svg-icon name="shield" color="#135D49" size="28" />
+          </view>
+          <view class="dev-account-info">
+            <text class="dev-account-name">张分校管理员</text>
+            <text class="dev-account-role num">13800000004 · 东门分校受限管理员</text>
+          </view>
+          <svg-icon name="chevronRight" color="#5A665F" size="26" />
+        </view>
+
+        <view
+          class="dev-account-row {{loading ? 'is-disabled' : ''}}"
+          hover-class="{{loading ? 'none' : 'btn-hover'}}"
           data-phone="13800000002"
           bindtap="onDevMockLogin"
         >
@@ -96,14 +112,30 @@
           </view>
           <view class="dev-account-info">
             <text class="dev-account-name">李辅导老师</text>
-            <text class="dev-account-role">辅导老师工作台视角</text>
+            <text class="dev-account-role num">13800000002 · 总校辅导老师工作台视角</text>
           </view>
           <svg-icon name="chevronRight" color="#5A665F" size="26" />
         </view>
 
         <view
-          class="dev-account-row"
-          hover-class="btn-hover"
+          class="dev-account-row {{loading ? 'is-disabled' : ''}}"
+          hover-class="{{loading ? 'none' : 'btn-hover'}}"
+          data-phone="13800000005"
+          bindtap="onDevMockLogin"
+        >
+          <view class="dev-account-icon dev-icon-forest">
+            <svg-icon name="checkCircle" color="#135D49" size="28" />
+          </view>
+          <view class="dev-account-info">
+            <text class="dev-account-name">赵辅导老师</text>
+            <text class="dev-account-role num">13800000005 · 东门分校辅导老师视角</text>
+          </view>
+          <svg-icon name="chevronRight" color="#5A665F" size="26" />
+        </view>
+
+        <view
+          class="dev-account-row {{loading ? 'is-disabled' : ''}}"
+          hover-class="{{loading ? 'none' : 'btn-hover'}}"
           data-phone="13800000003"
           bindtap="onDevMockLogin"
         >
@@ -112,14 +144,30 @@
           </view>
           <view class="dev-account-info">
             <text class="dev-account-name">乐乐妈妈</text>
-            <text class="dev-account-role">已绑定家长视角</text>
+            <text class="dev-account-role num">13800000003 · 已绑定家长（在托 + 已到期）</text>
           </view>
           <svg-icon name="chevronRight" color="#5A665F" size="26" />
         </view>
 
         <view
-          class="dev-account-row"
-          hover-class="btn-hover"
+          class="dev-account-row {{loading ? 'is-disabled' : ''}}"
+          hover-class="{{loading ? 'none' : 'btn-hover'}}"
+          data-phone="13900008801"
+          bindtap="onDevMockLogin"
+        >
+          <view class="dev-account-icon dev-icon-coral">
+            <svg-icon name="ticket" color="#C83E37" size="28" />
+          </view>
+          <view class="dev-account-info">
+            <text class="dev-account-name">配额已用尽潜客</text>
+            <text class="dev-account-role num">13900008801 · 2/2 诊断配额已满</text>
+          </view>
+          <svg-icon name="chevronRight" color="#5A665F" size="26" />
+        </view>
+
+        <view
+          class="dev-account-row {{loading ? 'is-disabled' : ''}}"
+          hover-class="{{loading ? 'none' : 'btn-hover'}}"
           data-phone="13900009999"
           bindtap="onDevMockLogin"
         >
@@ -127,10 +175,35 @@
             <svg-icon name="sparkles" color="#B45309" size="28" />
           </view>
           <view class="dev-account-info">
-            <text class="dev-account-name">未报名新手机号</text>
-            <text class="dev-account-role">访客 AI 诊断体验视角</text>
+            <text class="dev-account-name">干净未报名新手机号</text>
+            <text class="dev-account-role num">13900009999 · 零记录从零体验访客诊断</text>
           </view>
           <svg-icon name="chevronRight" color="#5A665F" size="26" />
+        </view>
+
+        <!-- 自定义 11 位开发手机号登录（与邀请绑定页联调区保持一致交互） -->
+        <view class="dev-custom-box">
+          <text class="dev-custom-label">自定义开发手机号登录</text>
+          <input
+            class="input-box dev-custom-input num"
+            type="number"
+            maxlength="11"
+            value="{{devCustomPhone}}"
+            disabled="{{loading}}"
+            placeholder="输入 1 开头的 11 位测试手机号"
+            confirm-type="go"
+            bindinput="onDevCustomPhoneInput"
+            bindconfirm="onDevCustomPhoneLogin"
+          />
+          <text wx:if="{{devPhoneError}}" class="dev-custom-error">{{devPhoneError}}</text>
+          <button
+            class="btn btn-amber btn-block dev-custom-btn"
+            hover-class="btn-hover"
+            disabled="{{loading}}"
+            bindtap="onDevCustomPhoneLogin"
+          >
+            <text>{{loading ? '正在验证身份...' : '模拟该手机号登录'}}</text>
+          </button>
         </view>
       </view>
     </view>

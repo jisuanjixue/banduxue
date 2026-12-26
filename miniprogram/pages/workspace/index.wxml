@@ -42,6 +42,7 @@
 
     <manager-students-panel
       wx:elif="{{activeRole === 'manager' && activeTab === 'students'}}"
+      refreshNonce="{{managerRefreshNonce}}"
       bind:openshare="onOpenShareSheet"
     />
 

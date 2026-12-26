@@ -16,6 +16,18 @@ module Display
       time.in_time_zone(TIME_ZONE).strftime("%H:%M")
     end
 
+    def datetime_ymd_hm(timestamp)
+      return nil if timestamp.nil?
+
+      timestamp.in_time_zone(TIME_ZONE).strftime("%Y-%m-%d %H:%M")
+    end
+
+    def datetime_md_hm(timestamp)
+      return nil if timestamp.nil?
+
+      timestamp.in_time_zone(TIME_ZONE).strftime("%m-%d %H:%M")
+    end
+
     def user_name(user, fallback:)
       return nil if user.nil?
 

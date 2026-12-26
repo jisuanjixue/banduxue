@@ -1,3 +1,4 @@
+import { wechatDevice } from "../../adapters/wechat-device";
 import { ApiClient } from "../../services/api";
 import {
   GrowthReportItem,
@@ -337,15 +338,11 @@ Component({
     },
 
     onPreviewSamples(event: WechatMiniprogram.BaseEvent) {
-      const current = String(event.currentTarget.dataset.url || "");
       const rep = this.data.activeReport;
-      const urls = [rep?.early_handwriting?.signed_url, rep?.latest_handwriting?.signed_url].filter(
-        (u): u is string => Boolean(u)
+      void wechatDevice.previewImages(
+        [rep?.early_handwriting?.signed_url, rep?.latest_handwriting?.signed_url],
+        String(event.currentTarget.dataset.url || "")
       );
-      if (!current || urls.length === 0) {
-        return;
-      }
-      wx.previewImage({ current, urls });
     },
 
     onClose() {

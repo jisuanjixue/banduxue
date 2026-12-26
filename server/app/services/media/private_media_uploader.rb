@@ -23,9 +23,13 @@ module Media
         if resolved_category == "voice_comment"
           read_and_validate_audio!(uploaded_file)
         else
+          # Forward student & campus context so live WeChat image moderation can fall back
+          # to a real campus staff openid when needed.
           Security::ContentModerationGuard.verify_image!(
             uploaded_file: uploaded_file,
-            user: user
+            user: user,
+            student: student,
+            campus_id: resolved_campus_id
           )
         end
 

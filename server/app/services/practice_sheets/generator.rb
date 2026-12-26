@@ -197,12 +197,12 @@ module PracticeSheets
           )
         end
 
-        guide_bundle_plan = Mistakes::GuideCardBundle.prepare(
+        guide_release = Mistakes::SocraticGuideService.prepare_release(
+          source: sheet,
           student: student,
           actor: actor,
-          published_via: MistakeGuideCard::PUBLISHED_VIA_PRACTICE_SHEET,
-          raw_mistake_ids: guide_card_mistake_ids,
-          raw_edits: guide_card_edits
+          mistake_ids: guide_card_mistake_ids,
+          edits: guide_card_edits
         )
 
         now = Time.current
@@ -218,8 +218,8 @@ module PracticeSheets
             )
           end
 
-          published_cards = guide_bundle_plan.commit_for_practice_sheet!(
-            practice_sheet: locked_sheet,
+          published_cards = guide_release.commit!(
+            source: locked_sheet,
             now: now
           )
 

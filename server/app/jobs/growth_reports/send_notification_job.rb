@@ -16,10 +16,10 @@ module GrowthReports
         template_env_key: "WECHAT_GROWTH_REPORT_TEMPLATE_ID",
         default_template_id: "TMPL_GROWTH_REPORT_SENT",
         data: {
-          thing1: { value: "#{student.nickname}#{report.period_label}".slice(0, 20) },
-          time2: { value: (report.sent_at || Time.current).in_time_zone("Beijing").strftime("%Y-%m-%d %H:%M") },
-          thing3: { value: "攻克错题#{stats[:mastered_mistakes_count].to_i}道 积分+#{stats[:earned_habit_points].to_i}".slice(0, 20) },
-          thing4: { value: report.ai_summary.to_s.slice(0, 20) }
+          thing1: "#{student.nickname}#{report.period_label}".slice(0, 20),
+          time2: Display::Formatting.datetime_ymd_hm(report.sent_at || Time.current).to_s,
+          thing3: "攻克错题#{stats[:mastered_mistakes_count].to_i}道 积分+#{stats[:earned_habit_points].to_i}".slice(0, 20),
+          thing4: report.ai_summary.to_s.slice(0, 20)
         },
         page: Notifications::WechatNotifier.workspace_path(
           tab: "growth",

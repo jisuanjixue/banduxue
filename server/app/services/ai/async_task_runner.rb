@@ -1,5 +1,3 @@
-require "timeout"
-
 module Ai
   # Single deep execution module sitting above AiGateway, Security::ContentModerationGuard,
   # Student in-care freeze guards, and ActiveRecord row locks for ALL asynchronous AI workflows
@@ -216,8 +214,8 @@ module Ai
       private
 
       def execute_ai_pipeline!(record:, prep:, ai_call:, parse_result:, moderate_texts:, moderation_context:, after_moderation:)
-        # Strictly bound ONLY the AiGateway invocation(s) to the 15s ADR-0002 hard deadline.
-        raw_result = Timeout.timeout(AiGateway.timeout_seconds, AiGateway::TimeoutError) do
+        # Strictly bound ONLY the AiGateway invocation(s) to the shared 15s ADR-0002 monotonic deadline.
+        raw_result = AiGateway.with_deadline do
           ai_call.call(record, prep)
         end
 

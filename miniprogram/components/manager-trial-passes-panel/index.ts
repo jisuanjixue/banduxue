@@ -1,3 +1,4 @@
+import { wechatDevice } from "../../adapters/wechat-device";
 import { ApiClient } from "../../services/api";
 import {
   ManagerTrialPassItem,
@@ -122,22 +123,25 @@ Component({
       });
     },
 
-    onScanVerifyCode() {
+    async onScanVerifyCode() {
       if (this.data.passActionBusy) {
         return;
       }
-      wx.scanCode({
-        onlyFromCamera: false,
-        success: (res) => {
-          const code = String(res.result || "").trim().toUpperCase();
-          if (!code) {
-            this.setData({ passErrorMessage: "未识别到有效的电子核销码" });
-            return;
-          }
-          this.setData({ verifyCodeInput: code });
-          this.executeRedeemByCode(code);
-        }
-      });
+      const scanned = await wechatDevice.scanCode({ onlyFromCamera: false });
+      if (scanned.status === "cancelled") {
+        return;
+      }
+      if (scanned.status !== "scanned") {
+        this.setData({
+          passErrorMessage:
+            scanned.status === "permission_denied"
+              ? "未获得摄像头权限，请在小程序设置中开启后重试"
+              : "未识别到有效的电子核销码"
+        });
+        return;
+      }
+      this.setData({ verifyCodeInput: scanned.normalized });
+      this.executeRedeemByCode(scanned.normalized);
     },
 
     onRedeemByCodeTap() {
@@ -300,11 +304,7 @@ Component({
     },
 
     onCallLead(event: WechatMiniprogram.BaseEvent) {
-      const phone = String(event.currentTarget.dataset.phone || "");
-      if (!phone) {
-        return;
-      }
-      wx.makePhoneCall({ phoneNumber: phone });
+      void wechatDevice.makePhoneCall(String(event.currentTarget.dataset.phone || ""));
     }
   }
 });

@@ -5,11 +5,13 @@ module Homework
   # consumed by both same-campus Tutors and Ticket 08 DailyReports.
   class StudentTaskManager
     IN_CARE_REQUIRED_MESSAGE = "该学员当前未处于在托状态，暂不可新建或更新作业辅导记录"
+    HOMEWORK_DATE_ERROR_MESSAGE = "作业日期格式无效，请使用 YYYY-MM-DD 格式"
 
     class << self
-      def fetch(access:, student_id:, homework_date: Date.current)
-        student = load_and_authorize_student!(access: access, student_id: student_id)
-        build_board_payload(student: student, homework_date: homework_date)
+      def fetch(access:, student_id:, homework_date: nil)
+        date = parse_homework_date!(homework_date)
+        student = access.load_staff_student!(student_id)
+        build_board_payload(student: student, homework_date: date)
       end
 
       # Reusable summary entrypoint for DailyReport generation (Ticket 08) and historical reads.
@@ -21,24 +23,25 @@ module Homework
         compute_summary(items)
       end
 
-      def add_custom_task!(access:, actor:, student_id:, homework_date:, subject:, title:, estimated_minutes: 15)
+      def add_custom_task!(access:, student_id:, subject:, title:, homework_date: nil, estimated_minutes: 15, actor: access.user)
+        date = parse_homework_date!(homework_date)
         student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
-        Security::ContentModerationGuard.verify_texts!(values: [ subject, title ], user: actor)
-        minutes = parse_integer_in_range!(
-          estimated_minutes.presence || 15,
-          range: 1..180,
-          code: "invalid_estimated_minutes",
-          message: "预计耗时需在 1 至 180 分钟之间"
+        # Pass `student:` so live WeChat text moderation can resolve a real campus openid.
+        Security::ContentModerationGuard.verify_texts!(
+          values: [ subject, title ],
+          user: actor,
+          student: student
         )
+        minutes = HomeworkItem.parse_estimated_minutes!(estimated_minutes, default: 15)
 
         created = nil
         ActiveRecord::Base.transaction do
-          next_pos = (StudentHomeworkTask.for_student_on(student.id, homework_date).maximum(:position) || 0) + 1
+          next_pos = (StudentHomeworkTask.for_student_on(student.id, date).maximum(:position) || 0) + 1
           created = StudentHomeworkTask.create!(
             campus_id: student.campus_id,
             student: student,
-            homework_date: homework_date,
+            homework_date: date,
             task_kind: StudentHomeworkTask::KIND_CUSTOM,
             subject: subject,
             title: title,
@@ -52,7 +55,7 @@ module Homework
           )
         end
 
-        board_with_task(student: student, homework_date: homework_date, task_id: created.id)
+        board_with_task(student: student, homework_date: date, task_id: created.id)
       end
 
       def remove_custom_task!(access:, student_id:, task_id:)
@@ -71,7 +74,8 @@ module Homework
         build_board_payload(student: student, homework_date: homework_date)
       end
 
-      def update_progress!(access:, actor:, student_id:, homework_date:, task_id: nil, homework_item_id: nil, status: nil, duration_minutes: nil, exempt: nil)
+      def update_progress!(access:, student_id:, homework_date: nil, task_id: nil, homework_item_id: nil, status: nil, duration_minutes: nil, exempt: nil, actor: access.user)
+        date = parse_homework_date!(homework_date)
         student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         task = nil
@@ -79,7 +83,7 @@ module Homework
           student.lock!
           task = resolve_or_materialize_task!(
             student: student,
-            homework_date: homework_date,
+            homework_date: date,
             actor: actor,
             task_id: task_id,
             homework_item_id: homework_item_id
@@ -92,10 +96,11 @@ module Homework
           )
         end
 
-        board_with_task(student: student, homework_date: homework_date, task_id: task.id)
+        board_with_task(student: student, homework_date: date, task_id: task.id)
       end
 
-      def start_timer!(access:, actor:, student_id:, homework_date:, task_id: nil, homework_item_id: nil)
+      def start_timer!(access:, student_id:, homework_date: nil, task_id: nil, homework_item_id: nil, actor: access.user)
+        date = parse_homework_date!(homework_date)
         student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         now = Time.current
@@ -105,7 +110,7 @@ module Homework
           student.lock!
           task = resolve_or_materialize_task!(
             student: student,
-            homework_date: homework_date,
+            homework_date: date,
             actor: actor,
             task_id: task_id,
             homework_item_id: homework_item_id
@@ -119,7 +124,7 @@ module Homework
           end
 
           StudentHomeworkTask
-            .where(student_id: student.id, homework_date: homework_date)
+            .where(student_id: student.id, homework_date: date)
             .running_timer
             .where.not(id: task.id)
             .find_each do |other_task|
@@ -135,10 +140,11 @@ module Homework
           end
         end
 
-        board_with_task(student: student, homework_date: homework_date, task_id: task.id)
+        board_with_task(student: student, homework_date: date, task_id: task.id)
       end
 
-      def stop_timer!(access:, actor:, student_id:, homework_date:, task_id: nil, homework_item_id: nil, mark_completed: false)
+      def stop_timer!(access:, student_id:, homework_date: nil, task_id: nil, homework_item_id: nil, mark_completed: false, actor: access.user)
+        date = parse_homework_date!(homework_date)
         student = access.load_staff_student!(student_id, require_in_care: true, in_care_message: IN_CARE_REQUIRED_MESSAGE)
 
         now = Time.current
@@ -148,7 +154,7 @@ module Homework
           student.lock!
           task = resolve_or_materialize_task!(
             student: student,
-            homework_date: homework_date,
+            homework_date: date,
             actor: actor,
             task_id: task_id,
             homework_item_id: homework_item_id
@@ -170,7 +176,7 @@ module Homework
 
         board_with_task(
           student: student,
-          homework_date: homework_date,
+          homework_date: date,
           task_id: task.id,
           extra: {
             elapsed_seconds: banked[:elapsed_seconds],
@@ -181,10 +187,8 @@ module Homework
 
       private
 
-      def load_and_authorize_student!(access:, student_id:)
-        student = Student.includes(:campus, :school_class, :care_group).find(student_id)
-        access.authorize_student!(student)
-        student
+      def parse_homework_date!(raw_date)
+        Input::IsoDate.parse!(raw_date, default: Date.current, message: HOMEWORK_DATE_ERROR_MESSAGE)
       end
 
       def board_with_task(student:, homework_date:, task_id:, extra: {})
@@ -248,15 +252,6 @@ module Homework
         end
       rescue ActiveRecord::RecordNotUnique
         StudentHomeworkTask.find_by!(student: student, homework_date: homework_date, homework_item: item)
-      end
-
-      def parse_integer_in_range!(raw, range:, code:, message:)
-        val = Integer(raw)
-        raise DomainError.new(code: code, message: message) unless range.include?(val)
-
-        val
-      rescue ArgumentError, TypeError
-        raise DomainError.new(code: code, message: message)
       end
 
       def build_board_payload(student:, homework_date:)

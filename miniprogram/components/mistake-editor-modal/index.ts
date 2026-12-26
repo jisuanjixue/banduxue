@@ -1,10 +1,10 @@
+import { wechatDevice } from "../../adapters/wechat-device";
 import { ApiClient } from "../../services/api";
 import { MistakeRecordItem, MistakeStatus, MistakeSubject } from "../../types/mistake";
 import { getTodayIsoDate } from "../../utils/date";
 import {
   MISTAKE_STATUS_EDIT_OPTIONS,
   MISTAKE_SUBJECT_EDIT_OPTIONS,
-  previewSinglePhoto,
   validateMistakeForm
 } from "../../utils/mistakes";
 import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
@@ -144,7 +144,7 @@ Component({
     },
 
     onPreviewPhoto() {
-      previewSinglePhoto(this.data.resolvedPhotoUrl);
+      void wechatDevice.previewImages(this.data.resolvedPhotoUrl);
     },
 
     async onSubmit() {

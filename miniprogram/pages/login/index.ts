@@ -29,10 +29,8 @@ Page({
   },
 
   onLoad(options?: Record<string, string | undefined>) {
-    const referral = SessionService.extractReferralFromQuery(options);
-    if (referral) {
-      SessionService.captureReferralIfAbsent(referral);
-    }
+    // 首次触达推荐归因锁定（ADR-0005）：统一经由 ClientSession 入口捕获
+    SessionService.captureReferralFromQuery(options);
     if (SessionService.isAuthenticated()) {
       wx.reLaunch({ url: "/pages/workspace/index" });
     }

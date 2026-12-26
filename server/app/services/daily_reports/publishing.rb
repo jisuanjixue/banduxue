@@ -334,12 +334,12 @@ module DailyReports
           )
         end
 
-        guide_bundle_plan = Mistakes::GuideCardBundle.prepare(
+        guide_release = Mistakes::SocraticGuideService.prepare_release(
+          source: report,
           student: student,
           actor: actor,
-          published_via: MistakeGuideCard::PUBLISHED_VIA_DAILY_REPORT,
-          raw_mistake_ids: guide_card_mistake_ids,
-          raw_edits: guide_card_edits
+          mistake_ids: guide_card_mistake_ids,
+          edits: guide_card_edits
         )
 
         context = load_daily_context(student: student, report_date: report_date)
@@ -399,11 +399,7 @@ module DailyReports
             actor: actor
           )
 
-          published_guide_cards = guide_bundle_plan.commit_for_daily_report!(
-            report: report,
-            report_date: report_date,
-            now: now
-          )
+          published_guide_cards = guide_release.commit!(now: now)
         end
 
         DailyReports::SendNotificationJob.perform_later(daily_report_id: report.id)
@@ -473,19 +469,15 @@ module DailyReports
           student: student,
           homework_date: report_date
         )
-        attendance_record = AttendanceRecord.find_by(student_id: student.id, attendance_date: report_date)
-        active_leave = LeaveRequest.active.find_by(student_id: student.id, attendance_date: report_date)
-        daily_state = Attendance::DailyState.new(
+        daily_state = Attendance::DailyState.load_snapshot(
           student: student,
           date: report_date,
-          today: Date.current,
-          attendance_record: attendance_record,
-          active_leave: active_leave
+          today: Date.current
         )
 
         {
           homework_summary: homework_summary,
-          attendance_record: attendance_record,
+          attendance_record: daily_state.attendance_record,
           daily_state: daily_state
         }
       end
@@ -511,7 +503,7 @@ module DailyReports
             student: student,
             report_date: report_date
           ),
-          bundled_guide_cards: Mistakes::GuideCardBundle.daily_report_previews(
+          bundled_guide_cards: Mistakes::SocraticGuideService.daily_report_previews(
             student: student,
             report: report,
             report_date: report_date

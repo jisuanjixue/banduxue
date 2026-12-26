@@ -211,9 +211,9 @@ module Mistakes
         )
 
         if outcome == :committed && committed_records.any?
-          Mistakes::SocraticGuideService.enqueue_for_top_weak_mistakes!(
+          Mistakes::SocraticGuideService.enqueue_for_top_weak!(
             student: committed_student,
-            mistake_records: committed_records,
+            mistakes: committed_records,
             actor: committed_actor,
             as_of: committed_at || Time.current
           )

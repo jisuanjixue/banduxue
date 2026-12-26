@@ -1,6 +1,7 @@
 module Acquisition
   # Solid Queue adapter delivering asynchronous WeChat Service Account notifications
-  # for TrialPass booking (to active Managers) and referral conversion rewards (to referrer Parent).
+  # for TrialPass booking (to Brand Owners + target Campus Managers) and referral
+  # conversion rewards (to referrer Parent).
   class SendTrialPassNotificationJob < ApplicationJob
     queue_as :default
 
@@ -31,7 +32,7 @@ module Acquisition
         end
 
       Notifications::WechatNotifier.deliver!(
-        to: :managers,
+        to: pass.campus,
         template_env_key: "WECHAT_TEMPLATE_TRIAL_PASS_BOOKING",
         default_template_id: "tpl_trial_pass_booking",
         data: {
@@ -54,7 +55,7 @@ module Acquisition
         data: {
           thing1: "好友#{pass.child_nickname}已正式报名转化".slice(0, 20),
           thing2: (pass.reward_note.presence || "老带新转化奖励已发放").slice(0, 20),
-          time3: Acquisition::Serializers.format_datetime(pass.converted_at)
+          time3: Display::Formatting.datetime_md_hm(pass.converted_at).to_s
         },
         page: Notifications::WechatNotifier.workspace_path(
           tab: "family",

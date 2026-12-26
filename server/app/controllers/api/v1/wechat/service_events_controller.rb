@@ -1,13 +1,10 @@
-require "digest/sha1"
-require "rexml/document"
-
 module Api
   module V1
     module Wechat
-      # Official Service Account server push webhook:
+      # Thin HTTP adapter for WeChat Official Service Account server push webhooks:
       # - GET  /api/v1/wechat/service_events : WeChat SHA1 URL ownership verification (`echostr`)
-      # - POST /api/v1/wechat/service_events : Syncs `User#wechat_service_openid` on subscribe/SCAN
-      #   (matched securely via Open Platform `wechat_unionid`) and clears it on unsubscribe.
+      # - POST /api/v1/wechat/service_events : Delegates XML parsing & openid sync to
+      #   Notifications::WechatNotifier / WechatGateway and acknowledges with HTTP 200 "success".
       class ServiceEventsController < ActionController::API
         before_action :verify_wechat_signature!
 
@@ -16,55 +13,20 @@ module Api
         end
 
         def receive
-          process_xml_event(request.raw_post)
-          render plain: "success", status: :ok
-        rescue REXML::ParseException => e
-          Rails.logger.warn("[Wechat::ServiceEventsController] malformed XML payload: #{e.message}")
+          Notifications::WechatNotifier.handle_service_event!(request.raw_post)
           render plain: "success", status: :ok
         end
 
         private
 
         def verify_wechat_signature!
-          return if valid_signature?
+          return if WechatGateway.valid_service_event_signature?(
+            signature: params[:signature],
+            timestamp: params[:timestamp],
+            nonce: params[:nonce]
+          )
 
           render plain: "invalid signature", status: :unauthorized
-        end
-
-        def valid_signature?
-          token = ENV["WECHAT_SERVICE_EVENT_TOKEN"].to_s
-          signature = params[:signature].to_s
-          timestamp = params[:timestamp].to_s
-          nonce = params[:nonce].to_s
-          return false if token.empty? || signature.empty? || timestamp.empty? || nonce.empty?
-
-          expected = Digest::SHA1.hexdigest([ token, timestamp, nonce ].sort.join)
-          ActiveSupport::SecurityUtils.secure_compare(expected, signature)
-        end
-
-        def process_xml_event(raw_xml)
-          return if raw_xml.to_s.strip.empty?
-
-          doc = REXML::Document.new(raw_xml)
-          msg_type = doc.elements["xml/MsgType"]&.text.to_s.strip.downcase
-          return unless msg_type == "event"
-
-          event_name = doc.elements["xml/Event"]&.text.to_s.strip.downcase
-          service_openid = doc.elements["xml/FromUserName"]&.text.to_s.strip
-          return if service_openid.empty?
-
-          case event_name
-          when "subscribe", "scan"
-            unionid = WechatGateway.fetch_service_user_unionid(service_openid: service_openid)
-            return if unionid.blank?
-
-            user = User.find_by(wechat_unionid: unionid)
-            user&.update!(wechat_service_openid: service_openid)
-          when "unsubscribe"
-            User.where(wechat_service_openid: service_openid).update_all(wechat_service_openid: nil)
-          end
-        rescue WechatGateway::Error => e
-          Rails.logger.warn("[Wechat::ServiceEventsController] unionid lookup failed: #{e.message}")
         end
       end
     end

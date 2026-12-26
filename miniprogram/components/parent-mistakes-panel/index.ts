@@ -1,10 +1,10 @@
+import { wechatDevice } from "../../adapters/wechat-device";
 import { ApiClient } from "../../services/api";
 import { ReadonlyExpiredNotice } from "../../types/daily-report";
 import { MistakeRecordItem, MistakeSummary } from "../../types/mistake";
 import {
   MISTAKE_STATUS_FILTER_OPTIONS,
-  MISTAKE_SUBJECT_FILTER_OPTIONS,
-  previewSinglePhoto
+  MISTAKE_SUBJECT_FILTER_OPTIONS
 } from "../../utils/mistakes";
 import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
 
@@ -128,15 +128,11 @@ Component({
     },
 
     onPreviewPhoto(event: WechatMiniprogram.BaseEvent) {
-      previewSinglePhoto(String(event.currentTarget.dataset.url || ""));
+      void wechatDevice.previewImages(String(event.currentTarget.dataset.url || ""));
     },
 
     onCallCampus() {
-      const phone = this.data.readonlyExpiredNotice?.contact_phone;
-      if (!phone) {
-        return;
-      }
-      wx.makePhoneCall({ phoneNumber: phone });
+      void wechatDevice.makePhoneCall(this.data.readonlyExpiredNotice?.contact_phone);
     }
   }
 });

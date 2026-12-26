@@ -23,6 +23,9 @@ class StudentTutoringProfile < ApplicationRecord
 
   PROTECTED_ZONE_COLUMNS = (MANUAL_ZONE_COLUMNS + AI_ZONE_COLUMNS).freeze
   MAX_MANUAL_NOTES_LENGTH = 1000
+  # Canonical Three-Tier Learning Memory synthesis & weak-point lookback windows.
+  L2_WINDOW_DAYS = 28
+  L1_WINDOW_DAYS = 14
 
   belongs_to :campus
   belongs_to :student
@@ -108,6 +111,22 @@ class StudentTutoringProfile < ApplicationRecord
     with_write_channel(:system) do
       update!(frozen_at: nil)
     end
+  end
+
+  # Atomically finds or creates an empty L3 StudentTutoringProfile shell for a student.
+  # Shared by LearningMemoryService and ProfileSynthesizer to prevent circular service coupling.
+  def self.find_or_create_for!(student:)
+    existing = find_by(student_id: student.id)
+    return existing if existing.present?
+
+    ActiveRecord::Base.transaction(requires_new: true) do
+      create!(
+        campus_id: student.campus_id,
+        student_id: student.id
+      )
+    end
+  rescue ActiveRecord::RecordNotUnique
+    find_by!(student_id: student.id)
   end
 
   # Authoritative batch sweep freezing L3 profiles of expired and archived students.

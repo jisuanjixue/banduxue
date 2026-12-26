@@ -34,10 +34,8 @@ App<BanduxueAppOption>({
       this.globalData.capsuleRightOffset = 96;
     }
 
-    const referral = SessionService.extractReferralFromQuery(options?.query);
-    if (referral) {
-      SessionService.captureReferralIfAbsent(referral);
-    }
+    // 首次触达推荐归因锁定（ADR-0005）：由 ClientSession 统一解析并写入首触推荐上下文
+    SessionService.captureReferralFromQuery(options?.query);
 
     // Default entry `pages/workspace/index` renders the Variant A Guest Experience Page directly
     // for unauthenticated external visitors, and `pages/invite-bind/index` handles family invites.

@@ -1,36 +1,48 @@
-import { ApiClient, ApiRequestError } from "../../services/api";
+// Thin WeChat Mini Program component shell for the Manager Student Lifecycle & Renewal panel.
+// All Campus-cascading filters, cross-campus form option guards, single-flight renew/archive/invite
+// locks, and sub-drawer coordination live in modules/manager-students-flow.ts.
+
+import { mountWechatManagerStudentsFlow } from "../../adapters/manager-students-wechat";
+import {
+  DecoratedManagerStudentItem,
+  EMPTY_MANAGER_STUDENTS_SUMMARY,
+  MANAGER_STUDENT_GRADE_LABELS,
+  MANAGER_STUDENT_STATUS_TABS,
+  ManagerStudentFormState,
+  ManagerStudentMoreAction,
+  ManagerStudentsFlow,
+  ManagerStudentStatusFilterKey
+} from "../../modules/manager-students-flow";
 import { CampusItem, CareGroupItem, SchoolClassItem } from "../../types/organization";
-import { buildInvitationSharePayload } from "../../types/share";
 import {
   ManagerStudentsSummary,
-  StudentFilterParams,
   StudentItem,
   StudentLifecycleStatus
 } from "../../types/student";
 import { addDaysIsoDate } from "../../utils/date";
-import { showConfirm, showToast } from "../../utils/feedback";
 
-type StatusFilterKey = "all" | "in_care" | "expiring_soon" | "expired" | "archived";
+const MORE_ACTIONS: ReadonlySet<string> = new Set<ManagerStudentMoreAction>([
+  "invite",
+  "redeem",
+  "growth",
+  "profile",
+  "edit",
+  "archive"
+]);
 
-interface DecoratedStudentItem extends StudentItem {
-  avatar_char: string;
-}
-
-const GRADE_VALUES = [1, 2, 3, 4, 5, 6];
-const GRADE_LABELS = ["1 年级", "2 年级", "3 年级", "4 年级", "5 年级", "6 年级"];
-const STATUS_TABS: Array<{ key: StatusFilterKey; label: string }> = [
-  { key: "all", label: "全部" },
-  { key: "in_care", label: "在托" },
-  { key: "expiring_soon", label: "即将到期" },
-  { key: "expired", label: "已到期" },
-  { key: "archived", label: "已归档" }
-];
-
-function formatDateOffset(daysFromToday: number): string {
-  return addDaysIsoDate(daysFromToday);
+function parseMoreAction(raw: unknown): ManagerStudentMoreAction | null {
+  const value = String(raw || "");
+  return MORE_ACTIONS.has(value) ? (value as ManagerStudentMoreAction) : null;
 }
 
 Component({
+  properties: {
+    refreshNonce: {
+      type: Number,
+      value: 0
+    }
+  },
+
   data: {
     loading: false,
     submitting: false,
@@ -46,13 +58,13 @@ Component({
     filterGroupIndex: 0,
     filterClassIndex: 0,
 
-    statusTabs: STATUS_TABS,
-    statusFilter: "all" as StatusFilterKey,
+    statusTabs: MANAGER_STUDENT_STATUS_TABS,
+    statusFilter: "all" as ManagerStudentStatusFilterKey,
 
-    students: [] as DecoratedStudentItem[],
+    students: [] as DecoratedManagerStudentItem[],
     expiringSoonStudents: [] as StudentItem[],
     moreSheetVisible: false,
-    activeMoreStudent: null as DecoratedStudentItem | null,
+    activeMoreStudent: null as DecoratedManagerStudentItem | null,
     redeemModalVisible: false,
     redeemStudentId: 0,
     redeemStudentName: "",
@@ -62,20 +74,14 @@ Component({
     profileDrawerVisible: false,
     profileStudentId: 0,
     profileStudentName: "",
-    summary: {
-      total_count: 0,
-      in_care_count: 0,
-      expired_count: 0,
-      archived_count: 0,
-      expiring_soon_count: 0
-    } as ManagerStudentsSummary,
+    summary: { ...EMPTY_MANAGER_STUDENTS_SUMMARY } as ManagerStudentsSummary,
 
     drawerOpen: false,
     editingId: 0,
-    editingLifecycleStatus: "in_care",
+    editingLifecycleStatus: "in_care" as StudentLifecycleStatus,
     drawerError: "",
     fieldErrors: {} as Record<string, string>,
-    gradeLabels: GRADE_LABELS,
+    gradeLabels: MANAGER_STUDENT_GRADE_LABELS,
     formCampusLabels: [] as string[],
     formClasses: [] as SchoolClassItem[],
     formClassLabels: [] as string[],
@@ -88,536 +94,164 @@ Component({
       gradeIndex: 0,
       classIndex: 0,
       groupIndex: 0,
-      care_expires_on: formatDateOffset(30)
-    }
+      care_expires_on: addDaysIsoDate(30)
+    } as ManagerStudentFormState
   },
 
   lifetimes: {
     attached() {
-      this.bootstrap();
+      const host = this as unknown as { _flow?: ManagerStudentsFlow };
+      host._flow = mountWechatManagerStudentsFlow(this);
+      void host._flow.bootstrap();
+    },
+    detached() {
+      const host = this as unknown as { _flow?: ManagerStudentsFlow };
+      host._flow?.dispose();
+      host._flow = undefined;
+    }
+  },
+
+  observers: {
+    refreshNonce(val: number) {
+      void this.flow()?.handleRefreshNonce(val);
     }
   },
 
   methods: {
-    async bootstrap() {
-      this.setData({ loading: true, panelError: "" });
-      try {
-        const { campuses } = await ApiClient.fetchCampuses();
-        const campusFilterLabels = ["全部校区", ...campuses.map((c) => c.name)];
-        this.setData({
-          campuses,
-          campusFilterLabels,
-          formCampusLabels: campuses.map((c) => c.name)
-        });
-
-        if (campuses.length > 0) {
-          this.setData({ filterCampusIndex: 1 });
-          await this.loadFilterOptionsForCampus(campuses[0].id);
-        }
-        await this.loadStudents();
-      } catch (error) {
-        const message =
-          error instanceof ApiRequestError ? error.message : "加载学员数据失败，请稍后重试";
-        this.setData({ panelError: message });
-      } finally {
-        this.setData({ loading: false });
-      }
+    flow(): ManagerStudentsFlow | undefined {
+      return (this as unknown as { _flow?: ManagerStudentsFlow })._flow;
     },
 
-    async fetchCampusOptions(campusId: number): Promise<{
-      careGroups: CareGroupItem[];
-      schoolClasses: SchoolClassItem[];
-    }> {
-      const [groupsRes, classesRes] = await Promise.all([
-        ApiClient.fetchCareGroups(campusId),
-        ApiClient.fetchSchoolClasses(campusId)
-      ]);
-      return {
-        careGroups: groupsRes.care_groups,
-        schoolClasses: classesRes.school_classes
-      };
+    onFilterCampusChange(event: WechatMiniprogram.PickerChange) {
+      void this.flow()?.selectFilterCampus(Number(event.detail.value || 0));
     },
 
-    async loadFilterOptionsForCampus(campusId: number | null) {
-      if (!campusId) {
-        this.setData({
-          filterGroups: [],
-          filterClasses: [],
-          groupFilterLabels: ["全部晚托组"],
-          classFilterLabels: ["全部日校班级"],
-          filterGroupIndex: 0,
-          filterClassIndex: 0
-        });
-        return;
-      }
-
-      const { careGroups, schoolClasses } = await this.fetchCampusOptions(campusId);
-      this.setData({
-        filterGroups: careGroups,
-        filterClasses: schoolClasses,
-        groupFilterLabels: ["全部晚托组", ...careGroups.map((g) => g.name)],
-        classFilterLabels: ["全部日校班级", ...schoolClasses.map((sc) => sc.full_name)],
-        filterGroupIndex: 0,
-        filterClassIndex: 0
-      });
+    onFilterGroupChange(event: WechatMiniprogram.PickerChange) {
+      void this.flow()?.selectFilterGroup(Number(event.detail.value || 0));
     },
 
-    buildActiveFilters(): StudentFilterParams {
-      const filters: StudentFilterParams = {};
-      if (this.data.filterCampusIndex > 0) {
-        const campus = this.data.campuses[this.data.filterCampusIndex - 1];
-        if (campus) {
-          filters.campus_id = campus.id;
-        }
-      }
-      if (this.data.filterGroupIndex > 0) {
-        const group = this.data.filterGroups[this.data.filterGroupIndex - 1];
-        if (group) {
-          filters.care_group_id = group.id;
-        }
-      }
-      if (this.data.filterClassIndex > 0) {
-        const schoolClass = this.data.filterClasses[this.data.filterClassIndex - 1];
-        if (schoolClass) {
-          filters.school_class_id = schoolClass.id;
-        }
-      }
-
-      if (this.data.statusFilter === "expiring_soon") {
-        filters.expiring_soon = true;
-      } else if (this.data.statusFilter !== "all") {
-        filters.lifecycle_status = this.data.statusFilter as StudentLifecycleStatus;
-      }
-      return filters;
+    onFilterClassChange(event: WechatMiniprogram.PickerChange) {
+      void this.flow()?.selectFilterClass(Number(event.detail.value || 0));
     },
 
-    async loadStudents() {
-      this.setData({ panelError: "" });
-      const res = await ApiClient.fetchManagerStudents(this.buildActiveFilters());
-      const decorated: DecoratedStudentItem[] = (res.students || []).map((s) => ({
-        ...s,
-        avatar_char: (s.full_name || s.nickname || "学").slice(0, 1)
-      }));
-      this.setData({
-        students: decorated,
-        expiringSoonStudents: res.expiring_soon_students,
-        summary: res.summary,
-        moreSheetVisible: false,
-        activeMoreStudent: null
-      });
+    onSelectStatusFilter(event: WechatMiniprogram.TouchEvent) {
+      const key = String(event.currentTarget.dataset.key || "all") as ManagerStudentStatusFilterKey;
+      void this.flow()?.selectStatusFilter(key);
     },
 
-    async onFilterCampusChange(event: WechatMiniprogram.PickerChange) {
-      const idx = Number(event.detail.value || 0);
-      this.setData({ filterCampusIndex: idx });
-      const campus = idx > 0 ? this.data.campuses[idx - 1] : null;
-      await this.loadFilterOptionsForCampus(campus ? campus.id : null);
-      await this.loadStudents();
+    onOpenCreateStudent() {
+      void this.flow()?.openCreateStudent();
     },
 
-    async onFilterGroupChange(event: WechatMiniprogram.PickerChange) {
-      this.setData({ filterGroupIndex: Number(event.detail.value || 0) });
-      await this.loadStudents();
-    },
-
-    async onFilterClassChange(event: WechatMiniprogram.PickerChange) {
-      this.setData({ filterClassIndex: Number(event.detail.value || 0) });
-      await this.loadStudents();
-    },
-
-    async onSelectStatusFilter(event: WechatMiniprogram.TouchEvent) {
-      const key = String(event.currentTarget.dataset.key || "all") as StatusFilterKey;
-      if (key === this.data.statusFilter) {
-        return;
-      }
-      this.setData({ statusFilter: key });
-      await this.loadStudents();
-    },
-
-    async loadFormOptionsForCampus(
-      campusId: number,
-      selectedClassId: number | null,
-      selectedGroupId: number | null
-    ) {
-      const { careGroups, schoolClasses } = await this.fetchCampusOptions(campusId);
-      const classIdx = selectedClassId
-        ? Math.max(0, schoolClasses.findIndex((c) => c.id === selectedClassId))
-        : 0;
-      const groupIdx = selectedGroupId
-        ? Math.max(0, careGroups.findIndex((g) => g.id === selectedGroupId))
-        : 0;
-
-      this.setData({
-        formClasses: schoolClasses,
-        formClassLabels: schoolClasses.map((c) => c.full_name),
-        formGroups: careGroups,
-        formGroupLabels: careGroups.map((g) => g.name),
-        "studentForm.classIndex": classIdx,
-        "studentForm.groupIndex": groupIdx
-      });
-    },
-
-    async onOpenCreateStudent() {
-      const defaultCampusIndex =
-        this.data.filterCampusIndex > 0 ? this.data.filterCampusIndex - 1 : 0;
-      const campus = this.data.campuses[defaultCampusIndex];
-      if (!campus) {
-        return;
-      }
-
-      this.setData({
-        drawerOpen: true,
-        editingId: 0,
-        editingLifecycleStatus: "in_care",
-        drawerError: "",
-        fieldErrors: {},
-        studentForm: {
-          full_name: "",
-          nickname: "",
-          campusIndex: defaultCampusIndex,
-          gradeIndex: 0,
-          classIndex: 0,
-          groupIndex: 0,
-          care_expires_on: formatDateOffset(30)
-        }
-      });
-      await this.loadFormOptionsForCampus(campus.id, null, null);
-    },
-
-    async onOpenEditStudent(event: WechatMiniprogram.TouchEvent) {
-      const id = Number(event.currentTarget.dataset.id || 0);
-      await this.openEditStudentById(id);
-    },
-
-    async openEditStudentById(id: number) {
-      const student = this.data.students.find((s) => s.id === id);
-      if (!student) {
-        return;
-      }
-
-      const campusIndex = Math.max(
-        0,
-        this.data.campuses.findIndex((c) => c.id === student.campus_id)
-      );
-      this.setData({
-        drawerOpen: true,
-        editingId: student.id,
-        editingLifecycleStatus: student.lifecycle_status,
-        drawerError: "",
-        fieldErrors: {},
-        studentForm: {
-          full_name: student.full_name,
-          nickname: student.nickname,
-          campusIndex,
-          gradeIndex: Math.max(0, GRADE_VALUES.indexOf(student.grade)),
-          classIndex: 0,
-          groupIndex: 0,
-          care_expires_on: student.care_expires_on
-        }
-      });
-      await this.loadFormOptionsForCampus(
-        student.campus_id,
-        student.school_class_id,
-        student.care_group_id
-      );
+    onOpenEditStudent(event: WechatMiniprogram.TouchEvent) {
+      void this.flow()?.openEditStudent(Number(event.currentTarget.dataset.id || 0));
     },
 
     onCloseDrawer() {
-      this.setData({ drawerOpen: false, editingId: 0, drawerError: "", fieldErrors: {} });
+      this.flow()?.closeDrawer();
     },
 
     onFormInput(event: WechatMiniprogram.Input) {
       const field = String(event.currentTarget.dataset.field || "");
-      if (!field) {
-        return;
+      if (field === "full_name" || field === "nickname") {
+        this.flow()?.setFormTextField(field, event.detail.value);
       }
-      this.setData({
-        [`studentForm.${field}`]: event.detail.value,
-        drawerError: "",
-        fieldErrors: {}
-      });
     },
 
-    async onFormCampusChange(event: WechatMiniprogram.PickerChange) {
-      const idx = Number(event.detail.value || 0);
-      this.setData({ "studentForm.campusIndex": idx, fieldErrors: {} });
-      const campus = this.data.campuses[idx];
-      if (campus) {
-        await this.loadFormOptionsForCampus(campus.id, null, null);
-      }
+    onFormCampusChange(event: WechatMiniprogram.PickerChange) {
+      void this.flow()?.selectFormCampus(Number(event.detail.value || 0));
     },
 
     onFormGradeChange(event: WechatMiniprogram.PickerChange) {
-      this.setData({ "studentForm.gradeIndex": Number(event.detail.value || 0) });
+      this.flow()?.selectFormGrade(Number(event.detail.value || 0));
     },
 
     onFormClassChange(event: WechatMiniprogram.PickerChange) {
-      this.setData({ "studentForm.classIndex": Number(event.detail.value || 0), fieldErrors: {} });
+      this.flow()?.selectFormClass(Number(event.detail.value || 0));
     },
 
     onFormGroupChange(event: WechatMiniprogram.PickerChange) {
-      this.setData({ "studentForm.groupIndex": Number(event.detail.value || 0), fieldErrors: {} });
+      this.flow()?.selectFormGroup(Number(event.detail.value || 0));
     },
 
     onFormDateChange(event: WechatMiniprogram.PickerChange) {
-      this.setData({
-        "studentForm.care_expires_on": String(event.detail.value || ""),
-        fieldErrors: {}
-      });
+      this.flow()?.setFormExpiresOn(String(event.detail.value || ""));
     },
 
-    async onSubmitStudent() {
-      if (this.data.submitting) {
-        return;
-      }
-
-      const form = this.data.studentForm;
-      const campus = this.data.campuses[form.campusIndex];
-      const schoolClass = this.data.formClasses[form.classIndex];
-      const careGroup = this.data.formGroups[form.groupIndex];
-      const errors: Record<string, string> = {};
-
-      if (!form.full_name.trim()) {
-        errors.full_name = "请填写学员真实姓名";
-      }
-      if (!form.nickname.trim()) {
-        errors.nickname = "请填写学员小名或昵称";
-      }
-      if (!schoolClass) {
-        errors.school_class_id = "请先为该校区创建日校班级";
-      }
-      if (!careGroup) {
-        errors.care_group_id = "请先为该校区创建晚托组";
-      }
-      if (!form.care_expires_on) {
-        errors.care_expires_on = "请选择托管到期日";
-      }
-      if (Object.keys(errors).length > 0 || !campus || !schoolClass || !careGroup) {
-        this.setData({ fieldErrors: errors });
-        return;
-      }
-
-      this.setData({ submitting: true, drawerError: "", fieldErrors: {} });
-      try {
-        const payload = {
-          campus_id: campus.id,
-          school_class_id: schoolClass.id,
-          care_group_id: careGroup.id,
-          full_name: form.full_name.trim(),
-          nickname: form.nickname.trim(),
-          grade: GRADE_VALUES[form.gradeIndex] || 1,
-          care_expires_on: form.care_expires_on
-        };
-
-        if (this.data.editingId) {
-          await ApiClient.updateStudent(this.data.editingId, payload);
-        } else {
-          await ApiClient.createStudent(payload);
-        }
-
-        this.onCloseDrawer();
-        await this.loadStudents();
-        showToast("学员档案已保存");
-      } catch (error) {
-        const message =
-          error instanceof ApiRequestError ? error.message : "保存学员档案失败，请检查输入";
-        this.setData({ drawerError: message });
-      } finally {
-        this.setData({ submitting: false });
-      }
+    onSubmitStudent() {
+      void this.flow()?.submitStudent();
     },
 
-    async onQuickRenew(event: WechatMiniprogram.TouchEvent) {
-      const id = Number(event.currentTarget.dataset.id || 0);
-      if (!id) {
-        return;
-      }
-
-      this.setData({ panelError: "" });
-      try {
-        await ApiClient.renewStudent(id, { extend_days: 30 });
-        await this.loadStudents();
-        showToast("已续期 30 天并保持在托");
-      } catch (error) {
-        const message =
-          error instanceof ApiRequestError ? error.message : "续期操作失败，请稍后重试";
-        this.setData({ panelError: message });
-      }
+    onQuickRenew(event: WechatMiniprogram.TouchEvent) {
+      void this.flow()?.quickRenew(Number(event.currentTarget.dataset.id || 0));
     },
 
-    async onInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {
-      const id = Number(event.currentTarget.dataset.id || 0);
-      await this.invitePrimaryParentById(id);
-    },
-
-    async invitePrimaryParentById(id: number) {
-      if (!id) {
-        return;
-      }
-      this.setData({ panelError: "" });
-      try {
-        const { invitation } = await ApiClient.issuePrimaryParentInvitation(id);
-        this.triggerEvent("openshare", { payload: buildInvitationSharePayload(invitation) });
-      } catch (error) {
-        const message =
-          error instanceof ApiRequestError ? error.message : "生成邀请卡片失败，请稍后重试";
-        this.setData({ panelError: message });
-      }
+    onInvitePrimaryParent(event: WechatMiniprogram.TouchEvent) {
+      void this.flow()?.invitePrimaryParent(Number(event.currentTarget.dataset.id || 0));
     },
 
     onArchiveStudent(event: WechatMiniprogram.TouchEvent) {
-      const id = Number(event.currentTarget.dataset.id || 0);
-      this.archiveStudentById(id);
-    },
-
-    async archiveStudentById(id: number) {
-      const student = this.data.students.find((s) => s.id === id);
-      if (!student) {
-        return;
-      }
-
-      const confirmed = await showConfirm({
-        title: "确认归档学员",
-        content: `确认将 ${student.full_name}（${student.nickname}）设为“已归档”吗？归档后不再出现在每日点名与到期提醒中。`,
-        confirmText: "确认归档",
-        destructive: true
-      });
-      if (!confirmed) {
-        return;
-      }
-      try {
-        await ApiClient.archiveStudent(id);
-        await this.loadStudents();
-        showToast("学员已归档");
-      } catch (error) {
-        const message =
-          error instanceof ApiRequestError ? error.message : "归档失败，请稍后重试";
-        this.setData({ panelError: message });
-      }
+      void this.flow()?.archiveStudent(Number(event.currentTarget.dataset.id || 0));
     },
 
     onOpenMoreSheet(event: WechatMiniprogram.TouchEvent) {
-      const id = Number(event.currentTarget.dataset.id || 0);
-      const student = this.data.students.find((s) => s.id === id) || null;
-      if (!student) {
-        return;
-      }
-      this.setData({
-        activeMoreStudent: student,
-        moreSheetVisible: true
-      });
+      this.flow()?.openMoreSheet(Number(event.currentTarget.dataset.id || 0));
     },
 
     onCloseMoreSheet() {
-      this.setData({ moreSheetVisible: false });
+      this.flow()?.closeMoreSheet();
     },
 
     onTapMoreAction(event: WechatMiniprogram.TouchEvent) {
-      const action = String(event.currentTarget.dataset.action || "");
-      const student = this.data.activeMoreStudent;
-      if (!student) {
-        return;
-      }
-      this.setData({ moreSheetVisible: false });
-
-      if (action === "invite") {
-        this.invitePrimaryParentById(student.id);
-        return;
-      }
-      if (action === "redeem") {
-        this.setData({
-          redeemStudentId: student.id,
-          redeemStudentName: student.nickname,
-          redeemModalVisible: true
-        });
-        return;
-      }
-      if (action === "growth") {
-        this.setData({
-          growthStudentId: student.id,
-          growthStudentName: student.nickname,
-          growthDrawerVisible: true
-        });
-        return;
-      }
-      if (action === "profile") {
-        this.setData({
-          profileStudentId: student.id,
-          profileStudentName: student.nickname,
-          profileDrawerVisible: true
-        });
-        return;
-      }
-      if (action === "edit") {
-        this.openEditStudentById(student.id);
-        return;
-      }
-      if (action === "archive") {
-        this.archiveStudentById(student.id);
+      const action = parseMoreAction(event.currentTarget.dataset.action);
+      if (action) {
+        void this.flow()?.handleMoreAction(action);
       }
     },
 
     onOpenRedeemModal(event: WechatMiniprogram.TouchEvent) {
-      const id = Number(event.currentTarget.dataset.id || 0);
-      const name = String(event.currentTarget.dataset.name || "");
-      if (!id) {
-        return;
-      }
-      this.setData({
-        redeemStudentId: id,
-        redeemStudentName: name,
-        redeemModalVisible: true
-      });
+      this.flow()?.openRedeemModal(
+        Number(event.currentTarget.dataset.id || 0),
+        String(event.currentTarget.dataset.name || "")
+      );
     },
 
     onCloseRedeemModal() {
-      this.setData({ redeemModalVisible: false });
+      this.flow()?.closeRedeemModal();
     },
 
     onRedeemedPoints() {
-      this.loadStudents();
+      void this.flow()?.reloadStudents();
     },
 
     onOpenGrowthDrawer(event: WechatMiniprogram.TouchEvent) {
-      const id = Number(event.currentTarget.dataset.id || 0);
-      const name = String(event.currentTarget.dataset.name || "");
-      if (!id) {
-        return;
-      }
-      this.setData({
-        growthStudentId: id,
-        growthStudentName: name,
-        growthDrawerVisible: true
-      });
+      this.flow()?.openGrowthDrawer(
+        Number(event.currentTarget.dataset.id || 0),
+        String(event.currentTarget.dataset.name || "")
+      );
     },
 
     onCloseGrowthDrawer() {
-      this.setData({ growthDrawerVisible: false });
+      this.flow()?.closeGrowthDrawer();
     },
 
     onGrowthDrawerUpdated() {
-      this.loadStudents();
+      void this.flow()?.reloadStudents();
     },
 
     onOpenProfileDrawer(event: WechatMiniprogram.TouchEvent) {
-      const id = Number(event.currentTarget.dataset.id || 0);
-      const name = String(event.currentTarget.dataset.name || "");
-      if (!id) {
-        return;
-      }
-      this.setData({
-        profileStudentId: id,
-        profileStudentName: name,
-        profileDrawerVisible: true
-      });
+      this.flow()?.openProfileDrawer(
+        Number(event.currentTarget.dataset.id || 0),
+        String(event.currentTarget.dataset.name || "")
+      );
     },
 
     onCloseProfileDrawer() {
-      this.setData({ profileDrawerVisible: false });
+      this.flow()?.closeProfileDrawer();
     },
 
     onProfileDrawerUpdated() {
-      this.loadStudents();
+      void this.flow()?.reloadStudents();
     }
   }
 });

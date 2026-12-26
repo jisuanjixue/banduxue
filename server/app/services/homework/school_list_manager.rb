@@ -1,11 +1,15 @@
 module Homework
-  # Deep domain module owning SchoolClass daily shared SchoolHomeworkList queries,
-  # content-moderated mutations, and real-time in_care student synchronization.
+  # Deep domain module owning the complete SchoolClass daily shared SchoolHomeworkList lifecycle:
+  # overview queries, AI notice-photo OCR draft extraction with 15s fallback,
+  # campus-scoped content-moderated mutations, and real-time in_care student synchronization.
   class SchoolListManager
     SAVE_MODES = %w[replace append].freeze
+    AI_OCR_MINUTES_RANGE = (5..180).freeze
+    HOMEWORK_DATE_ERROR_MESSAGE = "作业日期格式无效，请使用 YYYY-MM-DD 格式"
 
     class << self
-      def fetch(access:, school_class_id: nil, homework_date: Date.current)
+      def fetch(access:, school_class_id: nil, homework_date: nil)
+        date = parse_homework_date!(homework_date)
         available_classes = access.available_school_classes.to_a
         selected_class = resolve_school_class(
           access: access,
@@ -16,22 +20,113 @@ module Homework
         build_overview_payload(
           available_classes: available_classes,
           selected_class: selected_class,
-          homework_date: homework_date
+          homework_date: date
         )
       end
 
-      def add_item!(access:, actor:, school_class_id:, homework_date:, subject:, title:, estimated_minutes: 20, source: HomeworkItem::SOURCE_MANUAL)
+      # Parses a homework notice / blackboard photo into unpersisted draft items:
+      # 1) Campus/class auth -> 2) WeChat image moderation + private upload ->
+      # 3) AiGateway vision OCR (under central 15s seam) -> 4) Campus-scoped text moderation.
+      # Degrades gracefully to `ai_fallback` on timeout/error/empty while keeping
+      # unsafe images or unsafe extracted text as strict HTTP 422 rejections.
+      def parse_photo!(access:, school_class_id:, uploaded_file:, homework_date: nil, actor: access.user)
+        date = parse_homework_date!(homework_date)
         school_class = access.authorize_school_class!(school_class_id)
-        Security::ContentModerationGuard.verify_texts!(values: [ subject, title ], user: actor)
+        if uploaded_file.blank?
+          raise DomainError.new(code: "missing_file", message: "请先拍摄或选择一张学校作业通知照片")
+        end
+
+        asset = Media::PrivateMediaUploader.call(
+          user: actor,
+          access: access,
+          uploaded_file: uploaded_file,
+          category: "homework_notice",
+          campus_id: school_class.campus_id
+        )
+
+        image_bytes = asset.file.download
+        ai_result = AiGateway.analyze_study_images(
+          task: :extract_homework_list,
+          images: [
+            {
+              bytes: image_bytes,
+              content_type: asset.file.content_type.presence || "image/jpeg",
+              filename: asset.file.filename.to_s
+            }
+          ],
+          prompt: build_homework_vision_prompt(school_class: school_class),
+          context: {
+            school_class_name: school_class.full_name,
+            grade: school_class.grade,
+            homework_date: date.iso8601
+          }
+        )
+
+        raw_items = ai_result[:items] || ai_result[:homework_items]
+        draft_items = normalize_ai_draft_items(raw_items)
+        if draft_items.empty?
+          return parse_photo_fallback_payload(
+            reason: "empty",
+            message: "照片字迹较模糊，未能识别出明确作业条目，已为您切换为手动快捷添加。",
+            asset: asset,
+            school_class: school_class,
+            homework_date: date
+          )
+        end
+
+        # Run campus-scoped WeChat text moderation on AI-extracted draft items before returning.
+        texts = draft_items.flat_map { |entry| [ entry[:subject], entry[:title] ] }
+        Security::ContentModerationGuard.verify_texts!(
+          values: texts,
+          user: actor,
+          campus_id: school_class.campus_id
+        )
+
+        {
+          ai_status: "parsed",
+          fallback_reason: nil,
+          fallback_to_manual: false,
+          message: "已识别出 #{draft_items.size} 条分科作业草稿，请核对修改后确认保存并同步同班在托学员。",
+          source_media_asset_id: asset.id,
+          school_class_id: school_class.id,
+          homework_date: date.iso8601,
+          draft_items: draft_items
+        }
+      rescue AiGateway::TimeoutError
+        parse_photo_fallback_payload(
+          reason: "timeout",
+          message: "AI 识图响应超时（已达 #{AiGateway.timeout_seconds} 秒上限），已为您切换为手动快捷添加，不阻塞作业清单创建。",
+          asset: asset,
+          school_class: school_class,
+          homework_date: date
+        )
+      rescue AiGateway::Error
+        parse_photo_fallback_payload(
+          reason: "error",
+          message: "AI 识图服务暂时不可用，已为您切换为手动快捷添加，请直接录入今日作业条目。",
+          asset: asset,
+          school_class: school_class,
+          homework_date: date
+        )
+      end
+
+      def add_item!(access:, school_class_id:, subject:, title:, homework_date: nil, estimated_minutes: 20, source: HomeworkItem::SOURCE_MANUAL, actor: access.user)
+        date = parse_homework_date!(homework_date)
+        school_class = access.authorize_school_class!(school_class_id)
+        Security::ContentModerationGuard.verify_texts!(
+          values: [ subject, title ],
+          user: actor,
+          campus_id: school_class.campus_id
+        )
 
         created_item = nil
         ActiveRecord::Base.transaction do
-          list = find_or_create_list!(school_class: school_class, homework_date: homework_date, actor: actor)
+          list = find_or_create_list!(school_class: school_class, homework_date: date, actor: actor)
           next_pos = (list.homework_items.maximum(:position) || 0) + 1
           created_item = list.homework_items.create!(
             subject: subject,
             title: title,
-            estimated_minutes: parse_estimated_minutes!(estimated_minutes),
+            estimated_minutes: HomeworkItem.parse_estimated_minutes!(estimated_minutes, default: 20),
             position: next_pos,
             source: source,
             created_by_user: actor
@@ -42,14 +137,15 @@ module Homework
         payload = build_overview_payload(
           available_classes: access.available_school_classes.to_a,
           selected_class: school_class,
-          homework_date: homework_date
+          homework_date: date
         )
         payload.merge(item: serialize_item(created_item))
       end
 
-      def save_list!(access:, actor:, school_class_id:, homework_date:, items:, mode: "replace", source_media_asset_id: nil)
+      def save_list!(access:, school_class_id:, items:, homework_date: nil, mode: nil, source_media_asset_id: nil, actor: access.user)
+        date = parse_homework_date!(homework_date)
         school_class = access.authorize_school_class!(school_class_id)
-        normalized_mode = normalize_save_mode!(mode)
+        normalized_mode = normalize_save_mode!(mode.presence || "replace")
         normalized_items = normalize_submitted_items!(items)
         source_asset = resolve_source_media_asset!(
           access: access,
@@ -58,12 +154,16 @@ module Homework
         )
 
         texts = normalized_items.flat_map { |entry| [ entry[:subject], entry[:title] ] }
-        Security::ContentModerationGuard.verify_texts!(values: texts, user: actor)
+        Security::ContentModerationGuard.verify_texts!(
+          values: texts,
+          user: actor,
+          campus_id: school_class.campus_id
+        )
 
         ActiveRecord::Base.transaction do
           list = find_or_create_list!(
             school_class: school_class,
-            homework_date: homework_date,
+            homework_date: date,
             actor: actor,
             source_media_asset: source_asset
           )
@@ -95,11 +195,11 @@ module Homework
         build_overview_payload(
           available_classes: access.available_school_classes.to_a,
           selected_class: school_class,
-          homework_date: homework_date
+          homework_date: date
         )
       end
 
-      def remove_item!(access:, actor:, item_id:)
+      def remove_item!(access:, item_id:, actor: access.user)
         item = HomeworkItem.includes(school_homework_list: :school_class).find(item_id)
         list = item.school_homework_list
         school_class = access.authorize_school_class!(list.school_class_id)
@@ -117,6 +217,55 @@ module Homework
       end
 
       private
+
+      def parse_homework_date!(raw_date)
+        Input::IsoDate.parse!(raw_date, default: Date.current, message: HOMEWORK_DATE_ERROR_MESSAGE)
+      end
+
+      def build_homework_vision_prompt(school_class:)
+        <<~PROMPT.strip
+          请识别图片中的学校作业通知或黑板板书（#{school_class.full_name}，#{school_class.grade}年级），拆解为分科作业条目数组。
+          严格返回 JSON 对象：{"summary":"简短概述","items":[{"subject":"语文|数学|英语|科学|习惯与阅读|其他","title":"具体作业内容","estimated_minutes":20}]}。
+          要求：estimated_minutes 为 5 到 180 的整数；若图片模糊无法识别请返回 {"summary":"","items":[]}。
+        PROMPT
+      end
+
+      def normalize_ai_draft_items(raw_items)
+        Array(raw_items).filter_map do |entry|
+          next unless entry.is_a?(Hash)
+
+          subject = (entry[:subject] || entry["subject"]).to_s.strip.presence || "其他"
+          title = (entry[:title] || entry["title"]).to_s.strip
+          next if title.empty?
+
+          minutes = begin
+            Integer(entry[:estimated_minutes] || entry["estimated_minutes"] || 20)
+              .clamp(AI_OCR_MINUTES_RANGE.begin, AI_OCR_MINUTES_RANGE.end)
+          rescue ArgumentError, TypeError
+            20
+          end
+
+          {
+            subject: subject.slice(0, 30),
+            title: title.slice(0, 200),
+            estimated_minutes: minutes,
+            source: HomeworkItem::SOURCE_AI_OCR
+          }
+        end
+      end
+
+      def parse_photo_fallback_payload(reason:, message:, asset:, school_class:, homework_date:)
+        {
+          ai_status: "ai_fallback",
+          fallback_reason: reason,
+          fallback_to_manual: true,
+          message: message,
+          source_media_asset_id: asset&.id,
+          school_class_id: school_class.id,
+          homework_date: homework_date.iso8601,
+          draft_items: []
+        }
+      end
 
       def resolve_school_class(access:, available_classes:, school_class_id:)
         return access.authorize_school_class!(school_class_id) if school_class_id.present?
@@ -187,21 +336,13 @@ module Homework
           {
             subject: (hash["subject"] || hash[:subject]).to_s.strip,
             title: (hash["title"] || hash[:title]).to_s.strip,
-            estimated_minutes: parse_estimated_minutes!(hash["estimated_minutes"] || hash[:estimated_minutes] || 20),
+            estimated_minutes: HomeworkItem.parse_estimated_minutes!(
+              hash["estimated_minutes"] || hash[:estimated_minutes],
+              default: 20
+            ),
             source: source.to_s
           }
         end
-      end
-
-      def parse_estimated_minutes!(raw_value)
-        minutes = Integer(raw_value.presence || 20)
-        unless minutes.between?(1, 180)
-          raise DomainError.new(code: "invalid_estimated_minutes", message: "预计耗时需在 1 至 180 分钟之间")
-        end
-
-        minutes
-      rescue ArgumentError, TypeError
-        raise DomainError.new(code: "invalid_estimated_minutes", message: "请输入有效的预计耗时分钟数")
       end
 
       def build_overview_payload(available_classes:, selected_class:, homework_date:)

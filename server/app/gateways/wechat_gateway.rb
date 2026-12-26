@@ -1,7 +1,10 @@
+require "digest/sha1"
+require "rexml/document"
+
 # Ports & Adapters gateway encapsulating all official WeChat platform interactions:
 # 1) Mini Program login code & phone code exchange (openid / unionid / phone_number)
 # 2) UGC text & image content safety moderation (msg_sec_check / img_sec_check)
-# 3) Service Account template message push
+# 3) Service Account template message push & inbound webhook protocol verification/XML parsing
 # 4) Unlimited referral QR code generation
 #
 # Production routes through LiveAdapter; local development (before official license)
@@ -60,6 +63,41 @@ class WechatGateway
 
     def fetch_service_user_unionid(service_openid:)
       adapter.fetch_service_user_unionid(service_openid: service_openid)
+    end
+
+    # Verifies WeChat Official Service Account SHA1 server push URL/event signature.
+    def valid_service_event_signature?(signature:, timestamp:, nonce:, token: ENV["WECHAT_SERVICE_EVENT_TOKEN"])
+      token_str = token.to_s
+      sig_str = signature.to_s
+      ts_str = timestamp.to_s
+      nonce_str = nonce.to_s
+      return false if token_str.empty? || sig_str.empty? || ts_str.empty? || nonce_str.empty?
+
+      expected = Digest::SHA1.hexdigest([ token_str, ts_str, nonce_str ].sort.join)
+      ActiveSupport::SecurityUtils.secure_compare(expected, sig_str)
+    end
+
+    # Parses raw WeChat Official Service Account XML push payload into a normalized event hash.
+    # Returns nil for blank, malformed, or non-event XML payloads so callers stay protocol-agnostic.
+    def parse_service_event_xml(raw_xml)
+      return nil if raw_xml.to_s.strip.empty?
+
+      doc = REXML::Document.new(raw_xml)
+      msg_type = doc.elements["xml/MsgType"]&.text.to_s.strip.downcase
+      return nil unless msg_type == "event"
+
+      event_name = doc.elements["xml/Event"]&.text.to_s.strip.downcase
+      service_openid = doc.elements["xml/FromUserName"]&.text.to_s.strip
+      return nil if event_name.empty? || service_openid.empty?
+
+      {
+        msg_type: msg_type,
+        event: event_name,
+        service_openid: service_openid
+      }
+    rescue REXML::ParseException => e
+      Rails.logger.warn("[WechatGateway] malformed service event XML payload: #{e.message}")
+      nil
     end
 
     private

@@ -106,8 +106,8 @@ module Mistakes
           end
         end
 
-        Mistakes::SocraticGuideService.enqueue_if_top_weak_knowledge!(
-          mistake_record: record,
+        Mistakes::SocraticGuideService.enqueue_for_top_weak!(
+          mistakes: record,
           actor: actor,
           as_of: now
         )
@@ -216,38 +216,6 @@ module Mistakes
           student: Students::Serializer.brief(student, today: Date.current, include_contact_phone: true),
           readonly_expired_notice: Mistakes::Serializers.expired_readonly_notice(student),
           mistake: Mistakes::Serializers.mistake(record, audience: :parent)
-        }
-      end
-
-      # Parent GET /api/v1/parent/students/:student_id/mistakes/:id/guide_card
-      # Rejects direct queries for unpublished (`queued`, `generating`, `draft`, `ai_fallback`)
-      # cards with 403 Access::DeniedError while allowing historical read-only access for
-      # bound parents even after a student expires.
-      def parent_guide_card(access:, student_id:, mistake_id:)
-        student, _binding = access.authorize_parent_student_binding!(student_id)
-        record = student.mistake_records.parent_visible.with_associations.find(mistake_id)
-        card = record.mistake_guide_card
-
-        if card.nil?
-          raise DomainError.new(
-            code: "guide_card_not_found",
-            message: "该错题暂未配置防剧透启发式讲题卡",
-            http_status: :not_found
-          )
-        end
-
-        unless card.published?
-          raise Access::DeniedError.new(
-            code: "guide_card_not_published",
-            message: "该防剧透启发式讲题卡尚未经辅导老师确认放行，暂不可查看"
-          )
-        end
-
-        {
-          student: Students::Serializer.brief(student, today: Date.current, include_contact_phone: true),
-          readonly_expired_notice: Mistakes::Serializers.expired_readonly_notice(student),
-          mistake_id: record.id,
-          guide_card: Mistakes::Serializers.guide_card(card, audience: :parent)
         }
       end
 

@@ -2,11 +2,11 @@ module Api
   module V1
     module Tutor
       # Daily attendance roster ("接校日报") and single/batch check-in & check-out
-      # actions with same-campus cross-group collaborative coverage and audit trail.
+      # actions delegated to the deep Attendance::Desk domain module.
       class AttendancesController < Api::V1::Tutor::BaseController
         # GET /api/v1/tutor/attendances
         def index
-          payload = Attendance::TutorRosterQuery.call(
+          payload = Attendance::Desk.tutor_roster(
             user: current_user,
             access: current_access,
             care_group_id: params[:care_group_id],
@@ -18,7 +18,7 @@ module Api
         # POST /api/v1/tutor/attendances/check_in
         def check_in
           ids, is_batch = extract_target_students
-          result = Attendance::CheckInOutService.check_in!(
+          result = Attendance::Desk.check_in!(
             user: current_user,
             access: current_access,
             student_ids: ids,
@@ -31,7 +31,7 @@ module Api
         # POST /api/v1/tutor/attendances/check_out
         def check_out
           ids, is_batch = extract_target_students
-          result = Attendance::CheckInOutService.check_out!(
+          result = Attendance::Desk.check_out!(
             user: current_user,
             access: current_access,
             student_ids: ids,

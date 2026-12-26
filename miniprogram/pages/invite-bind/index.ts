@@ -112,8 +112,7 @@ Page({
   async loginAndAccept(phoneCode: string, relation: string) {
     this.setData({ submitting: true, errorMessage: "" });
     try {
-      // 受邀家庭成员绑定流程不属于老带新潜客转介绍，登录前清空推荐归因并跳过潜客线索建档
-      SessionService.clearPendingReferral();
+      // 受邀家庭成员绑定不属于老带新转介绍；skipGuestLead: true 会在 ClientSession 内自动清空待归因推荐并跳过潜客建档
       await SessionService.loginWithPhoneCode(phoneCode, null, { skipGuestLead: true });
       this.setData({ isAuthenticated: true });
       await this.acceptInvitation(relation);

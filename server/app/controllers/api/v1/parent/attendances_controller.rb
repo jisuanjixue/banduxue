@@ -6,16 +6,12 @@ module Api
       class AttendancesController < Api::V1::Parent::BaseController
         # GET /api/v1/parent/students/:student_id/attendance
         def show
-          student, _binding = find_bound_student_and_binding!(params[:student_id])
-          return if performed?
-
-          date = Input::IsoDate.parse!(
-            params[:date],
-            default: Date.current,
-            code: "invalid_attendance_date"
+          payload = Attendance::Desk.parent_attendance(
+            access: current_access,
+            student_id: params[:student_id],
+            date: params[:date]
           )
-          daily_state = Attendance::DailyState.load(student: student, date: date)
-          render json: Attendance::Serializers.parent_summary(daily_state), status: :ok
+          render json: payload, status: :ok
         end
       end
     end

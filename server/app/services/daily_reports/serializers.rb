@@ -42,7 +42,7 @@ module DailyReports
     end
 
     # Pure zero-SQL parent serializer: strictly excludes raw voice audio/transcript and tutor notes,
-    # and expects callers to inject precomputed `published_guide_card_count` from Mistakes::GuideCardBundle.
+    # and expects callers to inject precomputed `published_guide_card_count` from Mistakes::SocraticGuideService.
     def parent_report(report, can_edit_next_day_note: false, published_guide_card_count: 0)
       {
         id: report.id,
@@ -133,14 +133,15 @@ module DailyReports
       payload
     end
 
-    def student_brief(student)
-      Students::Serializer.brief(student, today: Date.current, include_contact_phone: true)
+    def student_brief(student, today: Date.current)
+      Students::Serializer.brief(student, today: today, include_contact_phone: true)
     end
 
-    def expired_readonly_notice(student)
+    def expired_readonly_notice(student, today: Date.current)
       Students::Serializer.expired_readonly_notice(
         student,
-        archive_label: "全部历史每日学情日报与成长档案"
+        archive_label: "全部历史每日学情日报与成长档案",
+        today: today
       )
     end
 

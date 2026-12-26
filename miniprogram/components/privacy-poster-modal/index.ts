@@ -1,3 +1,4 @@
+import { wechatDevice } from "../../adapters/wechat-device";
 import { ApiClient } from "../../services/api";
 import {
   ProgressPosterPayload,
@@ -220,71 +221,43 @@ Component({
       });
     },
 
-    exportPosterImage(): Promise<string> {
-      return new Promise((resolve, reject) => {
-        const query = this.createSelectorQuery();
-        query
-          .select("#privacy-poster-canvas")
-          .fields({ node: true })
-          .exec((res) => {
-            const canvasNode = res?.[0]?.node;
-            if (!canvasNode) {
-              reject(new Error("海报画布尚未就绪，请稍候重试"));
-              return;
-            }
-            // Omit x/y/width/height so Canvas 2D exports the entire DPR-scaled buffer cleanly
-            // without cropping the top-left quadrant on 2x/3x screens.
-            wx.canvasToTempFilePath({
-              canvas: canvasNode,
-              destWidth: POSTER_WIDTH * 2,
-              destHeight: POSTER_HEIGHT * 2,
-              fileType: "png",
-              success: (fileRes) => resolve(fileRes.tempFilePath),
-              fail: () => reject(new Error("导出海报图片失败，请稍后重试"))
-            });
-          });
-      });
-    },
-
     async onSaveToAlbum() {
       if (this.data.saving || this.data.sharing || !this.data.canvasReady) {
         return;
       }
       this.setData({ saving: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const tempFilePath = await this.exportPosterImage();
-        wx.saveImageToPhotosAlbum({
-          filePath: tempFilePath,
-          success: () => {
-            this.setData({
-              saving: false,
-              noticeMessage: "高清隐私脱敏进步海报已保存至系统相册，可随时留存或分享给亲友。"
-            });
-            showToast("已保存至系统相册");
-          },
-          fail: (saveErr) => {
-            this.setData({ saving: false });
-            const errMsg = String(saveErr?.errMsg || "");
-            if (errMsg.includes("auth deny") || errMsg.includes("authorize")) {
-              showConfirm({
-                title: "需要相册写入权限",
-                content: "请在小程序设置中允许「保存到相册」权限，以便保存高清进步海报。",
-                confirmText: "去开启"
-              }).then((confirmed) => {
-                if (confirmed) {
-                  wx.openSetting({});
-                }
-              });
-            } else if (!errMsg.includes("cancel")) {
-              this.setData({ errorMessage: "保存到相册失败，请稍后重试" });
-            }
-          }
-        });
-      } catch (error) {
+
+      const exported = await wechatDevice.exportCanvasImage({
+        component: this,
+        selector: "#privacy-poster-canvas",
+        destWidth: POSTER_WIDTH * 2,
+        destHeight: POSTER_HEIGHT * 2,
+        fileType: "png"
+      });
+      if (exported.status !== "exported") {
+        this.setData({ saving: false, errorMessage: exported.message });
+        return;
+      }
+
+      const saved = await wechatDevice.saveImageToAlbum(exported.filePath);
+      this.setData({ saving: false });
+
+      if (saved.status === "saved") {
         this.setData({
-          saving: false,
-          errorMessage: error instanceof Error ? error.message : "导出海报图片失败，请稍后重试"
+          noticeMessage: "高清隐私脱敏进步海报已保存至系统相册，可随时留存或分享给亲友。"
         });
+        showToast("已保存至系统相册");
+      } else if (saved.status === "permission_denied") {
+        const confirmed = await showConfirm({
+          title: "需要相册写入权限",
+          content: "请在小程序设置中允许「保存到相册」权限，以便保存高清进步海报。",
+          confirmText: "去开启"
+        });
+        if (confirmed) {
+          await wechatDevice.openSettings();
+        }
+      } else if (saved.status === "failed") {
+        this.setData({ errorMessage: saved.message });
       }
     },
 
@@ -294,35 +267,30 @@ Component({
         return;
       }
       this.setData({ sharing: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const tempFilePath = await this.exportPosterImage();
-        // Prefer WeChat's native single-tap image share sheet when available on client version.
-        if (typeof wx.showShareImageMenu === "function") {
-          wx.showShareImageMenu({
-            path: tempFilePath,
-            success: () => {
-              this.setData({ sharing: false });
-            },
-            fail: () => {
-              this.setData({ sharing: false });
-              this.triggerEvent("close");
-              this.triggerEvent("openshare", {
-                payload: buildTrialPassReferralSharePayload(poster.share_card, tempFilePath)
-              });
-            }
-          });
-          return;
-        }
-        this.setData({ sharing: false });
-        this.triggerEvent("close");
-        this.triggerEvent("openshare", {
-          payload: buildTrialPassReferralSharePayload(poster.share_card, tempFilePath)
-        });
-      } catch {
+
+      const exported = await wechatDevice.exportCanvasImage({
+        component: this,
+        selector: "#privacy-poster-canvas",
+        destWidth: POSTER_WIDTH * 2,
+        destHeight: POSTER_HEIGHT * 2,
+        fileType: "png"
+      });
+      if (exported.status !== "exported") {
         this.setData({ sharing: false });
         this.triggerEvent("close");
         this.triggerEvent("openshare", {
           payload: buildTrialPassReferralSharePayload(poster.share_card)
+        });
+        return;
+      }
+
+      // Prefer WeChat's native single-tap image share sheet; fall back to card share otherwise.
+      const shared = await wechatDevice.shareImageFile(exported.filePath);
+      this.setData({ sharing: false });
+      if (shared.status !== "shared") {
+        this.triggerEvent("close");
+        this.triggerEvent("openshare", {
+          payload: buildTrialPassReferralSharePayload(poster.share_card, exported.filePath)
         });
       }
     },

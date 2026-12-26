@@ -1,9 +1,9 @@
+import { wechatDevice } from "../../adapters/wechat-device";
 import { ApiClient } from "../../services/api";
 import {
   ManagerGuestLeadItem,
   ManagerGuestLeadsSummary
 } from "../../types/acquisition";
-import { previewSinglePhoto } from "../../utils/mistakes";
 import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 type ReferralFilterKey = "all" | "referred" | "organic";
@@ -99,15 +99,11 @@ Component({
     },
 
     onCallLead(event: WechatMiniprogram.BaseEvent) {
-      const phone = String(event.currentTarget.dataset.phone || "");
-      if (!phone) {
-        return;
-      }
-      wx.makePhoneCall({ phoneNumber: phone });
+      void wechatDevice.makePhoneCall(String(event.currentTarget.dataset.phone || ""));
     },
 
     onPreviewDiagnosisPhoto(event: WechatMiniprogram.BaseEvent) {
-      previewSinglePhoto(String(event.currentTarget.dataset.url || ""));
+      void wechatDevice.previewImages(String(event.currentTarget.dataset.url || ""));
     }
   }
 });

@@ -109,6 +109,8 @@ module Acquisition
       end
 
       # Manager TrialPass management list (Manager Tab 3 `试托线索` upper half).
+      # Pushes both summary tallies and filter predicates into PostgreSQL so only
+      # matched rows load associations into Ruby memory.
       def manager_index(access:, status: nil, campus_id: nil, query: nil)
         access.require_manager!(message: "仅管理员视角可管理《试托体验卡》与老带新转化台账")
 
@@ -117,35 +119,43 @@ module Acquisition
           access.authorize_campus!(cid, message: "当前管理员仅可查看获授权校区的《试托体验卡》")
         end
 
-        all_passes = access.trial_passes.with_associations.recent_first.to_a
-        filtered = all_passes
+        base_scope = access.trial_passes
+        total_count, issued_count, redeemed_count, converted_count, referred_converted_count = base_scope.pick(
+          Arel.sql("COUNT(*)"),
+          Arel.sql("COUNT(*) FILTER (WHERE trial_passes.status = 'issued')"),
+          Arel.sql("COUNT(*) FILTER (WHERE trial_passes.status = 'redeemed')"),
+          Arel.sql("COUNT(*) FILTER (WHERE trial_passes.status = 'converted')"),
+          Arel.sql("COUNT(*) FILTER (WHERE trial_passes.status = 'converted' AND trial_passes.referrer_parent_user_id IS NOT NULL)")
+        )
 
+        filtered_scope = base_scope
         normalized_status = status.to_s.strip
         if TrialPass::STATUSES.include?(normalized_status)
-          filtered = filtered.select { |p| p.status == normalized_status }
+          filtered_scope = filtered_scope.where(status: normalized_status)
         end
 
-        cid = campus_id.to_i
         if cid.positive?
-          filtered = filtered.select { |p| p.campus_id == cid }
+          filtered_scope = filtered_scope.where(campus_id: cid)
         end
 
         keyword = query.to_s.strip.downcase
         if keyword.present?
-          filtered = filtered.select do |p|
-            p.code.downcase.include?(keyword) ||
-              p.phone_number.include?(keyword) ||
-              p.child_nickname.downcase.include?(keyword)
-          end
+          pattern = "%#{ActiveRecord::Base.sanitize_sql_like(keyword)}%"
+          filtered_scope = filtered_scope.where(
+            "LOWER(trial_passes.code) LIKE :pattern OR trial_passes.phone_number LIKE :pattern OR LOWER(trial_passes.child_nickname) LIKE :pattern",
+            pattern: pattern
+          )
         end
+
+        filtered = filtered_scope.with_associations.recent_first.to_a
 
         {
           summary: {
-            total_count: all_passes.size,
-            issued_count: all_passes.count(&:issued?),
-            redeemed_count: all_passes.count(&:redeemed?),
-            converted_count: all_passes.count(&:converted?),
-            referred_converted_count: all_passes.count { |p| p.converted? && p.referred? }
+            total_count: total_count.to_i,
+            issued_count: issued_count.to_i,
+            redeemed_count: redeemed_count.to_i,
+            converted_count: converted_count.to_i,
+            referred_converted_count: referred_converted_count.to_i
           },
           trial_passes: filtered.map { |p| Acquisition::Serializers.trial_pass_for_manager(p) }
         }
@@ -336,12 +346,13 @@ module Acquisition
       private
 
       def parse_non_negative_int!(raw_value, max:, code:, message:)
-        val = raw_value.is_a?(Integer) ? raw_value : Integer(raw_value.to_s.strip, 10)
-        raise DomainError.new(code: code, message: message) if val.negative? || val > max
-
-        val
-      rescue ArgumentError, TypeError
-        raise DomainError.new(code: code, message: message)
+        Input::IntegerRange.parse!(
+          raw_value,
+          min: 0,
+          max: max,
+          code: code,
+          message: message
+        )
       end
 
       def build_reward_note(custom_note:, pass:, extend_days:, bonus_points:, new_expiry_after:)
@@ -369,13 +380,13 @@ module Acquisition
       end
 
       def parse_grade!(raw_grade)
-        grade = raw_grade.is_a?(Integer) ? raw_grade : Integer(raw_grade.to_s.strip, 10)
-        unless grade.between?(1, 6)
-          raise DomainError.new(code: "invalid_grade", message: "请选择孩子所在年级（1 至 6 年级）")
-        end
-        grade
-      rescue ArgumentError, TypeError
-        raise DomainError.new(code: "invalid_grade", message: "请选择孩子所在年级（1 至 6 年级）")
+        Input::IntegerRange.parse!(
+          raw_grade,
+          min: 1,
+          max: 6,
+          code: "invalid_grade",
+          message: "请选择孩子所在年级（1 至 6 年级）"
+        )
       end
 
       def parse_visit_date!(raw_date)

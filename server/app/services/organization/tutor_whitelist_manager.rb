@@ -1,6 +1,10 @@
 module Organization
-  # Manages tutor phone whitelist records and keeps each User's `tutor` role
-  # synchronized atomically on add, edit, phone change, and deactivation.
+  # Internal transactional primitive managing tutor phone whitelist records and keeping
+  # each User's `tutor` role and CareGroup `lead_tutor_user_id` synchronized atomically.
+  #
+  # Production controllers MUST call `Organization::Directory` (which enforces Access::Scope
+  # and campus-scoped ContentModerationGuard before delegating here). Direct `.create!` /
+  # `.update!` entrypoints remain intact for seeds and integration test fixtures.
   class TutorWhitelistManager
     def self.create!(campus:, tutor_name:, phone_number:, care_group: nil, active: true)
       normalized_phone = User.normalize_phone(phone_number)

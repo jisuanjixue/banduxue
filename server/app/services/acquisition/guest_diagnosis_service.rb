@@ -221,29 +221,41 @@ module Acquisition
       end
 
       # Manager prospective leads feed (Manager Tab 3 `试托线索` lower half).
+      # Pushes both summary tallies and filter predicates into PostgreSQL so only
+      # matched leads preload guest_diagnoses and ActiveStorage blobs.
       def manager_index(access:, referral_type: nil, diagnosed_only: false)
         access.require_manager!(message: "仅管理员视角可查看潜客手机号诊断线索")
 
-        all_leads = access.guest_leads.with_associations.recent_activity_first.to_a
-        filtered = all_leads
+        base_scope = access.guest_leads
+        total_leads_count, diagnosed_leads_count, referred_leads_count, quota_exhausted_count = base_scope.pick(
+          Arel.sql("COUNT(*)"),
+          Arel.sql("COUNT(*) FILTER (WHERE guest_leads.last_diagnosed_at IS NOT NULL OR guest_leads.diagnosis_used_count > 0)"),
+          Arel.sql("COUNT(*) FILTER (WHERE guest_leads.referrer_parent_user_id IS NOT NULL)"),
+          Arel.sql("COUNT(*) FILTER (WHERE guest_leads.diagnosis_used_count >= guest_leads.diagnosis_quota_limit)")
+        )
 
+        filtered_scope = base_scope
         case referral_type.to_s.strip
         when "referred"
-          filtered = filtered.select(&:referred?)
+          filtered_scope = filtered_scope.where.not(referrer_parent_user_id: nil)
         when "organic"
-          filtered = filtered.reject(&:referred?)
+          filtered_scope = filtered_scope.where(referrer_parent_user_id: nil)
         end
 
         if ActiveModel::Type::Boolean.new.cast(diagnosed_only)
-          filtered = filtered.select { |l| l.last_diagnosed_at.present? || l.diagnosis_used_count.positive? }
+          filtered_scope = filtered_scope.where(
+            "guest_leads.last_diagnosed_at IS NOT NULL OR guest_leads.diagnosis_used_count > 0"
+          )
         end
+
+        filtered = filtered_scope.with_associations.recent_activity_first.to_a
 
         {
           summary: {
-            total_leads_count: all_leads.size,
-            diagnosed_leads_count: all_leads.count { |l| l.last_diagnosed_at.present? || l.diagnosis_used_count.positive? },
-            referred_leads_count: all_leads.count(&:referred?),
-            quota_exhausted_count: all_leads.count(&:quota_exhausted?)
+            total_leads_count: total_leads_count.to_i,
+            diagnosed_leads_count: diagnosed_leads_count.to_i,
+            referred_leads_count: referred_leads_count.to_i,
+            quota_exhausted_count: quota_exhausted_count.to_i
           },
           guest_leads: filtered.map { |lead| Acquisition::Serializers.guest_lead_for_manager(lead) }
         }
@@ -271,15 +283,15 @@ module Acquisition
       end
 
       def parse_optional_grade!(raw_grade)
-        return nil if raw_grade.blank?
-
-        grade = raw_grade.is_a?(Integer) ? raw_grade : Integer(raw_grade.to_s.strip, 10)
-        unless grade.between?(1, 6)
-          raise DomainError.new(code: "invalid_grade", message: "请选择 1 至 6 年级")
-        end
-        grade
-      rescue ArgumentError, TypeError
-        raise DomainError.new(code: "invalid_grade", message: "请选择 1 至 6 年级")
+        Input::IntegerRange.parse!(
+          raw_grade,
+          min: 1,
+          max: 6,
+          allow_blank: true,
+          default: nil,
+          code: "invalid_grade",
+          message: "请选择 1 至 6 年级"
+        )
       end
 
       def build_diagnosis_prompt(child_grade:)

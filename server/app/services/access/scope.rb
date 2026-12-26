@@ -6,6 +6,33 @@ module Access
   class Scope
     attr_reader :user, :active_role
 
+    # Authoritative Brand Owners (active Manager role with zero ManagerCampusAssignment rows).
+    # Shared by WechatNotifier and ContentModerationGuard so all Manager lookups obey ADR-0008.
+    def self.brand_owners
+      active_managers
+        .where.not(id: ManagerCampusAssignment.select(:user_id))
+        .distinct
+        .order(:id)
+    end
+
+    # Authoritative recipients for a Campus-scoped Manager event: Brand Owners plus
+    # active Managers explicitly assigned to the target Campus (deduplicated).
+    def self.managers_for_campus(campus_or_id)
+      campus_id = campus_or_id.is_a?(Campus) ? campus_or_id.id : campus_or_id.to_i
+      return User.none if campus_id <= 0
+
+      assigned_user_ids = ManagerCampusAssignment.active.where(campus_id: campus_id).select(:user_id)
+      unscoped = active_managers.where.not(id: ManagerCampusAssignment.select(:user_id))
+      assigned = active_managers.where(id: assigned_user_ids)
+
+      unscoped.or(assigned).distinct.order(:id)
+    end
+
+    def self.active_managers
+      User.joins(:user_roles).where(user_roles: { role: User::MANAGER, active: true })
+    end
+    private_class_method :active_managers
+
     def initialize(user:, active_role:)
       @user = user
       @active_role = active_role.to_s

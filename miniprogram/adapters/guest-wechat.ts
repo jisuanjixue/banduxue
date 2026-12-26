@@ -8,7 +8,7 @@ import {
 import { ApiClient } from "../services/api";
 import { SessionService } from "../services/session";
 import { showToast } from "../utils/feedback";
-import { previewSinglePhoto } from "../utils/mistakes";
+import { wechatDevice } from "./wechat-device";
 
 export interface WechatGuestFlowHost {
   setData(data: Partial<GuestViewState>): void;
@@ -26,32 +26,21 @@ const wechatBackendAdapter: GuestBackendPort = {
 };
 
 const wechatDeviceAdapter: GuestDevicePort = {
-  chooseImage: () =>
-    new Promise((resolve) => {
-      wx.chooseMedia({
-        count: 1,
-        mediaType: ["image"],
-        sourceType: ["camera", "album"],
-        sizeType: ["compressed"],
-        success: (res) => resolve(res.tempFiles?.[0]?.tempFilePath || null),
-        fail: () => resolve(null)
-      });
-    }),
-  copyText: (text) =>
-    new Promise((resolve) => {
-      wx.setClipboardData({
-        data: text,
-        complete: () => resolve()
-      });
-    }),
+  chooseImage: async () => {
+    const res = await wechatDevice.pickImage();
+    return res.status === "picked" ? res.filePath : null;
+  },
+  copyText: async (text) => {
+    await wechatDevice.copyText(text);
+  },
   toast: (title) => {
     showToast(title);
   },
   scrollTo: (selector) => {
-    wx.pageScrollTo({ selector, duration: 300 });
+    void wechatDevice.scrollTo(selector);
   },
   previewImage: (url) => {
-    previewSinglePhoto(url);
+    void wechatDevice.previewImages(url);
   }
 };
 

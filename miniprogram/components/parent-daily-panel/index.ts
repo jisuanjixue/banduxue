@@ -1,23 +1,12 @@
-import { ApiClient, ApiRequestError } from "../../services/api";
-import { ParentAttendancePayload } from "../../types/attendance";
-import {
-  DailyReportRecord,
-  DailyReportSummaryItem,
-  ReadonlyExpiredNotice
-} from "../../types/daily-report";
-import { addDaysIsoDate, getTodayIsoDate } from "../../utils/date";
-import { formatApiError, getComponentRequestGuard } from "../../utils/request-guard";
+// Thin WeChat Mini Program presentation adapter for Parent Daily Home ("今日学情").
+// Delegates all composite overview loading, feedback, leave mutations, and sibling-switch
+// RequestGuard protection to ParentDailyFlow.
 
-const QUICK_LEAVE_REASONS = [
-  "今晚家庭聚餐请假一天",
-  "身体略有不适在家休息",
-  "今日家人提前接走"
-];
+import { mountWechatParentDailyFlow } from "../../adapters/parent-daily-wechat";
+import { ParentDailyFlow } from "../../modules/parent-daily-flow";
 
-const DEFAULT_REACTION_PRESETS = ["老师辛苦了", "已阅，回家配合巩固"];
-
-function getTomorrowIsoDate(): string {
-  return addDaysIsoDate(1);
+interface FlowHolder {
+  _flow?: ParentDailyFlow | null;
 }
 
 Component({
@@ -36,344 +25,99 @@ Component({
     }
   },
 
-  data: {
-    loading: false,
-    submitting: false,
-    todayDate: getTodayIsoDate(),
-    tomorrowDate: getTomorrowIsoDate(),
-    selectedDate: getTodayIsoDate(),
-    summary: null as ParentAttendancePayload | null,
-    dailyReport: null as DailyReportRecord | null,
-    recentReports: [] as DailyReportSummaryItem[],
-    readonlyExpiredNotice: null as ReadonlyExpiredNotice | null,
-    reactionPresets: DEFAULT_REACTION_PRESETS,
-    nextDayNoteInput: "",
-    noteError: "",
-    feedbackNotice: "",
-    feedbackError: "",
-    submittingFeedback: false,
-    showLeaveForm: false,
-    leaveDate: getTodayIsoDate(),
-    leaveMinDate: getTodayIsoDate(),
-    leaveReason: "",
-    leaveReasonError: "",
-    quickReasons: QUICK_LEAVE_REASONS,
-    noticeMessage: "",
-    errorMessage: ""
-  },
+  data: {},
 
   lifetimes: {
     attached() {
-      const today = getTodayIsoDate();
-      const targetDate = this.properties.initialDate || today;
-      (this as unknown as { _lastStudentId: number })._lastStudentId = this.properties.studentId || 0;
-      this.setData({
-        todayDate: today,
-        selectedDate: targetDate,
-        leaveDate: targetDate >= today ? targetDate : today
-      });
-      if (this.properties.studentId > 0) {
-        this.loadAttendance(this.properties.studentId, targetDate);
-      }
+      this.ensureFlow().attach(this.properties.studentId, this.properties.initialDate);
+    },
+    detached() {
+      const holder = this as unknown as FlowHolder;
+      holder._flow?.dispose();
+      holder._flow = null;
     }
   },
 
   observers: {
     "studentId, refreshNonce"(studentId: number) {
       if (studentId > 0) {
-        const host = this as unknown as { _lastStudentId: number };
-        const switchedStudent = host._lastStudentId !== studentId;
-        host._lastStudentId = studentId;
-        const nextDate = switchedStudent
-          ? this.properties.initialDate || this.data.todayDate || getTodayIsoDate()
-          : this.data.selectedDate;
-        this.setData({
-          selectedDate: nextDate,
-          showLeaveForm: false,
-          leaveReasonError: "",
-          noticeMessage: "",
-          errorMessage: ""
-        });
-        this.loadAttendance(studentId, nextDate);
+        this.ensureFlow().syncStudentContext(studentId, this.properties.initialDate);
       }
     },
     initialDate(dateStr: string) {
-      if (dateStr && dateStr !== this.data.selectedDate) {
-        this.setData({ selectedDate: dateStr });
-        if (this.properties.studentId > 0) {
-          this.loadAttendance(this.properties.studentId, dateStr);
-        }
+      if (dateStr) {
+        this.ensureFlow().setInitialDate(dateStr);
       }
     }
   },
 
   methods: {
-    async loadAttendance(studentId: number, dateStr?: string) {
-      if (!studentId) {
-        return;
+    ensureFlow(): ParentDailyFlow {
+      const holder = this as unknown as FlowHolder;
+      if (!holder._flow) {
+        holder._flow = mountWechatParentDailyFlow(this);
       }
-      const guard = getComponentRequestGuard(this);
-      const token = guard.next();
-      this.setData({ loading: true, errorMessage: "" });
-      try {
-        // Single server-side composite read resolves expired-student historical fallback atomically.
-        const overview = await ApiClient.fetchParentDailyOverview(studentId, dateStr || undefined);
-        if (!guard.isCurrent(token) || this.properties.studentId !== studentId) {
-          return;
-        }
-        const activeReport = overview.report;
-        this.setData({
-          summary: overview.attendance_summary,
-          selectedDate: overview.resolved_date,
-          dailyReport: activeReport,
-          recentReports: overview.recent_reports || [],
-          readonlyExpiredNotice: overview.readonly_expired_notice,
-          reactionPresets:
-            activeReport?.reaction_presets && activeReport.reaction_presets.length > 0
-              ? activeReport.reaction_presets
-              : DEFAULT_REACTION_PRESETS,
-          nextDayNoteInput: activeReport?.next_day_note || "",
-          noteError: "",
-          feedbackNotice: "",
-          feedbackError: ""
-        });
-      } catch (error) {
-        if (!guard.isCurrent(token)) {
-          return;
-        }
-        this.setData({
-          errorMessage: formatApiError(error, "加载学员到离校与学情日报失败，请稍后重试")
-        });
-      } finally {
-        if (guard.isCurrent(token)) {
-          this.setData({ loading: false });
-        }
-      }
+      return holder._flow;
     },
 
     onPreviewReportPhoto(event: WechatMiniprogram.BaseEvent) {
-      const current = String(event.currentTarget.dataset.url || "");
-      const urls = (this.data.dailyReport?.photos || [])
-        .map((p) => p.signed_url || "")
-        .filter((u) => u.length > 0);
-      if (!current || urls.length === 0) {
-        return;
-      }
-      wx.previewImage({ current, urls });
+      this.ensureFlow().previewReportPhoto(String(event.currentTarget.dataset.url || ""));
     },
 
     onSelectHistoryReportDate(event: WechatMiniprogram.BaseEvent) {
-      const dateStr = String(event.currentTarget.dataset.date || "");
-      if (!dateStr) {
-        return;
-      }
-      this.setData({
-        selectedDate: dateStr,
-        showLeaveForm: false,
-        noticeMessage: "",
-        errorMessage: ""
-      });
-      this.loadAttendance(this.properties.studentId, dateStr);
+      this.ensureFlow().selectHistoryReportDate(String(event.currentTarget.dataset.date || ""));
     },
 
     onOpenDailyPoster() {
-      this.triggerEvent("openposter", {
-        theme: "daily_report",
-        dailyReportId: this.data.dailyReport?.id || 0
-      });
+      this.ensureFlow().openDailyPoster();
     },
 
-    async onTapReaction(event: WechatMiniprogram.BaseEvent) {
-      const reportId = this.data.dailyReport?.id;
-      const reaction = String(event.currentTarget.dataset.reaction || "");
-      if (!reportId || !reaction || this.data.submittingFeedback) {
-        return;
-      }
-
-      this.setData({ submittingFeedback: true, noteError: "", feedbackError: "", feedbackNotice: "" });
-      try {
-        const res = await ApiClient.reactToDailyReport(
-          this.properties.studentId,
-          reportId,
-          reaction
-        );
-        this.setData({
-          dailyReport: res.report,
-          feedbackNotice: `已点亮“${reaction}”，辅导老师将实时收到您的暖心反馈。`
-        });
-      } catch (error) {
-        this.setData({
-          feedbackError: error instanceof ApiRequestError ? error.message : "提交暖心反馈失败，请重试"
-        });
-      } finally {
-        this.setData({ submittingFeedback: false });
-      }
+    onTapReaction(event: WechatMiniprogram.BaseEvent) {
+      this.ensureFlow().tapReaction(String(event.currentTarget.dataset.reaction || ""));
     },
 
     onNextDayNoteInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      this.setData({ nextDayNoteInput: event.detail?.value || "", noteError: "", feedbackError: "" });
+      this.ensureFlow().setNextDayNoteInput(event.detail?.value || "");
     },
 
-    async onSubmitNextDayNote() {
-      const reportId = this.data.dailyReport?.id;
-      if (!reportId || this.data.submittingFeedback) {
-        return;
-      }
-      const trimmed = this.data.nextDayNoteInput.trim();
-      if (trimmed.length < 2) {
-        this.setData({ noteError: "明日叮嘱请至少填写 2 个字" });
-        return;
-      }
-
-      this.setData({ submittingFeedback: true, noteError: "", feedbackError: "", feedbackNotice: "" });
-      try {
-        const res = await ApiClient.saveDailyReportNextDayNote(
-          this.properties.studentId,
-          reportId,
-          trimmed
-        );
-        this.setData({
-          dailyReport: res.report,
-          nextDayNoteInput: res.report.next_day_note || trimmed,
-          feedbackNotice: "明日叮嘱已提交，将在次日辅导老师点名与作业卡片最顶端高亮置顶。"
-        });
-      } catch (error) {
-        this.setData({
-          noteError: error instanceof ApiRequestError ? error.message : "提交明日叮嘱失败，请重试"
-        });
-      } finally {
-        this.setData({ submittingFeedback: false });
-      }
+    onSubmitNextDayNote() {
+      this.ensureFlow().submitNextDayNote();
     },
 
     onDateChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      const dateStr = event.detail?.value;
-      if (!dateStr) {
-        return;
-      }
-      this.setData({
-        selectedDate: dateStr,
-        leaveDate: dateStr >= this.data.todayDate ? dateStr : this.data.todayDate,
-        showLeaveForm: false,
-        noticeMessage: "",
-        errorMessage: ""
-      });
-      this.loadAttendance(this.properties.studentId, dateStr);
+      this.ensureFlow().selectDate(event.detail?.value || "");
     },
 
     onRefreshAttendance() {
-      this.setData({ noticeMessage: "", errorMessage: "" });
-      this.loadAttendance(this.properties.studentId, this.data.selectedDate);
+      this.ensureFlow().refreshAttendance();
     },
 
     onOpenLeaveForm() {
-      const canSubmitSelected = Boolean(this.data.summary?.can_submit_leave);
-      const minDate =
-        this.data.selectedDate === this.data.todayDate && !canSubmitSelected
-          ? this.data.tomorrowDate
-          : this.data.todayDate;
-      const targetDate =
-        canSubmitSelected && this.data.selectedDate >= this.data.todayDate
-          ? this.data.selectedDate
-          : minDate;
-      this.setData({
-        showLeaveForm: true,
-        leaveDate: targetDate,
-        leaveMinDate: minDate,
-        leaveReason: this.data.summary?.leave_request?.reason || "",
-        leaveReasonError: "",
-        noticeMessage: "",
-        errorMessage: ""
-      });
+      this.ensureFlow().openLeaveForm();
     },
 
     onCloseLeaveForm() {
-      this.setData({
-        showLeaveForm: false,
-        leaveReasonError: ""
-      });
+      this.ensureFlow().closeLeaveForm();
     },
 
     onLeaveDateChange(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      const dateStr = event.detail?.value;
-      if (dateStr) {
-        this.setData({ leaveDate: dateStr });
-      }
+      this.ensureFlow().setLeaveDate(event.detail?.value || "");
     },
 
     onLeaveReasonInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      this.setData({
-        leaveReason: event.detail?.value || "",
-        leaveReasonError: ""
-      });
+      this.ensureFlow().setLeaveReason(event.detail?.value || "");
     },
 
     onPickQuickReason(event: WechatMiniprogram.TouchEvent) {
-      const text = String(event.currentTarget.dataset.reason || "");
-      if (!text) {
-        return;
-      }
-      this.setData({
-        leaveReason: text,
-        leaveReasonError: ""
-      });
+      this.ensureFlow().pickQuickReason(String(event.currentTarget.dataset.reason || ""));
     },
 
-    async onSubmitLeave() {
-      if (this.data.submitting) {
-        return;
-      }
-      const trimmed = this.data.leaveReason.trim();
-      if (trimmed.length < 2) {
-        this.setData({ leaveReasonError: "请至少输入 2 个字的请假原因说明" });
-        return;
-      }
-      if (trimmed.length > 200) {
-        this.setData({ leaveReasonError: "请假原因说明最多填写 200 个字符" });
-        return;
-      }
-
-      this.setData({ submitting: true, leaveReasonError: "", errorMessage: "", noticeMessage: "" });
-      try {
-        const res = await ApiClient.submitLeaveRequest(this.properties.studentId, {
-          attendance_date: this.data.leaveDate,
-          reason: trimmed
-        });
-        this.setData({
-          summary: res.attendance_summary,
-          selectedDate: res.attendance_summary.attendance_date,
-          showLeaveForm: false,
-          leaveReason: "",
-          noticeMessage: "请假申请已提交，辅导老师今日点名名单将实时同步标灰。"
-        });
-      } catch (error) {
-        const message =
-          error instanceof ApiRequestError ? error.message : "提交请假申请失败，请稍后重试";
-        this.setData({ leaveReasonError: message });
-      } finally {
-        this.setData({ submitting: false });
-      }
+    onSubmitLeave() {
+      this.ensureFlow().submitLeave();
     },
 
-    async onCancelLeave() {
-      const leaveId = this.data.summary?.leave_request?.id;
-      if (!leaveId || this.data.submitting) {
-        return;
-      }
-      this.setData({ submitting: true, errorMessage: "", noticeMessage: "" });
-      try {
-        const res = await ApiClient.cancelLeaveRequest(this.properties.studentId, leaveId);
-        this.setData({
-          summary: res.attendance_summary,
-          noticeMessage: "已取消该日期的请假申请，学员已恢复正常晚托接校状态。"
-        });
-      } catch (error) {
-        const message =
-          error instanceof ApiRequestError ? error.message : "取消请假失败，请稍后重试";
-        this.setData({ errorMessage: message });
-      } finally {
-        this.setData({ submitting: false });
-      }
+    onCancelLeave() {
+      this.ensureFlow().cancelLeave();
     }
   }
 });

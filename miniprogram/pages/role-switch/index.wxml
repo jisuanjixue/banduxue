@@ -101,9 +101,10 @@
     <button
       class="btn btn-danger btn-block logout-btn"
       hover-class="btn-hover"
+      disabled="{{loggingOut}}"
       bindtap="onLogout"
     >
-      <text>退出当前登录账号</text>
+      <text>{{loggingOut ? '正在退出...' : '退出当前登录账号'}}</text>
     </button>
   </view>
 

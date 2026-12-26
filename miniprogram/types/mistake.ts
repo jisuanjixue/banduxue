@@ -134,6 +134,17 @@ export interface MistakeRecordItem {
   guide_card?: MistakeGuideCardItem | null;
 }
 
+// Narrow 6-field input contract consumed by <tutor-guide-card-modal>.
+// Both full MistakeRecordItem objects and bundled preview rows satisfy this structurally.
+export interface GuideCardModalTarget {
+  id: number;
+  subject: MistakeSubject | string;
+  recorded_date: string;
+  question_summary: string;
+  cause_diagnosis?: string;
+  guide_card?: MistakeGuideCardItem | null;
+}
+
 export interface MistakeSummary {
   total_count: number;
   pending_count: number;

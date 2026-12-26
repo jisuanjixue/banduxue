@@ -15,15 +15,7 @@ module Memory
     TOP_WEAK_LIMIT = 3
     MIN_RECURRING_MISTAKES_FOR_WEAK = 2
 
-    SUPPORTED_EVIDENCE_TYPES = %w[
-      knowledge_snapshot
-      mistake_review_event
-      mistake_record
-      profile_feedback
-      daily_report
-      attendance_record
-      student_homework_task
-    ].freeze
+    SUPPORTED_EVIDENCE_TYPES = Memory::AuditQuery::SUPPORTED_EVIDENCE_TYPES
 
     class << self
       # Extracts deterministic (subject, knowledge_code, knowledge_label) for a MistakeRecord
@@ -55,7 +47,7 @@ module Memory
         return [] if student.nil?
 
         student.student_knowledge_snapshots
-          .recent_within(Memory::ProfileSynthesizer::L2_WINDOW_DAYS, as_of: as_of)
+          .recent_within(StudentTutoringProfile::L2_WINDOW_DAYS, as_of: as_of)
           .where("total_mistakes_count >= ? OR review_fail_count > ?", MIN_RECURRING_MISTAKES_FOR_WEAK, 0)
           .where("mastery_score < ?", 100.0)
           .order(mastery_score: :asc, total_mistakes_count: :desc, review_fail_count: :desc, id: :asc)
@@ -371,7 +363,7 @@ module Memory
         end
 
         reloaded_fb = StudentProfileFeedback.includes(:submitted_by_user).find(feedback.id)
-        build_profile_response(student: student, today: Date.current).merge(
+        build_profile_response(student: student, today: today).merge(
           feedback: Memory::Serializers.feedback(reloaded_fb)
         )
       end
@@ -389,7 +381,7 @@ module Memory
         weak_snapshots =
           if include_weak_snapshots
             student.student_knowledge_snapshots
-              .recent_within(Memory::ProfileSynthesizer::L2_WINDOW_DAYS, as_of: ref_time)
+              .recent_within(StudentTutoringProfile::L2_WINDOW_DAYS, as_of: ref_time)
               .weakest_first
               .limit(4)
               .to_a
@@ -445,136 +437,26 @@ module Memory
         Privacy::MinorTextScrubber.scrub_for_ai(sections.join("\n\n"), student: student)
       end
 
-      # Finds or atomically creates an empty StudentTutoringProfile shell for a student.
+      # Backward-compatible delegate to the model-level atomic shell builder.
       def find_or_create_profile!(student:)
-        existing = StudentTutoringProfile.find_by(student_id: student.id)
-        return existing if existing.present?
-
-        ActiveRecord::Base.transaction(requires_new: true) do
-          StudentTutoringProfile.create!(
-            campus_id: student.campus_id,
-            student_id: student.id
-          )
-        end
-      rescue ActiveRecord::RecordNotUnique
-        StudentTutoringProfile.find_by!(student_id: student.id)
+        StudentTutoringProfile.find_or_create_for!(student: student)
       end
 
       # Staff-only L3 -> L2 -> L1 traceable learning memory audit query.
-      # Aggregates read-only L1 facts (mistakes, review events, feedbacks, revisions,
-      # daily reports, attendance records, and homework tasks) and supports deterministic
-      # filtering across all canonical evidence_type values + evidence_id.
+      # Delegates targeted SQL loading and graph resolution to `Memory::AuditQuery`.
       def audit_memory(access:, student_id:, snapshot_id: nil, insight_key: nil, evidence_type: nil, evidence_id: nil, today: Date.current)
         student = access.load_staff_student!(student_id)
-
-        normalized_evidence_type = normalize_evidence_type!(evidence_type)
-        parsed_evidence_id = parse_optional_positive_id!(evidence_id, code: "invalid_evidence_id", label: "证据编号")
-        parsed_snapshot_id = parse_optional_positive_id!(snapshot_id, code: "invalid_snapshot_id", label: "知识点快照编号")
-
-        profile = StudentTutoringProfile.includes(:manual_updated_by_user).find_by(student_id: student.id)
-        snapshots = student.student_knowledge_snapshots.weakest_first.to_a
-        revisions = student.student_tutoring_profile_revisions.includes(:editor_user).recent_first.limit(20).to_a
-        feedbacks = student.student_profile_feedbacks.includes(:submitted_by_user).recent_first.limit(30).to_a
-        daily_reports = student.daily_reports.order(report_date: :desc, id: :desc).limit(30).to_a
-        attendance_records = student.attendance_records.order(attendance_date: :desc, id: :desc).limit(30).to_a
-        student_homework_tasks = student.student_homework_tasks.order(homework_date: :desc, id: :desc).limit(50).to_a
-
-        mistakes_by_id = student.mistake_records.recent_first.limit(100).index_by(&:id)
-        events_by_id = student.mistake_review_events.includes(:operator_user).recent_first.limit(150).index_by(&:id)
-
-        # Ensure any mistake/event referenced by snapshots is loaded even if older than default limit.
-        referenced_mistake_ids = snapshots.flat_map { |s| Array(s.evidence_mistake_ids).map(&:to_i) }.uniq - mistakes_by_id.keys
-        if referenced_mistake_ids.any?
-          student.mistake_records.where(id: referenced_mistake_ids).each { |m| mistakes_by_id[m.id] = m }
-        end
-
-        referenced_event_ids = snapshots.flat_map { |s| Array(s.evidence_event_ids).map(&:to_i) }.uniq - events_by_id.keys
-        if referenced_event_ids.any?
-          student.mistake_review_events.includes(:operator_user).where(id: referenced_event_ids).each { |e| events_by_id[e.id] = e }
-        end
-
-        # Ensure an explicitly targeted older L1 evidence row owned by this student is loaded if needed.
-        if parsed_evidence_id.present?
-          case normalized_evidence_type
-          when "mistake_record"
-            unless mistakes_by_id.key?(parsed_evidence_id)
-              extra = student.mistake_records.find_by(id: parsed_evidence_id)
-              mistakes_by_id[extra.id] = extra if extra.present?
-            end
-          when "mistake_review_event"
-            unless events_by_id.key?(parsed_evidence_id)
-              extra = student.mistake_review_events.includes(:operator_user).find_by(id: parsed_evidence_id)
-              events_by_id[extra.id] = extra if extra.present?
-            end
-          when "profile_feedback"
-            unless feedbacks.any? { |fb| fb.id == parsed_evidence_id }
-              extra = student.student_profile_feedbacks.includes(:submitted_by_user).find_by(id: parsed_evidence_id)
-              feedbacks << extra if extra.present?
-            end
-          when "daily_report"
-            unless daily_reports.any? { |r| r.id == parsed_evidence_id }
-              extra = student.daily_reports.find_by(id: parsed_evidence_id)
-              daily_reports << extra if extra.present?
-            end
-          when "attendance_record"
-            unless attendance_records.any? { |a| a.id == parsed_evidence_id }
-              extra = student.attendance_records.find_by(id: parsed_evidence_id)
-              attendance_records << extra if extra.present?
-            end
-          when "student_homework_task"
-            unless student_homework_tasks.any? { |t| t.id == parsed_evidence_id }
-              extra = student.student_homework_tasks.find_by(id: parsed_evidence_id)
-              student_homework_tasks << extra if extra.present?
-            end
-          end
-        end
-
-        effective_snapshot_id = parsed_snapshot_id || (normalized_evidence_type == "knowledge_snapshot" ? parsed_evidence_id : nil)
-
-        Memory::Serializers.audit_payload(
+        Memory::AuditQuery.call(
           student: student,
-          profile: profile,
-          snapshots: snapshots,
-          mistakes_by_id: mistakes_by_id,
-          events_by_id: events_by_id,
-          feedbacks: feedbacks,
-          revisions: revisions,
-          daily_reports: daily_reports,
-          attendance_records: attendance_records,
-          student_homework_tasks: student_homework_tasks,
-          filters: {
-            snapshot_id: effective_snapshot_id,
-            insight_key: insight_key.to_s.strip.presence,
-            evidence_type: normalized_evidence_type,
-            evidence_id: parsed_evidence_id
-          },
+          snapshot_id: snapshot_id,
+          insight_key: insight_key,
+          evidence_type: evidence_type,
+          evidence_id: evidence_id,
           today: today
         )
       end
 
       private
-
-      def normalize_evidence_type!(raw_type)
-        cleaned = raw_type.to_s.strip
-        return nil if cleaned.empty?
-        return cleaned if SUPPORTED_EVIDENCE_TYPES.include?(cleaned)
-
-        raise DomainError.new(
-          code: "invalid_evidence_type",
-          message: "不支持的证据类型过滤条件，仅支持：#{SUPPORTED_EVIDENCE_TYPES.join('、')}"
-        )
-      end
-
-      def parse_optional_positive_id!(raw_id, code:, label:)
-        return nil if raw_id.nil? || raw_id.to_s.strip.empty?
-
-        parsed = raw_id.is_a?(Integer) ? raw_id : Integer(raw_id.to_s.strip, 10)
-        raise ArgumentError if parsed <= 0
-
-        parsed
-      rescue ArgumentError, TypeError
-        raise DomainError.new(code: code, message: "#{label}格式无效，请提供正整数标识")
-      end
 
       def parse_lock_version!(raw_value)
         if raw_value.nil? || raw_value.to_s.strip.empty?
@@ -600,6 +482,7 @@ module Memory
         snapshots = student.student_knowledge_snapshots.weakest_first.to_a
         revisions = student.student_tutoring_profile_revisions.includes(:editor_user).recent_first.limit(15).to_a
         feedbacks = student.student_profile_feedbacks.includes(:submitted_by_user).recent_first.limit(20).to_a
+        observations = Memory::AuditQuery.decorate_observations(profile: profile, feedbacks: feedbacks)
 
         Memory::Serializers.tutoring_profile_payload(
           student: student,
@@ -607,6 +490,7 @@ module Memory
           snapshots: snapshots,
           revisions: revisions,
           feedbacks: feedbacks,
+          observations: observations,
           today: today
         )
       end

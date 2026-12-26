@@ -1,3 +1,4 @@
+import { wechatDevice } from "../../adapters/wechat-device";
 import { ApiClient } from "../../services/api";
 import { ReadonlyExpiredNotice } from "../../types/daily-report";
 import { GrowthReportItem } from "../../types/growth-report";
@@ -134,14 +135,10 @@ Component({
       if (!report) {
         return;
       }
-      const urls = [report.early_handwriting?.signed_url, report.latest_handwriting?.signed_url].filter(
-        (url): url is string => Boolean(url)
+      void wechatDevice.previewImages(
+        [report.early_handwriting?.signed_url, report.latest_handwriting?.signed_url],
+        String(event.currentTarget.dataset.url || "")
       );
-      if (urls.length === 0) {
-        return;
-      }
-      const current = String(event.currentTarget.dataset.url || "") || urls[0];
-      wx.previewImage({ current, urls });
     },
 
     onGeneratePoster() {
@@ -163,11 +160,7 @@ Component({
     },
 
     onCallCampus() {
-      const phone = this.data.readonlyExpiredNotice?.contact_phone;
-      if (!phone) {
-        return;
-      }
-      wx.makePhoneCall({ phoneNumber: phone });
+      void wechatDevice.makePhoneCall(this.data.readonlyExpiredNotice?.contact_phone);
     }
   }
 });

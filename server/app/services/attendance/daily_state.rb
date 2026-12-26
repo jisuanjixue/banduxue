@@ -28,6 +28,21 @@ module Attendance
       )
     end
 
+    # Lightweight single-student snapshot without actor/history preloads for internal
+    # workflows (e.g. DailyReports::Publishing) that only need status and timestamps.
+    def self.load_snapshot(student:, date:, today: Date.current)
+      attendance_record = AttendanceRecord.find_by(student_id: student.id, attendance_date: date)
+      active_leave = LeaveRequest.active.find_by(student_id: student.id, attendance_date: date)
+
+      new(
+        student: student,
+        date: date,
+        today: today,
+        attendance_record: attendance_record,
+        active_leave: active_leave
+      )
+    end
+
     # Zero-N+1 batch loader returning a Hash[student_id => Attendance::DailyState].
     def self.load_batch(students:, date:, today: Date.current, include_leave_actors: false)
       student_list = Array(students)

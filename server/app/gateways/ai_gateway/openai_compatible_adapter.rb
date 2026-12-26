@@ -151,10 +151,8 @@ class AiGateway
     private
 
     def clamp_timeout(value)
-      parsed = Integer(value)
-      parsed.clamp(1, AiGateway::HARD_TIMEOUT_SECONDS)
-    rescue ArgumentError, TypeError
-      AiGateway::HARD_TIMEOUT_SECONDS
+      # Delegate timeout clamping to AiGateway so production and test adapters share one rule.
+      AiGateway.clamp_timeout(value)
     end
 
     def ensure_configured!
@@ -193,14 +191,21 @@ class AiGateway
     end
 
     def execute_http(uri, request)
-      response = Timeout.timeout(@timeout_seconds) do
+      # Tighten Net::HTTP socket timeouts to the active AiGateway composite deadline
+      # so multi-step AI pipelines never leave hanging sockets past the 15s budget.
+      effective_timeout = [ @timeout_seconds, AiGateway.remaining_timeout_seconds(fallback: @timeout_seconds) ].min
+      if effective_timeout <= 0
+        raise AiGateway::TimeoutError, "AI 接口响应超时（已达 #{@timeout_seconds} 秒上限）"
+      end
+
+      response = Timeout.timeout(effective_timeout) do
         Net::HTTP.start(
           uri.host,
           uri.port,
           use_ssl: uri.scheme == "https",
-          open_timeout: [ 5, @timeout_seconds ].min,
-          read_timeout: @timeout_seconds,
-          write_timeout: @timeout_seconds
+          open_timeout: [ 5, effective_timeout ].min,
+          read_timeout: effective_timeout,
+          write_timeout: effective_timeout
         ) do |http|
           http.request(request)
         end

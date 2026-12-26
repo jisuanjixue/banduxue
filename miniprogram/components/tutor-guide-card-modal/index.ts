@@ -1,5 +1,5 @@
 import { ApiClient } from "../../services/api";
-import { MistakeGuideCardItem, MistakeRecordItem } from "../../types/mistake";
+import { GuideCardModalTarget, MistakeGuideCardItem } from "../../types/mistake";
 import { formatApiError, getComponentAsyncController } from "../../utils/request-guard";
 
 const MAX_STEP_LENGTH = 500;
@@ -90,7 +90,7 @@ Component({
     loading: false,
     busy: false,
     subtitleText: "",
-    mistakeInfo: null as MistakeRecordItem | null,
+    mistakeInfo: null as GuideCardModalTarget | null,
     guideCard: null as MistakeGuideCardItem | null,
     isInFlight: false,
     canEdit: false,
@@ -131,8 +131,8 @@ Component({
   },
 
   methods: {
-    currentMistake(): MistakeRecordItem | null {
-      const raw = this.properties.mistake as unknown as MistakeRecordItem | null | undefined;
+    currentMistake(): GuideCardModalTarget | null {
+      const raw = this.properties.mistake as unknown as GuideCardModalTarget | null | undefined;
       return raw && typeof raw.id === "number" ? raw : null;
     },
 
@@ -150,7 +150,7 @@ Component({
 
     buildCardStatePatch(
       card: MistakeGuideCardItem | null,
-      mistakeInfo?: MistakeRecordItem | null,
+      mistakeInfo?: GuideCardModalTarget | null,
       isLoading = false
     ): Record<string, unknown> {
       const inFlight = this.isCardInFlight(card);
@@ -178,7 +178,11 @@ Component({
       return patch;
     },
 
-    applyCardState(card: MistakeGuideCardItem | null, mistakeInfo?: MistakeRecordItem | null, isLoading = false) {
+    applyCardState(
+      card: MistakeGuideCardItem | null,
+      mistakeInfo?: GuideCardModalTarget | null,
+      isLoading = false
+    ) {
       this.setData(this.buildCardStatePatch(card, mistakeInfo, isLoading));
     },
 

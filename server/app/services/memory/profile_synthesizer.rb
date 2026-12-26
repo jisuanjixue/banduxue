@@ -8,8 +8,9 @@ module Memory
   # On 15s timeout, upstream error, moderation rejection, or invalid JSON: logs a warning and
   # skips cleanly WITHOUT overwriting any existing `ai_summary` and NEVER touching `manual_notes`.
   class ProfileSynthesizer
-    L2_WINDOW_DAYS = 28
-    L1_WINDOW_DAYS = 14
+    # Backwards-compatible aliases pointing to canonical StudentTutoringProfile window constants.
+    L2_WINDOW_DAYS = StudentTutoringProfile::L2_WINDOW_DAYS
+    L1_WINDOW_DAYS = StudentTutoringProfile::L1_WINDOW_DAYS
     MAX_OBSERVATIONS = 5
 
     class << self
@@ -107,7 +108,7 @@ module Memory
               reference_date: ref_date
             )
 
-            context = build_scrubbed_context(
+            context = build_synthesis_context(
               student: student,
               l2_snapshots: l2_snapshots,
               l1_events: l1_events,
@@ -168,7 +169,7 @@ module Memory
           },
           on_commit: ->(fresh_student, parsed, _extra, _prep) {
             now = Time.current
-            profile = Memory::LearningMemoryService.find_or_create_profile!(student: fresh_student)
+            profile = StudentTutoringProfile.find_or_create_for!(student: fresh_student)
             profile.lock!
             profile.unfreeze_profile!
             profile.write_ai_zone!(
@@ -202,7 +203,9 @@ module Memory
         "你仅负责更新「AI 自动综合区」，严禁输出或尝试覆盖任何人工固定备注字段（manual_*），严禁编造不存在的证据编号。"
       end
 
-      def build_scrubbed_context(
+      # Outbound prompt & context are scrubbed centrally by AiGateway.compose_educational_content
+      # (recursively via Privacy::MinorTextScrubber); only the student display label is pre-masked here.
+      def build_synthesis_context(
         student:,
         l2_snapshots:,
         l1_events:,
@@ -222,8 +225,8 @@ module Memory
             {
               id: snap.id,
               subject: snap.subject,
-              knowledge_code: Privacy::MinorTextScrubber.scrub_for_ai(snap.knowledge_code, student: student),
-              knowledge_label: Privacy::MinorTextScrubber.scrub_for_ai(snap.knowledge_label, student: student),
+              knowledge_code: snap.knowledge_code,
+              knowledge_label: snap.knowledge_label,
               total_mistakes_count: snap.total_mistakes_count,
               review_pass_count: snap.review_pass_count,
               review_fail_count: snap.review_fail_count,
@@ -248,7 +251,7 @@ module Memory
               id: fb.id,
               insight_key: fb.insight_key,
               feedback_type: fb.feedback_type,
-              correction_note: Privacy::MinorTextScrubber.scrub_for_ai(fb.correction_note, student: student),
+              correction_note: fb.correction_note,
               recorded_at: fb.recorded_at.iso8601
             }
           end,
@@ -266,7 +269,7 @@ module Memory
               id: task.id,
               homework_date: task.homework_date.iso8601,
               subject: task.subject,
-              title: Privacy::MinorTextScrubber.scrub_for_ai(task.title, student: student),
+              title: task.title,
               status: task.status,
               status_label: task.status_label,
               duration_minutes: task.duration_minutes,
@@ -278,8 +281,8 @@ module Memory
               id: report.id,
               report_date: report.report_date.iso8601,
               status: report.status,
-              ai_highlight: Privacy::MinorTextScrubber.scrub_for_ai(report.ai_highlight, student: student),
-              tutor_notes: Privacy::MinorTextScrubber.scrub_for_ai(report.tutor_notes, student: student)
+              ai_highlight: report.ai_highlight,
+              tutor_notes: report.tutor_notes
             }
           end
         }
@@ -301,9 +304,7 @@ module Memory
         snapshot_lines =
           if l2_snapshots.any?
             l2_snapshots.map do |s|
-              safe_label = Privacy::MinorTextScrubber.scrub_for_ai(s.knowledge_label, student: student)
-              safe_code = Privacy::MinorTextScrubber.scrub_for_ai(s.knowledge_code, student: student)
-              "- [L2##{s.id}] #{s.subject}/#{safe_label}（编码 #{safe_code}）：累计错题 #{s.total_mistakes_count}，复测通过 #{s.review_pass_count}，复测再错 #{s.review_fail_count}，掌握度 #{s.mastery_score.to_f.round(1)}%"
+              "- [L2##{s.id}] #{s.subject}/#{s.knowledge_label}（编码 #{s.knowledge_code}）：累计错题 #{s.total_mistakes_count}，复测通过 #{s.review_pass_count}，复测再错 #{s.review_fail_count}，掌握度 #{s.mastery_score.to_f.round(1)}%"
             end.join("\n")
           else
             "- 暂无近 28 天 L2 知识点掌握快照"
@@ -321,8 +322,7 @@ module Memory
         mistake_lines =
           if l1_mistakes.any?
             l1_mistakes.first(10).map do |m|
-              safe_cause = Privacy::MinorTextScrubber.scrub_for_ai(m.cause_diagnosis, student: student)
-              "- [L1错题##{m.id}] #{m.subject} | 错因：#{safe_cause}"
+              "- [L1错题##{m.id}] #{m.subject} | 错因：#{m.cause_diagnosis}"
             end.join("\n")
           else
             "- 暂无近 14 天新增错题"
@@ -331,8 +331,7 @@ module Memory
         feedback_lines =
           if l1_feedbacks.any?
             l1_feedbacks.map do |fb|
-              safe_note = Privacy::MinorTextScrubber.scrub_for_ai(fb.correction_note, student: student)
-              "- [L1教师纠偏##{fb.id}] 针对条目 #{fb.insight_key}（#{fb.feedback_type_label}）：#{safe_note}"
+              "- [L1教师纠偏##{fb.id}] 针对条目 #{fb.insight_key}（#{fb.feedback_type_label}）：#{fb.correction_note}"
             end.join("\n")
           else
             "- 暂无老师纠偏记录"
@@ -352,8 +351,7 @@ module Memory
         homework_lines =
           if l1_homework_tasks.any?
             l1_homework_tasks.first(15).map do |t|
-              safe_title = Privacy::MinorTextScrubber.scrub_for_ai(t.title, student: student)
-              "- [L1辅导任务##{t.id}] #{t.homework_date.iso8601} [#{t.subject}] #{safe_title}（#{t.status_label}，耗时 #{t.duration_minutes} 分钟）"
+              "- [L1辅导任务##{t.id}] #{t.homework_date.iso8601} [#{t.subject}] #{t.title}（#{t.status_label}，耗时 #{t.duration_minutes} 分钟）"
             end.join("\n")
           else
             "- 暂无近 14 天辅导任务记录"
@@ -362,17 +360,14 @@ module Memory
         report_lines =
           if l1_reports.any?
             l1_reports.first(5).map do |r|
-              excerpt = Privacy::MinorTextScrubber.scrub_for_ai(
-                r.ai_highlight.presence || r.tutor_notes.presence || r.ai_detail,
-                student: student
-              )
+              excerpt = r.ai_highlight.presence || r.tutor_notes.presence || r.ai_detail
               "- [L1日报##{r.id}] #{r.report_date.iso8601}（#{r.status_label}）：#{excerpt}"
             end.join("\n")
           else
             "- 暂无近 14 天日报记录"
           end
 
-        raw_prompt = <<~PROMPT.strip
+        <<~PROMPT.strip
           请为小学 #{student.grade} 年级学员「#{nick}」综合生成截至 #{reference_date.iso8601} 的「AI 自动综合区」辅学观察（仅用于校区内部老师参考，严禁编造证据编号或触碰人工备注）。
           近 14 天到校晚托天数：#{attendance_days_14d} 天
 
@@ -400,8 +395,6 @@ module Memory
           请严格返回 JSON 对象：
           {"headline":"一句话核心学情摘要","learning_rhythm":"学习节奏与复测表现观察","care_tips":"现场陪伴与引导建议","observations":[{"key":"obs_1","category":"knowledge_weakness|learning_rhythm|habit_pattern|feedback_adjustment","title":"观察标题","detail":"可核验的具体观察说明","evidence_snapshot_ids":[1],"evidence_event_ids":[1],"evidence_mistake_ids":[1],"evidence_feedback_ids":[1]}]}
         PROMPT
-
-        Privacy::MinorTextScrubber.scrub_for_ai(raw_prompt, student: student)
       end
 
       def parse_and_ground_result!(raw_result:, student:, l2_snapshots:, l1_events:, l1_mistakes:, l1_feedbacks:, reference_date:)

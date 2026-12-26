@@ -71,7 +71,7 @@ module Security
     # 1) Explicit actor `user.wechat_openid`
     # 2) Student's CareGroup `lead_tutor_user.wechat_openid`
     # 3) Any active TutorAssignment user on the same Campus with a `wechat_openid`
-    # 4) Any active Manager user with a `wechat_openid`
+    # 4) Campus-scoped active Manager / Brand Owner via Access::Scope (Brand Owners only if campus_id is nil)
     #
     # Returns `nil` when no real openid exists and `allow_deferred_when_no_openid` is enabled
     # under either `live` WeChat adapter or unattended (`user: nil`) background execution.
@@ -136,8 +136,14 @@ module Security
         return campus_openid if campus_openid.present?
       end
 
-      User.joins(:user_roles)
-        .where(user_roles: { role: User::MANAGER, active: true })
+      manager_scope =
+        if effective_campus_id.present?
+          Access::Scope.managers_for_campus(effective_campus_id)
+        else
+          Access::Scope.brand_owners
+        end
+
+      manager_scope
         .where.not(wechat_openid: [ nil, "" ])
         .pick(:wechat_openid)
     end

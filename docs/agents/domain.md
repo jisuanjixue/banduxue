@@ -1,35 +1,22 @@
 # Domain Docs
 
-How the engineering skills should consume this repo's domain documentation when exploring the codebase.
+How engineering skills consume this repo's domain documentation when exploring the codebase.
 
 ## Before exploring, read these
 
 - **`GLOSSARY.md`** at the repo root.
-- **`docs/adr/`**: read ADRs that touch the area you're about to work in.
+- **`docs/adr/NNNN-*.md`**: read the ADRs that touch the area you are about to work in.
 
-If either file is absent, **proceed silently**. The `/domain-modeling` skill updates them lazily when terms or decisions crystallise.
-
-## File structure
-
-Single-context repo:
-
-```
-/
-├── GLOSSARY.md
-├── docs/adr/
-│   ├── 0001-single-native-miniprogram-and-rails8-api.md
-│   └── 0002-openai-compatible-open-source-ai-gateway.md
-└── ...
-```
+If either is absent, **proceed silently**. The `/domain-modeling` skill updates them lazily when terms or decisions crystallise.
 
 ## Use the glossary's vocabulary
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
+When your output names a domain concept (in an issue title, refactor proposal, hypothesis, or test name), use the exact term defined in `GLOSSARY.md`.
 
-If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
+If a needed concept is absent from the glossary, note it for `/domain-modeling` rather than inventing an ad-hoc synonym.
 
 ## Flag ADR conflicts
 
-If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
+When a proposal contradicts an existing ADR, surface the conflict explicitly:
 
-> _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
+> _Contradicts ADR-0008 (campus isolation), worth reopening because…_

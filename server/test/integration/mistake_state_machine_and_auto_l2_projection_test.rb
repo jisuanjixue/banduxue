@@ -64,10 +64,27 @@ class MistakeStateMachineAndAutoL2ProjectionTest < ActionDispatch::IntegrationTe
       assert_equal 1, cn_snap.review_pass_count
       assert_equal 0, cn_snap.review_fail_count
 
-      # 4) Deleting MistakeReviewEvent fixture child -> destroy MistakeRecord removes empty bucket
-      MistakeReviewEvent.where(mistake_record_id: math_mistake.id).delete_all
-      math_mistake.destroy!
-      assert_nil StudentKnowledgeSnapshot.find_by(student: student, subject: "语文", knowledge_code: "CN:修改病句")
+      # 4) Destroying an unreviewed MistakeRecord automatically cleans up its empty L2 bucket
+      #    (MistakeReviewEvent is strictly append-only and cannot be deleted).
+      ephemeral_mistake = MistakeRecord.create!(
+        campus: fixture[:campus],
+        student: student,
+        recorded_date: today,
+        grade: 4,
+        subject: "数学",
+        question_summary: "小数加减法小数点未对齐",
+        knowledge_tags: [ "4年级数学", "小数加减法" ],
+        cause_diagnosis: "数位对齐疏忽",
+        status: MistakeRecord::STATUS_PENDING,
+        status_updated_at: Time.current,
+        status_updated_by_user: fixture[:tutor],
+        source: MistakeRecord::SOURCE_MANUAL,
+        created_by_user: fixture[:tutor],
+        updated_by_user: fixture[:tutor]
+      )
+      assert_not_nil StudentKnowledgeSnapshot.find_by(student: student, subject: "数学", knowledge_code: "MATH:小数加减法")
+      ephemeral_mistake.destroy!
+      assert_nil StudentKnowledgeSnapshot.find_by(student: student, subject: "数学", knowledge_code: "MATH:小数加减法")
     end
   end
 
@@ -155,19 +172,19 @@ class MistakeStateMachineAndAutoL2ProjectionTest < ActionDispatch::IntegrationTe
 
       # Build a ready PracticeSheet for m_math
       post "/api/v1/staff/students/#{student.id}/practice_sheets",
-        params: { mistake_ids: [ m_math.id ], question_count: 3, practice_date: today.iso8601 },
+        params: { mistake_ids: [ m_math.id ], question_count: 5, practice_date: today.iso8601 },
         headers: auth_headers(fixture[:tutor_token]),
         as: :json
       assert_response :created
       sheet_id = json_body.dig("practice_sheet", "id")
 
-      # Capture SQL queries emitted inside LearningMemoryService.sync_snapshot_buckets! during settlement
-      rebuild_sql = []
+      # Capture SQL queries and bound values emitted inside LearningMemoryService.sync_snapshot_buckets! during settlement
+      rebuild_queries = []
       callback = ->(_name, _start, _finish, _id, payload) do
         sql = payload[:sql].to_s
-        next unless sql.include?("FROM \"mistake_records\"") && sql.include?("ORDER BY")
+        next unless sql.include?("FROM \"mistake_records\"") && sql.include?("recorded_date")
 
-        rebuild_sql << sql
+        rebuild_queries << { sql: sql, binds: Array(payload[:type_casted_binds]) }
       end
 
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
@@ -183,16 +200,16 @@ class MistakeStateMachineAndAutoL2ProjectionTest < ActionDispatch::IntegrationTe
       assert_response :ok
 
       # Coalesced once for Math, and SQL restricted strictly to subject = '数学' (never full history)
-      assert_equal 1, rebuild_sql.size
-      assert_includes rebuild_sql.first, "subject"
-      assert_includes rebuild_sql.first, "数学"
-      assert_not_includes rebuild_sql.first, "英语"
+      assert_equal 1, rebuild_queries.size
+      assert_includes rebuild_queries.first[:sql], "subject"
+      assert_includes rebuild_queries.first[:binds], "数学"
+      assert_not_includes rebuild_queries.first[:binds], "英语"
 
       # Snapshot reflects BOTH stage 2 transition AND newly created L1 MistakeReviewEvent
       math_snap = StudentKnowledgeSnapshot.find_by!(student: student, subject: "数学", knowledge_code: "MATH:周长计算")
       assert_equal 1, math_snap.review_pass_count
       assert_equal 0, math_snap.review_fail_count
-      assert_equal 1, json_body.dig("settlement_summary", "passed_count")
+      assert_equal 1, json_body.dig("summary", "passed_count")
     end
   end
 

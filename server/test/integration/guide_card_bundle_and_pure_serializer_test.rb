@@ -98,7 +98,7 @@ class GuideCardBundleAndPureSerializerTest < ActionDispatch::IntegrationTest
 
       # 4) PracticeSheet strict parity: out-of-sheet mistake or excluded edit rejected with invalid_mistake_selection
       post "/api/v1/staff/students/#{student.id}/practice_sheets",
-        params: { mistake_ids: [ old_mistake_id ], question_count: 3, practice_date: today.iso8601 },
+        params: { mistake_ids: [ old_mistake_id ], question_count: 5, practice_date: today.iso8601 },
         headers: auth_headers(fixture[:tutor_token]),
         as: :json
       assert_response :created

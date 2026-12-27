@@ -196,7 +196,13 @@ module Organization
           )
         end
         if attrs[:care_group_id].present?
-          access.authorize_care_group!(attrs[:care_group_id])
+          target_group = CareGroup.find_by(id: attrs[:care_group_id])
+          if target_group.present?
+            access.authorize_campus!(
+              target_group.campus_id,
+              message: "当前账号无权查看或操作其他校区的晚托组"
+            )
+          end
         end
 
         # Resolve target campus so live WeChat text moderation picks a valid campus staff openid.

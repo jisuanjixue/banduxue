@@ -37,10 +37,10 @@ class NotificationsWechatNotifierTest < ActiveSupport::TestCase
     inactive_mgr = User.create!(phone_number: "13800191011", display_name: "停用店长", wechat_openid: "openid_mgr_inactive")
     inactive_mgr.user_roles.create!(role: User::MANAGER, active: false)
 
-    # 1) Active managers fan-out excludes inactive manager roles
+    # 1) Campus-scoped active managers fan-out excludes inactive manager roles; global :managers is rejected
     WechatGateway.adapter.sent_template_messages.clear
     mgr_res = Notifications::WechatNotifier.deliver!(
-      to: :managers,
+      to: campus,
       template_env_key: "TEST_MGR_TPL",
       default_template_id: "tpl_mgr_default",
       data: { thing1: "新试托预约" },
@@ -49,6 +49,17 @@ class NotificationsWechatNotifierTest < ActiveSupport::TestCase
     )
     assert_equal({ attempted: 1, delivered: 1, failed: 0 }, mgr_res)
     assert_equal [ "openid_mgr_active" ], WechatGateway.adapter.sent_template_messages.map { |m| m[:openid] }
+
+    assert_raises(ArgumentError) do
+      Notifications::WechatNotifier.deliver!(
+        to: :managers,
+        template_env_key: "TEST_MGR_TPL",
+        default_template_id: "tpl_mgr_default",
+        data: { thing1: "全局广播禁止" },
+        page: Notifications::WechatNotifier.workspace_path(tab: "leads"),
+        context_label: "test_mgr_forbidden"
+      )
+    end
 
     # 2) Student bound parents fan-out skips nil openid and isolates per-recipient WechatGateway::Error
     flaky_adapter = Class.new(WechatGateway::FakeAdapter) do

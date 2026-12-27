@@ -18,8 +18,16 @@ class TransferManifestAndLearningLoopSnapshotTest < ActionDispatch::IntegrationT
       campus_b = fixture[:campus_b]
 
       # Precondition guards: outside DB transaction raises TransactionRequiredError; campus mismatch raises ArgumentError
-      assert_raises(Students::CampusOwnershipManifest::TransactionRequiredError) do
-        Students::CampusOwnershipManifest.migrate_for_transfer!(student: student, to_campus_id: campus_b.id)
+      # Temporarily report 0 open transactions because Rails transactional tests wrap each test in an outer transaction.
+      conn = ActiveRecord::Base.connection
+      original_open_transactions = conn.method(:open_transactions)
+      conn.define_singleton_method(:open_transactions) { 0 }
+      begin
+        assert_raises(Students::CampusOwnershipManifest::TransactionRequiredError) do
+          Students::CampusOwnershipManifest.migrate_for_transfer!(student: student, to_campus_id: campus_b.id)
+        end
+      ensure
+        conn.define_singleton_method(:open_transactions, original_open_transactions)
       end
       ActiveRecord::Base.transaction do
         assert_raises(ArgumentError) do

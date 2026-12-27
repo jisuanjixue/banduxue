@@ -143,9 +143,11 @@ module Security
           Access::Scope.brand_owners
         end
 
+      # Include :id in SELECT DISTINCT so PostgreSQL accepts the scope's ORDER BY users.id.
       manager_scope
         .where.not(wechat_openid: [ nil, "" ])
-        .pick(:wechat_openid)
+        .pick(:id, :wechat_openid)
+        &.last
     end
     private_class_method :find_real_openid
   end

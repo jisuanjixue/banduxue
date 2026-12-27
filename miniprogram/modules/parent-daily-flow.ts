@@ -259,7 +259,9 @@ export function createParentDailyFlow(
 
     previewReportPhoto(currentUrl: string) {
       deps.previewImages(
-        (state.dailyReport?.photos || []).map((p) => p.signed_url),
+        (state.dailyReport?.photos || [])
+          .map((p) => p.signed_url)
+          .filter((url): url is string => Boolean(url)),
         currentUrl
       );
     },

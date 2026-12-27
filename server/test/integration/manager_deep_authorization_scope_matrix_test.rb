@@ -164,8 +164,7 @@ class ManagerDeepAuthorizationScopeMatrixTest < ActionDispatch::IntegrationTest
     # TutorAssignmentsController (including cross-campus care_group_id checks on create & update)
     get "/api/v1/manager/tutor_assignments",
       params: { campus_id: campus_b.id },
-      headers: mgr_a_headers,
-      as: :json
+      headers: mgr_a_headers
     assert_forbidden_campus!
 
     post "/api/v1/manager/tutor_assignments",

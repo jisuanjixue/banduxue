@@ -23,6 +23,12 @@ module Mistakes
         @prepared_edits = prepared_edits.freeze
       end
 
+      # Preview target IDs prior to opening a DB transaction so out-of-scope edits fail fast
+      # with `invalid_mistake_selection` before editability checks or WeChat moderation.
+      def preview_target_ids!
+        resolve_target_ids!(@source)
+      end
+
       # Executes inside the caller's PostgreSQL transaction (after locking the DailyReport
       # or PracticeSheet). Enforces strict target-set consistency and atomically locks &
       # publishes eligible guide cards. Returns newly published MistakeGuideCard records.
@@ -294,7 +300,21 @@ module Mistakes
           raise ArgumentError, "Release source does not belong to the given student"
         end
 
-        prepared_edits = prepare_bundle_edits!(student: student, actor: actor, raw_edits: edits)
+        plan = ReleasePlan.new(
+          source: source,
+          student: student,
+          actor: actor,
+          published_via: published_via,
+          raw_mistake_ids: mistake_ids,
+          prepared_edits: {}
+        )
+        allowed_target_ids = plan.preview_target_ids!
+        prepared_edits = prepare_bundle_edits!(
+          student: student,
+          actor: actor,
+          raw_edits: edits,
+          allowed_target_ids: allowed_target_ids
+        )
 
         ReleasePlan.new(
           source: source,
@@ -648,7 +668,7 @@ module Mistakes
         hash.symbolize_keys.slice(*MistakeGuideCard::TEXT_FIELDS)
       end
 
-      def prepare_bundle_edits!(student:, actor:, raw_edits:)
+      def prepare_bundle_edits!(student:, actor:, raw_edits:, allowed_target_ids: nil)
         return {} if raw_edits.blank?
 
         unless raw_edits.is_a?(Array)
@@ -682,6 +702,13 @@ module Mistakes
         end
 
         ids = normalized_entries.map { |entry| entry[:mistake_record_id] }.uniq
+        if !allowed_target_ids.nil? && (ids - allowed_target_ids).any?
+          raise DomainError.new(
+            code: "invalid_mistake_selection",
+            message: "微调的讲题卡未包含在本次打包放行列表中"
+          )
+        end
+
         cards_by_mistake = MistakeGuideCard
           .includes(:mistake_record)
           .where(student_id: student.id, mistake_record_id: ids)

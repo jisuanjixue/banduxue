@@ -373,7 +373,7 @@ class AiGateway
     end
 
     def record_call(method_name, payload)
-      @calls << { method: method_name, payload: payload, called_at: Time.current }
+      @calls << payload.merge(method: method_name, payload: payload, called_at: Time.current)
     end
 
     def raise_if_simulated!(method_name, filename: "", task: nil)

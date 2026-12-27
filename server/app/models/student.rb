@@ -159,7 +159,9 @@ class Student < ApplicationRecord
   private
 
   def sync_tutoring_profile_freeze_state
-    profile = student_tutoring_profile
+    # Query fresh from DB so a stale in-memory association cache (e.g. frozen_at still nil
+    # on this Student instance after a background freeze) never skips unfreezing on renew!.
+    profile = StudentTutoringProfile.find_by(student_id: id)
     return if profile.nil?
 
     profile.sync_freeze_state!(student: self)

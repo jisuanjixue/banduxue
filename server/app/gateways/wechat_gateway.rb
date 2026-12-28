@@ -35,6 +35,11 @@ class WechatGateway
       adapter.exchange_login_and_phone(login_code: login_code, phone_code: phone_code)
     end
 
+    # Exchanges only wx.login() code for openid/unionid (used by ADR-0012 personal-entity pilot).
+    def exchange_login_code(login_code:)
+      adapter.exchange_login_code(login_code: login_code)
+    end
+
     def check_text_safety(content:, openid:, scene: 2)
       adapter.check_text_safety(content: content, openid: openid, scene: scene)
     end

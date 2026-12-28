@@ -49,6 +49,11 @@ module Server
       .reject(&:empty?)
     config.x.banduxue.wechat_adapter = ENV.fetch("WECHAT_ADAPTER", Rails.env.production? ? "live" : "fake").to_sym
     config.x.banduxue.ai_adapter = ENV.fetch("AI_ADAPTER", Rails.env.production? ? "openai_compatible" : "fake").to_sym
+    # ADR-0012: Personal-entity pilot OpenID login seam (disabled by default in enterprise mode).
+    config.x.banduxue.pilot_openid_auth_enabled = ActiveModel::Type::Boolean.new.cast(
+      ENV.fetch("PILOT_OPENID_AUTH_ENABLED", "false")
+    )
+    config.x.banduxue.pilot_activation_passcode = ENV.fetch("PILOT_ACTIVATION_PASSCODE", "").strip
 
     # Support X-Http-Method-Override for WeChat wx.request PATCH compatibility
     config.middleware.use Rack::MethodOverride

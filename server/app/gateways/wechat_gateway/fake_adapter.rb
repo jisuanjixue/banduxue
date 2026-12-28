@@ -40,6 +40,18 @@ class WechatGateway
       }
     end
 
+    def exchange_login_code(login_code:)
+      login_str = login_code.to_s.strip
+      if login_str.empty? || login_str.start_with?("invalid_")
+        raise WechatGateway::AuthError, "微信登录凭证无效，请重新登录"
+      end
+
+      {
+        openid: deterministic_id("pilot_openid", login_str),
+        unionid: deterministic_id("pilot_unionid", login_str)
+      }
+    end
+
     def exchange_login_and_phone(login_code:, phone_code:)
       login_str = login_code.to_s.strip
       phone_str = phone_code.to_s.strip

@@ -26,6 +26,27 @@ class WechatGateway
       "live"
     end
 
+    # Exchanges only wx.login() code for verified openid/unionid (available on personal Mini Programs).
+    def exchange_login_code(login_code:)
+      ensure_mini_credentials!
+      session_data = get_json(
+        "/sns/jscode2session",
+        appid: @mini_app_id,
+        secret: @mini_app_secret,
+        js_code: login_code,
+        grant_type: "authorization_code"
+      )
+      raise WechatGateway::AuthError, "微信登录换取失败：#{session_data['errmsg']}" if session_data["errcode"].to_i != 0
+
+      openid = session_data["openid"].to_s.strip
+      raise WechatGateway::AuthError, "未能获取微信 OpenID" if openid.empty?
+
+      {
+        openid: openid,
+        unionid: session_data["unionid"].presence
+      }
+    end
+
     def exchange_login_and_phone(login_code:, phone_code:)
       ensure_mini_credentials!
       session_data = get_json(
@@ -98,6 +119,14 @@ class WechatGateway
     end
 
     def send_template_message(openid:, template_id:, data:, page: nil)
+      # ADR-0012: Gracefully skip Service Account pushes during personal-entity pilot when unset.
+      unless service_account_configured?
+        Rails.logger.info(
+          "[WechatGateway::LiveAdapter] skipping template message (WECHAT_SERVICE_APP_ID/SECRET not configured)"
+        )
+        return { delivered: false, skipped: true, reason: "service_account_not_configured" }
+      end
+
       token = fetch_service_access_token
       payload = {
         touser: openid,
@@ -149,6 +178,10 @@ class WechatGateway
     def fetch_mini_access_token
       ensure_mini_credentials!
       fetch_access_token("wechat:mini_access_token:#{@mini_app_id}", @mini_app_id, @mini_app_secret)
+    end
+
+    def service_account_configured?
+      @service_app_id.present? && @service_app_secret.present?
     end
 
     def fetch_service_access_token

@@ -72,17 +72,41 @@
         <text wx:if="{{relationError}}" class="field-error">{{relationError}}</text>
 
         <view wx:if="{{!isAuthenticated}}" class="auth-block">
-          <text class="card-sub">请授权微信绑定手机号完成身份核验：</text>
-          <button
-            class="btn btn-primary btn-block invite-cta-btn"
-            hover-class="btn-hover"
-            open-type="getPhoneNumber"
-            disabled="{{submitting}}"
-            bindgetphonenumber="onPhoneAuthAndBind"
-          >
-            <svg-icon name="shield" color="#FFFFFF" size="32" />
-            <text>{{submitting ? '正在授权并绑定...' : '授权手机号并完成绑定'}}</text>
-          </button>
+          <block wx:if="{{enablePilotOpenidLogin}}">
+            <text class="card-sub">请输入您的常用手机号并通过微信一键验证完成绑定：</text>
+            <input
+              class="input-box num"
+              type="number"
+              maxlength="11"
+              value="{{pilotPhone}}"
+              disabled="{{submitting}}"
+              placeholder="输入 11 位大陆手机号"
+              bindinput="onPilotPhoneInput"
+            />
+            <button
+              class="btn btn-primary btn-block invite-cta-btn"
+              hover-class="btn-hover"
+              disabled="{{submitting}}"
+              bindtap="onPilotOpenidBind"
+            >
+              <svg-icon name="shield" color="#FFFFFF" size="32" />
+              <text>{{submitting ? '正在验证并绑定...' : '微信一键验证并完成绑定'}}</text>
+            </button>
+          </block>
+
+          <block wx:else>
+            <text class="card-sub">请授权微信绑定手机号完成身份核验：</text>
+            <button
+              class="btn btn-primary btn-block invite-cta-btn"
+              hover-class="btn-hover"
+              open-type="getPhoneNumber"
+              disabled="{{submitting}}"
+              bindgetphonenumber="onPhoneAuthAndBind"
+            >
+              <svg-icon name="shield" color="#FFFFFF" size="32" />
+              <text>{{submitting ? '正在授权并绑定...' : '授权手机号并完成绑定'}}</text>
+            </button>
+          </block>
 
           <view wx:if="{{enableDevMockLogin}}" class="dev-collapse">
             <view class="dev-toggle-hit" hover-class="btn-hover" bindtap="onToggleDevDrawer">

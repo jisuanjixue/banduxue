@@ -214,13 +214,22 @@ banner "伴读学微信小程序发布与微信公众号（服务号）配置向
 # ── Stage 1: 核对核心标识（复用后端配置） ─────────────────────────────────
 stage "核对小程序、服务号与后端生产域名标识"
 say "本向导默认回读 ${ENV_FILE}；如已运行过后端部署向导，以下各项直接按 Enter 沿用即可。"
+local pilot_mode="false"
+if [[ "$(_existing PILOT_OPENID_AUTH_ENABLED || true)" == "true" ]] || confirm "当前是否为「无企业主体个人体验版」试点模式（ADR-0012：跳过服务号关联并开启 OpenID 登录）？"; then
+  pilot_mode="true"
+  note "已识别个人体验版试点模式：将自动跳过服务号关联与开放平台步骤，并在 Stage 6 开启 enablePilotOpenidLogin=true。"
+fi
 ask WECHAT_MINI_APP_ID "确认微信小程序 AppID:"
-ask WECHAT_SERVICE_APP_ID "确认微信服务号 AppID:"
+if [[ "$pilot_mode" != "true" ]]; then
+  ask WECHAT_SERVICE_APP_ID "确认微信服务号 AppID:"
+else
+  WECHAT_SERVICE_APP_ID=""
+fi
 ask API_HOST "确认后端生产 API 域名（不含 https://，如 api.banduxue.com）:"
 ask STORAGE_BUCKET "确认阿里云 OSS 私有 Bucket 名称（如 banduxue-private）:"
 ask STORAGE_ENDPOINT "确认阿里云 OSS Endpoint（如 https://oss-cn-shanghai.aliyuncs.com）:"
 write_env WECHAT_MINI_APP_ID "$WECHAT_MINI_APP_ID"
-write_env WECHAT_SERVICE_APP_ID "$WECHAT_SERVICE_APP_ID"
+[[ -n "$WECHAT_SERVICE_APP_ID" ]] && write_env WECHAT_SERVICE_APP_ID "$WECHAT_SERVICE_APP_ID"
 write_env API_HOST "$API_HOST"
 write_env STORAGE_BUCKET "$STORAGE_BUCKET"
 write_env STORAGE_ENDPOINT "$STORAGE_ENDPOINT"
@@ -232,29 +241,39 @@ oss_host="${oss_host%%/*}"
 
 # ── Stage 2: 微信公众号（服务号）关联小程序 + 菜单与关注回复 ──────────────
 stage "微信公众号（服务号）关联小程序与底部菜单配置"
-say "必须先在微信服务号后台完成小程序关联，模板消息才能携带小程序页面直跳（否则报 40165/40170）。"
-open_url "https://mp.weixin.qq.com/"
-step "1) 登录「微信服务号（${WECHAT_SERVICE_APP_ID}）」后台："
-step "   - 进入「广告与服务 → 小程序管理」（或左侧「小程序管理」）→ 点击「添加 → 关联小程序」；"
-step "   - 搜索并关联小程序 AppID：${WECHAT_MINI_APP_ID}，完成管理员扫码确认。"
-step "2) 配置服务号自定义菜单（「内容与互动 → 自定义菜单」）："
-step "   - 菜单一「进入伴读学」→ 类型选「跳转小程序」→ AppID 填 ${WECHAT_MINI_APP_ID}，页面路径填 pages/workspace/index；"
-step "   - 菜单二「免费错题诊断 / 领试托卡」→ 跳转小程序，页面路径同样填 pages/workspace/index（未报名家长自动进入访客体验页）。"
-step "3) 配置「被关注回复」（「内容与互动 → 自动回复 → 被关注回复」）："
-step "   - 提示在读家长点击底部菜单「进入伴读学」绑定孩子，即可每日查收到离校签到、AI 学情日报与周末成长报告。"
-step "4) 确认服务号「设置与开发 → 基本配置」中已将生产服务器出口 IP 加入白名单，且 6 个模板消息已在后端生效。"
-pause "完成服务号关联小程序与菜单配置后，按 Enter 继续"
+if [[ "$pilot_mode" == "true" ]]; then
+  say "个人体验版试点模式（ADR-0012）：暂无已认证服务号，自动跳过服务号关联与自定义菜单配置。"
+  pause "按 Enter 继续"
+else
+  say "必须先在微信服务号后台完成小程序关联，模板消息才能携带小程序页面直跳（否则报 40165/40170）。"
+  open_url "https://mp.weixin.qq.com/"
+  step "1) 登录「微信服务号（${WECHAT_SERVICE_APP_ID}）」后台："
+  step "   - 进入「广告与服务 → 小程序管理」（或左侧「小程序管理」）→ 点击「添加 → 关联小程序」；"
+  step "   - 搜索并关联小程序 AppID：${WECHAT_MINI_APP_ID}，完成管理员扫码确认。"
+  step "2) 配置服务号自定义菜单（「内容与互动 → 自定义菜单」）："
+  step "   - 菜单一「进入伴读学」→ 类型选「跳转小程序」→ AppID 填 ${WECHAT_MINI_APP_ID}，页面路径填 pages/workspace/index；"
+  step "   - 菜单二「免费错题诊断 / 领试托卡」→ 跳转小程序，页面路径同样填 pages/workspace/index（未报名家长自动进入访客体验页）。"
+  step "3) 配置「被关注回复」（「内容与互动 → 自动回复 → 被关注回复」）："
+  step "   - 提示在读家长点击底部菜单「进入伴读学」绑定孩子，即可每日查收到离校签到、AI 学情日报与周末成长报告。"
+  step "4) 确认服务号「设置与开发 → 基本配置」中已将生产服务器出口 IP 加入白名单，且 6 个模板消息已在后端生效。"
+  pause "完成服务号关联小程序与菜单配置后，按 Enter 继续"
+fi
 
 # ── Stage 3: 微信开放平台同主体绑定（UnionID 互通，可选） ─────────────────
 stage "微信开放平台同主体绑定（UnionID 互通，推荐）"
-say "将小程序与服务号绑定至同一个微信开放平台账号后，同一家长在两端登录/关注可获得一致的 UnionID。"
-open_url "https://open.weixin.qq.com/"
-step "登录微信开放平台 →「管理中心」："
-step "  - 在「公众号」栏目绑定服务号（${WECHAT_SERVICE_APP_ID}）；"
-step "  - 在「小程序」栏目绑定小程序（${WECHAT_MINI_APP_ID}）；"
-step "  - 两者需完成微信认证或归属同一主体。"
-if ! confirm "是否已完成微信开放平台同主体绑定（如暂不绑定可输 N 跳过）？"; then
-  SKIPPED+=("微信开放平台同主体绑定小程序与服务号（UnionID 互通）")
+if [[ "$pilot_mode" == "true" ]]; then
+  say "个人体验版试点模式（ADR-0012）：自动跳过开放平台同主体绑定。"
+  pause "按 Enter 继续"
+else
+  say "将小程序与服务号绑定至同一个微信开放平台账号后，同一家长在两端登录/关注可获得一致的 UnionID。"
+  open_url "https://open.weixin.qq.com/"
+  step "登录微信开放平台 →「管理中心」："
+  step "  - 在「公众号」栏目绑定服务号（${WECHAT_SERVICE_APP_ID}）；"
+  step "  - 在「小程序」栏目绑定小程序（${WECHAT_MINI_APP_ID}）；"
+  step "  - 两者需完成微信认证或归属同一主体。"
+  if ! confirm "是否已完成微信开放平台同主体绑定（如暂不绑定可输 N 跳过）？"; then
+    SKIPPED+=("微信开放平台同主体绑定小程序与服务号（UnionID 互通）")
+  fi
 fi
 
 # ── Stage 4: 小程序服务器域名白名单 & 手机号组件额度 ──────────────────────
@@ -293,7 +312,7 @@ pause "确认服务类目与隐私保护指引已提交后，按 Enter 继续"
 stage "写入小程序生产配置并执行本地 TypeScript / UI 审计预检"
 say "即将更新以下两个本地文件以指向生产环境："
 step "  - miniprogram/project.config.json：appid → ${WECHAT_MINI_APP_ID}，setting.urlCheck → true"
-step "  - miniprogram/config/env.ts：apiBaseUrl → https://${API_HOST}/api/v1（enableDevMockLogin 在体验版/正式版自动关闭）"
+step "  - miniprogram/config/env.ts：apiBaseUrl → https://${API_HOST}/api/v1，enablePilotOpenidLogin → ${pilot_mode}"
 
 if confirm "确认立即更新上述两个文件并运行 npm run typecheck && npm run test:utils？"; then
   if command -v node >/dev/null 2>&1; then
@@ -313,14 +332,16 @@ if confirm "确认立即更新上述两个文件并运行 npm run typecheck && n
       const fs = require("fs");
       const envPath = process.argv[1];
       const apiBase = process.argv[2];
+      const pilotFlag = process.argv[3] === "true";
       const raw = fs.readFileSync(envPath, "utf8");
-      const next = raw.replace(/apiBaseUrl:\s*"[^"]*"/, `apiBaseUrl: "${apiBase}"`);
+      let next = raw.replace(/apiBaseUrl:\s*"[^"]*"/, `apiBaseUrl: "${apiBase}"`);
       if (next === raw && !raw.includes(`apiBaseUrl: "${apiBase}"`)) {
         throw new Error("未能匹配 miniprogram/config/env.ts 中的 apiBaseUrl 字段");
       }
+      next = next.replace(/enablePilotOpenidLogin:\s*(true|false)/, `enablePilotOpenidLogin: ${pilotFlag}`);
       fs.writeFileSync(envPath, next, "utf8");
-    ' "${repo_root}/miniprogram/config/env.ts" "https://${API_HOST}/api/v1"
-    say "✓ 已更新 miniprogram/config/env.ts (apiBaseUrl=https://${API_HOST}/api/v1)"
+    ' "${repo_root}/miniprogram/config/env.ts" "https://${API_HOST}/api/v1" "$pilot_mode"
+    say "✓ 已更新 miniprogram/config/env.ts (apiBaseUrl=https://${API_HOST}/api/v1, enablePilotOpenidLogin=${pilot_mode})"
 
     say "正在运行小程序类型检查与工具/UI 审计测试..."
     if (cd "${repo_root}/miniprogram" && npm run typecheck && npm run test:utils); then

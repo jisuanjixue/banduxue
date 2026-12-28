@@ -36,6 +36,16 @@ export interface ClientSessionBackendPort {
     referral?: ReferralAttributionInput | null,
     options?: { skipGuestLead?: boolean }
   ): Promise<SessionPayload>;
+  loginWithPilotOpenid(
+    loginCode: string,
+    options?: {
+      phoneNumber?: string;
+      passcode?: string;
+      invitationToken?: string;
+      referral?: ReferralAttributionInput | null;
+      skipGuestLead?: boolean;
+    }
+  ): Promise<SessionPayload>;
   fetchSession(): Promise<SessionPayload>;
   switchActiveRole(targetRole: UserRoleKey): Promise<SessionPayload>;
   updateProfile(displayName: string): Promise<SessionPayload>;
@@ -64,6 +74,13 @@ export interface ClientSession {
     explicitReferral?: ReferralAttributionInput | null,
     options?: { skipGuestLead?: boolean }
   ): Promise<SessionPayload>;
+  loginWithPilotOpenid(options?: {
+    phoneNumber?: string;
+    passcode?: string;
+    invitationToken?: string;
+    explicitReferral?: ReferralAttributionInput | null;
+    skipGuestLead?: boolean;
+  }): Promise<SessionPayload>;
   bootstrapAuthenticatedSession(
     onCached: (session: SessionPayload) => void,
     onFresh: (session: SessionPayload) => void,
@@ -222,6 +239,33 @@ export function createClientSession(
     return session;
   }
 
+  async function loginWithPilotOpenid(pilotOptions?: {
+    phoneNumber?: string;
+    passcode?: string;
+    invitationToken?: string;
+    explicitReferral?: ReferralAttributionInput | null;
+    skipGuestLead?: boolean;
+  }): Promise<SessionPayload> {
+    if (pilotOptions?.skipGuestLead) {
+      clearPendingReferral();
+    }
+
+    const loginCode = await ports.login.getLoginCode();
+    const referral = pilotOptions?.skipGuestLead
+      ? null
+      : pilotOptions?.explicitReferral || getPendingReferral();
+    const session = await ports.backend.loginWithPilotOpenid(loginCode, {
+      phoneNumber: pilotOptions?.phoneNumber,
+      passcode: pilotOptions?.passcode,
+      invitationToken: pilotOptions?.invitationToken,
+      referral,
+      skipGuestLead: pilotOptions?.skipGuestLead
+    });
+    saveSession(session);
+    clearPendingReferral();
+    return session;
+  }
+
   async function bootstrapAuthenticatedSession(
     onCached: (session: SessionPayload) => void,
     onFresh: (session: SessionPayload) => void,
@@ -288,6 +332,7 @@ export function createClientSession(
     captureReferralIfAbsent,
     captureReferralFromQuery,
     loginWithPhoneCode,
+    loginWithPilotOpenid,
     bootstrapAuthenticatedSession,
     switchActiveRole,
     updateProfile,

@@ -12,6 +12,7 @@ Rails.application.routes.draw do
       post "wechat/service_events", to: "wechat/service_events#receive"
 
       post "auth/wechat_phone_login", to: "auth#wechat_phone_login"
+      post "auth/pilot_openid_login", to: "auth#pilot_openid_login"
 
       resource :session, only: [ :show, :destroy ] do
         patch :active_role, action: :update_active_role

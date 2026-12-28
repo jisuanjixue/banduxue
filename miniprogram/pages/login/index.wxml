@@ -21,7 +21,41 @@
       </view>
 
       <view class="login-cta-group">
+        <block wx:if="{{enablePilotOpenidLogin}}">
+          <view wx:if="{{pilotNeedsActivation}}" class="pilot-activation-box">
+            <text class="pilot-activation-label">首次体验版登录激活（管理员/老师）</text>
+            <input
+              class="input-box pilot-activation-input num"
+              type="number"
+              maxlength="11"
+              value="{{pilotPhone}}"
+              disabled="{{loading}}"
+              placeholder="输入已登记的 11 位手机号"
+              bindinput="onPilotPhoneInput"
+            />
+            <input
+              class="input-box pilot-activation-input"
+              password="{{true}}"
+              maxlength="32"
+              value="{{pilotPasscode}}"
+              disabled="{{loading}}"
+              placeholder="输入校区试点激活口令"
+              bindinput="onPilotPasscodeInput"
+            />
+          </view>
+          <button
+            class="btn btn-primary btn-block login-cta-btn"
+            hover-class="btn-hover"
+            disabled="{{loading}}"
+            bindtap="onPilotOpenidLogin"
+          >
+            <svg-icon name="shield" color="#FFFFFF" size="34" />
+            <text>{{loading ? '正在验证身份...' : (pilotNeedsActivation ? '激活并微信一键登录' : '微信一键登录（体验版）')}}</text>
+          </button>
+        </block>
+
         <button
+          wx:else
           class="btn btn-primary btn-block login-cta-btn"
           hover-class="btn-hover"
           open-type="getPhoneNumber"

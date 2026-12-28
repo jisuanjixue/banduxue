@@ -15,7 +15,11 @@ Page({
     devDrawerExpanded: false,
     devCustomPhone: "",
     devPhoneError: "",
-    enableDevMockLogin: ENV_CONFIG.enableDevMockLogin
+    enableDevMockLogin: ENV_CONFIG.enableDevMockLogin,
+    enablePilotOpenidLogin: ENV_CONFIG.enablePilotOpenidLogin,
+    pilotNeedsActivation: false,
+    pilotPhone: "",
+    pilotPasscode: ""
   },
 
   onToggleDevDrawer() {
@@ -44,6 +48,58 @@ Page({
     }
 
     await this.performLogin(phoneCode);
+  },
+
+  onPilotPhoneInput(event: WechatMiniprogram.Input) {
+    this.setData({ pilotPhone: event.detail.value, errorMessage: "" });
+  },
+
+  onPilotPasscodeInput(event: WechatMiniprogram.Input) {
+    this.setData({ pilotPasscode: event.detail.value, errorMessage: "" });
+  },
+
+  // ADR-0012: Personal-entity Experience Version login via wx.login() OpenID.
+  async onPilotOpenidLogin() {
+    if (!this.data.enablePilotOpenidLogin || this.data.loading) {
+      return;
+    }
+
+    const phone = this.data.pilotPhone.trim();
+    const passcode = this.data.pilotPasscode.trim();
+    if (this.data.pilotNeedsActivation) {
+      if (!/^1\d{10}$/.test(phone)) {
+        this.setData({ errorMessage: "请输入有效的 11 位大陆手机号" });
+        return;
+      }
+      if (!passcode) {
+        this.setData({ errorMessage: "请输入校区管理员提供的试点激活口令" });
+        return;
+      }
+    }
+
+    this.setData({ loading: true, errorMessage: "" });
+    try {
+      const session = await SessionService.loginWithPilotOpenid(
+        this.data.pilotNeedsActivation ? { phoneNumber: phone, passcode } : undefined
+      );
+      queueToast(`已进入${session.user.active_role_label}`);
+      wx.reLaunch({ url: "/pages/workspace/index" });
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.code === "pilot_activation_required") {
+        this.setData({
+          pilotNeedsActivation: true,
+          errorMessage: error.message
+        });
+      } else {
+        const message =
+          error instanceof ApiRequestError || error instanceof Error
+            ? error.message
+            : "微信登录遇到异常，请稍后重试";
+        this.setData({ errorMessage: message });
+      }
+    } finally {
+      this.setData({ loading: false });
+    }
   },
 
   async onDevMockLogin(event: WechatMiniprogram.TouchEvent) {

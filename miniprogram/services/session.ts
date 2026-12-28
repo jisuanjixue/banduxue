@@ -60,6 +60,8 @@ const wechatNavAdapter: ClientSessionNavPort = {
 const wechatSessionBackend: ClientSessionBackendPort = {
   loginWithWechatPhone: (loginCode, phoneCode, referral, options) =>
     ApiClient.loginWithWechatPhone(loginCode, phoneCode, referral, options),
+  loginWithPilotOpenid: (loginCode, options) =>
+    ApiClient.loginWithPilotOpenid(loginCode, options),
   fetchSession: () => ApiClient.fetchSession(),
   switchActiveRole: (targetRole) => ApiClient.switchActiveRole(targetRole),
   updateProfile: (displayName) => ApiClient.updateProfile(displayName),

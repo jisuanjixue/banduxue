@@ -46,13 +46,13 @@ module Notifications
 
         result[:attempted] += 1
         begin
-          WechatGateway.send_template_message(
+          response = WechatGateway.send_template_message(
             openid: openid,
             template_id: template_id,
             data: normalized_data,
             page: page
           )
-          result[:delivered] += 1
+          result[:delivered] += 1 unless response.is_a?(Hash) && response[:delivered] == false
         rescue WechatGateway::Error => e
           result[:failed] += 1
           Rails.logger.warn(

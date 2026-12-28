@@ -4,6 +4,9 @@
 export interface AppEnvConfig {
   apiBaseUrl: string;
   enableDevMockLogin: boolean;
+  // ADR-0012: Personal-entity Experience Version login via wx.login() OpenID
+  // (flip to true only when deploying a personal Mini Program without getPhoneNumber).
+  enablePilotOpenidLogin: boolean;
 }
 
 function detectIsDevelopBuild(): boolean {
@@ -17,5 +20,6 @@ function detectIsDevelopBuild(): boolean {
 
 export const ENV_CONFIG: AppEnvConfig = {
   apiBaseUrl: "http://127.0.0.1:3000/api/v1",
-  enableDevMockLogin: detectIsDevelopBuild()
+  enableDevMockLogin: detectIsDevelopBuild(),
+  enablePilotOpenidLogin: false
 };

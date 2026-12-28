@@ -18,6 +18,8 @@ Page({
     isAuthenticated: false,
     devDrawerExpanded: false,
     enableDevMockLogin: ENV_CONFIG.enableDevMockLogin,
+    enablePilotOpenidLogin: ENV_CONFIG.enablePilotOpenidLogin,
+    pilotPhone: "",
     preview: null as ParentInvitationPreview | null,
     relationPresets: RELATION_PRESETS,
     relationLabel: "妈妈",
@@ -66,6 +68,10 @@ Page({
     this.setData({ devMockPhone: event.detail.value, errorMessage: "" });
   },
 
+  onPilotPhoneInput(event: WechatMiniprogram.Input) {
+    this.setData({ pilotPhone: event.detail.value, errorMessage: "" });
+  },
+
   validateRelation(): string | null {
     const trimmed = this.data.relationLabel.trim();
     if (!trimmed) {
@@ -107,6 +113,36 @@ Page({
       return;
     }
     await this.loginAndAccept(`mock_phone:${phone}`, relation);
+  },
+
+  // ADR-0012: Personal-entity Experience Version parent binding via wx.login() OpenID + invitation token.
+  async onPilotOpenidBind() {
+    const relation = this.validateRelation();
+    if (!relation || this.data.submitting) {
+      return;
+    }
+    const phone = this.data.pilotPhone.trim();
+    if (!/^1\d{10}$/.test(phone)) {
+      this.setData({ errorMessage: "请输入有效的 11 位大陆手机号" });
+      return;
+    }
+
+    this.setData({ submitting: true, errorMessage: "" });
+    try {
+      await SessionService.loginWithPilotOpenid({
+        phoneNumber: phone,
+        invitationToken: this.data.token,
+        skipGuestLead: true
+      });
+      this.setData({ isAuthenticated: true });
+      await this.acceptInvitation(relation);
+    } catch (error) {
+      const message =
+        error instanceof ApiRequestError || error instanceof Error
+          ? error.message
+          : "微信验证绑定失败，请稍后重试";
+      this.setData({ errorMessage: message, submitting: false });
+    }
   },
 
   async loginAndAccept(phoneCode: string, relation: string) {

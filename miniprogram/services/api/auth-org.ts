@@ -35,6 +35,37 @@ export const authOrgApi = {
     });
   },
 
+  loginWithPilotOpenid(
+    loginCode: string,
+    options?: {
+      phoneNumber?: string;
+      passcode?: string;
+      invitationToken?: string;
+      referral?: ReferralAttributionInput | null;
+      skipGuestLead?: boolean;
+    }
+  ): Promise<SessionPayload> {
+    const data: Record<string, unknown> = {
+      login_code: loginCode
+    };
+    if (options?.phoneNumber) data.phone_number = options.phoneNumber;
+    if (options?.passcode) data.passcode = options.passcode;
+    if (options?.invitationToken) data.invitation_token = options.invitationToken;
+    if (options?.skipGuestLead) data.skip_guest_lead = true;
+    const referral = options?.referral;
+    if (referral?.referral_code) data.referral_code = referral.referral_code;
+    if (referral?.scene) data.scene = referral.scene;
+    if (referral?.referrer_parent_id) data.referrer_parent_id = referral.referrer_parent_id;
+    if (referral?.referrer_student_id) data.referrer_student_id = referral.referrer_student_id;
+
+    return requestJson<SessionPayload>({
+      method: "POST",
+      path: "/auth/pilot_openid_login",
+      data,
+      requiresAuth: false
+    });
+  },
+
   fetchSession(): Promise<SessionPayload> {
     return requestJson<SessionPayload>({
       method: "GET",
